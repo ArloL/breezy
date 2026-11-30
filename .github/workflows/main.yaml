@@ -141,11 +141,11 @@ jobs:
   sync:
     needs: version
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     timeout-minutes: 25
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -183,17 +183,17 @@ jobs:
     - if: ${{ failure() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        if-no-files-found: ignore
         name: hub
         path: build/hub
-        if-no-files-found: ignore
   web:
     needs: version
     runs-on: ubuntu-slim
-    env:
-      MISE_ENV: linux
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -436,10 +436,10 @@ jobs:
     - macos
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     environment: update-signing
     timeout-minutes: 5
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -542,12 +542,12 @@ jobs:
     - web
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-slim
-    env:
-      MISE_ENV: linux
     environment: production
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     concurrency:
       group: relay
       cancel-in-progress: false

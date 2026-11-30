@@ -12,11 +12,11 @@ permissions: {}
 jobs:
   plants:
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
