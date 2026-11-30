@@ -1,6 +1,6 @@
 // Calibration (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 4): a cheaper level is trusted only while
 // it moves the board as real input did, for the same stroke in the same mode. Level 2, the web core in Node, replays
-// level 4's camera-mode captures, taken of main-ae48c1b's build, and holds to their zoom and to where each came to
+// level 4's camera-mode captures, taken of zoom-band-3c61c2d's build, and holds to their zoom and to where each came to
 // rest; level 3's Firefox holds to the native captures in scenarios/strokes.e2e.ts. Level 2 so finds a change to the
 // replay or to the web's zoom and pan paths since that build, not a browser's own change, which only a new capture
 // shows: node scripts/web-fixture.ts --build <name> --pan camera --repeats 3 [--list <strokes>].
@@ -14,7 +14,7 @@ import { restGap, zoomGap } from "../../scripts/frames/gaps.ts";
 const fixtures = new URL("../../scripts/test/fixtures/web-pinch/", import.meta.url).pathname;
 /** The captures level 2 calibrates against: camera mode, with each stroke's own repeat spread beside them; the
  * pinches', and the pans' on a board as wide as the reference app's. */
-const BUILDS = ["main-ae48c1b-camera", "pans-2ba8656-camera"];
+const BUILDS = ["zoom-band-3c61c2d-camera", "pans-2ba8656-camera"];
 const BUILD = BUILDS[0]!;
 /** Never under AppKit's replays' own error, as Firefox's spread is far under it for most strokes: 38 of the 41. */
 const FLOOR = 0.12;
