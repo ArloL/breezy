@@ -526,6 +526,23 @@ export async function openUntilAsked(open: () => Promise<void>, asked: () => Pro
   }
 }
 
+/** The Home Screen app launched until its page asks the agent, `current` the page it last heard from: ended and launched
+ * again when none asks in `ms`, as a first launch after boot showed a blank page. Each launch waits for a page of its own:
+ * on CI's first cases a page asked 32–39 s after its launch, as it was ended, and the next launch, taking it for its own,
+ * left the case to a page that had not loaded. */
+export async function launchUntilAsked(launch: () => Promise<void>, current: () => string, end: () => Promise<void>, tries: number, ms = 30_000) {
+  for (let attempt = 1; ; attempt++) {
+    const was = current();
+    await launch();
+    for (const until = Date.now() + ms; current() === was; await new Promise((r) => setTimeout(r, 100))) {
+      if (Date.now() > until) break;
+    }
+    if (current() !== was) return;
+    if (attempt === tries) throw new Error(`timed out: the Home Screen app's page to ask the agent`);
+    await end();
+  }
+}
+
 /** How far apart a double tap's taps reached the page, by `times` of its pointer events as the board times them, when
  * too far for the board to take them as one; else null. */
 export function apart(times: [string, number][]): number | null {
