@@ -59,8 +59,6 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     scrollView.drawsBackground = false
     scrollView.contentView.drawsBackground = false
     scrollView.documentView = canvas
-    scrollView.frames = FrameRecorder(scrollView: scrollView, flight: canvas.core.flight)
-    scrollView.frames?.fading = { [weak canvas] in Double(canvas?.host.layer?.animationKeys()?.count ?? 0) }
     let root = NSView()
     grid.autoresizingMask = [.width, .height]
     scrollView.autoresizingMask = [.width, .height]
@@ -99,6 +97,10 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     }
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
+      // frames from the board's first placement on: the window's layout before it, a run-loop turn earlier, no frame
+      // showed, and a row of it read as the zoom's flicker in every replayed stroke
+      scrollView.frames = FrameRecorder(scrollView: scrollView, flight: canvas.core.flight)
+      scrollView.frames?.fading = { [weak canvas = self.canvas] in Double(canvas?.host.layer?.animationKeys()?.count ?? 0) }
       if !restored { fit() }
       // from here on, a new zoom shows
       shownZoom = Self.percent(scrollView.magnification)
