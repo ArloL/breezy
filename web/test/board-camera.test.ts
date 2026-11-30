@@ -129,6 +129,55 @@ test("⌘+ while stretched leaves the zoom within the limits", () => {
   assert.ok(near(s.c.cam.zoom, 2, 1e-6), `${s.c.cam.zoom}`);
 });
 
+/** `n` steps of Safari's trackpad pinch of `factor` about `focus`, 8 ms apart, each zoom as shown. */
+const safari = (s: ReturnType<typeof setup>, factor: number, n: number) =>
+  Array.from({ length: n }, () => (s.c.pinchZoom(focus, factor), s.tick(8), s.c.cam.zoom));
+
+test("Safari's trackpad pinch past 200 % stretches, holds the stretch while the fingers rest, and springs back around the pointer as they lift", () => {
+  const s = setup();
+  const w = s.c.toWorld(focus);
+  const zs = safari(s, 1.05, 60), peak = Math.max(...zs);
+  assert.ok(peak > 2 && peak < 2 * Math.exp(0.15), `peaks at ${peak}`);
+  s.tick(8, 100);
+  assert.equal(s.c.cam.zoom, zs.at(-1), "held past the ⌃-wheel's rest");
+  s.c.pinchEnd();
+  s.tick(8);
+  assert.ok(s.c.cam.zoom < zs.at(-1)!, `springs back at once: ${s.c.cam.zoom}`);
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
+  const at = s.c.toScreen(w);
+  assert.ok(Math.hypot(at.x - focus.x, at.y - focus.y) < 0.5, `the point under the pointer moved to ${JSON.stringify(at)}`);
+});
+
+test("Safari's pinch out past 25 % stretches below it and springs back to 25 % as the fingers lift", () => {
+  const s = setup();
+  const low = Math.min(...safari(s, 1 / 1.05, 60));
+  assert.ok(low < 0.25 && low > 0.25 * Math.exp(-0.15), `reaches ${low}`);
+  s.c.pinchEnd();
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 0.25), `rests at ${s.c.cam.zoom}`);
+});
+
+test("Safari's pinch taken up again mid-spring does not jump", () => {
+  const s = setup();
+  safari(s, 1.05, 60);
+  s.c.pinchEnd();
+  s.tick(8, 3);
+  const before = s.c.cam.zoom;
+  assert.ok(s.c.camera.moving && before > 2, `springing at ${before}`);
+  safari(s, 1.0001, 1);
+  assert.ok(Math.abs(s.c.cam.zoom - before) < 0.005, `${before} → ${s.c.cam.zoom}`);
+  assert.ok(!s.c.camera.moving, "the spring is taken up");
+});
+
+test("a ⌃-wheel's rest does not spring back Safari's pinch that followed it", () => {
+  const s = setup();
+  pinch(s, 1.05, 60);
+  const [z] = safari(s, 1.0001, 1);
+  s.tick(8, 100);
+  assert.equal(s.c.cam.zoom, z);
+});
+
 test("a trackpad pinch stretches past 200 % as far as AppKit's did on the owner's pinch-in-past-max-1: 213 %", () => {
   // AppKit's own magnifications for the stroke, each a ⌃-wheel step of as much, at their times
   const ref = track(new URL("../../scripts/test/fixtures/mac-pinch/reference-replay/pinch-in-past-max-1.json", import.meta.url).pathname);

@@ -284,6 +284,15 @@ export class View {
     this.core.wheelPan(by);
   }
 
+  /** A step of Safari's trackpad pinch, which stretches past a limit until `pinchEnd`. */
+  pinchZoom(c: Point, factor: number) {
+    this.core.pinchZoom(c, factor);
+  }
+
+  pinchEnd() {
+    this.core.pinchEnd();
+  }
+
   centre(): Point {
     const a = this.area();
     return { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 };
