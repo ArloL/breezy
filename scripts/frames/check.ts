@@ -1,9 +1,10 @@
 // Prints what the rules over frames find in a recording or frame track, each finding with its frames:
 //
-//   node scripts/frames/check.ts <recording.json> [--ref <ref.json>] [--replayed]
+//   node scripts/frames/check.ts <recording.json> [--ref <ref.json>] [--replayed] [--posted]
 //
 // --ref judges it against the reference's stroke, both aligned at their first input; --replayed allows a replay's own
-// error, measured as AppKit's replays of the owner's strokes against their recordings (scripts/test/mac-pinch.test.ts).
+// error, measured as AppKit's replays of the owner's strokes against their recordings (scripts/test/mac-pinch.test.ts);
+// --posted counts a capture's travel from when its stroke was posted, not from the first delta its page was handed.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { FrameTrack } from "../../web/flight.ts";
@@ -23,19 +24,19 @@ export const track = (path: string): FrameTrack => {
 };
 
 /** Every rule's findings over `t`, judged against `ref`'s stroke when given. */
-export function check(t: FrameTrack, ref?: FrameTrack, tol = RECORDED): Finding[] {
+export function check(t: FrameTrack, ref?: FrameTrack, tol = RECORDED, from: "delta" | "posted" = "delta"): Finding[] {
   // each platform's own rules only where its track has their fields: the Mac's knobs and layers, the web's top bar
   const has = (f: string) => t.fields.includes(f);
   const flickers = ["zoom", "grey", "grid", "viewW", "viewH", "boardW", "boardH"].filter(has);
   return [...follow(t, tol.follow), ...coverage(t, ref), ...continuity(t), ...flicker(t, flickers),
     ...edgePops(t, ref, tol.edge), ...(has("knobH") ? scrollers(t) : []), ...(has("fading") ? fades(t) : []),
-    ...(has("coverTop") ? chrome(t) : []), ...(ref ? [...curve(t, ref, "zoom", tol.curve), ...path(t, ref, tol.path)] : [])];
+    ...(has("coverTop") ? chrome(t) : []), ...(ref ? [...curve(t, ref, "zoom", tol.curve), ...path(t, ref, tol.path, from)] : [])];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const ref = arg("--ref");
-  const found = check(track(process.argv[2]), ref ? track(ref) : undefined, process.argv.includes("--replayed") ? REPLAYED : RECORDED);
+  const found = check(track(process.argv[2]), ref ? track(ref) : undefined, process.argv.includes("--replayed") ? REPLAYED : RECORDED, process.argv.includes("--posted") ? "posted" : "delta");
   for (const f of found) console.log(`${f.rule}\t${Math.round(f.from)}–${Math.round(f.to)} ms\t${f.say}`);
   if (!found.length) console.log("nothing found");
 }

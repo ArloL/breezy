@@ -58,6 +58,14 @@ export function missed(t: FrameTrack, from: number, said: string): boolean {
   return !t.rows.some((r) => (r[0] ?? 0) >= from && ["wheelDX", "wheelDY", "magnify", "gesture"].some((k) => i(k) >= 0 && (r[i(k)] ?? 0) !== 0));
 }
 
+/** When the poster `said` it posted the stroke's first scroll that moves, in ms on the clock of a page whose time began
+ * at `origin` on the wall clock; undefined for a stroke with none. The page's first delta less this is how long the
+ * browser held it: a frame or two in Firefox, once the poster no longer sent its first events late (#353). */
+export function postedAt(said: string, origin: number): number | undefined {
+  const at = Number(/first move at ([0-9.]+)/.exec(said)?.[1] ?? 0);
+  return at ? Math.round((at - origin) * 10) / 10 : undefined;
+}
+
 /** A run's spreads over the strokes it replayed, with the others' kept: a run of a few left the rest's tolerance at 0.12. */
 export function mergeSpread(old: Record<string, number>, now: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries({ ...old, ...now }).sort(([a], [b]) => a.localeCompare(b)));
@@ -124,7 +132,7 @@ async function main() {
         await front();
         const inner = await page.evaluate(() => ({ x: (window as unknown as { mozInnerScreenX: number }).mozInnerScreenX, y: (window as unknown as { mozInnerScreenY: number }).mozInnerScreenY }));
         const { dx, dy } = offsetOf(s.window ?? [0, 0, 0, REFERENCE_STAGE_H], inner);
-        const began = await page.evaluate(() => performance.now());
+        const [began, origin] = await page.evaluate(() => [performance.now(), performance.timeOrigin]);
         const said = execFileSync(poster, [join(strokes, name), String(dx), String(dy)], { encoding: "utf8", timeout: 60_000 }).trim();
         // done once its last frame has stood 1.5 s: the recorder writes none while the view is still
         let t: FrameTrack | null = null, last = NaN, since = Date.now();
@@ -140,7 +148,8 @@ async function main() {
         const dir = n === 1 ? join(repo, "scripts/test/fixtures/web-pinch", `${build}-${pan}`) : join(repo, "build/web-pinch", `${build}-${pan}-${n}`);
         mkdirSync(dir, { recursive: true });
         t = strokeOf(t, began);
-        writeFileSync(join(dir, name), JSON.stringify(small(t)) + "\n");
+        const posted = postedAt(said, origin);
+        writeFileSync(join(dir, name), JSON.stringify({ ...small(t), ...(posted === undefined ? {} : { posted }) }) + "\n");
         kept.push(t);
         console.log(`${name} ${n}/${repeats}: ${said}, ${t.rows.length} frames`);
       }

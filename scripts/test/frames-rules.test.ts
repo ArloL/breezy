@@ -309,3 +309,18 @@ test("path finds a pan that travels otherwise than AppKit's, as a diagonal locke
   const pinch = track(range(1, 2, 11).map((z, i) => ({ t: i * 16, zoom: z, camX: i * 30, camY: 0, magnify: 0.1, gesture: i === 0 ? 1 : 2 })));
   assert.deepEqual(path(pinch, track(range(1, 2, 11).map((z, i) => ({ t: i * 16, zoom: z, camX: 0, camY: 0, magnify: 0.1, gesture: i === 0 ? 1 : 2 }))), 20), []);
 });
+
+test("path from the posted time takes a held start as late, not as a pan ahead of the reference's for good", () => {
+  // a scroll every 8 ms from t = 8, 2 pt each for 48 ms and 16 pt after: the reference takes each in its frame
+  const d = (i: number) => (i <= 6 ? 2 : 16), sum = (i: number) => (i <= 6 ? 2 * i : 12 + 16 * (i - 6));
+  const ref = track([{ t: 0 }, ...range(1, 30, 30).map((i) => ({ t: i * 8, wheelDX: d(i), camX: 400 - sum(i) }))]);
+  // the page is handed the first seven at once, 48 ms after the first was posted, and is in step after
+  const held: FrameTrack = { ...track([{ t: 0 }, ...range(7, 30, 24).map((i) => ({ t: i * 8, wheelDX: i === 7 ? sum(7) : d(i), camX: 400 - sum(i) }))]), posted: 8 };
+  // from its first delta it reads 48 ms ahead, 96 pt at this speed, to the end
+  assert.match(path(held, ref, 20)[0]!.say, /up to 96\.0 pt/);
+  // from its posting it is behind by what the reference travelled in the hold, 12 pt, and then nothing
+  assert.deepEqual(path(held, ref, 20, "posted"), []);
+  assert.match(path(held, ref, 0, "posted")[0]!.say, /up to 12\.0 pt/);
+  // a track that does not say when it was posted counts from its first delta
+  assert.deepEqual(path({ fields: held.fields, rows: held.rows }, ref, 20, "posted"), path(held, ref, 20));
+});

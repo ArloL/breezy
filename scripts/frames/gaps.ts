@@ -14,5 +14,5 @@ export const restGap = (a: FrameTrack, b: FrameTrack) => {
 };
 
 /** How far, at worst, `a`'s view travelled otherwise than `b`'s, in view pt (rules.ts's path), 0 for a stroke that zooms. */
-export const pathGap = (a: FrameTrack, b: FrameTrack) =>
-  Math.max(0, ...path(a, b, 0).map((f) => Number(/up to ([0-9.]+)/.exec(f.say)?.[1] ?? 0)));
+export const pathGap = (a: FrameTrack, b: FrameTrack, from: "delta" | "posted" = "delta") =>
+  Math.max(0, ...path(a, b, 0, from).map((f) => Number(/up to ([0-9.]+)/.exec(f.say)?.[1] ?? 0)));
