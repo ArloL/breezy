@@ -33,10 +33,17 @@ import BreezyKit
     sv.reflectScrolledClipView(clip)
   }
 
-  /// Hands `s`'s events to the window, each to the recording as well, which they skip.
+  /// Hands `s`'s events to the window, each to the recording as well, which they skip, and notes when each was handed
+  /// over as `replay handed`.
   static func play(_ s: Stroke, _ wc: BoardWindowController, done: @escaping @MainActor (Int) -> Void) {
     guard let window = wc.window else { return done(0) }
-    RawReplay.play(s.raw, recorded: s.window, into: window, observe: { wc.scrollView.frames?.observe($0) }, done: done)
+    RawReplay.play(s.raw, recorded: s.window, into: window, observe: { wc.scrollView.frames?.observe($0) }) { n, timing in
+      wc.canvas.core.flight.note(.timing, "replay handed", [
+        "start": .number(timing.start), "warps": .number(Double(timing.warps)),
+        "fields": .array(timing.fields.map { .string($0) }), "rows": .array(timing.rows.map { .array($0.map { .number($0) }) }),
+      ])
+      done(n)
+    }
   }
 
   static func run(_ path: String, out: String, _ wc: BoardWindowController) {

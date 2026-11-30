@@ -41,8 +41,18 @@ final class RawReplayTests: XCTestCase {
       guard e.type == .magnify, pointer == nil else { return }
       let clip = scroll.contentView, q = clip.convert(RawReplay.inWindow(e, of: window), from: nil), z = scroll.magnification
       pointer = CGPoint(x: (q.x - clip.bounds.minX) * z, y: (q.y - clip.bounds.minY) * z)
-    }) { n in
+    }) { n, timing in
       XCTAssertEqual(n, f.raw.count)
+      XCTAssertEqual(timing.rows.count, n)
+      // the pinch is in one place: the cursor goes there once, and no event waits for a warp (#354)
+      XCTAssertEqual(timing.warps, 1)
+      // none before it was due or before the one before it was sent, and each taken after its warp and its wait
+      var free = 0.0
+      for r in timing.rows {
+        XCTAssertGreaterThanOrEqual(r[1] + 0.05, max(r[0], free))
+        XCTAssertGreaterThanOrEqual(r[4] + 0.05, r[1] + r[2] + r[3])
+        free = r[4] + r[5]
+      }
       handed.fulfill()
     }
     wait(for: [handed], timeout: 20)

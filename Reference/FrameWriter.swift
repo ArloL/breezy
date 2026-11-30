@@ -44,6 +44,8 @@ struct FrameWriter {
     /// The window's frame on screen when recorded, `[x, y, w, h]` in global display points, for a replay to move the
     /// events' locations to wherever its window is.
     var window: [Double]
+    /// When a replay handed each event over; none in a stroke the owner made.
+    var replay: RawReplay.Timing?
   }
 
   let name: String
