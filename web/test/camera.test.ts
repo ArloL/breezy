@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPKIT_REBOUND, Camera, MARGIN, MIN_ZOOM, MAX_ZOOM, banded, boardOf, extent, panLimits, revealing, seenFrom, takeIn } from "../camera.ts";
+import { APPKIT_REBOUND, Camera, MARGIN, MIN_ZOOM, MAX_ZOOM, TOUCH_ZOOM_BAND, bandZoom, banded, boardOf, extent, panLimits, revealing, seenFrom, takeIn, unbandZoom } from "../camera.ts";
 import { projection } from "../physics.ts";
 import type { Cam } from "../types.ts";
 import { fixture } from "./helpers/fixture.ts";
@@ -83,6 +83,24 @@ test("zoom past a limit stretches less than asked, never collapses, and settles 
   c.settle({ x: 100, y: 100 });
   tick(16, 200);
   near(c.cam.zoom, MAX_ZOOM, 1e-4);
+});
+
+test("the touch band stretches as stretchZoom does, is taken up again without a jump, and springs back as settle does", () => {
+  for (const raw of [0.01, 0.1, 0.24, 1, 2.1, 4, 50]) {
+    const shown = bandZoom(raw, TOUCH_ZOOM_BAND);
+    assert.equal(shown, setup().c.stretchZoom(raw));
+    near(Math.log(unbandZoom(shown, TOUCH_ZOOM_BAND)), Math.log(raw), 1e-9);
+  }
+  const f = { x: 100, y: 200 }, a = setup({ x: 0, y: 0, zoom: 2.6 }), b = setup({ x: 0, y: 0, zoom: 2.6 });
+  a.c.settle(f);
+  b.c.reboundZoom(f, TOUCH_ZOOM_BAND.w);
+  for (let i = 0; i < 80; i++) {
+    a.tick();
+    b.tick();
+    // settle's spring steps 4 ms at a time, 0.0051 from the rebound's curve at most
+    near(Math.log(b.c.cam.zoom), Math.log(a.c.cam.zoom), 6e-3);
+  }
+  assert.equal(b.c.cam.zoom, MAX_ZOOM);
 });
 
 test("settling keeps the focus point still while the zoom returns", () => {

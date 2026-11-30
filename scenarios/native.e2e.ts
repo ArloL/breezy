@@ -30,6 +30,11 @@ declare global {
   var nativeFind: (q: string) => void;
   var nativeFound: () => number;
   var atWheel: { cam: Cam; found: number } | undefined;
+  var nativeFingers: (type: "touchstart" | "touchmove" | "touchend", at: [number, number][], lifted?: [number, number][]) => void;
+  var nativeShown: (mid: { x: number; y: number }) => { zoom: number; x: number; y: number };
+  var nativeFrames: (n: number) => Promise<void>;
+  var nativeSpreadOut: () => void;
+  var fingersOn: Element | undefined;
 }
 
 /** The camera as drawn: where the world's origin is on screen, through the scroll position. Runs in the page. */
@@ -50,6 +55,38 @@ function find(q: string) {
 function found() {
   const r = document.querySelector(".cards > .found")?.getBoundingClientRect();
   return r ? r.left + r.width / 2 : NaN;
+}
+
+/** A touch event made in the page, as a desktop browser has no touch screen: the fingers down `at`, by number, and on a
+ * touchend those `lifted`, numbered after them. Runs in the page. */
+function fingers(type: "touchstart" | "touchmove" | "touchend", at: [number, number][], lifted: [number, number][] = []) {
+  const target = (globalThis.fingersOn ??= document.elementFromPoint(at[0]![0], at[0]![1])!);
+  const ts = [...at, ...lifted].map(([x, y], i) => new Touch({ identifier: i, target, clientX: x, clientY: y }));
+  const touches = ts.slice(0, at.length);
+  target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: type === "touchend" ? ts.slice(at.length) : touches }));
+  if (!at.length) globalThis.fingersOn = undefined;
+}
+
+/** The zoom as drawn, a pinch's scale included, and how far in board points the first card's corner is from screen point
+ * `mid`: the same while the world point under `mid` stays there. Runs in the page. */
+function shown(mid: { x: number; y: number }) {
+  const el = document.querySelector<HTMLElement>(".cards > [data-id]")!, r = el.getBoundingClientRect(), zoom = r.width / el.offsetWidth;
+  return { zoom, x: (mid.x - r.left) / zoom, y: (mid.y - r.top) / zoom };
+}
+
+/** Two fingers down 200 pt apart about 600, 420 and spread to five times that: from the demo's 75 %, a pinch asking for
+ * 375 %. Runs in the page. */
+function spreadOut() {
+  nativeFingers("touchstart", [[500, 420], [700, 420]]);
+  for (let half = 150; half <= 500; half += 50) nativeFingers("touchmove", [[600 - half, 420], [600 + half, 420]]);
+}
+
+/** `n` frames on. Runs in the page. */
+function frames(n: number): Promise<void> {
+  return new Promise((done) => {
+    const frame = () => (n-- > 0 ? requestAnimationFrame(frame) : done());
+    frame();
+  });
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -109,7 +146,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox]] as con
       const browser = await type.launch();
       browsers.push(browser);
       const context = await browser.newContext({ viewport: WINDOW });
-      await context.addInitScript(`globalThis.nativeCamera = ${camera}; globalThis.nativeFind = ${find}; globalThis.nativeFound = ${found};`);
+      await context.addInitScript(`globalThis.nativeCamera = ${camera}; globalThis.nativeFind = ${find}; globalThis.nativeFound = ${found}; globalThis.nativeFingers = ${fingers}; globalThis.nativeShown = ${shown}; globalThis.nativeFrames = ${frames}; globalThis.nativeSpreadOut = ${spreadOut};`);
       page = await context.newPage();
     }, { timeout: MS });
     beforeEach(() => open(page), { timeout: MS });
@@ -244,6 +281,69 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox]] as con
       await touch("touchend", [[480, 420], [720, 420]]);
       const kinds = (await notes(page, from)).filter((e) => e[2] === "native pinch start").map((e) => (e[3] as { kind: string }).kind);
       assert.deepEqual(kinds, ["own"]);
+    }));
+
+    test("a touch pinch past 200 % stretches, and springs back around the fingers once one lifts", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
+      await settled(page);
+      const got = await page.evaluate(async () => {
+        const mid = { x: 600, y: 420 }, from = nativeShown(mid);
+        nativeSpreadOut();
+        const held = nativeShown(mid), path: number[] = [];
+        // the haptic's switch, which each one toggles
+        const haptics = document.querySelector<HTMLInputElement>("label > input[switch]")?.checked ? 1 : 0;
+        // the finger left moves on before it lifts, as fingers do
+        nativeFingers("touchend", [[100, 420]], [[1100, 420]]);
+        nativeFingers("touchmove", [[100, 450]]);
+        for (let still = 0, t0 = performance.now(); still < 10 && performance.now() - t0 < 5000;) {
+          await nativeFrames(1);
+          if (path.length === 2) nativeFingers("touchend", [], [[100, 450]]);
+          const z = nativeShown(mid).zoom;
+          still = z === path.at(-1) ? still + 1 : 0;
+          path.push(z);
+        }
+        return { from, held, haptics, path, end: nativeShown(mid) };
+      });
+      assert.ok(got.held.zoom > 2.05 && got.held.zoom < 3, `stretched to ${got.held.zoom}`);
+      assert.equal(got.haptics, 1, "haptics as the zoom crossed 200 %");
+      near(got.held.x, got.from.x, 1, "x under the fingers, stretched");
+      near(got.held.y, got.from.y, 1, "y under the fingers, stretched");
+      const between = new Set(got.path.filter((z) => z > 2.001 && z < got.held.zoom - 0.001));
+      assert.ok(between.size >= 3, `sprang back in ${between.size} steps: ${got.path.slice(0, 12)}`);
+      got.path.forEach((z, i) => assert.ok(i === 0 || z <= got.path[i - 1]! + 1e-6, `zoomed in again at frame ${i}: ${got.path.slice(0, i + 1)}`));
+      near(got.end.zoom, 2, 1e-6, "zoom at rest");
+      near(got.end.x, got.from.x, 1, "x under the fingers, at rest");
+      near(got.end.y, got.from.y, 1, "y under the fingers, at rest");
+      assert.equal((await settled(page)).zoom, 2);
+    }));
+
+    test("a touch pinch begun in the spring back takes the stretch up where it stands", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
+      await settled(page);
+      const got = await page.evaluate(async () => {
+        nativeSpreadOut();
+        const held = nativeShown({ x: 600, y: 420 }).zoom;
+        nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
+        await nativeFrames(2);
+        const mid = { x: 500, y: 300 }, before = nativeShown(mid);
+        nativeFingers("touchstart", [[400, 300], [600, 300]]);
+        nativeFingers("touchmove", [[400, 300], [600, 300]]);
+        const after = nativeShown(mid);
+        nativeFingers("touchmove", [[390, 300], [610, 300]]);
+        const wider = nativeShown(mid).zoom;
+        await nativeFrames(3);
+        const kept = nativeShown(mid).zoom;
+        nativeFingers("touchend", [], [[390, 300], [610, 300]]);
+        for (let t0 = performance.now(); nativeShown(mid).zoom > 2 + 1e-6 && performance.now() - t0 < 5000;) await nativeFrames(1);
+        return { held, before, after, wider, kept, end: nativeShown(mid) };
+      });
+      assert.ok(got.before.zoom > 2.01 && got.before.zoom < got.held - 0.001, `in the spring back at ${got.before.zoom}, from ${got.held}`);
+      near(Math.log(got.after.zoom), Math.log(got.before.zoom), 1e-3, "log zoom as the pinch began");
+      near(got.after.x, got.before.x, 1, "x under the fingers as the pinch began");
+      near(got.after.y, got.before.y, 1, "y under the fingers as the pinch began");
+      assert.ok(got.wider > got.after.zoom, `spread on, ${got.after.zoom} → ${got.wider}`);
+      assert.equal(got.kept, got.wider, "the stretch while the fingers are down");
+      near(got.end.zoom, 2, 1e-6, "zoom at rest");
+      near(got.end.x, got.before.x, 1, "x under the fingers, at rest");
+      near(got.end.y, got.before.y, 1, "y under the fingers, at rest");
     }));
 
     test("zoomed out to 25 %, the board still covers the window", { timeout: MS }, (t) => kept(t, async () => {

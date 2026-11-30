@@ -30,6 +30,8 @@ export interface ZoomBand { reach: number; c: number; w: number }
 // natural-log units on average, 0.034 at worst, and the spring back within 23 ms; AppKit's own springs at once, where
 // a ⌃-wheel stream waits WHEEL_REST to rest
 export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.26, c: 0.053, w: 24 };
+// a touch pinch in native panning: UIKit's band, as stretchZoom's, and the camera's spring as a rate
+export const TOUCH_ZOOM_BAND: ZoomBand = { reach: ZOOM_STRETCH, c: 0.55, w: Math.sqrt(STIFFNESS) * 1000 };
 
 /** How far the board reaches past its outermost card or lane, in board points whatever the zoom, as Freeform's does. */
 export const MARGIN = 1194;

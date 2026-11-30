@@ -1,3 +1,4 @@
+import { TOUCH_ZOOM_BAND } from "../camera.ts";
 import { planted } from "../sync/plant.ts";
 import { camOf, isEcho, layoutOf, pinchCamera, pinchTransform, px, scrollOf } from "./geometry.ts";
 import type { Flight } from "../flight.ts";
@@ -159,7 +160,8 @@ export class NativeSurface implements Surface {
     this.view.onMagnify(by, "changed");
   }
 
-  /** The pinch ends at `zoom`, its fingers' middle last at `mid`: laid out once, and the board takes in what shows. */
+  /** The pinch ends at `zoom`, its fingers' middle last at `mid`: laid out once, and the board takes in what shows, a
+   * zoom past a limit once it has sprung back around `mid`. */
   pinchEnd(zoom: number, mid: Point, how: string) {
     const p = this.pinch;
     if (!p) return;
@@ -171,7 +173,8 @@ export class NativeSurface implements Surface {
     this.userScrolled = false;
     this.view.setCamera(pinchCamera(p.anchor, zoom, mid));
     this.view.onMagnify(0, "ended");
-    this.settle();
+    this.view.camera.reboundZoom(mid, TOUCH_ZOOM_BAND.w);
+    if (!this.view.camera.moving) this.settle();
     const at = this.at();
     this.flight.note("input", "native pinch end", { how, zoom, scroll: [r(at.x), r(at.y)] });
   }
