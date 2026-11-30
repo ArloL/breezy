@@ -153,8 +153,9 @@ for (const name of names)
           if (process.env.STROKES_GAPS) console.log(`calibration ${s} zoom ${own.toFixed(3)} of ${tol}, rest ${rest.toFixed(1)} pt`);
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
           // Firefox came to rest within 0.6 pt of its captures of a pinch; a pan is held to its own deltas instead, as
-          // pinch-pan-13, 117 pt down, came to rest 68 pt short in real Firefox on macOS 27.2, main's code as this,
-          // where synthetic input goes the whole way: the one stroke that scrolls, it catches native-scroll-scale
+          // pinch-pan-13, 117 pt down, came to rest 68 pt short in real Firefox, its minor axis lost to Firefox's axis
+          // lock (#331), where synthetic input goes the whole way: the one stroke that scrolls, it catches
+          // native-scroll-scale
           if (hasPinch(capture) && rest > 2) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
           const travel = travelGap(out);
           if (!hasPinch(capture) && travel > 2) drifted.push(`${s} travel ${travel.toFixed(1)} pt from its deltas, past 2`);

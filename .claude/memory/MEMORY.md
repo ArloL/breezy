@@ -7,3 +7,4 @@
 - [Watcher shell pitfalls](watcher-shell-pitfalls.md) — zsh doesn't split $var lists; gh hints on stderr break jq; check a watcher's first poll
 - [CI step pipefail](ci-step-pipefail.md) — a run step without shell: has no pipefail; a piped test's red reads green
 - [CI headless frame rates](ci-headless-frame-rates.md) — CI's Firefox/WebKit 60 Hz, Chromium ~21 fps; the Mac's 120 Hz ratchets don't carry to CI
+- [Firefox native pan axis lock](firefox-native-pan-axis-lock.md) — native panning loses the minor axis to APZ axis lock; first ~50 ms held; deltas never dropped
