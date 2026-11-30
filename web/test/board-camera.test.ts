@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BoardCamera } from "../board-camera.ts";
+import { track } from "../../scripts/frames/check.ts";
 import type { Cam } from "../types.ts";
 
 /** A camera over an empty board in a 1000 × 800 view, its frames and timers run by `tick`. */
@@ -126,4 +127,19 @@ test("⌘+ while stretched leaves the zoom within the limits", () => {
   s.c.zoomAround(focus, 2.5, true);
   s.tick(8, 200);
   assert.ok(near(s.c.cam.zoom, 2, 1e-6), `${s.c.cam.zoom}`);
+});
+
+test("a trackpad pinch stretches past 200 % as far as AppKit's did on the owner's pinch-in-past-max-1: 213 %", () => {
+  // AppKit's own magnifications for the stroke, each a ⌃-wheel step of as much, at their times
+  const ref = track(new URL("../../scripts/test/fixtures/mac-pinch/reference-replay/pinch-in-past-max-1.json", import.meta.url).pathname);
+  const col = (k: string) => ref.fields.indexOf(k), [t0] = ref.rows[0]!;
+  const s = setup({ x: 0, y: 0, zoom: ref.rows[0]![col("zoom")]! });
+  let now = t0!, peak = 0;
+  for (const r of ref.rows) {
+    if (r[col("magnify")]) s.c.wheelZoom(focus, 1 + r[col("magnify")]!, false);
+    s.tick(Math.max(0, r[0]! - now));
+    now = r[0]!;
+    peak = Math.max(peak, s.c.cam.zoom);
+  }
+  assert.ok(Math.abs(peak - 2.132) < 0.03, `peaks at ${peak}`);
 });

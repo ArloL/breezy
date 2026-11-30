@@ -1,7 +1,7 @@
 // The board's camera, as View shows it but without a page: the camera and its springs, a wheel's pan with its stretch
 // past the edge, and the board's reach, its cards and lanes, the margin and what the camera showed when it last rested.
 // View draws it; Node replays the owner's strokes through it (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md).
-import { Camera, TRACKPAD_ZOOM_REBOUND, boardOf, clampZoom, extent, panLimits, seenFrom, takeIn } from "./camera.ts";
+import { Camera, TRACKPAD_ZOOM_BAND, boardOf, clampZoom, extent, panLimits, seenFrom, takeIn } from "./camera.ts";
 import { WheelPan, WheelZoom } from "./wheel.ts";
 import type { Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
@@ -143,7 +143,7 @@ export class BoardCamera {
       if (this.zoom.active) return this.zoom.idle();
       this.wheel.idle();
       // a pan begun while the zoom was stretched
-      if (this.cam.zoom !== clampZoom(this.cam.zoom) && this.zoom.focus) this.camera.reboundZoom(this.zoom.focus, TRACKPAD_ZOOM_REBOUND);
+      if (this.cam.zoom !== clampZoom(this.cam.zoom) && this.zoom.focus) this.camera.reboundZoom(this.zoom.focus, TRACKPAD_ZOOM_BAND.w);
     }, WHEEL_REST);
   }
 }

@@ -1,5 +1,5 @@
 import { planted } from "./sync/plant.ts";
-import { APPKIT_REBOUND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, TRACKPAD_ZOOM_REBOUND, bandZoom, banded, inside, unbandZoom, unbanded } from "./camera.ts";
+import { APPKIT_REBOUND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, bandZoom, banded, inside, unbandZoom, unbanded } from "./camera.ts";
 import type { Camera, Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Point } from "./types.ts";
@@ -193,7 +193,7 @@ export class WheelZoom {
   /** The stream has rested: a stretch springs back. */
   idle() {
     this.end();
-    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_REBOUND);
+    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
   }
 
   end() {
