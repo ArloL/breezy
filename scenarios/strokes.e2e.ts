@@ -24,8 +24,8 @@ import type { FrameTrack, Recording } from "../web/flight.ts";
 
 // the pinches' captures only: synthetic input did not reproduce Firefox's real-input captures of the owner's pans,
 // which came to rest 0.5 to 92 pt from them, the same to the decimal with smooth scrolling off (2026-11-26), so level 3
-// is not calibrated for pans; STROKES_FROM=main-ae48c1b-native,pans-2ba8656-native plays them too, on the wide board
-const BUILDS = (process.env.STROKES_FROM ?? "main-ae48c1b-native").split(",");
+// is not calibrated for pans; STROKES_FROM=zoom-band-3c61c2d-native,pans-2ba8656-native plays them too, on the wide board
+const BUILDS = (process.env.STROKES_FROM ?? "zoom-band-3c61c2d-native").split(",");
 const VIEW = { width: 1495, height: 932 };
 /** How much longer than the capture's the browser may take to take a stroke's input before its zoom reads late. */
 const SLOW = 1.1;
@@ -152,8 +152,10 @@ for (const name of names)
           const own = zoomGap(out, capture, 2 * frameMs(out)), tol = Math.max(REPLAYED.curve, spread[s] ?? 0), rest = restGap(out, capture);
           if (process.env.STROKES_GAPS) console.log(`calibration ${s} zoom ${own.toFixed(3)} of ${tol}, rest ${rest.toFixed(1)} pt`);
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
-          // Firefox came to rest within 0.6 pt of its captures
-          if (rest > 2) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
+          // Firefox came to rest within 0.6 pt of its captures; of a pinch's, as level 3 is not calibrated for pans:
+          // pinch-pan-13, a pan of 117 pt down, came to rest 68 pt short of it in real Firefox on macOS 27.2 with main's
+          // code as with this, where synthetic input went the whole way, as on 27.0
+          if (rest > 2 && hasPinch(capture)) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
         }
         if (ratio > SLOW) return void (add("slow", s), failed.pop());
         const set = setOf(fixtures, buildOf[s]!), ref = track(`${set}reference-replay/${s}.json`), tol = Math.max(REPLAYED.curve, spread[s] ?? 0);

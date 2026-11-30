@@ -10,7 +10,7 @@ import { track } from "./frames/check.ts";
 import { zoomGap } from "./frames/gaps.ts";
 
 const fixtures = new URL("test/fixtures/", import.meta.url).pathname;
-const BUILD = process.argv[2] ?? "main-ae48c1b-camera";
+const BUILD = process.argv[2] ?? "zoom-band-3c61c2d-camera";
 const zooms = (t: ReturnType<typeof track>) => t.rows.map((r) => r[t.fields.indexOf("zoom")]).filter((z): z is number => z != null);
 const strokes = readdirSync(`${fixtures}web-pinch/${BUILD}`).sort().map((f) => ({
   name: f.replace(".json", ""), capture: track(`${fixtures}web-pinch/${BUILD}/${f}`), ref: track(`${fixtures}mac-pinch/reference-replay/${f}`),

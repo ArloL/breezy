@@ -14,7 +14,7 @@ Measured 2026-11-10, macOS 27.0.1, Firefox 159, MacBook trackpad:
 - AppKit zooms a pinch about the cursor, not its events' location; replayed NSEvents have no window (location on screen). RawReplay warps the cursor per event (2026-11-24).
 - Zoomed out, AppKit's bounce springs back short of the edge and stays: 4 px at 25–35 % on 2x, 4–10 px below 100 % on 1x (CI's runners are 1x). Reproduce CI's 1x here: copy the .app, add NSHighResolutionCapable false to its Info.plist, `codesign --force --deep --sign -` (2026-11-26).
 - A probe NSScrollView ignores directly called scrollWheel(with:) unless a subclass overrides it (responsive scrolling).
-- Accessibility and Screen Recording are granted to Visual Studio Code (the host app), so the replay helper and screencapture run from the session itself.
+- Accessibility and Screen Recording are granted to Visual Studio Code (the host app), so the replay helper and screencapture run from the session itself. Automation over System Events too, since 2026-11-30 (web-fixture.ts fronts Playwright's Firefox with it; without it, -1743). On macOS 27 the owner found it in System Settings by the Automation pane's URL: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"`; don't guess its menu names.
 
 **Why:** these took several failed batches to find; they decide the next step for the trackpad feel.
 **How to apply:** start from the spec's "Spike verdict"; re-run with `node scripts/reference-batch.ts` (helper: `swift scripts/replay-helper.swift`, dev server up, one Firefox tab). Related: [[native-feel-reference-testing]], [[trackpad-edge-findings]].
