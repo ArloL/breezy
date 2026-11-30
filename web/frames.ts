@@ -80,9 +80,10 @@ export class FrameRecorder {
     this.wake();
   }
 
-  /** A pinch's scale changed by `by` (scale / last − 1), as AppKit's magnification. */
+  /** A pinch's scale changed by `by` (scale / last − 1), as AppKit's magnification. A frame's steps compose: one plus
+   * its magnification is their whole scale, as one step replayed (web/test/helpers/stroke-replay.ts) must give. */
   magnify(by: number, phase: "began" | "changed" | "ended") {
-    this.magnified += by;
+    this.magnified = (1 + this.magnified) * (1 + by) - 1;
     // a new pinch's begin outweighs the last one's end still waiting for a row, as on the Mac: it goes on
     if (phase === "began") (this.gesture = 1), (this.endPending = false);
     else if (phase === "ended") {

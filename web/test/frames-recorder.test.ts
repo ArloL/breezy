@@ -201,3 +201,14 @@ test("a ⌃-wheel pinch's frames hold where it zooms", () => {
   tick();
   assert.deepEqual([col("px")[0], col("py")[0]], [300, 200]);
 });
+
+test("a frame of several pinch steps keeps their whole scale: one plus its magnification is their product", () => {
+  // pinch-pan-15's camera capture in Firefox put about 3 steps a frame; summed, a stroke's zoom read 0.4 % short, and
+  // level 2's replay of it came to rest 3 pt from where Firefox did
+  const { r, tick, col } = setup();
+  r.magnify(0, "began");
+  for (const by of [0.1, 0.1, -0.05]) r.magnify(by, "changed");
+  tick(2);
+  const m = col("magnify").find((v) => v)!;
+  assert.ok(Math.abs(1 + m! - 1.1 * 1.1 * 0.95) < 1e-12, `1 + ${m}`);
+});
