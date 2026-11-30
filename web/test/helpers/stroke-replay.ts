@@ -43,7 +43,14 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
   const t0 = first[0] ?? 0;
   const inputs = capture.rows.filter((r) => v(r, "wheelDX") || v(r, "wheelDY") || v(r, "magnify")).map((r) => ({ at: (r[0] ?? 0) - t0, r }));
   const end = (inputs.at(-1)?.at ?? 0) + AFTER;
-  for (let k = 0; now <= end; ) {
+  // a frame at each of the capture's, as the browser drew them, and every 8 ms where it drew none, for the replay's own
+  // moves: on the grid alone, a large step drawn between its ticks came a frame late, 0.14 of zoom on pinch-out-slow-4
+  const drawn = capture.rows.map((r) => (r[0] ?? 0) - t0);
+  const grid = Array.from({ length: Math.floor(end / 8) + 1 }, (_, i) => i * 8).filter((g) => !drawn.some((d) => Math.abs(d - g) < 8));
+  const ticks = [...new Set([...drawn, ...grid])].filter((u) => u >= 0 && u <= end).sort((a, b) => a - b);
+  for (let k = 0, j = 0; j < ticks.length; j++) {
+    now = ticks[j]!;
+    for (const t of timers.filter((t) => t.at <= now)) (timers.splice(timers.indexOf(t), 1), t.f());
     for (; k < inputs.length && inputs[k]!.at <= now; k++) {
       const r = inputs[k]!.r, m = v(r, "magnify"), at = { clientX: v(r, "px"), clientY: v(r, "py") };
       // one plus a frame's magnification is its steps' product: at −1 or past it no step gives it, and the camera would go NaN
@@ -55,8 +62,6 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
       wheels.take(e);
       wheelOnCamera(core, e);
     }
-    now += 8;
-    for (const t of timers.filter((t) => t.at <= now)) (timers.splice(timers.indexOf(t), 1), t.f());
     const due = frames;
     frames = [];
     for (const f of due) f(now);
