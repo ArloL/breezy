@@ -15,7 +15,7 @@ import { onMac } from "../web/keys.ts";
 import { chord } from "./chord.ts";
 import { readSight } from "../web/sight.ts";
 import { Device, readFlight, type Box, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type SceneItem, type Sight } from "./device.ts";
-import { bootedIphone, bootedIphoneAsync, clearHomeApp, hidLog, HOME_ICON, homeIcon, IosDevice, iosState, openUntilAsked, SimHid, simctlAsync, simctlFailures, simctlLog } from "./ios.ts";
+import { bootedIphone, bootedIphoneAsync, clearHomeApp, hidLog, HOME_ICON, homeIcon, IosDevice, iosState, launchUntilAsked, openUntilAsked, SimHid, simctlAsync, simctlFailures, simctlLog } from "./ios.ts";
 import { MacDevice } from "./mac.ts";
 import { adb, adbBytes, environment, flightLines, logcatLines, RECORDS, sampleRunner, Steps, timeline, type Line, type Step } from "./record.ts";
 import { watchSight } from "./sight.ts";
@@ -1310,37 +1310,27 @@ export class RealWorld {
           const hid = await SimHid.start(udid);
           /** The app from its icon, once: a page it loaded again would see no touch again, as in a Safari tab. */
           const launch = async () => {
-            const was = this.agent.current;
-            // again, ended first, when its page never asks: an app's first launch after the iPhone booted showed a blank
-            // page, and the next ones the board
-            for (let tries = 1; ; tries++) {
-              await hid.button("HOME");
-              await sleep(1500);
-              // Home shows the first page; the icon is on a later one
-              let icon = await homeIcon(udid);
-              for (let page = 1; !icon && page < 6; page++) {
-                await hid.touches([[0, "down", 360, 450], [16, "move", 280, 450], [16, "move", 160, 450], [16, "move", 60, 450], [16, "up", 40, 450]]);
-                await sleep(1000);
-                icon = await homeIcon(udid);
-              }
-              if (!icon) throw new Error(`no "${HOME_ICON}" on the iPhone's Home Screen: run node scripts/ios.ts --home`);
-              await hid.touches([[0, "down", icon.x, icon.y], [50, "up", icon.x, icon.y]]);
-              try {
-                await until("the Home Screen app's page to ask the agent", () => this.agent.current !== was, 30_000);
-                return;
-              } catch (e) {
-                if (tries === 3) throw e;
-                try {
-                  await simctlAsync(["terminate", udid, "com.apple.webapp"], { timeout: 30_000 });
-                } catch {}
-              }
+            await hid.button("HOME");
+            await sleep(1500);
+            // Home shows the first page; the icon is on a later one
+            let icon = await homeIcon(udid);
+            for (let page = 1; !icon && page < 6; page++) {
+              await hid.touches([[0, "down", 360, 450], [16, "move", 280, 450], [16, "move", 160, 450], [16, "move", 60, 450], [16, "up", 40, 450]]);
+              await sleep(1000);
+              icon = await homeIcon(udid);
             }
+            if (!icon) throw new Error(`no "${HOME_ICON}" on the iPhone's Home Screen: run node scripts/ios.ts --home`);
+            await hid.touches([[0, "down", icon.x, icon.y], [50, "up", icon.x, icon.y]]);
           };
           try {
             await simctlAsync(["terminate", udid, "com.apple.webapp"], { timeout: 30_000 });
           } catch {}
           clearHomeApp(udid);
-          await launch();
+          await launchUntilAsked(launch, () => this.agent.current, async () => {
+            try {
+              await simctlAsync(["terminate", udid, "com.apple.webapp"], { timeout: 30_000 });
+            } catch {}
+          }, 3);
           // a connection that touched SpringBoard reaches no page after it
           hid.stop();
           this.filmIphone(udid, page);
