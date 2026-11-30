@@ -520,6 +520,11 @@ if (only.has("delete")) {
     await a.run(`document.activeElement.blur()`);
     await a.mouse("mousePressed", 900, 700, { clickCount: 1 }); await a.mouse("mouseReleased", 900, 700, { clickCount: 1 });
     await sleep(2000);
+    // b holds the card before a deletes it, by its id, as b's hidden card that measures text reads "d" once a's typing
+    // reaches it live. A push the server took but whose answer was lost is refused when sent again, so the relay never
+    // announces it, and b takes the card at its next poll, 30 s apart while live
+    const id = await a.run<string>(`[...document.querySelectorAll(".card[data-id]")].find((c) => c.querySelector(".front").textContent === "d").dataset.id`);
+    await waitFor("b to show the card", () => b.call<boolean>(`(id) => [...document.querySelectorAll(".card:not([style*='pointer-events: none'])")].some((c) => c.dataset.id === id)`, id), 40_000);
     const at = await a.run<Point>(`(() => { const e = [...document.querySelectorAll(".card")].find((c) => c.querySelector(".front").textContent === "d"); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await a.mouse("mousePressed", at.x, at.y, { clickCount: 1 }); await a.mouse("mouseReleased", at.x, at.y, { clickCount: 1 });
     await waitFor("the card selected", () => a.run(`!!document.querySelector(".card.selected")`));

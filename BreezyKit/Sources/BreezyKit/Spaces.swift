@@ -236,10 +236,11 @@ import Foundation
   }
 
   /// A cycle for every space, each on its own. When `polling`, a space whose live layer is connected waits 30 s
-  /// between cycles: its relay announces what others push. `now` is on the engines' clock.
+  /// between cycles, as its relay announces what others push, unless its last cycle failed: nothing else retries its
+  /// own. `now` is on the engines' clock.
   public func syncAll(polling: Bool = false, now: Date? = nil) {
     for g in spaces {
-      if polling, g.live?.connected == true, let last = g.engine.lastSynced, (now ?? g.engine.clock()) < last.addingTimeInterval(30) { continue }
+      if polling, g.live?.connected == true, g.engine.failures == 0, let last = g.engine.lastSynced, (now ?? g.engine.clock()) < last.addingTimeInterval(30) { continue }
       Task { await g.engine.sync() }
     }
   }

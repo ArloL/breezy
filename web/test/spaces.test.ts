@@ -5,6 +5,7 @@ import type { Group } from "../sync/spaces.ts";
 import { Store } from "../sync/store.ts";
 import { MemoryStorage } from "./helpers/storage.ts";
 import { FakeServer, FakeTransport, SERVER, device, mulberry } from "./helpers/fake-server.ts";
+import { TransportError } from "../sync/engine.ts";
 import { FakeRelay } from "./helpers/fake-relay.ts";
 import { newID } from "../rules.ts";
 import * as R from "../rules.ts";
@@ -332,6 +333,43 @@ test("while live is connected, polling waits 30 s", async () => {
   spaces.syncAll({ polling: true });
   await g.engine.running;
   assert.ok(g.engine.lastCycle > before);
+});
+
+test("while live is connected, a change made during a back-off is pushed by the first poll after it", async () => {
+  // feel's nightly of 2026-11-30: a push the server took came back a network error, a delete was made in the back-off,
+  // and nothing went out for the 30 s a connected space waits between polls
+  const srv = servers(), relay = new FakeRelay();
+  let now = 1_000_000, lose = false;
+  const transport = (s: StoreState) => {
+    const t = srv.transport(s);
+    const push = t.push.bind(t);
+    t.push = async (...args) => {
+      const taken = await push(...args);
+      if (lose) throw ((lose = false), new TransportError("unreachable"));
+      return taken;
+    };
+    return t;
+  };
+  const spaces = await Spaces.open(new MemoryStorage(), { transport, socket: () => relay.connect(), now: () => now });
+  const g = spaces.newSpace(SERVER, "Work");
+  srv.server(g.space).relay = "wss://relay.example/";
+  await g.engine.sync();
+  await settleLive(g);
+  g.live!.connect();
+  await relay.run();
+  await g.engine.running;
+  const id = g.store.createBoard("Plans");
+  lose = true;
+  await g.engine.sync();
+  assert.equal(g.engine.status.state, "unreachable");
+  g.store.deleteBoard(id);
+  await g.engine.sync();
+  assert.ok(g.store.pending().length);
+  now += 6_000;
+  spaces.syncAll({ polling: true });
+  await g.engine.running;
+  assert.deepEqual(g.store.pending(), []);
+  assert.equal(g.engine.status.state, "synced");
 });
 
 test("a push is announced, and an announced push is pulled at once", async () => {

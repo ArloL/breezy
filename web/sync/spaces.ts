@@ -275,10 +275,10 @@ export class Spaces {
   }
 
   /** A cycle for every space, each on its own. When `polling`, a space whose live layer is connected waits 30 s between
-   * cycles: its relay announces what others push. */
+   * cycles, as its relay announces what others push, unless its last cycle failed: nothing else retries its own. */
   syncAll({ polling = false } = {}): void {
     for (const g of this.spaces) {
-      if (polling && g.live?.connected && g.engine.clock() - g.engine.lastCycle < 30_000) continue;
+      if (polling && g.live?.connected && !g.engine.failures && g.engine.clock() - g.engine.lastCycle < 30_000) continue;
       g.engine.sync();
     }
   }
