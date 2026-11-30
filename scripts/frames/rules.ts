@@ -268,13 +268,16 @@ export function curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number
 /** A pan travels as AppKit's did: how far the view has gone since its first input, in view pt, against how far the
  * reference's had at the same time, never more than `tol` apart. Travel rather than place, as the boards differ; a view
  * that zooms, as with a pinch or a double tap, travels with its zoom, which curve judges, so such a stroke is left alone.
- * The owner's diagonal pans on the Mac held to one axis, which no other rule saw (#327). */
-export function path(t: FrameTrack, ref: FrameTrack, tol = 20): Finding[] {
+ * The owner's diagonal pans on the Mac held to one axis, which no other rule saw (#327). With `from` "posted", a track
+ * that says when its first moving scroll was posted (`posted`, scripts/web-fixture.ts) counts from then, not from the
+ * first delta its page was handed: a stroke whose first events reached the page late and at once, as a cold poster sent
+ * them, read as a pan ahead of AppKit's to its end (#353). */
+export function path(t: FrameTrack, ref: FrameTrack, tol = 20, from: "delta" | "posted" = "delta"): Finding[] {
   // from each track's first wheel delta: one track's began phase may come a frame or more before its first delta, which
   // on a pan of 0.7 pt/ms read as 34 pt of travel apart where the two moved alike frame for frame
   const firstDelta = (x: FrameTrack) => {
     const dx = maybe(x, "wheelDX"), dy = maybe(x, "wheelDY"), i = x.rows.findIndex((_, i) => num(dx[i]) !== 0 || num(dy[i]) !== 0);
-    return i < 0 ? startOf(x) : num(column(x, "t")[i]);
+    return from === "posted" && x.posted !== undefined ? x.posted : i < 0 ? startOf(x) : num(column(x, "t")[i]);
   };
   // from the stroke on: the Mac app opens a wide board fitted to its window, at 25 %, before the replay sets its zoom
   const zooms = (x: FrameTrack) => {
@@ -290,11 +293,14 @@ export function path(t: FrameTrack, ref: FrameTrack, tol = 20): Finding[] {
       if (j <= 0) return j === 0 ? c[0]! : c.at(-1)!;
       return c[j - 1]! + ((c[j]! - c[j - 1]!) * (u - ts[j - 1]!)) / (ts[j]! - ts[j - 1]!);
     };
-    // from where the view was before the first delta: Firefox gathers a gesture's first events into one, and its frame
-    // shows the view already moved by it, 25 to 34 pt on the owner's pans
+    // from where the view was before the first delta: a capture's first frame may hold a gesture's first events as one,
+    // 25 to 34 pt on the owner's pans, sent late and at once by a cold poster (#353), and shows the view moved by them
     const zx = cx.map((v, i) => v * z[i]!), zy = cy.map((v, i) => v * z[i]!), k = Math.max(0, ts.findIndex((u) => u >= 0) - 1);
     const x0 = ts[k]! < 0 ? zx[k]! : at(zx, 0), y0 = ts[k]! < 0 ? zy[k]! : at(zy, 0);
-    return { end: ts.at(-1)!, at: (u: number) => [at(zx, u) - x0, at(zy, u) - y0] as const };
+    // from its posting, the view stood still until its next frame, as the recorder writes none while it does: no
+    // straight line from the frame before the stroke
+    const still = from === "posted" && ts[k]! < 0 ? ts[k + 1]! : -Infinity;
+    return { end: ts.at(-1)!, at: (u: number) => (u < still ? [0, 0] : [at(zx, u) - x0, at(zy, u) - y0]) as readonly [number, number] };
   };
   const a = travel(t), b = travel(ref), a0 = firstDelta(t), times: number[] = [], bad: boolean[] = [], gaps: number[] = [];
   for (let u = 0; u <= Math.max(a.end, b.end); u += 8) {

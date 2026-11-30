@@ -11,6 +11,8 @@ export type Entry = [t: number, kind: Kind, what: string, data?: { [k: string]: 
 export interface FrameTrack {
   fields: string[];
   rows: (number | null)[][];
+  /** When a replayed stroke's first moving scroll was posted, on the rows' clock (scripts/web-fixture.ts). */
+  posted?: number;
 }
 
 /** A device's entries, `t` ms after `origin` on the wall clock. */

@@ -2,7 +2,7 @@
 // put it (Breezy/Support/Replay.swift), and the events moved from the reference's view onto the page's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSpread, missed, offsetOf, startCam, strokeOf } from "../web-fixture.ts";
+import { mergeSpread, missed, offsetOf, postedAt, startCam, strokeOf } from "../web-fixture.ts";
 
 test("startCam places a stroke as Replay.swift does", () => {
   // 100, 50 pt from where a view centred on the reference's 40,032 pt board would begin, at 100 %: as far from the
@@ -37,6 +37,13 @@ test("a stroke whose scrolls or pinches reached no frame is a failed replay; a d
   assert.equal(missed(loaded, 100, "posted 5 of 5: gesture 22=1 scroll=4, magnification 0.0"), false);
   const pinched = { fields, rows: [[0, 0, 0, 0], [120, 0, -0.1, 1]] };
   assert.equal(missed(pinched, 100, "posted 87 of 87: gesture 8=87, magnification -2.16"), false);
+});
+
+test("a capture keeps when its first moving scroll was posted, on the page's clock", () => {
+  assert.equal(postedAt("posted 96 of 96: scroll moved=90 scroll=96, magnification 0.0, first move at 1764530001234.5, late by 0.4 ms", 1764530000000), 1234.5);
+  // a pinch posts no scroll that moves, and a poster built before it said so says nothing
+  assert.equal(postedAt("posted 87 of 87: gesture 8=87, magnification -2.16, first move at 0.0, late by 0.3 ms", 1764530000000), undefined);
+  assert.equal(postedAt("posted 96 of 96: scroll moved=96 scroll=96, magnification 0.0", 1764530000000), undefined);
 });
 
 test("a run's spreads join those of strokes it did not replay", () => {
