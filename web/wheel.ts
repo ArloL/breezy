@@ -193,7 +193,8 @@ export class WheelZoom {
   /** The stream has rested: a stretch springs back. */
   idle() {
     this.end();
-    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
+    // an animation begun since, as ⌘− or find's glide, keeps its own zoom within the limits
+    if (this.focus && !this.camera.moving) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
   }
 
   end() {
