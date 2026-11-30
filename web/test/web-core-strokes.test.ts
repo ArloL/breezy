@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { replayCapture } from "./helpers/stroke-replay.ts";
+import { zoomGap } from "../../scripts/frames/gaps.ts";
 import { check, REPLAYED, track } from "../../scripts/frames/check.ts";
 import { pathTolerance, setOf } from "../../scripts/frames/sets.ts";
 import type { FrameTrack } from "../flight.ts";
@@ -54,4 +55,15 @@ test("a frame's magnification no one ⌃-wheel step can give fails the replay, r
   const fields = ["t", "zoom", "camX", "camY", "viewW", "viewH", "px", "py", "wheelDX", "wheelDY", "magnify"];
   const rows = [[0, 1, -300, -200, 1495, 932, 700, 400, 0, 0, 0], [8, 1, -300, -200, 1495, 932, 700, 400, 0, 0, -1.1]];
   assert.throws(() => replayCapture({ fields, rows } as FrameTrack), /magnification -1\.1 at 8 ms/);
+});
+
+test("a frame drawn between the replay's ticks is replayed at its own time: a large first step is no frame late", () => {
+  // pinch-out-slow-4's capture drew its first pinch, one step of −0.176, at 10 ms; on an 8 ms grid the replay drew it
+  // at 16, and the two parted by 0.141 for a frame, past the stroke's spread
+  const fields = ["t", "zoom", "camX", "camY", "viewW", "viewH", "px", "py", "wheelDX", "wheelDY", "magnify"];
+  // as captured: a still frame 519 ms before, then a step of −0.001 that the two tracks align at, the large one 10 ms on
+  const row = (t: number, zoom: number, m: number) => [t, zoom, -300, -200, 1495, 932, 700, 400, 0, 0, m];
+  const rows = [row(-519, 1, 0), row(0, 0.999, -0.001), row(10, 0.823, -0.176), row(19, 0.795, -0.034), row(27, 0.774, -0.026)];
+  const capture = { fields, rows } as FrameTrack, out = replayCapture(capture);
+  assert.ok(zoomGap(out, capture) < 0.01, `parted by ${zoomGap(out, capture)}`);
 });
