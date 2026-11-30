@@ -26,7 +26,7 @@ const ZOOM_STRETCH = 0.4;
 /** A zoom's band past a limit: the most it stretches, in natural-log units, `rubber`'s stiffness, and the rate of its
  * spring back, 1/s. */
 export interface ZoomBand { reach: number; c: number; w: number }
-// fits AppKit's replays of the owner's 29 pinches past a limit (scripts/fit-zoom-band.ts): their peaks within 0.0095 in
+// fits AppKit's replays of the owner's 29 pinches past a limit (scripts/fit-zoom-band.ts): their peaks within 0.0097 in
 // natural-log units on average, 0.034 at worst, and the spring back within 23 ms; AppKit's own springs at once, where
 // a ⌃-wheel stream waits WHEEL_REST to rest
 export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.26, c: 0.053, w: 24 };
@@ -249,6 +249,11 @@ export class Camera {
     this.springTo(l ? inside(target, l) : target, { x: v.x, y: v.y, zoom: 0 });
   }
 
+  /** A press catches a coast or a spring where it is; a zoom's spring back runs on, as a stretch is never left behind. */
+  catch() {
+    if (!this.around) this.stop();
+  }
+
   /** Back from past a zoom limit to it, the world point under `focus` kept there, with AppKit's spring at rate `w`. */
   reboundZoom(focus: Point, w: number) {
     const { x, y, zoom } = this.cam, z = clampZoom(zoom);
@@ -315,6 +320,8 @@ export class Camera {
       const p = (Math.log(this.cam.zoom) - a.from) / (a.to - a.from);
       this.cam.x = a.focus.x - a.world.x * this.cam.zoom + a.shift.x * p;
       this.cam.y = a.focus.y - a.world.y * this.cam.zoom + a.shift.y * p;
+      // exactly at the limit, which exp(log(limit)) may miss by a bit
+      if (!busy) this.cam.zoom = clampZoom(this.cam.zoom);
     }
     this.apply(this.cam);
     if (busy) this.frame = this.raf((t2) => this.step(t2));

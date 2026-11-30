@@ -89,6 +89,11 @@ export class BoardCamera {
 
   /** The board takes in what shows now, and only that, as Freeform's canvas does when a scroll ends. */
   rest() {
+    // a zoom left past a limit, its spring back stopped by a pan or a scroll, springs back now, about the pointer that
+    // stretched it, and rests after
+    const z = this.cam.zoom, s = this.ports.stage();
+    if (!this.zoom.active && !this.camera.moving && Math.abs(Math.log(z / clampZoom(z))) > 1e-9)
+      return this.camera.reboundZoom(this.zoom.focus ?? { x: (s.left + s.right) / 2, y: (s.top + s.bottom) / 2 }, TRACKPAD_ZOOM_BAND.w);
     this.seen = seenFrom(this.cam, this.ports.stage());
     this.ports.rested();
   }
@@ -122,7 +127,8 @@ export class BoardCamera {
   /** A ⌃-wheel's zoom by `factor` about `c`: a trackpad's stretches past a limit until the stream rests, a mouse's
    * `notch` stops at it. */
   wheelZoom(c: Point, factor: number, notch: boolean) {
-    if (notch) return this.zoomAround(c, this.cam.zoom * factor);
+    // a step as large as a notch amid a pinch is a fast pinch's
+    if (notch && !this.zoom.active) return this.zoomAround(c, this.cam.zoom * factor);
     this.wheel.end();
     const to = this.zoom.step(c, factor);
     this.takeIn(to);
@@ -139,11 +145,6 @@ export class BoardCamera {
 
   private restAfter() {
     this.clearTimer(this.wheelRest);
-    this.wheelRest = this.setTimer(() => {
-      if (this.zoom.active) return this.zoom.idle();
-      this.wheel.idle();
-      // a pan begun while the zoom was stretched
-      if (this.cam.zoom !== clampZoom(this.cam.zoom) && this.zoom.focus) this.camera.reboundZoom(this.zoom.focus, TRACKPAD_ZOOM_BAND.w);
-    }, WHEEL_REST);
+    this.wheelRest = this.setTimer(() => (this.zoom.active ? this.zoom.idle() : this.wheel.idle()), WHEEL_REST);
   }
 }

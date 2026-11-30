@@ -421,6 +421,6 @@ export class Input {
   }
 
   stopCoast() {
-    this.app.view.camera.stop();
+    this.app.view.camera.catch();
   }
 }
