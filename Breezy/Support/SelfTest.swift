@@ -815,6 +815,9 @@ extension SelfTest {
       return r.count == 2 && r[0] == r[1]
     }
     sv.springMagnification(to: 0.5, centeredAt: sv.contentView.bounds.center)
+    // a move no input made is kept as it comes, with no display link of the recorder's: one cost a quarter of the
+    // bench's zoom CPU on an empty board, 297 ms against 239
+    d.later(0.1) { if sv.frames?.linked == true { finish(name, "a zoom no input made ran the recorder's display link") } }
     d.later(1.2) {
       if !zoomsChanged(since: 0) { finish(name, "a spring's zoom kept \(rows().count) frames") }
       if !restedLast() { finish(name, "no frame after the spring rested") }
