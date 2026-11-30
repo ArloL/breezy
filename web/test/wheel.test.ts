@@ -26,6 +26,12 @@ test("a mouse wheel's large notch zooms one step, not to a limit", () => {
   assert.ok(Math.abs(wheel({ deltaY: 3, deltaMode: 1, ctrlKey: true }).zoom! - Math.exp(-0.25)) < 1e-9);
 });
 
+test("a pinch's ⌃-wheel is no notch; a mouse's is", () => {
+  assert.equal(wheel({ deltaY: -3, ctrlKey: true }).notch, false);
+  assert.equal(wheel({ deltaY: -100, ctrlKey: true }).notch, true);
+  assert.equal(wheel({ deltaY: -3, deltaMode: 1, ctrlKey: true }).notch, true);
+});
+
 // A real trackpad's stream past the board's edge, in Chrome on a Mac, replayed. Before WheelPan, the stretch sat
 // frozen at its cap while the momentum ran out, 1 to 1.25 s, and sprang back only 140 ms after its last event.
 const EDGES = { x0: -631.5, x1: 895.5, y0: -1e5, y1: 1e5 };

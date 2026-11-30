@@ -54,3 +54,76 @@ test("a wheel pan past the board's edge stretches, and springs back once the str
   tick(8, 400);
   assert.ok(Math.abs(c.cam.x - 1194) < 1, `rests at ${c.cam.x}, the view's left on the board's edge at 1194`);
 });
+
+const focus = { x: 500, y: 400 };
+/** `n` ⌃-wheel pinch steps of `factor` about `focus`, 8 ms apart, each zoom as shown. */
+const pinch = (s: ReturnType<typeof setup>, factor: number, n: number) =>
+  Array.from({ length: n }, () => (s.c.wheelZoom(focus, factor, false), s.tick(8), s.c.cam.zoom));
+const near = (a: number, b: number, e = 1e-9) => Math.abs(a - b) < e;
+
+test("a ⌃-wheel pinch past 200 % stretches, never as far as it is pushed, and springs back to 200 % around the pointer once the stream rests", () => {
+  const s = setup();
+  const w = s.c.toWorld(focus);
+  const zs = pinch(s, 1.05, 60);
+  assert.ok(Math.max(...zs) > 2, `peaks at ${Math.max(...zs)}`);
+  assert.ok(Math.max(...zs) < 2 * Math.exp(0.15), `peaks at ${Math.max(...zs)}`);
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
+  const at = s.c.toScreen(w);
+  assert.ok(Math.hypot(at.x - focus.x, at.y - focus.y) < 0.5, `the point under the pointer moved to ${JSON.stringify(at)}`);
+});
+
+test("a pinch out past 25 % stretches below it and springs back to 25 %", () => {
+  const s = setup();
+  const zs = pinch(s, 1 / 1.05, 60);
+  assert.ok(Math.min(...zs) < 0.25, `reaches ${Math.min(...zs)}`);
+  assert.ok(Math.min(...zs) > 0.25 * Math.exp(-0.15), `reaches ${Math.min(...zs)}`);
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 0.25), `rests at ${s.c.cam.zoom}`);
+});
+
+test("a pinch taken up again mid-spring does not jump", () => {
+  const s = setup();
+  pinch(s, 1.05, 60);
+  s.tick(8, 120 / 8 + 3);
+  const before = s.c.cam.zoom;
+  assert.ok(before > 2, `still stretched at ${before}`);
+  pinch(s, 1.0001, 1);
+  assert.ok(Math.abs(s.c.cam.zoom - before) < 0.005, `${before} → ${s.c.cam.zoom}`);
+});
+
+test("a pinch turned back while stretched comes back through 200 % without a jump", () => {
+  const s = setup();
+  const zs = [...pinch(s, 1.05, 40), ...pinch(s, 1 / 1.05, 80)];
+  // no step zooms by more than its own factor
+  const jumps = zs.slice(1).map((z, i) => Math.abs(Math.log(z / zs[i]!)));
+  assert.ok(Math.max(...jumps) <= Math.log(1.05) + 1e-9, `largest step ×${Math.exp(Math.max(...jumps))}`);
+  assert.ok(zs.at(-1)! < 2, `ends at ${zs.at(-1)}`);
+});
+
+test("a pan begun while the zoom is stretched settles the zoom", () => {
+  const s = setup();
+  pinch(s, 1.05, 60);
+  for (let i = 0; i < 10; i++) (s.c.wheelPan({ x: 5, y: 0 }), s.tick(8));
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
+});
+
+test("a mouse's ⌘-scroll notch stays clamped at 200 %, and ends a stretch", () => {
+  const s = setup({ x: 0, y: 0, zoom: 1.9 });
+  s.c.wheelZoom(focus, 1.25, true);
+  assert.ok(near(s.c.cam.zoom, 2), `${s.c.cam.zoom}`);
+  const t = setup();
+  pinch(t, 1.05, 60);
+  t.c.wheelZoom(focus, 1.25, true);
+  t.tick(8, 200);
+  assert.ok(near(t.c.cam.zoom, 2), `${t.c.cam.zoom}`);
+});
+
+test("⌘+ while stretched leaves the zoom within the limits", () => {
+  const s = setup();
+  pinch(s, 1.05, 60);
+  s.c.zoomAround(focus, 2.5, true);
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 2, 1e-6), `${s.c.cam.zoom}`);
+});
