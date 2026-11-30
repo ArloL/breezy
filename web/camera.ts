@@ -23,11 +23,13 @@ const REBOUND_RATE = 20 / 1.6;
 export const APPKIT_REBOUND = 19;
 // How far past a zoom limit the rubber band can reach, in natural-log units: at most about 1.5×.
 const ZOOM_STRETCH = 0.4;
-/** A zoom's band past a limit: the most it stretches, in natural-log units, and `rubber`'s stiffness. */
-export interface ZoomBand { reach: number; c: number }
-// provisional, until fitted to AppKit's replays of the owner's pinches past a limit
-export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.15, c: 0.09 };
-export const TRACKPAD_ZOOM_REBOUND = APPKIT_REBOUND;
+/** A zoom's band past a limit: the most it stretches, in natural-log units, `rubber`'s stiffness, and the rate of its
+ * spring back, 1/s. */
+export interface ZoomBand { reach: number; c: number; w: number }
+// fits AppKit's replays of the owner's 29 pinches past a limit (scripts/fit-zoom-band.ts): their peaks within 0.0095 in
+// natural-log units on average, 0.034 at worst, and the spring back within 23 ms; AppKit's own springs at once, where
+// a ⌃-wheel stream waits WHEEL_REST to rest
+export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.26, c: 0.053, w: 24 };
 
 /** How far the board reaches past its outermost card or lane, in board points whatever the zoom, as Freeform's does. */
 export const MARGIN = 1194;
