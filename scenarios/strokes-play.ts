@@ -60,3 +60,13 @@ export function frameMs(t: FrameTrack): number {
   const d = t.rows.slice(1).map((r, i) => (r[0] ?? 0) - (t.rows[i]![0] ?? 0)).sort((a, b) => a - b);
   return d.length ? d[(d.length - 1) >> 1]! : 0;
 }
+
+/** How far, in view pt, a pan's camera travelled otherwise than its wheel deltas sent it, AppKit's way round: synthetic
+ * input moves a native board exactly as far, where on macOS 27.2 real input in Firefox no longer does, so level 3 holds
+ * a pan to its own deltas, not to a capture's rest; a camera that reads the native scroll short fails it. */
+export function travelGap(t: FrameTrack): number {
+  const col = (k: string) => t.fields.indexOf(k), first = t.rows[0]!, last = t.rows.at(-1)!, z = last[col("zoom")] ?? 1;
+  const sum = (k: string) => t.rows.reduce((n, r) => n + (r[col(k)] ?? 0), 0);
+  const moved = (k: string) => ((last[col(k)] ?? 0) - (first[col(k)] ?? 0)) * z;
+  return Math.hypot(moved("camX") + sum("wheelDX"), moved("camY") + sum("wheelDY"));
+}

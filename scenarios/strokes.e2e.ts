@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "./browser.ts";
 import { exitsAfter } from "./exit.ts";
-import { frameMs, inputSpan, judged, merge } from "./strokes-play.ts";
+import { frameMs, inputSpan, judged, merge, travelGap } from "./strokes-play.ts";
 import { check, REPLAYED, track } from "../scripts/frames/check.ts";
 import { restGap, zoomGap } from "../scripts/frames/gaps.ts";
 import { pathTolerance, setOf } from "../scripts/frames/sets.ts";
@@ -152,10 +152,12 @@ for (const name of names)
           const own = zoomGap(out, capture, 2 * frameMs(out)), tol = Math.max(REPLAYED.curve, spread[s] ?? 0), rest = restGap(out, capture);
           if (process.env.STROKES_GAPS) console.log(`calibration ${s} zoom ${own.toFixed(3)} of ${tol}, rest ${rest.toFixed(1)} pt`);
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
-          // Firefox came to rest within 0.6 pt of its captures; of a pinch's, as level 3 is not calibrated for pans:
-          // pinch-pan-13, a pan of 117 pt down, came to rest 68 pt short of it in real Firefox on macOS 27.2 with main's
-          // code as with this, where synthetic input went the whole way, as on 27.0
-          if (rest > 2 && hasPinch(capture)) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
+          // Firefox came to rest within 0.6 pt of its captures of a pinch; a pan is held to its own deltas instead, as
+          // pinch-pan-13, 117 pt down, came to rest 68 pt short in real Firefox on macOS 27.2, main's code as this,
+          // where synthetic input goes the whole way: the one stroke that scrolls, it catches native-scroll-scale
+          if (hasPinch(capture) && rest > 2) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
+          const travel = travelGap(out);
+          if (!hasPinch(capture) && travel > 2) drifted.push(`${s} travel ${travel.toFixed(1)} pt from its deltas, past 2`);
         }
         if (ratio > SLOW) return void (add("slow", s), failed.pop());
         const set = setOf(fixtures, buildOf[s]!), ref = track(`${set}reference-replay/${s}.json`), tol = Math.max(REPLAYED.curve, spread[s] ?? 0);
