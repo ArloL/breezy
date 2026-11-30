@@ -127,6 +127,8 @@ final class Reference: NSObject, NSApplicationDelegate {
   /// --edge: --zoom on a bounded board.
   let edge: Bool
   let replay: String?
+  /// When the replay handed its events over, kept with its stroke.
+  var handed: RawReplay.Timing?
   var writer: FrameWriter
 
   init(arguments: [String]) {
@@ -277,7 +279,11 @@ final class Reference: NSObject, NSApplicationDelegate {
       scroll.magnification = s.start[0]
       scroll.contentView.scroll(to: NSPoint(x: s.start[1], y: s.start[2]))
       scroll.reflectScrolledClipView(scroll.contentView)
-      RawReplay.play(s.raw, recorded: s.window, into: window, observe: { [unowned self] e in observe(e) }) { n in print("handed \(n) of \(s.raw.count)"); fflush(stdout) }
+      RawReplay.play(s.raw, recorded: s.window, into: window, observe: { [unowned self] e in observe(e) }) { [unowned self] n, timing in
+        handed = timing
+        print("handed \(n) of \(s.raw.count)")
+        fflush(stdout)
+      }
     }
   }
 
@@ -355,7 +361,9 @@ final class Reference: NSObject, NSApplicationDelegate {
     saveZoom(s)
   }
 
-  func saveZoom(_ s: FrameWriter.Stroke) {
+  func saveZoom(_ made: FrameWriter.Stroke) {
+    var s = made
+    s.replay = handed
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     let base = replay == nil ? kind : "\(kind)-replay"
     var url: URL
