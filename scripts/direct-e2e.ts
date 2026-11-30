@@ -20,7 +20,7 @@ type Message = {
   id?: number;
   method?: string;
   params?: { response: { opcode: number; payloadData: string } };
-  result?: { result?: { value?: unknown }; exceptionDetails?: { text: string; exception?: { description?: string } } };
+  result?: { result?: { value?: unknown; objectId?: string }; exceptionDetails?: { text: string; exception?: { description?: string } } };
   error?: unknown;
 };
 type Sent = { bin: boolean; n: number; kind: number | null; bytes: number[] | null };
@@ -106,18 +106,34 @@ async function browser(name: string) {
   const pending = new Map<number, (m: Message) => void>(), listeners: ((m: Message) => void)[] = [];
   ws.onmessage = (e) => {
     const m: Message = JSON.parse(e.data);
-    if (m.id !== undefined) pending.get(m.id)?.(m);
-    else for (const l of listeners) l(m);
+    if (m.id === undefined) for (const l of listeners) l(m);
+    else {
+      const r = pending.get(m.id);
+      if (typeof r === "function") r(m);
+    }
   };
   const send = (method: string, params: object = {}) => new Promise<Message>((r) => {
     const id = ++next;
     pending.set(id, r);
     ws.send(JSON.stringify({ id, method, params }));
   });
-  const run = async <T = unknown>(expression: string): Promise<T> => {
-    const { result, error } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  const value = <T>({ result, error }: Message): T => {
     if (error || result?.exceptionDetails) throw new Error(`${name}: ${JSON.stringify(error ?? result?.exceptionDetails?.exception?.description ?? result?.exceptionDetails?.text)}`);
     return result?.result?.value as T;
+  };
+  const run = async <T = unknown>(expression: string): Promise<T> => value<T>(await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }));
+  let calls = 0;
+  /** fn called in the page with args passed as values, not spliced into code. */
+  const call = async <T = unknown>(fn: string, ...args: unknown[]): Promise<T> => {
+    const objectGroup = `call-${++calls}`;
+    const global = await send("Runtime.evaluate", { expression: "globalThis", objectGroup });
+    value(global);
+    const objectId = global.result?.result?.objectId;
+    try {
+      return value<T>(await send("Runtime.callFunctionOn", { objectId, functionDeclaration: fn, arguments: args.map((value) => ({ value })), awaitPromise: true, returnByValue: true }));
+    } finally {
+      void send("Runtime.releaseObjectGroup", { objectGroup });
+    }
   };
   await send("Page.enable");
   await send("Network.enable");
@@ -128,9 +144,9 @@ async function browser(name: string) {
     await send("Page.navigate", { url });
     await Promise.race([loaded, sleep(15_000).then(() => { throw new Error(`${name}: ${url} did not load`); })]);
   };
-  const click = (selector: string) => run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.click(); return !!e; })()`);
+  const click = (selector: string) => call<boolean>(`(selector) => { const e = document.querySelector(selector); e?.click(); return !!e; }`, selector);
   const status = () => run<string>(`document.querySelector(".menu.more .status")?.textContent ?? ""`);
-  return { name, send, run, go, click, status, listeners };
+  return { name, send, run, call, go, click, status, listeners };
 }
 
 const space = b64(16), secret = b64(32);
@@ -140,7 +156,7 @@ const hash = link.slice(link.indexOf("#join="));
 async function joinSpace(b: Browser, name: string) {
   await b.go("http://localhost:58565/");
   await waitFor(`${name} app`, () => b.run(`document.querySelector(".boards-groups")?.children.length > 0`));
-  await b.run(`import("/sync/idb.js").then((m) => m.saveState("me", { device: ${JSON.stringify(b64(16))}, name: ${JSON.stringify(name)} }))`);
+  await b.call(`(device, name) => import("/sync/idb.js").then((m) => m.saveState("me", { device, name }))`, b64(16), name);
   await b.go("about:blank");
   await b.go(`http://localhost:58565/${hash}`);
   // not "Breezy is open in another tab", which shows until the page before lets go of the boards

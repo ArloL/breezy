@@ -17,7 +17,7 @@ const url = "https://github.com/ArloL/breezy/releases/download/v2611.0.134/breez
 test("a Sparkle key signs as Ed25519 does", () => {
   const key = edKey(SEED);
   assert.equal(publicEdKey(key), PUBLIC);
-  assert.match(appcast({ info, archive: Buffer.alloc(0), url, key }), new RegExp(`sparkle:edSignature="${EMPTY_SIGNED.replace(/[+/]/g, "\\$&")}"`));
+  assert.match(appcast({ info, archive: Buffer.alloc(0), url, key }), new RegExp(`sparkle:edSignature="${EMPTY_SIGNED.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}"`));
 });
 
 test("the feed is generate_appcast's, its archive's signature one the app's key verifies", () => {

@@ -21,7 +21,7 @@ type Message = {
   id?: number;
   method?: string;
   params?: { args: { value?: unknown; description?: string }[] };
-  result?: { result?: { value?: unknown }; exceptionDetails?: { text: string; exception?: { description?: string } } };
+  result?: { result?: { value?: unknown; objectId?: string }; exceptionDetails?: { text: string; exception?: { description?: string } } };
   error?: unknown;
 };
 type Browser = Awaited<ReturnType<typeof browser>>;
@@ -228,18 +228,34 @@ async function browser(name: string) {
   const pending = new Map<number, (m: Message) => void>(), listeners: ((m: Message) => void)[] = [];
   ws.onmessage = (e) => {
     const m: Message = JSON.parse(e.data);
-    if (m.id !== undefined) pending.get(m.id)?.(m);
-    else for (const l of listeners) l(m);
+    if (m.id === undefined) for (const l of listeners) l(m);
+    else {
+      const r = pending.get(m.id);
+      if (typeof r === "function") r(m);
+    }
   };
   const send = (method: string, params: object = {}) => new Promise<Message>((r) => {
     const id = ++next;
     pending.set(id, r);
     ws.send(JSON.stringify({ id, method, params }));
   });
-  const run = async <T = unknown>(expression: string): Promise<T> => {
-    const { result, error } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  const value = <T>({ result, error }: Message): T => {
     if (error || result?.exceptionDetails) throw new Error(`${name}: ${JSON.stringify(error ?? result?.exceptionDetails?.exception?.description ?? result?.exceptionDetails?.text)}`);
     return result?.result?.value as T;
+  };
+  const run = async <T = unknown>(expression: string): Promise<T> => value<T>(await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }));
+  let calls = 0;
+  /** fn called in the page with args passed as values, not spliced into code. */
+  const call = async <T = unknown>(fn: string, ...args: unknown[]): Promise<T> => {
+    const objectGroup = `call-${++calls}`;
+    const global = await send("Runtime.evaluate", { expression: "globalThis", objectGroup });
+    value(global);
+    const objectId = global.result?.result?.objectId;
+    try {
+      return value<T>(await send("Runtime.callFunctionOn", { objectId, functionDeclaration: fn, arguments: args.map((value) => ({ value })), awaitPromise: true, returnByValue: true }));
+    } finally {
+      void send("Runtime.releaseObjectGroup", { objectGroup });
+    }
   };
   await send("Page.enable");
   if (process.env.FEEL_DEBUG) {
@@ -253,7 +269,7 @@ async function browser(name: string) {
     await send("Page.navigate", { url });
     await loaded;
   };
-  const click = (selector: string) => run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.click(); return !!e; })()`);
+  const click = (selector: string) => call<boolean>(`(selector) => { const e = document.querySelector(selector); e?.click(); return !!e; }`, selector);
   const mouse = (type: string, x: number, y: number, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", ...extra });
   /** Stamped 100 ms apart, as a person's are: the app tells a double-click by the presses' times, which a slow round trip
    * to the browser must not stretch. */
@@ -266,7 +282,7 @@ async function browser(name: string) {
     }
   };
   const key = (k: string) => send("Input.dispatchKeyEvent", { type: "keyDown", key: k, text: k, code: /\d/.test(k) ? `Digit${k}` : undefined });
-  const self = { name, send, run, go, click, mouse, doubleClick, key };
+  const self = { name, send, run, call, go, click, mouse, doubleClick, key };
   pages.push(self);
   return self;
 }
@@ -277,7 +293,7 @@ async function joinSpace(b: Browser, name: string) {
   const hash = hashFor(b.name === "a" ? 58571 : 58567);
   await b.go("http://localhost:58565/");
   await waitFor(`${name} app`, () => b.run(`document.querySelector(".boards-groups")?.children.length > 0`));
-  await b.run(`import("/sync/idb.js").then((m) => m.saveState("me", { device: ${JSON.stringify(b64(16))}, name: ${JSON.stringify(name)} }))`);
+  await b.call(`(device, name) => import("/sync/idb.js").then((m) => m.saveState("me", { device, name }))`, b64(16), name);
   await b.go("about:blank");
   await b.go(`http://localhost:58565/${hash}`);
   // not "Breezy is open in another tab", which shows until the page before lets go of the boards
