@@ -15,11 +15,15 @@ import BreezyKit
   /// actions on, and adding a card cross-faded the whole board (5c41379).
   var fading: () -> Double = { 0 }
   private var link: CADisplayLink?
+  /// Whether its display link runs, which costs a quarter of a zoom's CPU on an empty board (the nightly's bench).
+  var linked: Bool { link != nil }
   private var lastShown: [Double?]?
   private var lastInput: [Double]?
   private var stillFrames = 0
   private var wheel = (dx: 0.0, dy: 0.0, phase: 0.0, momentum: 0.0)
   private var magnify = 0.0, gesture = 0.0
+  /// A row for a move no input made is due at the run loop's next turn.
+  private var changeDue = false
   /// Where the last event was, in the window, while its gesture goes on.
   private var pointer: NSPoint?
 
@@ -84,7 +88,26 @@ import BreezyKit
     wake()
   }
 
-  @objc private func moved() { wake() }
+  /// The view moved: with input under way, or the link already running, the link keeps its frames; a move no input
+  /// made, as a spring's zoom, a glide or a resize, keeps a row as it comes and one once it rests, with no link.
+  @objc private func moved() {
+    let input = wheel.dx != 0 || wheel.dy != 0 || magnify != 0 || gesture != 0 || wheel.phase != 0 || wheel.momentum != 0
+    if link != nil || input { return wake() }
+    if !changeDue {
+      changeDue = true
+      RunLoop.main.perform(inModes: [.common]) { [weak self] in
+        guard let self else { return }
+        self.changeDue = false
+        if self.link == nil, let shown = self.shown() { self.write(shown) }
+      }
+    }
+    NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(rested), object: nil)
+    perform(#selector(rested), with: nil, afterDelay: 0.1, inModes: [.common])
+  }
+
+  @objc private func rested() {
+    if link == nil, let shown = shown() { write(shown) }
+  }
 
   /// Keeps frames again: as the view moves or input comes, and as the board's cards change, which moves no view.
   func wake() {
@@ -103,7 +126,7 @@ import BreezyKit
     let moving = shown != lastShown || wheel.dx != 0 || wheel.dy != 0 || magnify != 0 || input != lastInput
     lastInput = input
     if moving || stillFrames == 0 {
-      flight.frame(Array(shown.prefix(11)) + [nil, nil, nil, nil] + input.map { Optional($0) } + Array(shown.suffix(6)))
+      write(shown)
       if !moving { stillFrames = 1 }
     } else {
       stillFrames += 1
@@ -114,6 +137,11 @@ import BreezyKit
     wheel = (0, 0, wheel.phase == 8 || wheel.phase == 16 ? 0 : wheel.phase, wheel.momentum == 3 ? 0 : wheel.momentum)
     magnify = 0
     if gesture == 3 { gesture = 0; pointer = nil } else if gesture == 1 { gesture = 2 }
+  }
+
+  private func write(_ shown: [Double?]) {
+    let input = [wheel.dx, wheel.dy, wheel.phase, wheel.momentum, magnify, gesture]
+    flight.frame(Array(shown.prefix(11)) + [nil, nil, nil, nil] + input.map { Optional($0) } + Array(shown.suffix(6)))
   }
 
   private func stop() {
