@@ -9,6 +9,8 @@ import AppKit
 // A 40,032 pt board that zooms from 25 % to 200 %, as main's Mac board, each stroke a frame track and its events
 // (FrameWriter); --replay hands a stroke's events to the window in the app (RawReplay), keeps what they did as
 // <name>-replay-<n>.json and quits. REFERENCE_TRACE=1 prints each event it keeps.
+//   BreezyReference --edge --stage 1512x949 --name edge-hold
+// --zoom on the edge mode's 2,388 pt board, with AppKit's band at each edge (#334).
 
 let boardSide: CGFloat = 2388
 
@@ -122,6 +124,8 @@ final class Reference: NSObject, NSApplicationDelegate {
   var saved = 0
   /// --zoom: a board to pinch, as main's Mac board, recorded as frames.
   let zoom: Bool
+  /// --edge: --zoom on a bounded board.
+  let edge: Bool
   let replay: String?
   var writer: FrameWriter
 
@@ -133,7 +137,8 @@ final class Reference: NSObject, NSApplicationDelegate {
     start = CGPoint(x: p[0], y: p[1])
     name = value("--name") ?? "stroke"
     stock = arguments.contains("--stock")
-    zoom = arguments.contains("--zoom")
+    edge = arguments.contains("--edge")
+    zoom = arguments.contains("--zoom") || edge
     replay = value("--replay")
     writer = FrameWriter(name: name)
     // built into the repo's build/, as `open` starts it in /
@@ -213,30 +218,23 @@ final class Reference: NSObject, NSApplicationDelegate {
   // MARK: --zoom
 
   static let zoomSide: CGFloat = 40032
-  static func zoomBoard() -> NSView { PlainBoard(frame: NSRect(x: 0, y: 0, width: zoomSide, height: zoomSide)) }
-  /// The strokes the owner makes, chosen with keys 1 to 7, each saved under its own name.
+  static func zoomBoard(side: CGFloat = zoomSide) -> NSView { PlainBoard(frame: NSRect(x: 0, y: 0, width: side, height: side)) }
+  /// The strokes the owner makes, chosen with keys 1 to 7 (--edge's 1 to 4), each saved under its own name.
   static let kinds = ["pinch-out-slow", "pinch-out-fast", "pinch-corner", "pinch-in-past-max", "double-tap", "pinch-pan", "lift-mid-band"]
+  static let edgeKinds = ["edge-hold", "edge-release", "edge-flick", "edge-pull-back"]
+  lazy var kinds = edge ? Self.edgeKinds : Self.kinds
   lazy var kind = name
   let grid = ZoomGrid(frame: .zero)
   var savedOf: [String: Int] = [:]
 
   func zoomTitle() {
-    window.title = "\(kind): \(savedOf[kind] ?? 0) saved — keys 1–7 choose: " + Self.kinds.enumerated().map { "\($0.offset + 1) \($0.element)" }.joined(separator: ", ")
+    window.title = "\(kind): \(savedOf[kind] ?? 0) saved — keys 1–\(kinds.count) choose: " + kinds.enumerated().map { "\($0.offset + 1) \($0.element)" }.joined(separator: ", ")
   }
 
   func zoomMode() {
     window = NSWindow(contentRect: NSRect(origin: .zero, size: stage), styleMask: [.titled, .closable], backing: .buffered, defer: false)
     window.title = "Breezy Reference — \(name)"
-    scroll.hasHorizontalScroller = true
-    scroll.hasVerticalScroller = true
-    scroll.allowsMagnification = true
-    scroll.minMagnification = 0.25
-    scroll.maxMagnification = 2
-    // a board pans every way, as Breezy's does (#327): AppKit takes a scroll along the axis it starts on only, by
-    // default, which a diagonal recorded here would have held to; the owner's 41 strokes were recorded before this
-    scroll.usesPredominantAxisScrolling = false
-    scroll.backgroundColor = NSColor(red: 0x1c / 255, green: 0x1c / 255, blue: 0x1e / 255, alpha: 1)
-    scroll.documentView = Self.zoomBoard()
+    Self.setUpZoom(scroll, edge: edge)
     window.contentView = scroll
     scroll.addSubview(grid, positioned: .above, relativeTo: scroll.contentView)
     scroll.contentView.postsBoundsChangedNotifications = true
@@ -252,8 +250,8 @@ final class Reference: NSObject, NSApplicationDelegate {
       switch e.charactersIgnoringModifiers {
       case "r": zoomReset(); return nil
       case "q": NSApp.terminate(nil); return nil
-      case let k? where Self.kinds.indices.contains((Int(k) ?? 0) - 1):
-        kind = Self.kinds[Int(k)! - 1]
+      case let k? where kinds.indices.contains((Int(k) ?? 0) - 1):
+        kind = kinds[Int(k)! - 1]
         zoomReset()
         zoomTitle()
         return nil
@@ -281,6 +279,33 @@ final class Reference: NSObject, NSApplicationDelegate {
       scroll.reflectScrolledClipView(scroll.contentView)
       RawReplay.play(s.raw, recorded: s.window, into: window, observe: { [unowned self] e in observe(e) }) { n in print("handed \(n) of \(s.raw.count)"); fflush(stdout) }
     }
+  }
+
+  /// --zoom's scroll view; with `edge`, its board the edge mode's and AppKit's band at every edge, even zoomed out.
+  static func setUpZoom(_ scroll: NSScrollView, edge: Bool) {
+    scroll.hasHorizontalScroller = true
+    scroll.hasVerticalScroller = true
+    scroll.allowsMagnification = true
+    scroll.minMagnification = 0.25
+    scroll.maxMagnification = 2
+    // a board pans every way, as Breezy's does (#327): AppKit takes a scroll along the axis it starts on only, by
+    // default, which a diagonal recorded here would have held to; the owner's 41 strokes were recorded before this
+    scroll.usesPredominantAxisScrolling = false
+    if edge {
+      scroll.horizontalScrollElasticity = .allowed
+      scroll.verticalScrollElasticity = .allowed
+    }
+    scroll.backgroundColor = NSColor(red: 0x1c / 255, green: 0x1c / 255, blue: 0x1e / 255, alpha: 1)
+    scroll.documentView = zoomBoard(side: edge ? boardSide : zoomSide)
+  }
+
+  /// What a --zoom frame shows of `scroll`.
+  static func shown(_ scroll: NSScrollView) -> FrameWriter.Shown {
+    let clip = scroll.contentView
+    return FrameWriter.Shown(zoom: scroll.magnification, cam: clip.bounds.origin, view: clip.frame.size,
+                             board: scroll.documentView!.bounds, knobH: scroll.horizontalScroller.map { Double($0.knobProportion) },
+                             knobV: scroll.verticalScroller.map { Double($0.knobProportion) },
+                             knobHAt: scroll.horizontalScroller.map { $0.doubleValue }, knobVAt: scroll.verticalScroller.map { $0.doubleValue })
   }
 
   static let gestures: NSEvent.EventTypeMask = [.magnify, .smartMagnify, .scrollWheel, .rotate, .swipe, .gesture, .beginGesture, .endGesture]
@@ -315,7 +340,8 @@ final class Reference: NSObject, NSApplicationDelegate {
     // from 100 %, a fast pinch runs out of the fingers' spread at about 26 %, before AppKit's band past 25 %
     let z: CGFloat = ["pinch-out-fast", "pinch-corner", "lift-mid-band"].contains(kind) ? 0.5 : 1
     scroll.magnification = z
-    let at = kind == "pinch-corner" ? NSPoint.zero : NSPoint(x: Self.zoomSide / 2 - stage.width / z / 2, y: Self.zoomSide / 2 - stage.height / z / 2)
+    let side = scroll.documentView!.bounds.width
+    let at = kind == "pinch-corner" ? NSPoint.zero : NSPoint(x: side / 2 - stage.width / z / 2, y: side / 2 - stage.height / z / 2)
     scroll.contentView.scroll(to: at)
     scroll.reflectScrolledClipView(scroll.contentView)
     writer = FrameWriter(name: kind)
@@ -323,12 +349,7 @@ final class Reference: NSObject, NSApplicationDelegate {
   }
 
   @objc func zoomTick(_ l: CADisplayLink) {
-    let clip = scroll.contentView
-    let shown = FrameWriter.Shown(zoom: scroll.magnification, cam: clip.bounds.origin, view: clip.frame.size,
-                                  board: scroll.documentView!.bounds, knobH: scroll.horizontalScroller.map { Double($0.knobProportion) },
-                                  knobV: scroll.verticalScroller.map { Double($0.knobProportion) },
-                                  knobHAt: scroll.horizontalScroller.map { $0.doubleValue }, knobVAt: scroll.verticalScroller.map { $0.doubleValue })
-    guard let s = writer.frame(t: l.timestamp, shown: shown) else { return }
+    guard let s = writer.frame(t: l.timestamp, shown: Self.shown(scroll)) else { return }
     writer = FrameWriter(name: kind)
     writer.window = MainActor.assumeIsolated { RawReplay.cgFrame(window) }
     saveZoom(s)
