@@ -405,6 +405,78 @@ test("leaving a space closes its live layer", async () => {
   assert.equal(relay.sockets.length, 0);
 });
 
+test("a push sent again after its answer was lost, refused as held, is announced as if new", async () => {
+  // feel's nightly of 2026-11-30: b took a's card only at its own poll, as the push a sent again was refused
+  const srv = servers(), relay = new FakeRelay();
+  let now = 1_000_000, lose = false;
+  const transport = (s: StoreState) => {
+    const t = srv.transport(s);
+    const push = t.push.bind(t);
+    t.push = async (...args) => {
+      const taken = await push(...args);
+      if (lose) throw ((lose = false), new TransportError("unreachable"));
+      return taken;
+    };
+    return t;
+  };
+  const a = await Spaces.open(new MemoryStorage(), { transport, socket: () => relay.connect(), now: () => now });
+  const b = await liveSpaces(srv, relay);
+  const ga = a.newSpace(SERVER, "Work");
+  const server = srv.server(ga.space);
+  server.relay = "wss://relay.example/";
+  await ga.engine.sync();
+  const gb = b.join(ga.store.invite!);
+  await gb.engine.sync();
+  await settleLive(ga, gb);
+  ga.live!.connect();
+  gb.live!.connect();
+  await relay.run();
+  await Promise.all([ga.engine.running, gb.engine.running]);
+  const id = ga.store.createBoard("Plans");
+  lose = true;
+  await ga.engine.sync();
+  assert.equal(ga.engine.status.state, "unreachable");
+  await relay.run();
+  assert.equal(gb.store.title(id), null);
+  const seen: number[] = [];
+  const pull = server.pull.bind(server);
+  server.pull = (since) => (seen.push(since), pull(since));
+  now += 6_000;
+  await ga.engine.sync();
+  assert.equal(ga.engine.status.state, "synced");
+  await relay.run();
+  await gb.engine.running;
+  assert.equal(gb.store.title(id), "Plans");
+  assert.deepEqual(seen, []);
+});
+
+test("a push refused for another device's record is not announced", async () => {
+  const srv = servers(), relay = new FakeRelay();
+  const a = await liveSpaces(srv, relay), b = await liveSpaces(srv, relay);
+  const ga = a.newSpace(SERVER, "Work");
+  srv.server(ga.space).relay = "wss://relay.example/";
+  const id = ga.store.createBoard("Plans");
+  await ga.engine.sync();
+  const gb = b.join(ga.store.invite!);
+  await gb.engine.sync();
+  await settleLive(ga, gb);
+  ga.live!.connect();
+  gb.live!.connect();
+  await relay.run();
+  await Promise.all([ga.engine.running, gb.engine.running]);
+  const out: string[] = [];
+  a.onSyncNote = (_, what) => void out.push(what);
+  gb.live!.close();
+  await relay.run();
+  gb.store.renameBoard(id, "Ideas");
+  await gb.engine.sync();
+  ga.store.renameBoard(id, "Notes");
+  await ga.engine.sync();
+  assert.equal(ga.store.title(id), "Ideas");
+  assert.ok(out.includes("pushed"));
+  assert.ok(!out.includes("relay pushed out"));
+});
+
 test("an announced push with its records is taken without a request, and with a gap is pulled", async () => {
   const srv = servers(), relay = new FakeRelay();
   const a = await liveSpaces(srv, relay), b = await liveSpaces(srv, relay);

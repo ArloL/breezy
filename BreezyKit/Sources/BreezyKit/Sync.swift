@@ -344,7 +344,11 @@ public struct SyncStatus: Equatable, Sendable {
               blocked.insert(r.id)
             }
           }
+          // sent before, its answer lost: no one was told of it
+          let own = Set(items.filter { store.wasSent($0.id, $0.record) }.map(\.id))
           store.merge(items)
+          let announced = result.refused.filter { own.contains($0.id) }.map { Pulled(id: $0.id, version: $0.version, blob: $0.blob) }
+          if let top = announced.map(\.version).max() { onPushed?(Pushed(version: top, epoch: result.epoch, records: announced)) }
           if mergeable { refusals += 1 }
           if refusals == 3 { throw TransportError.unreachable }
         }

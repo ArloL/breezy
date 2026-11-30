@@ -205,6 +205,11 @@ export class Store {
     this.onDirty();
   }
 
+  /** Whether the server's `record` is one this device sent and has not seen taken, as after a lost answer. */
+  wasSent(id: string, record: SyncRecord): boolean {
+    return !!this.state.records[id]?.sent?.some((r) => equalRecords(r, record));
+  }
+
   /**
    * Records from the server, merged three ways into those with local changes. While resyncing, a stale record this device
    * has seen at least as new becomes its base, so that what the device has since is pushed. A record's `prior` keeps its
@@ -220,7 +225,7 @@ export class Store {
         continue;
       }
       if (old && version <= old.version) continue;
-      if (old?.sent?.some((r) => equalRecords(r, record))) {
+      if (this.wasSent(id, record)) {
         this.accepted(id, version, record);
         continue;
       }
