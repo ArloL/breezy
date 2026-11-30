@@ -35,6 +35,7 @@ declare global {
   var nativeFrames: (n: number) => Promise<void>;
   var nativeSpreadOut: () => void;
   var fingersOn: Element | undefined;
+  var peakZoom: number;
 }
 
 /** The camera as drawn: where the world's origin is on screen, through the scroll position. Runs in the page. */
@@ -198,6 +199,30 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox]] as con
       await zoomBy(page, -100);
       const to = await settled(page);
       assert.ok(to.zoom > from.zoom * 1.05, `zoom ${from.zoom} → ${to.zoom}`);
+      const w = { x: (p.x - from.x) / from.zoom, y: (p.y - from.y) / from.zoom };
+      near(w.x * to.zoom + to.x, p.x, 2, "x under the pointer");
+      near(w.y * to.zoom + to.y, p.y, 2, "y under the pointer");
+    }));
+
+    test("a ⌃-wheel pinch past 200 % stretches the native board, and springs back to 200 % around the pointer", { timeout: MS }, (t) => kept(t, async () => {
+      const p = { x: 500, y: 420 };
+      await page.mouse.move(p.x, p.y);
+      const from = await settled(page);
+      // the largest zoom drawn, read on every frame: the steps come a round trip apart, the spring back 120 ms after one
+      await page.evaluate(() => {
+        globalThis.peakZoom = 0;
+        const frame = () => {
+          globalThis.peakZoom = Math.max(globalThis.peakZoom, nativeCamera().zoom);
+          requestAnimationFrame(frame);
+        };
+        frame();
+      });
+      await page.keyboard.down("Control");
+      for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -10);
+      await page.keyboard.up("Control");
+      const to = await settled(page), peak = await page.evaluate(() => globalThis.peakZoom);
+      assert.ok(peak > 2.02 && peak < 2 * Math.exp(0.26), `peaked at ${peak}`);
+      assert.equal(to.zoom, 2);
       const w = { x: (p.x - from.x) / from.zoom, y: (p.y - from.y) / from.zoom };
       near(w.x * to.zoom + to.x, p.x, 2, "x under the pointer");
       near(w.y * to.zoom + to.y, p.y, 2, "y under the pointer");

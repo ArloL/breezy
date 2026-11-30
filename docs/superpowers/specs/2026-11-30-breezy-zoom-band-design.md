@@ -22,7 +22,7 @@
 
 ## Constraints
 
-- Firefox sends no end to a pinch. The spring-back starts after the stream rests (`WHEEL_REST`, 120 ms), so fingers held still past a limit spring back where AppKit would hold them. None of the owner's strokes holds still past a limit. Recording one would show how much this matters.
+- Firefox and Chrome send no end to a ⌃-wheel pinch, so fingers held still cannot be told from fingers lifted. The spring-back starts after the stream rests (`WHEEL_REST`, 120 ms), so a pinch held still past a limit springs back where AppKit holds the stretch until the fingers lift. This is a known limit, as the owner decided (#350): none of the owner's strokes holds still past a limit, and none is recorded for it. Safari's gesture events do mark a pinch's end, and its pinch holds the stretch until `gestureend` (`BoardCamera.pinchZoom` and `pinchEnd`, #349).
 - Level 2 is held to Firefox's real-input captures of the strokes (`feel-levels.test.ts`), and those captures come from one build. Changing the zoom's path means capturing again (Playwright's Firefox, about 3 minutes), in the same PR.
 
 ## Approaches
