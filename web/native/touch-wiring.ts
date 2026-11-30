@@ -1,4 +1,4 @@
-import { clampZoom } from "../camera.ts";
+import { TOUCH_ZOOM_BAND, bandZoom, unbandZoom } from "../camera.ts";
 import { isEcho } from "./geometry.ts";
 import { coastFromLift, followVelocity, pinchKind, stopsBrowserPan } from "./touch.ts";
 import type { App } from "../app.ts";
@@ -16,7 +16,8 @@ const middle = (t: TouchList) => ({ x: (t[0]!.clientX + t[1]!.clientX) / 2, y: (
 /**
  * Touch on a native board, which the browser pans with one finger: what Breezy does with a touch, a lifted card, a quick
  * drag, the one-finger zoom, keeps the browser from panning too; two fingers pinch from the touches themselves, as the
- * browser cancels a panning finger's pointer; the finger left after a pinch pans the board, as iOS starts no pan for a
+ * browser cancels a panning finger's pointer, past a zoom limit stretching as the camera's pinch does, to spring back
+ * around them at its end; the finger left after a pinch pans the board, as iOS starts no pan for a
  * touch already down; and while a card edited by touch is open the board scrolls only for a touch begun outside the editor. Undone by
  * the returned function.
  */
@@ -27,7 +28,8 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
   let ours = false, panned = false, pinched = false;
   /** Whether a touch of the sequence kept the browser from panning, which the flight recording notes once. */
   let stopped = false;
-  let pinch: { d: number; zoom: number; mid: Point; still?: ReturnType<typeof setTimeout> } | null = null;
+  /** A pinch: `raw` is the zoom its fingers ask for, `zoom` what shows, past a limit stretched by UIKit's band. */
+  let pinch: { d: number; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
   /** The fingers' spread as the second came down, which the pinch scales from: its first move is already some way on. */
   let spreadAtDown = 0;
   let follow: { id: number; x: number; y: number; t: number; v: Point } | null = null;
@@ -89,8 +91,9 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     pinch = null;
     surface.pinchEnd(zoom, mid, how);
   };
+  // not while a stretched zoom springs back, which a pan would stop: the finger left pans nothing, as in camera mode
   const followFrom = (t: Touch | undefined, at: number) => {
-    follow = t ? { id: t.identifier, x: t.clientX, y: t.clientY, t: at, v: { x: 0, y: 0 } } : null;
+    follow = t && !view.camera.moving ? { id: t.identifier, x: t.clientX, y: t.clientY, t: at, v: { x: 0, y: 0 } } : null;
   };
 
   // on the document: in the overlay, the touches' targets are no longer in the board
@@ -119,10 +122,15 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       view.camera.stop();
       surface.pinchStart(mid, pinchKind({ cancelable: e.cancelable, pannedThisTouch: panned }));
       pinched = true;
-      pinch = { d: spreadAtDown || d, zoom: view.cam.zoom, mid };
+      // a stretch caught in its spring back is taken up where it stands
+      pinch = { d: spreadAtDown || d, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
       spreadAtDown = 0;
     }
-    pinch.zoom = clampZoom(pinch.zoom * (d / pinch.d));
+    pinch.raw *= d / pinch.d;
+    pinch.zoom = bandZoom(pinch.raw, TOUCH_ZOOM_BAND);
+    const past = pinch.zoom !== pinch.raw;
+    if (past && !pinch.past) app.ui.haptic();
+    pinch.past = past;
     pinch.d = d;
     pinch.mid = mid;
     surface.pinchTo(pinch.zoom, mid);
