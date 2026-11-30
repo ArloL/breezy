@@ -262,10 +262,25 @@ extension SelfTest {
     d.later(0.5) {
       guard d.window.firstResponder is NSTextView, d.canvas.editing == nil else { finish(name, "⌘F did not focus a find field") }
       d.type("needle")
+      let field = (d.window.firstResponder as? NSTextView)?.string ?? "none"
+      let asked = ProcessInfo.processInfo.systemUptime * 1000
       d.key("\r", code: 36)
+      // each turn's time after Return, on the flight's clock
+      func turns() -> String {
+        let all = MainActor.assumeIsolated { d.canvas.core.flight.recording() }.entries.filter { $0.what == "turn" }.map { e -> String in
+          if case .string(let to)? = e.data?["to"] { return "\(to) after \(Int(e.t - asked)) ms" }
+          return "nil after \(Int(e.t - asked)) ms"
+        }
+        return all.isEmpty ? "no turn" : "turned " + all.joined(separator: ", ")
+      }
+      let sight = "the window \(d.window.occlusionState.contains(.visible) ? "in" : "out of") sight, \(d.window.isKeyWindow ? "key" : "not key")"
       d.later(0.5) {
-        if d.canvas.turned != "a" { finish(name, "the match on the back did not turn card a (turned: \(d.canvas.turned ?? "nil"))") }
-        finish(name, nil)
+        if d.canvas.turned == "a" { finish(name, nil) }
+        let looked = Int(ProcessInfo.processInfo.systemUptime * 1000 - asked), first = turns()
+        // late, or never
+        d.later(3) {
+          finish(name, "the match on the back did not turn card a (\(first)) \(looked) ms after Return, the find field holding \"\(field)\", \(sight); 3 s on, \(turns())")
+        }
       }
     }
   }
