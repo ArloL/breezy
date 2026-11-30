@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Flight } from "../flight.ts";
 import { FrameRecorder, WheelFrames, type FrameSource } from "../frames.ts";
+import { continuity } from "../../scripts/frames/rules.ts";
 import type { Cam } from "../types.ts";
 
 function setup() {
@@ -19,17 +20,19 @@ function setup() {
   const r = new FrameRecorder(flight, source, {
     raf: (f) => (queue.set(++id, f), id), caf: (i) => queue.delete(i), hidden: () => hidden,
   });
+  /** The frame of time `t`, its callbacks run when the clock reads `at`. */
+  const frame = (t: number, at = t) => {
+    now = at;
+    const due = [...queue.values()];
+    queue.clear();
+    for (const f of due) f(t);
+  };
   const tick = (n = 1) => {
-    for (let k = 0; k < n; k++) {
-      now += 16;
-      const due = [...queue.values()];
-      queue.clear();
-      for (const f of due) f(now);
-    }
+    for (let k = 0; k < n; k++) frame(now + 16);
   };
   const rows = () => flight.recording().frames?.rows ?? [];
   const col = (name: string) => rows().map((row) => row[Flight.frameFields.indexOf(name)]);
-  return { r, state, tick, rows, col, queue, setHidden: (h: boolean) => (hidden = h) };
+  return { r, flight, state, frame, tick, rows, col, queue, setHidden: (h: boolean) => (hidden = h) };
 }
 
 test("a row each frame while the camera moves, one once still, then none", () => {
@@ -43,6 +46,25 @@ test("a row each frame while the camera moves, one once still, then none", () =>
   tick(40);
   assert.equal(rows().length, 6, "one row once still, and no more");
   assert.equal(queue.size, 0, "the loop stops once still");
+});
+
+test("a row keeps its frame's time, not the clock's as its callbacks ran late", () => {
+  // level 3's pinch-in-past-max-6 in Firefox, 2026-11-30 (#351): each frame's time, as the spring back's steps place
+  // it, the clock as its callbacks ran, 7 ms late at 3342, and the zoom it read, the step of the frame before: on the
+  // clock, the late frame's step of two frames read as made in the 1 ms to the next row, and continuity found a jump
+  const frames = [[3320, 3320, 2.10577], [3325.6, 3326, 2.10506], [3330.8, 3333, 2.10271], [3342, 3349, 2.09932], [3347.3, 3350, 2.0897],
+    [3352.6, 3355, 2.08433], [3358, 3360, 2.07884]];
+  const { r, flight, state, frame, col } = setup();
+  state.cam = { x: 0, y: 0, zoom: 2.10577 };
+  r.magnify(0, "began");
+  frame(3200);
+  r.magnify(0, "ended");
+  for (const [t, at, zoom] of frames) {
+    state.cam = { x: 0, y: 0, zoom: zoom! };
+    frame(t!, at);
+  }
+  assert.deepEqual(continuity(flight.recording().frames!), []);
+  assert.deepEqual(col("t"), [3200, ...frames.map(([t]) => t)]);
 });
 
 test("camX is the board point at the view's top left", () => {

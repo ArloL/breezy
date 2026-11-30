@@ -59,7 +59,7 @@ export class FrameRecorder {
   wake() {
     this.still = 0;
     if (this.loop !== null || recordingOff() || this.hidden()) return;
-    this.loop = this.raf(() => this.tick());
+    this.loop = this.raf((t) => this.tick(t));
   }
 
   /** A pointer at `x`, `y` in view pt, or lifted with nulls; a touch is a finger, a mouse only the pointer. */
@@ -98,7 +98,9 @@ export class FrameRecorder {
     this.loop = null;
   }
 
-  private tick() {
+  /** The frame of time `t`, which its row keeps: the clock, as its callbacks run, reads later by as much as a busy
+   * device ran them late, where a camera's own move steps by `t`. */
+  private tick(t: number) {
     this.loop = null;
     if (this.hidden()) return;
     const c = this.source.cam(), s = this.source.stage(), b = this.source.board();
@@ -114,7 +116,7 @@ export class FrameRecorder {
     // a phase held is not input: a wheel that may begin and never does would keep the loop writing for good
     const moving = shownKey !== this.lastShown || w.dx !== 0 || w.dy !== 0 || this.magnified !== 0 || inputKey !== this.lastInput;
     if (moving || this.still === 0) {
-      this.flight.frame([...shown, ...input, ...platform]);
+      this.flight.frame([...shown, ...input, ...platform], t);
       if (!moving) this.still = 1;
     } else if (++this.still > STILL) return this.stop();
     if (moving) this.still = 0;
@@ -125,7 +127,7 @@ export class FrameRecorder {
     if (this.gesture === 3) this.gesture = 0;
     else if (this.gesture === 1) this.gesture = this.endPending ? 3 : 2;
     this.endPending = false;
-    this.loop = this.raf(() => this.tick());
+    this.loop = this.raf((t) => this.tick(t));
   }
 }
 

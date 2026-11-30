@@ -72,11 +72,11 @@ export class Flight {
     this.origin = wall() - now();
   }
 
-  /** Keeps a frame of every field after `t`, which it stamps on the entries' clock; frames older than `frameMs` go. A
-   * frame of another length is not kept. */
-  frame(values: (number | null)[]) {
+  /** Keeps a frame of every field after `t`, which is `at`, the frame's own time on the entries' clock, or the clock's
+   * now; frames older than `frameMs` go. A frame of another length is not kept. */
+  frame(values: (number | null)[], at = this.now()) {
     if (recordingOff() || values.length !== Flight.frameFields.length - 1) return;
-    const t = tenth(this.now());
+    const t = tenth(at);
     this.frameRows.push([t, ...values]);
     while (this.frameHead < this.frameRows.length && this.frameRows[this.frameHead]![0]! < t - this.frameMs) this.frameHead++;
     // compacts now and then, rather than shifting the array on every frame
