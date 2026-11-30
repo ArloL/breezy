@@ -275,11 +275,13 @@ export class View {
     this.core.zoomAround(c, zoom, animate);
   }
 
-  /** A wheel's pan: past the board's edge it stretches, and rebounds when momentum reaches it or the finger stops. */
+  /** A ⌃-wheel's zoom by `factor` about `c`: a trackpad's stretches past a limit until the stream rests, a mouse's
+   * `notch` stops at it. */
   wheelZoom(c: Point, factor: number, notch: boolean) {
     this.core.wheelZoom(c, factor, notch);
   }
 
+  /** A wheel's pan: past the board's edge it stretches, and rebounds when momentum reaches it or the finger stops. */
   wheelPan(by: Point) {
     this.core.wheelPan(by);
   }

@@ -1,5 +1,5 @@
 import { planted } from "./sync/plant.ts";
-import { APPKIT_REBOUND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, bandZoom, banded, inside, unbandZoom, unbanded } from "./camera.ts";
+import { APPKIT_REBOUND, TOUCH_ZOOM_BAND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, bandZoom, banded, clampZoom, inside, unbandZoom, unbanded } from "./camera.ts";
 import type { Camera, Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Point } from "./types.ts";
@@ -170,8 +170,11 @@ export class WheelZoom {
   camera: Camera;
   /** The zoom the steps ask for, before the band, in natural-log units; null between streams. */
   raw: number | null = null;
-  /** Where the pointer last was, which a spring back keeps its world point under. */
+  /** Where the pointer last was, which a spring back keeps its world point under; null once the zoom is back within the
+   * limits, as the board's camera clears it. */
   focus: Point | null = null;
+  /** The band the stream stretches by. */
+  band = TRACKPAD_ZOOM_BAND;
 
   constructor(camera: Camera) {
     this.camera = camera;
@@ -184,8 +187,14 @@ export class WheelZoom {
   /** The camera to show for a step zooming by `factor` about `c`. */
   step(c: Point, factor: number): Cam {
     const cam = this.camera.cam;
-    this.raw = (this.raw ?? Math.log(unbandZoom(cam.zoom, TRACKPAD_ZOOM_BAND))) + Math.log(factor);
-    const zoom = bandZoom(Math.exp(this.raw), TRACKPAD_ZOOM_BAND);
+    if (this.raw === null) {
+      // a touch pinch's settle, caught stretched further than a trackpad's band reaches, is taken up by the band that
+      // made it
+      this.band = Math.abs(Math.log(cam.zoom / clampZoom(cam.zoom))) < TRACKPAD_ZOOM_BAND.reach ? TRACKPAD_ZOOM_BAND : TOUCH_ZOOM_BAND;
+      this.raw = Math.log(unbandZoom(cam.zoom, this.band));
+    }
+    this.raw += Math.log(factor);
+    const zoom = bandZoom(Math.exp(this.raw), this.band);
     this.focus = c;
     return { x: c.x - ((c.x - cam.x) / cam.zoom) * zoom, y: c.y - ((c.y - cam.y) / cam.zoom) * zoom, zoom };
   }

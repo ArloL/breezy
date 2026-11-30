@@ -243,3 +243,57 @@ test("an animation begun before the pinch's stream rests is not undone by its sp
   s.tick(8, 300);
   assert.ok(near(s.c.cam.zoom, 2, 1e-3) && Math.abs(s.c.cam.x + 3000) < 1, `${JSON.stringify(s.c.cam)}`);
 });
+
+test("a zoom a touch left stretched springs back around the view's centre, not the pointer of a trackpad's pinch before it", () => {
+  // a ⌃-wheel pinch sprung back from past 200 %, one that never reached it, and Safari's, sprung back as its fingers lift
+  for (const [steps, safari] of [[60, false], [5, false], [60, true]] as const) {
+    const s = setup(), corner = { x: 100, y: 100 }, centre = { x: 500, y: 400 };
+    for (let i = 0; i < steps; i++) (safari ? s.c.pinchZoom(corner, 1.05) : s.c.wheelZoom(corner, 1.05, false), s.tick(8));
+    if (safari) s.c.pinchEnd();
+    s.tick(8, 200);
+    assert.ok(s.c.cam.zoom <= 2, `rests at ${s.c.cam.zoom}`);
+    // a touch pinch's stretch, its settle stopped by a pan, at rest
+    const w = s.c.toWorld(centre);
+    s.c.setCamera({ x: centre.x - w.x * 2.3, y: centre.y - w.y * 2.3, zoom: 2.3 });
+    s.c.rest();
+    s.tick(8, 200);
+    assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
+    const at = s.c.toScreen(w);
+    assert.ok(Math.hypot(at.x - centre.x, at.y - centre.y) < 0.5, `after ${steps} steps${safari ? " of Safari's" : ""}, the point at the centre moved to ${JSON.stringify(at)}`);
+  }
+});
+
+test("a ⌃-wheel pinch during a touch pinch's settle, stretched further than a trackpad's band reaches, does not jump", () => {
+  const s = setup();
+  // a touch pinch's stretch, by UIKit's band, and its settle begun
+  const zoom = s.c.camera.stretchZoom(2 * Math.exp(3));
+  s.c.setCamera({ x: focus.x * (1 - zoom), y: focus.y * (1 - zoom), zoom });
+  s.c.camera.settle(focus);
+  s.tick(8, 2);
+  const before = s.c.cam.zoom;
+  assert.ok(before > 2 * Math.exp(0.26), `stretched to ${before}`);
+  const zs = [before, ...pinch(s, 1.0001, 1), ...pinch(s, 1 / 1.05, 40)];
+  // no step zooms by more than its own factor, and the pinch out brings the zoom back
+  const jumps = zs.slice(1).map((z, i) => Math.abs(Math.log(z / zs[i]!)));
+  assert.ok(Math.max(...jumps) <= Math.log(1.05) + 1e-9, `largest step ×${Math.exp(Math.max(...jumps))}, from ${before}`);
+  assert.ok(zs.at(-1)! < before - 0.05, `${before} → ${zs.at(-1)}`);
+  s.tick(8, 200);
+  assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
+});
+
+test("a pinch taken up again mid-spring, the spring bringing the board back within its edge too, does not jump in x or y", () => {
+  // past 200 % and past the board's right and bottom edges, at rest: the spring back shifts the board as it zooms
+  const s = setup({ x: 3000, y: 2800, zoom: 2.2 });
+  s.c.rest();
+  s.tick(8, 5);
+  const shift = s.c.camera.around?.shift;
+  assert.ok(shift && Math.abs(shift.x) > 100 && Math.abs(shift.y) > 100, `shifting by ${JSON.stringify(shift)}`);
+  const before = { ...s.c.cam };
+  assert.ok(before.zoom > 2.05 && before.x < 3000 - 10, `mid-spring at ${JSON.stringify(before)}`);
+  pinch(s, 1.0001, 1);
+  const after = s.c.cam;
+  assert.ok(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1 && Math.abs(after.zoom - before.zoom) < 0.005, `${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+  s.tick(8, 300);
+  const l = s.c.limits(2);
+  assert.ok(near(s.c.cam.zoom, 2) && s.c.cam.x <= l.x1 + 0.5 && s.c.cam.y <= l.y1 + 0.5, `rests at ${JSON.stringify(s.c.cam)}, within ${JSON.stringify(l)}`);
+});

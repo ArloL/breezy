@@ -7,8 +7,13 @@ import type { Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Board, Cam, Card, Point, Rect } from "./types.ts";
 
-/** How long a wheel's stream waits for its next event before it rests, as no browser marks a stream's end. */
+/** How long a wheel's stream waits for its next event before it rests, as no browser marks a stream's end. A known limit:
+ * a ⌃-wheel pinch held still past a zoom limit springs back then, where AppKit holds the stretch until the fingers
+ * lift, as Firefox and Chrome mark no pinch's end, so fingers held cannot be told from fingers lifted; Safari's gesture
+ * events do, and its pinch holds the stretch until `pinchEnd`. */
 export const WHEEL_REST = 120;
+/** Whether `z` is past a zoom limit. */
+const stretched = (z: number) => Math.abs(Math.log(z / clampZoom(z))) > 1e-9;
 
 export interface BoardCameraPorts {
   /** The board as drawn. */
@@ -50,7 +55,11 @@ export class BoardCamera {
     this.now = k.now ?? (() => performance.now());
     this.setTimer = k.setTimer ?? ((f, ms) => setTimeout(f, ms));
     this.clearTimer = k.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
-    this.camera = new Camera((c) => ports.apply(c), { now: this.now, raf: k.raf, caf: k.caf });
+    this.camera = new Camera((c) => {
+      // back within the limits, a pinch's stretch is over: a later one, as a touch's, is not about its pointer
+      if (!stretched(c.zoom)) this.zoom.focus = null;
+      ports.apply(c);
+    }, { now: this.now, raf: k.raf, caf: k.caf });
     this.camera.limits = (z) => this.limits(z);
     this.wheel = new WheelPan(this.camera, (z) => this.limits(z), () => ports.stage());
     this.zoom = new WheelZoom(this.camera);
@@ -91,8 +100,8 @@ export class BoardCamera {
   rest() {
     // a zoom left past a limit, its spring back stopped by a pan or a scroll, springs back now, about the pointer that
     // stretched it, and rests after
-    const z = this.cam.zoom, s = this.ports.stage();
-    if (!this.zoom.active && !this.camera.moving && Math.abs(Math.log(z / clampZoom(z))) > 1e-9)
+    const s = this.ports.stage();
+    if (!this.zoom.active && !this.camera.moving && stretched(this.cam.zoom))
       return this.camera.reboundZoom(this.zoom.focus ?? { x: (s.left + s.right) / 2, y: (s.top + s.bottom) / 2 }, TRACKPAD_ZOOM_BAND.w);
     this.seen = seenFrom(this.cam, this.ports.stage());
     this.ports.rested();
