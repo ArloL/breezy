@@ -33,6 +33,10 @@ interface Pinch {
  * The board as a real scroll container: the browser pans, coasts and rubber-bands it, and the camera is read from the
  * scroll position. The content is the board at the zoom, the grid a pattern in it; the app's own moves, a zoom, find's
  * glide, write the scroll position.
+ *
+ * Firefox's own axis lock keeps a pan to the axis it began on, as any Firefox page scrolls: of the owner's 16 recorded
+ * pans, 11 lost some of their minor axis here, where camera mode takes every delta (#331). No page can turn it off; the
+ * owner chose to keep it (2026-11-30), though the Mac app frees AppKit's (#327).
  */
 export class NativeSurface implements Surface {
   board: HTMLElement;
