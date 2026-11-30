@@ -16,6 +16,8 @@ import { randomBytes } from "node:crypto";
 import { chromium as playwright } from "playwright-core";
 import { parseArgs } from "node:util";
 import { inviteLink } from "../web/sync/crypto.ts";
+import { networkFailures } from "./feel-network.ts";
+import type { Failure } from "./feel-network.ts";
 
 type Message = {
   id?: number;
@@ -89,7 +91,11 @@ async function waitFor(what: string, test: () => unknown, ms = 15_000) {
   throw new Error(`timed out: ${what}`);
 }
 
-const pages: { name: string; run<T = unknown>(expression: string): Promise<T>; send(method: string, params?: object): Promise<Message> }[] = [];
+/** The group being measured, "setup" until the first: each page's listener reads it from the page's start. */
+let group = "setup";
+/** The measures that take a page's network away themselves. */
+const OUTAGES = new Set(["outage", "silent", "passive"]);
+const pages: { name: string; failures: (Failure & { group: string })[]; run<T = unknown>(expression: string): Promise<T>; send(method: string, params?: object): Promise<Message> }[] = [];
 /** A page's own state, as its flight recording does not hold it: what has the keyboard, and each card's classes, editor
  * and text length, never its words. */
 const STATE = `(() => {
@@ -107,8 +113,9 @@ const STATE = `(() => {
   };
 })()`;
 
-/** What each page saw and showed when `what` never came, in build/feel-failure/: its flight recording, its state and a
- * screenshot. A page not answering in 5 s is noted, as a hung page must not hang the failure. */
+/** What each page saw and showed when `what` never came, in build/feel-failure/: its flight recording, its state, a
+ * screenshot, and each request Chrome failed for it, with Chrome's own error, where the flight says "unreachable". A
+ * page not answering in 5 s is noted, as a hung page must not hang the failure. */
 async function keep(what: string) {
   mkdirSync(failed, { recursive: true });
   const notes = [`timed out: ${what} at ${new Date().toISOString()}`];
@@ -118,6 +125,7 @@ async function keep(what: string) {
       ["flight.json", async () => `${JSON.stringify(await p.run("globalThis.breezyFlight?.recording() ?? null"))}\n`],
       ["state.json", async () => `${JSON.stringify(await p.run(STATE))}\n`],
       ["screen.png", async () => Buffer.from(((await p.send("Page.captureScreenshot", { format: "png" })).result as { data: string }).data, "base64")],
+      ["network.json", async () => `${JSON.stringify(p.failures)}\n`],
     ];
     for (const [file, get] of files) {
       try {
@@ -258,6 +266,16 @@ async function browser(name: string) {
     }
   };
   await send("Page.enable");
+  // a request Chrome fails that the page did not give up itself, outside an outage, is told as it happens, as no wait
+  // need time out for it
+  const failures: (Failure & { group: string })[] = [], failure = networkFailures();
+  listeners.push((m) => {
+    const f = failure(m);
+    if (!f) return;
+    failures.push({ group, ...f });
+    if (!f.canceled && !OUTAGES.has(group)) console.log(`  ${name}'s ${f.method} ${f.url} failed ${f.ms} ms after it was sent, in ${group}: ${[f.errorText, f.blockedReason, f.corsError].filter(Boolean).join(", ")}${f.status === null ? "" : `, answered ${f.status}`}`);
+  });
+  await send("Network.enable");
   if (process.env.FEEL_DEBUG) {
     await send("Runtime.enable");
     listeners.push((m) => m.method === "Runtime.consoleAPICalled" && console.log(`  [${name} ${Date.now() % 100000}]`, m.params!.args.map((x) => x.value ?? x.description).join(" ")));
@@ -282,7 +300,7 @@ async function browser(name: string) {
     }
   };
   const key = (k: string) => send("Input.dispatchKeyEvent", { type: "keyDown", key: k, text: k, code: /\d/.test(k) ? `Digit${k}` : undefined });
-  const self = { name, send, run, call, go, click, mouse, doubleClick, key };
+  const self = { name, failures, send, run, call, go, click, mouse, doubleClick, key };
   pages.push(self);
   return self;
 }
@@ -335,9 +353,8 @@ function ci(xs: number[]) {
   return `${m.toFixed(0)} ± ${((T[n - 2] ?? 1.96) * sd / Math.sqrt(n)).toFixed(0)}`;
 }
 const results: Record<string, number[]> = {};
-/** Each measure's group, the --only that measures it again; the group being measured. */
+/** Each measure's group, the --only that measures it again. */
 const groups: Record<string, string> = {};
-let group = "";
 const report = (k: string, xs: number[], unit = "ms") => {
   results[k] = xs;
   groups[k] = group;
@@ -639,7 +656,6 @@ for (const [silent, who] of [[false, "a"], [true, "a"], [true, "b"]] as const) {
     await sleep(1500);
     // a's network changes: every connection it has goes silent, and new ones work after 2 s
     // silent: no offline and online events, as when a laptop sleeps or a phone changes networks
-    await gone.send("Network.enable");
     if (!silent) await gone.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     proxies[who].relay.cut(); proxies[who].server.cut();
     if (process.env.FEEL_DEBUG) console.log(`  outage at ${Date.now() % 100000}`);
