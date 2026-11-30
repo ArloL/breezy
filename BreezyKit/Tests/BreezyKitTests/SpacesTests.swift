@@ -355,6 +355,46 @@ final class Servers {
   try await eventually { gb.store.title(of: id) == "Plans" }
 }
 
+@MainActor @Test func aPushSentAgainAfterItsAnswerWasLostRefusedAsHeldIsAnnouncedAsIfNew() async throws {
+  // feel's nightly of 2026-11-30: b took a's board only at its own poll, as the push a sent again was refused
+  var ms = 1_000_000.0, lose = false
+  let servers = Servers(), relay = FakeRelay()
+  let a = try Spaces(
+    directory: tempDirectory(), me: Person(device: newID(), name: "Ana"),
+    transport: { state, _ in
+      let t = FakeTransport(servers.server(state.space!))
+      t.losesAnswers = lose
+      return t
+    },
+    socket: { relay.connect($0) }, uptime: { ms })
+  let b = try liveSpaces(servers, relay)
+  let ga = a.newSpace(server: testServer, name: "Work")
+  let server = servers.server(ga.space!)
+  server.relay = "wss://relay.example/"
+  await ga.engine.sync()
+  let gb = b.join(ga.store.invite!)
+  await gb.engine.sync()
+  ga.live!.connect()
+  gb.live!.connect()
+  relay.run()
+  // after the welcomes' catch-ups
+  await ga.engine.sync()
+  await gb.engine.sync()
+  let id = ga.store.createBoard(title: "Plans")
+  lose = true
+  await ga.engine.sync()
+  lose = false
+  #expect(ga.engine.failures == 1)
+  relay.run()
+  server.pulls = []
+  ms += 6_000
+  await ga.engine.sync()
+  #expect(ga.engine.failures == 0)
+  relay.run()
+  try await eventually { gb.store.title(of: id) == "Plans" }
+  #expect(server.pulls.isEmpty)
+}
+
 @MainActor @Test func leavingASpaceClosesItsLiveLayer() async throws {
   let servers = Servers(), relay = FakeRelay()
   let spaces = try liveSpaces(servers, relay)

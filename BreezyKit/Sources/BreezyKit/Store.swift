@@ -201,6 +201,9 @@ public final class Store {
     onDirty?()
   }
 
+  /// Whether the server's `record` is one this device sent and has not seen taken, as after a lost answer.
+  public func wasSent(_ id: String, _ record: Record) -> Bool { state.records[id]?.sent?.contains(record) == true }
+
   /// Records from the server, merged three ways into those with local changes. While resyncing, a
   /// stale record this device has seen at least as new becomes its base, so that what the device has
   /// since is pushed.
@@ -214,7 +217,7 @@ public final class Store {
         continue
       }
       if let old, item.version <= old.version { continue }
-      if old?.sent?.contains(item.record) == true {
+      if wasSent(item.id, item.record) {
         accepted(item.id, version: item.version, record: item.record)
         continue
       }

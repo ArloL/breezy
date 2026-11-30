@@ -411,7 +411,13 @@ export class SyncEngine {
           const decoded = await this.decodeAll(result.refused, keys);
           this.flushLocal();
           if (!same()) return;
+          // sent before, its answer lost: no one was told of it
+          const own = new Set(decoded.items.filter((i) => this.store.wasSent(i.id, i.record)).map((i) => i.id));
           this.apply(decoded);
+          if (own.size) {
+            const records = result.refused.filter((r) => own.has(r.id)).map(({ id, version, blob }) => ({ id, version, blob }));
+            this.onPushed({ version: Math.max(...records.map((r) => r.version)), epoch: result.epoch, records });
+          }
           for (const id of decoded.failed) this.blocked.add(id);
           if (decoded.items.length && ++refusals === 3) throw new TransportError("unreachable");
         }

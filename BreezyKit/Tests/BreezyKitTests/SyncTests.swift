@@ -409,6 +409,36 @@ func aFailureInTheOldSpaceLeavesTheNewOneFreeToSync(_ failure: TransportError) a
   for d in [a, b] { #expect(d.store.board(id).cards.map(\.x) == [200]) }
 }
 
+@MainActor @Test func aPushSentAgainAfterItsAnswerWasLostRefusedAsHeldIsReportedAsPushed() async {
+  // feel's nightly of 2026-11-30, as web/test/spaces.test.ts has it
+  let (server, a, _, id) = await pair()
+  var pushed: [Pushed] = []
+  a.engine.onPushed = { pushed.append($0) }
+  a.transport.losesAnswers = true
+  a.store.renameBoard(id, "Ideas")
+  await a.engine.sync()
+  a.transport.losesAnswers = false
+  #expect(pushed.isEmpty)
+  a.engine.reset()
+  await a.engine.sync()
+  #expect(a.store.pending.isEmpty)
+  #expect(pushed.map(\.version) == [server.version])
+  #expect(pushed.first?.records.map(\.id) == [id])
+  #expect(pushed.first?.records.first?.blob == server.records[id]?.blob)
+}
+
+@MainActor @Test func aPushRefusedForAnotherDevicesRecordIsNotReportedAsPushed() async {
+  let (_, a, b, id) = await pair()
+  var pushed: [Pushed] = []
+  a.engine.onPushed = { pushed.append($0) }
+  b.store.renameBoard(id, "Ideas")
+  await b.engine.sync()
+  a.store.renameBoard(id, "Notes")
+  await a.engine.sync()
+  #expect(a.store.title(of: id) == "Ideas")
+  #expect(pushed.isEmpty)
+}
+
 @MainActor @Test func aDeviceEndedJustAfterAPushKeepsWhatItChangedSince() async throws {
   let (server, a, b, id) = await pair()
   var saved: SpaceState?
