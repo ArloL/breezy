@@ -838,6 +838,12 @@ extension SelfTest {
       let r = rows().suffix(2).map { $0[field("zoom")] }
       return r.count == 2 && r[0] == r[1]
     }
+    // the board's opening keeps the board as it was placed and nothing from before: a row of the window's first
+    // layout, half a millisecond before the fit's, was a frame nothing showed, and read as a flicker of the zoom
+    let opened = rows()
+    if let last = opened.last, opened.contains(where: { r in ["zoom", "camX", "camY"].contains { r[field($0)] != last[field($0)] } }) {
+      finish(name, "the board's opening kept \(opened.count) frames, not all as it was placed")
+    }
     sv.springMagnification(to: 0.5, centeredAt: sv.contentView.bounds.center)
     // a move no input made is kept as it comes, with no display link of the recorder's: one cost a quarter of the
     // bench's zoom CPU on an empty board, 297 ms against 239
