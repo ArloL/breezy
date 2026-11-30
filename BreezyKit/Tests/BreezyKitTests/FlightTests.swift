@@ -129,7 +129,7 @@ private func frameRow(_ v: Double) -> [Double?] { Flight.frameFields.dropFirst()
 }
 
 @Test func frameFieldsMatchTheChecker() throws {
-  let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../scripts/frames/fields.json").standardized
-  let listed = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: url))
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  let listed = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: root.appendingPathComponent("scripts/frames/fields.json")))
   #expect(Flight.frameFields == listed["common"]! + listed["mac"]!)
 }
