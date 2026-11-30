@@ -202,7 +202,9 @@ public struct SyncStatus: Equatable, Sendable {
   public let clock: () -> Date
   private var running: Task<Void, Never>?
   private var again = false, stopped = false, heldTried = false
-  private var failures = 0, tooLong = 0
+  /// Cycles failed since the last that ended synced.
+  public private(set) var failures = 0
+  private var tooLong = 0
   /// Ids whose newer server record cannot be decoded; their local edits wait instead of being resent.
   private var blocked: Set<String> = []
   private var retryAt: Date?

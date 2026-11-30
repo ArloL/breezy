@@ -307,6 +307,37 @@ final class Servers {
   }
 }
 
+@MainActor @Test func whileLiveIsConnectedAChangeMadeDuringABackOffIsPushedByTheFirstPollAfterIt() async throws {
+  // feel's nightly of 2026-11-30, as web/test/spaces.test.ts has it
+  var ms = 1_000_000.0, lose = false
+  let servers = Servers(), relay = FakeRelay()
+  let spaces = try Spaces(
+    directory: tempDirectory(), me: Person(device: newID(), name: "Ana"),
+    transport: { state, _ in
+      let t = FakeTransport(servers.server(state.space!))
+      t.losesAnswers = lose
+      return t
+    },
+    socket: { relay.connect($0) }, uptime: { ms })
+  let g = spaces.newSpace(server: testServer, name: "Work")
+  servers.server(g.space!).relay = "wss://relay.example/"
+  await g.engine.sync()
+  g.live!.connect()
+  relay.run()
+  await g.engine.sync()
+  let id = g.store.createBoard(title: "Plans")
+  lose = true
+  await g.engine.sync()
+  lose = false
+  #expect(g.engine.failures == 1)
+  g.store.deleteBoard(id)
+  await g.engine.sync()
+  #expect(!g.store.pending.isEmpty)
+  ms += 6_000
+  spaces.syncAll(polling: true)
+  try await eventually { g.store.pending.isEmpty }
+}
+
 @MainActor @Test func aPushIsAnnouncedAndAnnouncedPushesArePulledAtOnce() async throws {
   let servers = Servers(), relay = FakeRelay()
   let a = try liveSpaces(servers, relay), b = try liveSpaces(servers, relay)
