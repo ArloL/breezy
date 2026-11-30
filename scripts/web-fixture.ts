@@ -49,11 +49,11 @@ export function strokeOf(t: FrameTrack, from: number): FrameTrack {
   return { fields: t.fields, rows: i <= 0 ? t.rows : t.rows.slice(i - 1) };
 }
 
-/** Whether a stroke the poster `said` it posted scrolls or pinches of reached no frame of `t` from `from` on: the page
- * never got them, a failed replay. A two-finger double tap, which no page is handed, is not: that it did nothing is
- * what the capture shows. */
+/** Whether a stroke the poster `said` it posted moving scrolls or pinches of reached no frame of `t` from `from` on: the
+ * page never got them, a failed replay. A two-finger double tap, which no page is handed, is not, nor its scrolls in
+ * phase only: that it did nothing is what the capture shows. */
 export function missed(t: FrameTrack, from: number, said: string): boolean {
-  if (!/scroll=|gesture 8=/.test(said)) return false;
+  if (!/scroll moved=|gesture 8=/.test(said)) return false;
   const i = (k: string) => t.fields.indexOf(k);
   return !t.rows.some((r) => (r[0] ?? 0) >= from && ["wheelDX", "wheelDY", "magnify", "gesture"].some((k) => i(k) >= 0 && (r[i(k)] ?? 0) !== 0));
 }
@@ -94,17 +94,21 @@ async function main() {
   // complaint, and the strokes would go to whatever window is under them
   const front = async () => {
     const pids = pid ? [pid] : execFileSync("pgrep", ["-f", "ms-playwright/firefox"], { encoding: "utf8" }).trim().split("\n");
+    // why fronting failed, as a host app without Automation's leave to control System Events (-1743) read as another
+    // Playwright Firefox in the way (2026-11-30)
+    let why = "";
     for (const p of pids) {
       try {
-        execFileSync("osascript", ["-e", `tell application "System Events" to set frontmost of (first process whose unix id is ${p}) to true`], { timeout: 10_000, stdio: "ignore" });
-      } catch {
+        execFileSync("osascript", ["-e", `tell application "System Events" to set frontmost of (first process whose unix id is ${p}) to true`], { timeout: 10_000, stdio: ["ignore", "ignore", "pipe"] });
+      } catch (e) {
+        why = String((e as { stderr?: unknown }).stderr ?? e).trim();
         continue;
       }
       await sleep(300);
       if (await page.evaluate(() => document.hasFocus())) return void (pid = p);
     }
     pid = "";
-    throw new Error("could not bring Playwright's Firefox to the front with its page focused: close any other Playwright Firefox");
+    throw new Error(`could not bring Playwright's Firefox to the front with its page focused: ${why || "its page had no focus; close any other Playwright Firefox"}`);
   };
   const small = (t: FrameTrack): FrameTrack => ({ fields: t.fields, rows: t.rows.map((r) => r.map((v) => (v == null ? v : Math.round(v * 1e4) / 1e4))) });
 

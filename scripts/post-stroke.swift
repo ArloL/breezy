@@ -26,6 +26,8 @@ for r in raw {
     f.setIntegerValueField(.scrollWheelEventScrollPhase, value: e.getIntegerValueField(.scrollWheelEventScrollPhase))
     f.setIntegerValueField(.scrollWheelEventMomentumPhase, value: e.getIntegerValueField(.scrollWheelEventMomentumPhase))
     out = f; kinds["scroll", default: 0] += 1
+    // a scroll in phase only, fingers resting or lifting, reaches no page: those that move must
+    if f.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) != 0 || f.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) != 0 { kinds["scroll moved", default: 0] += 1 }
   case 29:
     let f = CGEvent(source: nil)!
     f.type = CGEventType(rawValue: 29)!
