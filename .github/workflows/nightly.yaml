@@ -418,11 +418,11 @@ jobs:
   feel:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'measures' }}
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     timeout-minutes: 75
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -531,11 +531,11 @@ jobs:
   launch:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'measures' }}
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -581,11 +581,11 @@ jobs:
   fuzz:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'measures' }}
     runs-on: ubuntu-latest
-    env:
-      MISE_ENV: linux
     timeout-minutes: 90
     permissions:
       contents: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -634,14 +634,14 @@ jobs:
     - fuzz
     if: ${{ always() }}
     runs-on: ubuntu-slim
-    env:
-      MISE_ENV: linux
     timeout-minutes: 10
     permissions:
       contents: read
       issues: write
       # the night before's runs, to hold this one to
       actions: read
+    env:
+      MISE_ENV: linux
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
