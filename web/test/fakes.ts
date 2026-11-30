@@ -225,6 +225,10 @@ export class FakeView implements ViewPort {
     this.setCamera({ ...this.cam, x: this.cam.x + by.x, y: this.cam.y + by.y });
   }
 
+  wheelZoom(c: Point, factor: number) {
+    this.zoomAround(c, this.cam.zoom * factor);
+  }
+
   zoomAround(c: Point, zoom: number, animate = false) {
     const z = clampZoom(zoom);
     const w = this.toWorld(c);

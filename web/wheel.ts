@@ -1,5 +1,5 @@
 import { planted } from "./sync/plant.ts";
-import { APPKIT_REBOUND, TRACKPAD_BAND, banded, inside, unbanded } from "./camera.ts";
+import { APPKIT_REBOUND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, TRACKPAD_ZOOM_REBOUND, bandZoom, banded, inside, unbandZoom, unbanded } from "./camera.ts";
 import type { Camera, Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Point } from "./types.ts";
@@ -11,12 +11,13 @@ const PAGE = 800;
 export const ZOOM_PER_PT = 0.01;
 const MAX_ZOOM_DELTA = 25;
 
-/** What a wheel event does: a pinch (⌃, as browsers send it) or ⌘-scroll zooms about the pointer; any other scroll pans. */
+/** What a wheel event does: a pinch (⌃, as browsers send it) or ⌘-scroll zooms about the pointer; any other scroll pans.
+ * A mouse's notch, a step in lines or pages or as large as one zoom step takes, zooms without a stretch. */
 export function wheelAction({ deltaX, deltaY, deltaMode, ctrlKey, metaKey }: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey">) {
   const unit = [1, LINE, PAGE][deltaMode] ?? 1;
   if (ctrlKey || metaKey) {
     const d = Math.max(-MAX_ZOOM_DELTA, Math.min(MAX_ZOOM_DELTA, deltaY * unit));
-    return { zoom: Math.exp(-d * ZOOM_PER_PT) };
+    return { zoom: Math.exp(-d * ZOOM_PER_PT), notch: deltaMode !== 0 || Math.abs(deltaY * unit) >= MAX_ZOOM_DELTA };
   }
   return { pan: { x: -deltaX * unit, y: -deltaY * unit } };
 }
@@ -38,10 +39,10 @@ const KEEP = 1500;
 /** A wheel stream as the flight recorder keeps it: times from its first event, in ms; deltas and cameras in points. */
 /** A wheel event on a camera board, as the page takes it: a ⌃-wheel zooms about the pointer, any other pans; one function
  * for the page and for Node's replays of the owner's strokes (web/test/helpers/stroke-replay.ts). */
-export function wheelOnCamera(view: { cam: { zoom: number }; zoomAround(c: { x: number; y: number }, zoom: number): void; wheelPan(by: { x: number; y: number }): void },
+export function wheelOnCamera(view: { wheelZoom(c: Point, factor: number, notch: boolean): void; wheelPan(by: Point): void },
   e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey" | "clientX" | "clientY">) {
   const a = wheelAction(e);
-  if (a.zoom) view.zoomAround({ x: e.clientX, y: e.clientY }, view.cam.zoom * (planted("zoom-slow") ? 1 + (a.zoom - 1) * 0.9 : a.zoom));
+  if (a.zoom) view.wheelZoom({ x: e.clientX, y: e.clientY }, planted("zoom-slow") ? 1 + (a.zoom - 1) * 0.9 : a.zoom, a.notch!);
   else view.wheelPan(a.pan!);
 }
 
@@ -160,5 +161,42 @@ export class WheelPan {
     this.bounced = 0;
     this.run = 0;
     this.prev = { x: 0, y: 0 };
+  }
+}
+
+/** A ⌃-wheel pinch, which has no end to wait for: past a zoom limit it stretches as AppKit's does, and `idle()`, once
+ * the stream rests, springs it back around the pointer. */
+export class WheelZoom {
+  camera: Camera;
+  /** The zoom the steps ask for, before the band, in natural-log units; null between streams. */
+  raw: number | null = null;
+  /** Where the pointer last was, which a spring back keeps its world point under. */
+  focus: Point | null = null;
+
+  constructor(camera: Camera) {
+    this.camera = camera;
+  }
+
+  get active() {
+    return this.raw !== null;
+  }
+
+  /** The camera to show for a step zooming by `factor` about `c`. */
+  step(c: Point, factor: number): Cam {
+    const cam = this.camera.cam;
+    this.raw = (this.raw ?? Math.log(unbandZoom(cam.zoom, TRACKPAD_ZOOM_BAND))) + Math.log(factor);
+    const zoom = bandZoom(Math.exp(this.raw), TRACKPAD_ZOOM_BAND);
+    this.focus = c;
+    return { x: c.x - ((c.x - cam.x) / cam.zoom) * zoom, y: c.y - ((c.y - cam.y) / cam.zoom) * zoom, zoom };
+  }
+
+  /** The stream has rested: a stretch springs back. */
+  idle() {
+    this.end();
+    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_REBOUND);
+  }
+
+  end() {
+    this.raw = null;
   }
 }

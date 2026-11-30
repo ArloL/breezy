@@ -23,6 +23,11 @@ const REBOUND_RATE = 20 / 1.6;
 export const APPKIT_REBOUND = 19;
 // How far past a zoom limit the rubber band can reach, in natural-log units: at most about 1.5×.
 const ZOOM_STRETCH = 0.4;
+/** A zoom's band past a limit: the most it stretches, in natural-log units, and `rubber`'s stiffness. */
+export interface ZoomBand { reach: number; c: number }
+// provisional, until fitted to AppKit's replays of the owner's pinches past a limit
+export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.15, c: 0.09 };
+export const TRACKPAD_ZOOM_REBOUND = APPKIT_REBOUND;
 
 /** How far the board reaches past its outermost card or lane, in board points whatever the zoom, as Freeform's does. */
 export const MARGIN = 1194;
@@ -33,6 +38,19 @@ const PAN_BAND = 0.5;
 export const TRACKPAD_BAND = 0.07;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const limitOf = (z: number) => (z > MAX_ZOOM ? MAX_ZOOM : z < MIN_ZOOM ? MIN_ZOOM : 0);
+
+/** The zoom shown for `raw`: past a limit, stretched by `band`. */
+export function bandZoom(raw: number, band: ZoomBand): number {
+  const l = limitOf(raw);
+  return l ? l * Math.exp(rubber(Math.log(raw / l), band.reach, band.c)) : raw;
+}
+
+/** The raw zoom `bandZoom` shows as `shown`: a stretch taken up again does not jump. */
+export function unbandZoom(shown: number, band: ZoomBand): number {
+  const l = limitOf(shown);
+  return l ? l * Math.exp(unrubber(Math.log(shown / l), band.reach, band.c)) : shown;
+}
 
 /** The camera positions a pan may reach, on each axis. */
 export interface Limits {
@@ -129,6 +147,8 @@ export class Camera {
   limits: ((zoom: number) => Limits) | null;
   /** Called when a coast or spring ends. */
   onRest: () => void;
+  /** A zoom's rebound keeps `world` under `focus`, moving by `shift` as it goes, to end within the limits. */
+  around: { focus: Point; world: Point; shift: Point; from: number; to: number } | null = null;
 
   constructor(
     apply: (cam: Cam) => void,
@@ -155,6 +175,8 @@ export class Camera {
     const a = this.axes;
     if (!a || planted("reveal-current")) return { ...this.cam };
     const to = (k: AxisKey, now: number) => a[k]?.spring?.to ?? a[k]?.rebound?.to ?? now;
+    const r = this.around;
+    if (r) return { x: r.focus.x - r.world.x * Math.exp(r.to) + r.shift.x, y: r.focus.y - r.world.y * Math.exp(r.to) + r.shift.y, zoom: Math.exp(r.to) };
     return { x: to("x", this.cam.x), y: to("y", this.cam.y), zoom: a.z?.spring ? Math.exp(a.z.spring.to) : this.cam.zoom };
   }
 
@@ -168,6 +190,7 @@ export class Camera {
     if (this.frame) this.caf(this.frame);
     this.frame = 0;
     this.axes = null;
+    this.around = null;
   }
 
   /** Coasts the pan from velocity `v` in pt/ms. */
@@ -224,6 +247,16 @@ export class Camera {
     this.springTo(l ? inside(target, l) : target, { x: v.x, y: v.y, zoom: 0 });
   }
 
+  /** Back from past a zoom limit to it, the world point under `focus` kept there, with AppKit's spring at rate `w`. */
+  reboundZoom(focus: Point, w: number) {
+    const { x, y, zoom } = this.cam, z = clampZoom(zoom);
+    if (z === zoom) return;
+    const world = { x: (focus.x - x) / zoom, y: (focus.y - y) / zoom };
+    const at = { x: focus.x - world.x * z, y: focus.y - world.y * z, zoom: z }, l = this.limits?.(z), to = l ? inside(at, l) : at;
+    this.run({ z: { rebound: { from: Math.log(zoom), v: 0, to: Math.log(z), t0: this.now(), w } } });
+    this.around = { focus, world, shift: { x: to.x - at.x, y: to.y - at.y }, from: Math.log(zoom), to: Math.log(z) };
+  }
+
   run(axes: Axes) {
     this.stop();
     this.axes = axes;
@@ -257,7 +290,7 @@ export class Camera {
         const at = (s: number) => (r.w ? (x0 + (v + r.w * x0) * s) * Math.exp(-r.w * s) : (x0 + REBOUND_AMPLITUDE * v * s) * Math.exp(-REBOUND_RATE * s));
         const off = at(sec);
         // done within a point of the edge, unless its speed is still carrying it out, as from right at the edge
-        if (Math.abs(off) < 1 && Math.abs(at(sec + 0.008)) <= Math.abs(off)) this.put(k, r.to);
+        if (Math.abs(off) < (k === "z" ? 1e-4 : 1) && Math.abs(at(sec + 0.008)) <= Math.abs(off)) this.put(k, r.to);
         else {
           this.put(k, r.to + off);
           busy = true;
@@ -275,10 +308,17 @@ export class Camera {
         this.put(k, s.value);
       }
     }
+    const a = this.around;
+    if (a) {
+      const p = (Math.log(this.cam.zoom) - a.from) / (a.to - a.from);
+      this.cam.x = a.focus.x - a.world.x * this.cam.zoom + a.shift.x * p;
+      this.cam.y = a.focus.y - a.world.y * this.cam.zoom + a.shift.y * p;
+    }
     this.apply(this.cam);
     if (busy) this.frame = this.raf((t2) => this.step(t2));
     else {
       this.axes = null;
+      this.around = null;
       this.onRest();
     }
   }

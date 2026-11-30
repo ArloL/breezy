@@ -276,6 +276,10 @@ export class View {
   }
 
   /** A wheel's pan: past the board's edge it stretches, and rebounds when momentum reaches it or the finger stops. */
+  wheelZoom(c: Point, factor: number, notch: boolean) {
+    this.core.wheelZoom(c, factor, notch);
+  }
+
   wheelPan(by: Point) {
     this.core.wheelPan(by);
   }

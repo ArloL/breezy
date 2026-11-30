@@ -1,8 +1,8 @@
 // The board's camera, as View shows it but without a page: the camera and its springs, a wheel's pan with its stretch
 // past the edge, and the board's reach, its cards and lanes, the margin and what the camera showed when it last rested.
 // View draws it; Node replays the owner's strokes through it (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md).
-import { Camera, boardOf, clampZoom, extent, panLimits, seenFrom, takeIn } from "./camera.ts";
-import { WheelPan } from "./wheel.ts";
+import { Camera, TRACKPAD_ZOOM_REBOUND, boardOf, clampZoom, extent, panLimits, seenFrom, takeIn } from "./camera.ts";
+import { WheelPan, WheelZoom } from "./wheel.ts";
 import type { Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Board, Cam, Card, Point, Rect } from "./types.ts";
@@ -35,6 +35,7 @@ export interface BoardCameraPorts {
 export class BoardCamera {
   readonly camera: Camera;
   readonly wheel: WheelPan;
+  readonly zoom: WheelZoom;
   /** What the camera showed when it last rested, and while zooming since. */
   seen: Rect | null = null;
   private readonly ports: BoardCameraPorts;
@@ -52,8 +53,9 @@ export class BoardCamera {
     this.camera = new Camera((c) => ports.apply(c), { now: this.now, raf: k.raf, caf: k.caf });
     this.camera.limits = (z) => this.limits(z);
     this.wheel = new WheelPan(this.camera, (z) => this.limits(z), () => ports.stage());
+    this.zoom = new WheelZoom(this.camera);
     this.camera.onRest = () => {
-      if (!this.wheel.active) this.rest();
+      if (!this.wheel.active && !this.zoom.active) this.rest();
     };
   }
 
@@ -111,15 +113,37 @@ export class BoardCamera {
     const z = clampZoom(zoom);
     const w = this.toWorld(c);
     this.wheel.end();
+    this.zoom.end();
     const to = { x: c.x - w.x * z, y: c.y - w.y * z, zoom: z };
     this.takeIn(to);
     this.setCamera(to, animate);
   }
 
+  /** A ⌃-wheel's zoom by `factor` about `c`: a trackpad's stretches past a limit until the stream rests, a mouse's
+   * `notch` stops at it. */
+  wheelZoom(c: Point, factor: number, notch: boolean) {
+    if (notch) return this.zoomAround(c, this.cam.zoom * factor);
+    this.wheel.end();
+    const to = this.zoom.step(c, factor);
+    this.takeIn(to);
+    this.camera.set(to);
+    this.restAfter();
+  }
+
   /** A wheel's pan: past the board's edge it stretches, and rebounds when momentum reaches it or the finger stops. */
   wheelPan(by: Point) {
+    this.zoom.end();
     this.wheel.scroll(by, this.now());
+    this.restAfter();
+  }
+
+  private restAfter() {
     this.clearTimer(this.wheelRest);
-    this.wheelRest = this.setTimer(() => this.wheel.idle(), WHEEL_REST);
+    this.wheelRest = this.setTimer(() => {
+      if (this.zoom.active) return this.zoom.idle();
+      this.wheel.idle();
+      // a pan begun while the zoom was stretched
+      if (this.cam.zoom !== clampZoom(this.cam.zoom) && this.zoom.focus) this.camera.reboundZoom(this.zoom.focus, TRACKPAD_ZOOM_REBOUND);
+    }, WHEEL_REST);
   }
 }
