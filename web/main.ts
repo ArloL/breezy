@@ -201,7 +201,7 @@ document.getElementById("keys")!.addEventListener("mousedown", (e) => e.preventD
 // each burst of wheel events as it arrives, before anything acts on it: a slow drag in Firefox once left no stream
 let burst = 0;
 // a wheel's deltas or a ⌃-wheel's pinch for the frames, every one, a native board's that the browser scrolls too
-const wheelFrames = new WheelFrames(app.frames, { rest: WHEEL_REST, pinching: () => pinch !== null });
+const wheelFrames = new WheelFrames(app.frames, { rest: WHEEL_REST, pinching: () => pinch });
 addEventListener("wheel", (e) => wheelFrames.take(e), { capture: true, passive: true });
 addEventListener("wheel", (e) => {
   const now = performance.now();
@@ -225,7 +225,7 @@ addEventListener("wheel", (e) => {
   }
   e.preventDefault();
   // should Safari also send the pinch as ⌃-wheel, it would zoom twice
-  if (pinch !== null && e.ctrlKey) return;
+  if (pinch && e.ctrlKey) return;
   wheelOnCamera(app.view, e);
   // what a held drag is over has moved
   if (app.input.drag) app.input.dragMove(app.input.drag.last);
@@ -266,31 +266,34 @@ if (pan === "native") board.addEventListener("scroll", () => app.input.drag && a
 // iOS can hide the page mid-gesture, as when swiping home, without a pointercancel.
 document.addEventListener("visibilitychange", () => document.hidden && gestures.cancelAll());
 // Safari reports a trackpad pinch as gesture events, their scale counting from the pinch's start; a touch pinch comes as pointers.
-let pinch: number | null = null, pinchScale = 1;
+let pinch = false, pinchScale = 1;
 // a touch pinch's own, which in native mode the touches pinch: Breezy holds no pointers on a native pan, and these zoomed
 // under it
 const touchGestures = pan === "native" && matchMedia("(pointer: coarse)").matches;
 document.addEventListener("gesturestart", (e) => {
   e.preventDefault();
   if (touchGestures) return;
-  if (!gestures.points.size) pinch = app.view.cam.zoom;
-  if (pinch !== null) {
+  if (!gestures.points.size) pinch = true;
+  if (pinch) {
     pinchScale = 1;
     app.frames.magnify(0, "began");
   }
 });
 document.addEventListener("gesturechange", (e) => {
   e.preventDefault();
-  if (pinch === null) return;
+  if (!pinch) return;
   app.frames.pointer(-1, e.clientX, e.clientY, false);
   app.frames.magnify(e.scale / pinchScale - 1, "changed");
+  // each step by its own factor, so a pinch begun during a spring back takes it up where it stands
+  app.view.pinchZoom({ x: e.clientX, y: e.clientY }, e.scale / pinchScale);
   pinchScale = e.scale;
-  app.view.zoomAround({ x: e.clientX, y: e.clientY }, pinch * e.scale);
 });
 document.addEventListener("gestureend", (e) => {
   e.preventDefault();
-  if (pinch !== null) app.frames.magnify(0, "ended");
-  pinch = null;
+  if (!pinch) return;
+  app.frames.magnify(0, "ended");
+  app.view.pinchEnd();
+  pinch = false;
 });
 
 // States for screenshots.

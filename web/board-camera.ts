@@ -136,6 +136,22 @@ export class BoardCamera {
     this.restAfter();
   }
 
+  /** A step of Safari's trackpad pinch, whose gesture events mark its end: it stretches as a ⌃-wheel's does, and holds
+   * the stretch until `pinchEnd`. */
+  pinchZoom(c: Point, factor: number) {
+    this.clearTimer(this.wheelRest);
+    this.wheel.end();
+    const to = this.zoom.step(c, factor);
+    this.takeIn(to);
+    this.camera.set(to);
+  }
+
+  /** The fingers have lifted: a stretch springs back at once, as AppKit's does. */
+  pinchEnd() {
+    this.clearTimer(this.wheelRest);
+    this.zoom.idle();
+  }
+
   /** A wheel's pan: past the board's edge it stretches, and rebounds when momentum reaches it or the finger stops. */
   wheelPan(by: Point) {
     this.zoom.end();
