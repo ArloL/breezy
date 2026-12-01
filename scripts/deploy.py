@@ -49,12 +49,16 @@ class FTPS(ftplib.FTP_TLS):
 class Uploader:
     def __init__(self):
         self.ftp = None
+        self.phase = ""
         self.dirs = set()
 
     def connect(self):
         self.close()
+        self.phase = "connect"
         self.ftp = FTPS(HOST, timeout=TIMEOUT, context=ssl.create_default_context())
+        self.phase = "login"
         self.ftp.login(os.environ["BREEZY_WEB_USER"], os.environ["BREEZY_WEB_PASSWORD"])
+        self.phase = "prot_p"
         self.ftp.prot_p()
         self.dirs = {"httpdocs"}
 
@@ -80,14 +84,19 @@ class Uploader:
 
     def upload(self, data, remote):
         for attempt in range(1, ATTEMPTS + 1):
+            start = time.monotonic()
             try:
                 if not self.ftp:
                     self.connect()
+                self.phase = "mkd"
                 self.makedirs(remote)
+                self.phase = "STOR"
                 self.ftp.storbinary("STOR " + remote, io.BytesIO(data))
                 print("uploaded", remote, flush=True)
                 return
             except (OSError, EOFError, ftplib.Error) as error:
+                # which step hung, as "timed out" alone could not tell a host refusing connections from a stalled transfer
+                error = f"{error} in {self.phase} after {time.monotonic() - start:.1f} s"
                 self.close()
                 if attempt == ATTEMPTS:
                     raise SystemExit(f"could not upload {remote}: {error}")
