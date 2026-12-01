@@ -1,41 +1,4 @@
 {
- "firefox-989de3c": {
-  "curve": [
-   "double-tap-10",
-   "double-tap-11",
-   "double-tap-7",
-   "double-tap-8",
-   "double-tap-9",
-   "pinch-in-past-max-1",
-   "pinch-in-past-max-2",
-   "pinch-in-past-max-3",
-   "pinch-in-past-max-4",
-   "pinch-in-past-max-5",
-   "pinch-in-past-max-6",
-   "pinch-out-fast-10",
-   "pinch-out-fast-11",
-   "pinch-out-fast-12",
-   "pinch-out-fast-13",
-   "pinch-out-fast-14",
-   "pinch-out-fast-15",
-   "pinch-out-fast-6",
-   "pinch-out-fast-7",
-   "pinch-out-fast-8",
-   "pinch-out-fast-9",
-   "pinch-out-slow-1",
-   "pinch-out-slow-2",
-   "pinch-out-slow-3",
-   "pinch-out-slow-4",
-   "pinch-out-slow-5",
-   "pinch-pan-12",
-   "pinch-pan-14",
-   "pinch-pan-15",
-   "pinch-pan-16"
-  ],
-  "path": [
-   "pinch-pan-13"
-  ]
- },
  "zoom-band-3c61c2d-camera": {
   "curve": [
    "double-tap-10",
@@ -44,24 +7,10 @@
    "double-tap-8",
    "double-tap-9",
    "pinch-in-past-max-1",
-   "pinch-in-past-max-2",
    "pinch-in-past-max-3",
    "pinch-in-past-max-4",
-   "pinch-in-past-max-5",
-   "pinch-out-fast-10",
-   "pinch-out-fast-11",
-   "pinch-out-fast-13",
-   "pinch-out-fast-14",
-   "pinch-out-fast-6",
-   "pinch-out-fast-7",
-   "pinch-out-fast-8",
-   "pinch-out-fast-9",
-   "pinch-out-slow-1",
    "pinch-out-slow-2",
-   "pinch-out-slow-3",
-   "pinch-out-slow-4",
    "pinch-out-slow-5",
-   "pinch-pan-14",
    "pinch-pan-15",
    "pinch-pan-16"
   ],
@@ -121,24 +70,11 @@
    "double-tap-8",
    "double-tap-9",
    "pinch-in-past-max-1",
-   "pinch-in-past-max-2",
    "pinch-in-past-max-3",
    "pinch-in-past-max-4",
    "pinch-in-past-max-5",
-   "pinch-in-past-max-6",
-   "pinch-out-fast-10",
-   "pinch-out-fast-11",
-   "pinch-out-fast-13",
-   "pinch-out-fast-14",
-   "pinch-out-fast-6",
-   "pinch-out-fast-7",
-   "pinch-out-fast-8",
    "pinch-out-slow-2",
-   "pinch-out-slow-3",
-   "pinch-out-slow-4",
    "pinch-out-slow-5",
-   "pinch-pan-12",
-   "pinch-pan-14",
    "pinch-pan-15",
    "pinch-pan-16"
   ],
@@ -148,25 +84,18 @@
  },
  "pans-2ba8656-camera": {
   "path": [
-   "pan-diagonal-1",
-   "pan-diagonal-2",
-   "pan-diagonal-4",
    "pan-flick-1",
    "pan-flick-2",
    "pan-flick-3",
    "pan-flick-4",
    "pan-flick-5",
-   "pan-straight-1",
-   "pan-straight-3",
-   "pan-straight-4"
+   "pan-straight-3"
   ]
  },
  "pans-2ba8656-native": {
   "path": [
    "pan-diagonal-1",
-   "pan-diagonal-2",
    "pan-diagonal-3",
-   "pan-diagonal-4",
    "pan-diagonal-5",
    "pan-flick-1",
    "pan-flick-2",
@@ -177,9 +106,6 @@
    "pan-straight-3",
    "pan-straight-4",
    "pan-straight-5"
-  ],
-  "continuity": [
-   "pan-diagonal-5"
   ]
  }
 }
