@@ -238,27 +238,55 @@ function startOf(t: FrameTrack): number {
   return num(ts[Math.max(0, i)]);
 }
 
+/** On a straight line between `p`'s points, each [time, value]: its value at `u`, held past either end. */
+function lineAt(p: number[][], u: number): number {
+  const j = p.findIndex(([v]) => v > u);
+  if (j <= 0) return j === 0 ? p[0][1] : p.at(-1)![1];
+  const [u0, a0] = p[j - 1], [u1, a1] = p[j];
+  return a0 + ((a1 - a0) * (u - u0)) / (u1 - u0);
+}
+
+/** How far, `u` ms from its start `a0`, `t`'s pinch input ran behind `ref`'s: `u` less the time `ref` had taken as much,
+ * by Σ|ln(1 + magnify)| as each page recorded it on taking it, both on a straight line between frames as `curve` reads
+ * the zoom; from `t`'s last input on, `u` less when `ref` took its last, so that a page that lost input still ends
+ * apart; 0 for a stroke with none. */
+function inputLag(t: FrameTrack, ref: FrameTrack, a0: number, b0: number): (u: number) => number {
+  const taken = (x: FrameTrack, x0: number) => {
+    const m = maybe(x, "magnify"), ts = column(x, "t");
+    let c = 0;
+    return x.rows.map((_, i) => [num(ts[i]) - x0, (c += Math.abs(Math.log(1 + num(m[i]))))]);
+  };
+  const pa = taken(t, a0), pb = taken(ref, b0), all = pa.at(-1)![1], theirs = pb.at(-1)![1];
+  if (all === 0 || theirs === 0) return () => 0;
+  const last = pa.find(([, c]) => c >= all)![0];
+  return (u) => {
+    const v = Math.min(u, last), c = v === last ? theirs : Math.min(lineAt(pa, v), theirs), j = pb.findIndex(([, d]) => d >= c);
+    if (j <= 0) return v - pb[Math.max(0, j)][0];
+    const [w0, c0] = pb[j - 1], [w1, c1] = pb[j];
+    return v - (w0 + ((w1 - w0) * (c - c0)) / (c1 - c0));
+  };
+}
+
 /** `field` over time as the reference's, from each one's gesture start, within `tol`, every 8 ms both cover, read on a
  * straight line between frames. */
 export function curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number, slackMs = 0): Finding[] {
   const a0 = startOf(t), b0 = startOf(ref);
   const pa = column(t, "t").map((u, i) => [num(u) - a0, num(column(t, field)[i])]), pb = column(ref, "t").map((u, i) => [num(u) - b0, num(column(ref, field)[i])]);
   // on a straight line between frames: a display link skips frames where nothing redraws, 100 ms and more
-  const at = (p: number[][], u: number) => {
-    const j = p.findIndex(([v]) => v > u);
-    if (j <= 0) return j === 0 ? p[0][1] : p.at(-1)![1];
-    const [u0, a0] = p[j - 1], [u1, a1] = p[j];
-    return a0 + ((a1 - a0) * (u - u0)) / (u1 - u0);
-  };
+  const at = lineAt;
   // to the later end, the other held at its last frame: a recorder writes no frame while the view is still, and a
   // track that ends early, as a page that never saw the gesture, is still and not done
   const end = Math.max(pa.at(-1)![0], pb.at(-1)![0]), times: number[] = [], bad: boolean[] = [], gaps: number[] = [];
   // with `slackMs`, how far from the reference's values within that much either way: a replay's input, sent from
-  // outside the browser, comes a frame early or late, which on a fast zoom reads as a gap of 0.1 and more
+  // outside the browser, comes a frame early or late, which on a fast zoom reads as a gap of 0.1 and more; and as much
+  // either way of when the reference had taken as much input as `t` had: a stalled runner's Firefox drew frames 90 to
+  // 160 ms apart and took a replay's input up to 250 ms late, then 40 to 70 ms early, read as 0.16 of zoom apart
+  const lag = slackMs ? inputLag(t, ref, a0, b0) : () => 0;
   const off = (u: number) => {
     const a = at(pa, u);
     let lo = Infinity, hi = -Infinity;
-    for (let d = -slackMs; d <= slackMs; d += 4) { const b = at(pb, u + d); lo = Math.min(lo, b); hi = Math.max(hi, b); }
+    for (const c of new Set([u, u - lag(u)]))
+      for (let d = -slackMs; d <= slackMs; d += 4) { const b = at(pb, c + d); lo = Math.min(lo, b); hi = Math.max(hi, b); }
     return a < lo ? lo - a : a > hi ? a - hi : 0;
   };
   for (let u = 0; u <= end; u += 8) { times.push(u + a0); gaps.push(off(u)); bad.push(gaps.at(-1)! > tol); }
