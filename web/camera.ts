@@ -273,6 +273,13 @@ export class Camera {
     this.frame = this.raf((t) => this.step(t));
   }
 
+  /** Takes frame `t`'s step now, for whoever reads the camera in that frame before its own callback, which then won't. */
+  stepNow(t: number) {
+    if (!this.frame || t <= this.last) return;
+    this.caf(this.frame);
+    this.step(t);
+  }
+
   step(t: number) {
     this.frame = 0;
     const axes = this.axes;

@@ -14,6 +14,8 @@ export interface FrameSource {
   board(): Rect;
   coverTop(): boolean;
   gridShort(): number;
+  /** Takes frame `t`'s own moves of what shows, as the camera's spring, before the row reads it. */
+  step?(t: number): void;
 }
 
 export interface FrameClock {
@@ -99,8 +101,11 @@ export class FrameRecorder {
   }
 
   /** The frame of time `t`, which its row keeps: the clock, as its callbacks run, reads later by as much as a busy
-   * device ran them late, where a camera's own move steps by `t`. */
+   * device ran them late, where a camera's own move steps by `t`. The camera's own callback runs after this one once
+   * this loop asked first, and the row held the step of the frame before: a frame 1.1 ms after the last read as a jump
+   * (#351). So the frame's step is taken here, before the loop is let go, as the camera's move wakes it. */
   private tick(t: number) {
+    this.source.step?.(t);
     this.loop = null;
     if (this.hidden()) return;
     const c = this.source.cam(), s = this.source.stage(), b = this.source.board();
