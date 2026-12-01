@@ -1,7 +1,8 @@
 // Level 2 (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 1): the owner's 41 reference strokes, as
 // Firefox handed each to the page in camera mode (scripts/web-fixture.ts's captures), replayed in Node through the
 // web core, the board's camera, the wheel's pan and the recorder of frames, and judged by every rule against AppKit's
-// replay of the stroke. Each build's findings are held in web-core-strokes-known.json, a ratchet as web-pinch's.
+// replay of the stroke, a pan's path from when it was posted, as web-pinch's. Each build's findings are held in
+// web-core-strokes-known.json, a ratchet as web-pinch's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ for (const build of Object.keys(KNOWN))
     for (const f of readdirSync(dir).sort()) {
       const s = f.replace(".json", ""), out = replayCapture(track(`${dir}/${f}`), { wide: build.startsWith("pans-") });
       const set = setOf(fixtures, build);
-      for (const x of check(out, track(`${set}reference-replay/${f}`), { ...REPLAYED, curve: Math.max(REPLAYED.curve, spread[s] ?? 0), path: pathTolerance(set, s) })) {
+      for (const x of check(out, track(`${set}reference-replay/${f}`), { ...REPLAYED, curve: Math.max(REPLAYED.curve, spread[s] ?? 0), path: pathTolerance(set, s) }, "posted")) {
         if (!(found[x.rule] ??= []).includes(s)) found[x.rule].push(s);
       }
     }

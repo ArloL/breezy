@@ -12,7 +12,8 @@ const AFTER = 1500;
 
 /** Replays `capture`'s input at its rows' times, 120 frames a second, on the empty reference board where its first
  * row's camera was, and gives the frames the recorder kept. A row's wheel deltas are one wheel event, AppKit's way
- * round as the frames hold them; its magnification one ⌃-wheel step of as much; its place the pointer's. */
+ * round as the frames hold them; its magnification one ⌃-wheel step of as much; its place the pointer's. The capture's
+ * `posted`, when its stroke was posted, comes with them on the replay's clock. */
 export function replayCapture(capture: FrameTrack, { stage, wide = false }: { stage?: { w: number; h: number }; wide?: boolean } = {}): FrameTrack {
   // the page's reference board, wide as the reference app's for the pans (web/sample.ts)
   const board = referenceBoard(wide ? "?wide" : "");
@@ -71,5 +72,6 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
       f?.(now);
     }
   }
-  return flight.recording().frames ?? { fields: [...Flight.frameFields], rows: [] };
+  const out = flight.recording().frames ?? { fields: [...Flight.frameFields], rows: [] };
+  return capture.posted === undefined ? out : { ...out, posted: capture.posted - t0 };
 }
