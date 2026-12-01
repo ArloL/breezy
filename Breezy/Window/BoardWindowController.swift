@@ -92,6 +92,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     finder.findBarContainer = scrollView
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
+    window.beforeKey = { [weak self] in self?.searchBeforeReturn($0) }
     canvas.onBoardChange = { [weak self] in
       self?.finder.noteClientStringWillChange()
       self?.finderClient.invalidate()
@@ -223,6 +224,19 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
           zoom: state.decodeDouble(forKey: "worldZoom"))
   }
 
+  /// Return in the find bar searches the text it shows. The bar hands typing to the finder a few ms later, and a Return
+  /// before then searched the previous text and dropped the typed one (#355), as keys queued behind a busy main thread
+  /// would; told its text changed, the finder searches afresh.
+  private func searchBeforeReturn(_ e: NSEvent) {
+    guard e.keyCode == 36 || e.keyCode == 76, let editor = window?.firstResponder as? NSTextView,
+          let field = editor.delegate as? NSView, let bar = scrollView.findBarView, field.isDescendant(of: bar) else { return }
+    let shown = finder.incrementalMatchRanges.first.map {
+      (finderClient.string as NSString).substring(with: $0.rangeValue).caseInsensitiveCompare(editor.string) == .orderedSame
+    }
+    canvas.core.flight.note(.decision, "find return", ["searched": .bool(shown == true)])
+    if shown != true { finder.noteClientStringWillChange() }
+  }
+
   override func performTextFinderAction(_ sender: Any?) {
     guard let tag = (sender as? NSValidatedUserInterfaceItem)?.tag, let action = NSTextFinder.Action(rawValue: tag) else { return }
     canvas.endEditing()
@@ -299,6 +313,14 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
 /// Scenarios keep their size on a screen smaller than it, so that what a case points at shows.
 final class BoardWindow: NSWindow {
+  /// Sees each key press before the window sends it to its first responder.
+  var beforeKey: ((NSEvent) -> Void)?
+
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .keyDown { beforeKey?(event) }
+    super.sendEvent(event)
+  }
+
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
     DebugLaunch.control != nil ? frameRect : super.constrainFrameRect(frameRect, to: screen)
   }

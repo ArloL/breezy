@@ -254,13 +254,22 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// ⌘F finds text on a card's back and turns the card over; the find bar also searches lane titles.
+  /// ⌘F finds text on a card's back and turns the card over; the find bar also searches lane titles. The field opens on
+  /// card b's text, from the find pasteboard, and Return comes in the typing's turn, which once found card b (#355).
   fileprivate static func findBack(_ d: Driver) {
     let name = "find-back"
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    pasteboard.clearContents()
+    pasteboard.setString("Plain", forType: .string)
     d.click(NSPoint(x: 0, y: 600))
     d.key("f", code: 3, mods: .command)
     d.later(0.5) {
-      guard d.window.firstResponder is NSTextView, d.canvas.editing == nil else { finish(name, "⌘F did not focus a find field") }
+      guard d.window.firstResponder is NSTextView, d.canvas.editing == nil else { done("⌘F did not focus a find field") }
       d.type("needle")
       let field = (d.window.firstResponder as? NSTextView)?.string ?? "none"
       let asked = ProcessInfo.processInfo.systemUptime * 1000
@@ -275,11 +284,11 @@ extension SelfTest {
       }
       let sight = "the window \(d.window.occlusionState.contains(.visible) ? "in" : "out of") sight, \(d.window.isKeyWindow ? "key" : "not key")"
       d.later(0.5) {
-        if d.canvas.turned == "a" { finish(name, nil) }
+        if d.canvas.turned == "a" { done(nil) }
         let looked = Int(ProcessInfo.processInfo.systemUptime * 1000 - asked), first = turns()
         // late, or never
         d.later(3) {
-          finish(name, "the match on the back did not turn card a (\(first)) \(looked) ms after Return, the find field holding \"\(field)\", \(sight); 3 s on, \(turns())")
+          done("the match on the back did not turn card a (\(first)) \(looked) ms after Return, the find field holding \"\(field)\", \(sight); 3 s on, \(turns())")
         }
       }
     }
