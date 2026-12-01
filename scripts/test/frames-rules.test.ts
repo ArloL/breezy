@@ -292,6 +292,25 @@ test("curve with a frame's slack takes a step a frame late as on time, and a rea
   assert.equal(curve(short, ahead, "zoom", 0.05, 16).length, 1);
 });
 
+test("curve with slack reads a replay's stalled frame against when the reference took as much input, and lost or slow zoom still as apart", () => {
+  // a fast zoom, 8 % a frame; the replay's browser drew nothing for 160 ms and took the input due then late, as a stalled
+  // CI runner's Firefox did (46616479843's pinch-pan-12, 0.158 apart with two frames' slack)
+  const steps = (n: number, k = 1.08) => Array.from({ length: n }, (_, i) => k ** i);
+  // each track then still for 160 ms
+  const held = (rows: Row[]) => {
+    const end = rows.at(-1)!.t ?? (rows.length - 1) * 16;
+    return track([...rows, ...Array.from({ length: 10 }, (_, i) => ({ zoom: rows.at(-1)!.zoom, t: end + 16 * (i + 1) }))]);
+  };
+  const ref = held(pinch(steps(16)));
+  const stalled = held(pinch([0, 1, 5, 11, 12, 13, 14, 15].map((i) => 1.08 ** i)).map((r, i) => ({ ...r, t: [0, 16, 176, 192, 208, 224, 240, 256][i] })));
+  assert.ok(curve(stalled, ref, "zoom", 0.05).length > 0);
+  assert.deepEqual(curve(stalled, ref, "zoom", 0.05, 32), []);
+  // a page that took half the input, or zoomed 10 % less for all of it
+  assert.ok(curve(held(pinch(steps(16, 1.04))), ref, "zoom", 0.05, 32).length > 0);
+  const slow = held(pinch(steps(16, 1.072), (i) => ({ magnify: i ? 0.08 : 0 })));
+  assert.ok(curve(slow, ref, "zoom", 0.05, 32).length > 0);
+});
+
 test("path finds a pan that travels otherwise than AppKit's, as a diagonal locked to one axis, and leaves a pinch to the zoom's rules", () => {
   const fx = new URL("./fixtures/mac-pans/", import.meta.url).pathname;
   const mac = read(`${fx}main-2ba8656/pan-diagonal-2.json`), ref = read(`${fx}reference-replay/pan-diagonal-2.json`);

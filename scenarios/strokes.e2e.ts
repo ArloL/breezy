@@ -148,7 +148,8 @@ for (const name of names)
         if (name === "firefox" && ratio <= SLOW) {
           // two of the browser's own frames either way: input sent from outside the browser lands up to a frame and a
           // half off its frame, which on the fastest pinches in read as 0.19 of zoom with no slack, 0.07 with two
-          // frames, on the Mac's 8 ms frames as on CI's 17
+          // frames, on the Mac's 8 ms frames as on CI's 17; and as much of when the capture had taken as much input, as a
+          // stalled runner's Firefox takes it up to 250 ms late (scripts/frames/rules.ts's curve)
           const own = zoomGap(out, capture, 2 * frameMs(out)), tol = Math.max(REPLAYED.curve, spread[s] ?? 0), rest = restGap(out, capture);
           if (process.env.STROKES_GAPS) console.log(`calibration ${s} zoom ${own.toFixed(3)} of ${tol}, rest ${rest.toFixed(1)} pt`);
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
