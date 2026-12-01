@@ -99,6 +99,20 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS bounded-board")
   }
 
+  /// The app's own find check: Return pressed in the typing's turn finds the typed text, not the one the field opened on
+  /// (#355), which a typed Return here, a frame or more after its text, does not show.
+  func testFindSearchesTheShownTextOnAnEarlyReturn() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1,
+     "lanes": [{"id": "l", "x": 480, "y": 0, "w": 480, "h": 720, "title": "Needles"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Front", "notes": "a needle here", "color": 1},
+               {"id": "b", "x": 0, "y": 96, "w": 240, "text": "Plain", "color": 2}]}
+    """#, ["-BreezySelfTest", "find-back", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-back")
+  }
+
   /// The knobs measure the board its cards make, not the document, so dragging one and clicking a track scroll over that
   /// board: the knob dragged to the right end shows the board's right edge, and a click in the track left of it pages back.
   func testTheScrollersScrollTheBoard() {
