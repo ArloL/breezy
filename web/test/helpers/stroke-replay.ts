@@ -19,12 +19,14 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
   const col = (k: string) => capture.fields.indexOf(k), v = (r: (number | null)[], k: string) => (col(k) >= 0 ? r[col(k)] ?? 0 : 0);
   const first = capture.rows[0]!, z0 = v(first, "zoom") || 1;
   const size = stage ?? { w: v(first, "viewW") || 1495, h: v(first, "viewH") || 932 };
-  let now = 0, id = 0, frames: ((t: number) => void)[] = [];
+  let now = 0, id = 0;
+  // a frame's callbacks in the order they asked, as a browser's, one cancelled before its turn skipped
+  const frames = new Map<number, (t: number) => void>();
   const timers: { at: number; f: () => void; id: number }[] = [];
   const clock = {
     now: () => now,
-    raf: (f: (t: number) => void) => (frames.push(f), ++id),
-    caf: () => {},
+    raf: (f: (t: number) => void) => (frames.set(++id, f), id),
+    caf: (i: number) => void frames.delete(i),
     setTimer: (f: () => void, ms: number) => (timers.push({ at: now + ms, f, id: ++id }), id),
     clearTimer: (i: unknown) => { const k = timers.findIndex((t) => t.id === i); if (k >= 0) timers.splice(k, 1); },
   };
@@ -35,6 +37,7 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
   const flight = new Flight({ now: () => now });
   const recorder = new FrameRecorder(flight, {
     cam: () => core.cam, stage: () => size, board: () => core.board(), coverTop: () => false, gridShort: () => 0,
+    step: (t) => core.camera.stepNow(t),
   }, { raf: clock.raf, caf: clock.caf, hidden: () => false });
   const wheels = new WheelFrames(recorder, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
   core.setCamera({ x: -v(first, "camX") * z0, y: -v(first, "camY") * z0, zoom: z0 });
@@ -62,9 +65,11 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
       wheels.take(e);
       wheelOnCamera(core, e);
     }
-    const due = frames;
-    frames = [];
-    for (const f of due) f(now);
+    for (const i of [...frames.keys()]) {
+      const f = frames.get(i);
+      frames.delete(i);
+      f?.(now);
+    }
   }
   return flight.recording().frames ?? { fields: [...Flight.frameFields], rows: [] };
 }

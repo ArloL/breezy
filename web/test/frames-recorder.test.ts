@@ -4,10 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Flight } from "../flight.ts";
 import { FrameRecorder, WheelFrames, type FrameSource } from "../frames.ts";
+import { Camera, TRACKPAD_ZOOM_BAND } from "../camera.ts";
 import { continuity } from "../../scripts/frames/rules.ts";
 import type { Cam } from "../types.ts";
 
-function setup() {
+function setup(step?: (t: number) => void) {
   let now = 0, hidden = false;
   const queue = new Map<number, (t: number) => void>();
   let id = 0;
@@ -15,24 +16,27 @@ function setup() {
   const state = { cam: { x: 0, y: 0, zoom: 1 } as Cam, coverTop: false, grid: 0 };
   const source: FrameSource = {
     cam: () => state.cam, stage: () => ({ w: 1200, h: 800 }), board: () => ({ x: -1194, y: -1194, w: 3000, h: 3000 }),
-    coverTop: () => state.coverTop, gridShort: () => state.grid,
+    coverTop: () => state.coverTop, gridShort: () => state.grid, step,
   };
   const r = new FrameRecorder(flight, source, {
     raf: (f) => (queue.set(++id, f), id), caf: (i) => queue.delete(i), hidden: () => hidden,
   });
-  /** The frame of time `t`, its callbacks run when the clock reads `at`. */
+  /** The frame of time `t`, its callbacks run when the clock reads `at`, in the order they asked, one cancelled skipped. */
   const frame = (t: number, at = t) => {
     now = at;
-    const due = [...queue.values()];
-    queue.clear();
-    for (const f of due) f(t);
+    for (const i of [...queue.keys()]) {
+      const f = queue.get(i);
+      queue.delete(i);
+      f?.(t);
+    }
   };
   const tick = (n = 1) => {
     for (let k = 0; k < n; k++) frame(now + 16);
   };
   const rows = () => flight.recording().frames?.rows ?? [];
   const col = (name: string) => rows().map((row) => row[Flight.frameFields.indexOf(name)]);
-  return { r, flight, state, frame, tick, rows, col, queue, setHidden: (h: boolean) => (hidden = h) };
+  const clock = { now: () => now, raf: (f: (t: number) => void) => (queue.set(++id, f), id), caf: (i: number) => void queue.delete(i) };
+  return { r, flight, state, frame, tick, rows, col, queue, clock, setHidden: (h: boolean) => (hidden = h) };
 }
 
 test("a row each frame while the camera moves, one once still, then none", () => {
@@ -65,6 +69,28 @@ test("a row keeps its frame's time, not the clock's as its callbacks ran late", 
   }
   assert.deepEqual(continuity(flight.recording().frames!), []);
   assert.deepEqual(col("t"), [3200, ...frames.map(([t]) => t)]);
+});
+
+test("a row holds its own frame's step of the camera, though the recorder's callback runs first", () => {
+  // level 3's pinch-in-past-max-1 in Firefox (#351): a frame 1.1 ms after the last in the spring back; the recorder,
+  // looping since the pinch, asked for its frame before the spring did, so read the camera before its step, and each
+  // row held the step of the frame before: 8.4 ms' worth in the row of 2528.0, and continuity found a jump
+  let camera: Camera | null = null;
+  const { r, flight, frame, col, clock, state } = setup((t) => camera!.stepNow(t));
+  camera = new Camera((c) => ((state.cam = { ...c }), r.wake()), clock);
+  camera.set({ x: 0, y: 0, zoom: 2.2 });
+  r.magnify(0, "began");
+  frame(2400);
+  r.magnify(0, "ended");
+  frame(2408.4);
+  camera.reboundZoom({ x: 600, y: 400 }, TRACKPAD_ZOOM_BAND.w);
+  const drawn: number[] = [];
+  for (const t of [2416.8, 2425.2, 2433.6, 2442, 2450.4, 2458.8, 2467.2, 2475.6, 2484, 2492.4, 2500.8, 2509.2, 2517.6, 2526.9, 2528, 2536.4, 2544.8, 2553.2]) {
+    frame(t);
+    drawn.push(camera.cam.zoom);
+  }
+  assert.deepEqual(continuity(flight.recording().frames!), []);
+  assert.deepEqual(col("zoom").slice(2), drawn);
 });
 
 test("camX is the board point at the view's top left", () => {

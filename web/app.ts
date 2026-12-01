@@ -79,6 +79,7 @@ export class App {
       board: () => v.board(),
       coverTop: () => v.coverTop(),
       gridShort: () => v.gridShort(),
+      step: (t) => v.camera.stepNow(t),
     });
     v.onMagnify = (by, phase) => this.frames.magnify(by, phase);
     this.view.onCamera = () => {
