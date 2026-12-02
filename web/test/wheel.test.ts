@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { wheelAction, LINE } from "../wheel.ts";
 import type { WheelPan } from "../wheel.ts";
+import { readFileSync } from "node:fs";
 import { replay, trace } from "./helpers/replay.ts";
+import { referenceLimits } from "./helpers/measures.ts";
+import type { Fixture } from "../../scripts/reference-fixture.ts";
 import { rubber } from "../physics.ts";
 import { TRACKPAD_BAND } from "../camera.ts";
 
@@ -74,7 +77,7 @@ test("a slow drag past the edge stays stretched under the finger, however it slo
   assert.ok(Math.abs(held1900 - band) < 3, `stretched ${held1900.toFixed(1)} pt while the finger pushes, the band giving ${band.toFixed(1)}`);
 });
 
-test("a wheel stream is kept as one flight entry: each delta, the camera it gave, and where momentum went to the spring", () => {
+test("a wheel stream is kept as one flight entry: each delta, the camera it gave, and where momentum was taken from its deltas", () => {
   const streams: Parameters<WheelPan["onStream"]>[0][] = [];
   replay(flick, EDGES, 120, (s) => streams.push(s));
   assert.equal(streams.length, 1);
@@ -83,7 +86,8 @@ test("a wheel stream is kept as one flight entry: each delta, the camera it gave
   const [t, dx, dy, x] = s.events[0] as number[];
   assert.deepEqual([t, dx, dy], [0, -flick.events[0][1], -flick.events[0][2]]);
   assert.ok(Math.abs(x - (flick.from.x - flick.events[0][1])) < 0.1);
-  assert.deepEqual(s.bounced, [replay(flick, EDGES).springs[0]]);
+  const taken = replay(flick, EDGES);
+  assert.deepEqual(s.bounced, [Math.min(...taken.springs, ...taken.coasts)]);
   assert.deepEqual(s.limits, [EDGES.x0, EDGES.x1, EDGES.y0, EDGES.y1]);
 });
 
@@ -108,4 +112,24 @@ test("a trackpad stretches past the edge as AppKit does, far stiffer than a fing
   const xs = replay(push, limits);
   const at = xs.find(([t]) => t >= 2392)![1] - limits.x1;
   assert.ok(Math.abs(at - 78.3) < 1.5, `stretched ${at.toFixed(1)} pt`);
+});
+
+// The owner's strokes at the board's edge, with when the finger lifted, as AppKit's replay of each was told
+const edge: Fixture = JSON.parse(readFileSync(new URL("./appkit-edge.json", import.meta.url), "utf8"));
+
+test("momentum the Mac hands to one axis is taken from its deltas 10 to 30 ms after the lift, on the owner's straight flicks and releases", () => {
+  // release-4 lifts at 2 pt an event, too slow to tell from a drag; the rest hand their momentum to one axis
+  for (const c of edge.cases.filter((c) => /^(flick|release-[12356]$)/.test(c.name))) {
+    const streams: Parameters<WheelPan["onStream"]>[0][] = [];
+    replay({ name: c.name, stage: c.stage, from: c.from, restsAt: { x: 0, y: 0 }, events: c.firefox }, referenceLimits(c.stage), 120, (s) => streams.push(s));
+    const taken = streams.flatMap((s) => s.bounced.map((b) => b + s.at - c.lift));
+    assert.ok(taken.some((t) => t >= 10 && t <= 30), `${c.name}: taken ${taken.map(Math.round)} ms after the lift`);
+  }
+});
+
+test("a mouse's wheel, on one axis only, is never taken for momentum: each notch pans as far as it says", () => {
+  const notches = Array.from({ length: 12 }, (_, i) => [i * 16, 0, 53] as [number, number, number]);
+  const xs = replay({ name: "mouse", stage: { w: 1158, h: 864 }, from: { x: 0, y: 0, zoom: 1 }, restsAt: { x: 0, y: 0 }, events: notches }, { x0: -1e5, x1: 1e5, y0: -1e5, y1: 1e5 });
+  assert.deepEqual([xs.springs, xs.coasts], [[], []]);
+  assert.equal(xs.track.at(-1)![2], -53 * 12);
 });

@@ -33,6 +33,23 @@ const STOPPED_GAP = 15;
 const STOPPED_BELOW = 2;
 // a drag's first events start as slowly, 15 ms apart
 const STOPPED_AFTER = 100;
+// macOS hands a straight stroke to momentum on one axis alone, where the finger's events had a point or two on the
+// other: three events of 8 pt or more in a row on one axis, after a finger that moved on both in two of its last five,
+// are the momentum, told 10 to 27 ms after the lift on 21 of the owner's 35 strokes at the edge, where the run below
+// took 44 to 120 (web/test/appkit-edge.json). A mouse's wheel, on one axis only, never is.
+const HANDED_FROM = 8;
+const HANDED_RUN = 3;
+const WOBBLE_OF = 5;
+const WOBBLED = 2;
+// Momentum rises for its first 0.1 s, past the finger's last deltas, before it dies away.
+const HANDED_RISING = 120;
+// AppKit runs a coast of its own from the finger's speed in place of the momentum's deltas, and stops short of them:
+// 545 pt of flick-9's deltas moved its view 261, which kept 0.995 of its speed each ms.
+export const APPKIT_DECEL = 0.995;
+// The finger's speed, which AppKit springs back and coasts from, over its last few events: AppKit's spring back on the
+// owner's 12 strokes whose momentum began past the edge is Chromium's curve (camera.ts), within 0.5 to 4.3 pt rms, from
+// a speed this many events give within 0.3 to 3.7 pt/ms, where the momentum's own deltas are up to 6 off.
+const FINGER_EVENTS = 5;
 // what a stream keeps for the flight recorder: about 12 s of a trackpad's events
 const KEEP = 1500;
 
@@ -55,16 +72,18 @@ export interface Stream {
   stage: number[];
   /** Each event: [t, dx, dy, camera x, camera y]. */
   events: number[][];
-  /** When momentum went to the spring. */
+  /** When momentum was taken from its deltas: by the spring, or by AppKit's coast. */
   bounced: number[];
 }
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * A wheel's pan, which has no end to wait for: past the board's edge it stretches. Momentum that carries the board
- * there bounces back at once, as a coast does, and so does a stretch once the finger stops; what is left is ignored; a push, a delta larger than the
- * momentum's or the other way, takes the stretch up again where the spring has it. `idle()` ends the stream.
+ * A wheel's pan, which has no end to wait for: past the board's edge it stretches. Momentum handed to one axis is
+ * AppKit's: a stretch springs back at once, and otherwise the board coasts on its own, its deltas ignored. Other
+ * momentum that carries the board past the edge bounces back at once, as a coast does, and so does a stretch once the
+ * finger stops; what is left is ignored; a push, a delta larger than the momentum's or the other way, takes the stretch
+ * up again where the spring has it. `idle()` ends the stream.
  */
 export class WheelPan {
   camera: Camera;
@@ -79,6 +98,17 @@ export class WheelPan {
   last = 0;
   /** The least delta since momentum went to the spring; 0 while the deltas move the camera. */
   bounced = 0;
+  /** Whether the momentum being ignored was told by its one axis. */
+  handed = false;
+  /** How many events in a row have moved on one axis alone, as momentum does, and when the first came. */
+  oneAxis = 0;
+  oneAxisFrom = 0;
+  /** Whether each of the last few events moved on both axes, latest last. */
+  wobble: boolean[] = [];
+  /** The last few events, [t, x, y], for the finger's speed. */
+  recent: number[][] = [];
+  /** A rise over handed momentum waits an event, as two of its events merged into one carry twice a delta. */
+  rose = false;
   stream: Stream | null = null;
   t0 = 0;
   /** Given each stream as it ends, for the flight recorder. */
@@ -106,12 +136,29 @@ export class WheelPan {
     if (same && mag <= prev) this.run++;
     else [this.run, this.runFrom] = [1, mag];
     this.prev = by;
+    const minor = Math.min(Math.abs(by.x), Math.abs(by.y)), major = Math.max(Math.abs(by.x), Math.abs(by.y));
+    if (minor === 0 && major >= HANDED_FROM && same && (this.oneAxis || this.wobble.filter(Boolean).length >= WOBBLED)) {
+      if (!this.oneAxis++) this.oneAxisFrom = t;
+    } else this.oneAxis = 0;
+    this.wobble = [...this.wobble.slice(1 - WOBBLE_OF), minor !== 0];
+    this.recent = [...this.recent.slice(-(FINGER_EVENTS + HANDED_RUN)), [t, by.x, by.y]];
     if (this.bounced) {
       // momentum only dies away, by whole points that wobble by one: a rise of two over its lowest, or a turn, is a
       // finger, however much slower than the momentum was
       this.bounced = Math.min(this.bounced, mag);
-      if (same && mag < this.bounced + 2) return;
+      const dying = same && mag < this.bounced + 2;
+      let momentum = dying;
+      if (this.handed) {
+        // momentum told by its one axis is over once both axes move again; it rises as it begins, and a rise later waits
+        // an event, as two of its events merged into one carry twice a delta
+        const rising = same && t - this.oneAxisFrom < HANDED_RISING;
+        momentum = minor === 0 && (dying || rising || !this.rose);
+        this.rose = momentum && !dying && !rising;
+      }
+      if (momentum) return;
       this.bounced = 0;
+      this.handed = false;
+      this.rose = false;
       this.raw = null;
     }
     const s = this.stage(), cam = this.camera.cam;
@@ -135,13 +182,34 @@ export class WheelPan {
     this.last = t;
     this.camera.set(to);
     const back = inside(to, l);
+    const stretched = back.x !== to.x || back.y !== to.y;
+    if (this.oneAxis >= HANDED_RUN) {
+      // AppKit moves by none of momentum's deltas: from the finger's speed, a stretch springs back at once on Chromium's
+      // curve, which is AppKit's, and otherwise the board coasts on as AppKit's does, bouncing where it meets the edge
+      const f = this.fingerSpeed(this.oneAxisFrom);
+      this.bounced = mag;
+      this.handed = true;
+      this.rose = false;
+      this.stream?.bounced.push(Math.round(t - this.t0));
+      if (stretched) this.camera.rebound(back, f);
+      else this.camera.coast(f, APPKIT_DECEL);
+      return;
+    }
     const momentum = this.run >= MOMENTUM_RUN && this.runFrom >= MOMENTUM_FROM && mag < this.runFrom;
     const stopped = gap >= STOPPED_GAP && mag <= STOPPED_BELOW && prev <= STOPPED_BELOW && t - this.t0 >= STOPPED_AFTER;
-    if ((back.x !== to.x || back.y !== to.y) && (momentum || stopped)) {
+    if (stretched && (momentum || stopped)) {
       this.bounced = mag;
       this.stream?.bounced.push(Math.round(t - this.t0));
       this.camera.rebound(back, stopped ? { x: 0, y: 0 } : v, APPKIT_REBOUND);
     }
+  }
+
+  /** The finger's speed in pt/ms over its last events before `before`, when momentum took over. */
+  fingerSpeed(before: number): Point {
+    const f = this.recent.filter(([t]) => t < before).slice(-1 - FINGER_EVENTS);
+    if (f.length < 2) return { x: 0, y: 0 };
+    const span = Math.max(8, f.at(-1)![0] - f[0][0]), moved = f.slice(1).reduce((m, [, x, y]) => ({ x: m.x + x, y: m.y + y }), { x: 0, y: 0 });
+    return { x: moved.x / span, y: moved.y / span };
   }
 
   /** The stream has rested: a stretch springs back. */
@@ -159,7 +227,12 @@ export class WheelPan {
     this.stream = null;
     this.raw = null;
     this.bounced = 0;
+    this.handed = false;
+    this.rose = false;
     this.run = 0;
+    this.oneAxis = 0;
+    this.wobble = [];
+    this.recent = [];
     this.prev = { x: 0, y: 0 };
   }
 }
