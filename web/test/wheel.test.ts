@@ -5,7 +5,6 @@ import type { WheelPan } from "../wheel.ts";
 import { readFileSync } from "node:fs";
 import { replay, trace } from "./helpers/replay.ts";
 import { referenceLimits } from "./helpers/measures.ts";
-import type { Fixture } from "../../scripts/reference-fixture.ts";
 import { rubber } from "../physics.ts";
 import { TRACKPAD_BAND } from "../camera.ts";
 
@@ -115,7 +114,9 @@ test("a trackpad stretches past the edge as AppKit does, far stiffer than a fing
 });
 
 // The owner's strokes at the board's edge, with when the finger lifted, as AppKit's replay of each was told
-const edge: Fixture = JSON.parse(readFileSync(new URL("./appkit-edge.json", import.meta.url), "utf8"));
+// (the fields of scripts/reference-fixture.ts's Fixture these tests read, declared here: the mutation run's copies hold
+// only web/)
+const edge: { cases: { name: string; stage: { w: number; h: number }; from: { x: number; y: number; zoom: number }; lift: number; firefox: [number, number, number][] }[] } = JSON.parse(readFileSync(new URL("./appkit-edge.json", import.meta.url), "utf8"));
 
 test("momentum the Mac hands to one axis is taken from its deltas 10 to 30 ms after the lift, on the owner's straight flicks and releases", () => {
   // release-4 lifts at 2 pt an event, too slow to tell from a drag; the rest hand their momentum to one axis
