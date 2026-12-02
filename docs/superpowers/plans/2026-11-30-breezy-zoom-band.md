@@ -10,6 +10,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-breezy-zoom-band-design.md`
 
+## Status (2026-12-02): finished
+
+Every task has merged, in #338 on 2026-11-30, with a spring back for a board left resting past a limit. Main differs from the plan in these ways; the tasks below are as written:
+- **Scope:** Safari's gesture pinch (#357) and the native touch pinch (#360, `TOUCH_ZOOM_BAND`) stretch past the limits too now, which this plan left alone.
+- **Task 2:** the fit gave `TRACKPAD_ZOOM_BAND = { reach: 0.26, c: 0.053, w: 24 }`, one band for in and out, on 29 strokes. There is no `TRACKPAD_ZOOM_REBOUND`: the spring's rate is the band's `w`.
+- **Task 3:** the captures are `zoom-band-3c61c2d-camera` and `-native` (`3c61c2d` was Task 2's commit before the rebase; on main it is 8c61c61), taken again warm under the same names on 2026-12-01 (#375). `main-ae48c1b-*` is deleted, and the `zoom-band` branch with it.
+
 ## Global Constraints
 
 - Limits stay `MIN_ZOOM = 0.25` and `MAX_ZOOM = 2`. Only ⌃-wheel and ⌘-scroll from a trackpad stretch.
@@ -63,7 +70,7 @@
   - `wheelPan` calls `zoom.idle()` first while `zoom.active`.
   - `camera.onRest` rests only when neither stream is active.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `web/test/wheel.test.ts`:
 - `"a pinch's ⌃-wheel is no notch; a mouse's is"`
@@ -93,23 +100,23 @@ In `web/test/board-camera.test.ts`, using `setup`, a view of 1000 × 800 and foc
 - `"⌘+ while stretched leaves the zoom within the limits"`
   - Stretch, then call `zoomAround(focus, 2.5, true)` and `tick(8, 200)`. Assert the zoom is 2.
 
-- [ ] **Step 2: Run the tests and see them fail**
+- [x] **Step 2: Run the tests and see them fail**
 
 Run: `node --test web/test/wheel.test.ts web/test/board-camera.test.ts`
 
 Expected: the new tests fail, `notch` undefined and `wheelZoom` not a function. The old tests pass.
 
-- [ ] **Step 3: Implement the interfaces above**
+- [x] **Step 3: Implement the interfaces above**
 
 `zoomAround` keeps its `clampZoom` and still ends `wheel`. It also ends `zoom`.
 
-- [ ] **Step 4: Run the tests and see them pass**
+- [x] **Step 4: Run the tests and see them pass**
 
 Run: `node --test web/test/wheel.test.ts web/test/board-camera.test.ts web/test/camera.test.ts`
 
 Expected: all pass.
 
-- [ ] **Step 5: Run the whole Node suite**
+- [x] **Step 5: Run the whole Node suite**
 
 Run: `npm test`
 
@@ -118,7 +125,7 @@ Expected:
 - `feel-levels.test.ts` fails on the strokes that pass a limit. Task 3 settles those.
 - Nothing else fails.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Use the repo's commit style: a sentence of what changed and why, with the numbers.
 
@@ -133,7 +140,7 @@ Use the repo's commit style: a sentence of what changed and why, with the number
 **Interfaces:**
 - Consumes: Task 1's `ZoomBand`, `bandZoom`, `TRACKPAD_ZOOM_BAND` and `TRACKPAD_ZOOM_REBOUND`, and `replayCapture` (`web/test/helpers/stroke-replay.ts`).
 
-- [ ] **Step 1: Write the fit script**
+- [x] **Step 1: Write the fit script**
 
 For each stroke in `scripts/test/fixtures/web-pinch/main-ae48c1b-camera/` that passes a limit in AppKit's replay (there are 30):
 - Replay it through `replayCapture`, with the band and rate overridden through a module-level setter. Keep the setter out of the page's code path, as `planted` is.
@@ -141,19 +148,19 @@ For each stroke in `scripts/test/fixtures/web-pinch/main-ae48c1b-camera/` that p
 - Grid: `reach` from 0.05 to 0.30 by 0.01, `c` from 0.02 to 0.6 in 15 log steps, and `w` (1/s) from 8 to 30 by 1.
 - Print the best 5 by the worst stroke's gap, then by the mean.
 
-- [ ] **Step 2: Run it and pick the values**
+- [x] **Step 2: Run it and pick the values**
 
 Run: `node scripts/fit-zoom-band.ts`
 
 Expected: a table. Pick the best by worst stroke. Fit a stiffer band for zooming out than for zooming in only if one band leaves `pinch-out-fast-*` more than 0.05 worse than `pinch-in-past-max-*`. If you do, `ZoomBand` grows `{ in: …, out: … }` and Task 1's tests stay as they are.
 
-- [ ] **Step 3: Pin the fit in a test**
+- [x] **Step 3: Pin the fit in a test**
 
 Add `"a trackpad pinch stretches past 200 % as far as AppKit's did on the owner's pinch-in-past-max-1: 213 %"` to `web/test/board-camera.test.ts`.
 - Replay `mac-pinch/reference-replay/pinch-in-past-max-1.json`'s magnifications as ⌃-wheel steps.
 - Assert the peak zoom is within 0.03 of 2.132.
 
-- [ ] **Step 4: Run level 2**
+- [x] **Step 4: Run level 2**
 
 Run: `node --test web/test/web-core-strokes.test.ts`
 
@@ -161,7 +168,7 @@ Expected: it fails only because findings are gone. Remove the gone strokes from 
 
 Expected: it passes. Record in the commit how many `curve` findings went, from 30.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ### Task 3: Captures of the new zoom, and the browsers' ratchets
 
@@ -177,7 +184,7 @@ Expected: it passes. Record in the commit how many `curve` findings went, from 3
 
 The pans' captures (`pans-2ba8656-*`) stay, as no pan zooms.
 
-- [ ] **Step 1: Capture in camera mode**
+- [x] **Step 1: Capture in camera mode**
 
 Leave the Mac alone while this runs. It takes about 10 minutes.
 
@@ -188,7 +195,7 @@ node scripts/web-fixture.ts \
 
 Expected: 41 files in `…/zoom-band-<sha>-camera/`, and a spread file in which no stroke is above 0.2.
 
-- [ ] **Step 2: Capture in native panning**
+- [x] **Step 2: Capture in native panning**
 
 ```bash
 node scripts/web-fixture.ts \
@@ -197,19 +204,19 @@ node scripts/web-fixture.ts \
 
 Expected: the same, in `…-native/`.
 
-- [ ] **Step 3: Check that the captures show the band**
+- [x] **Step 3: Check that the captures show the band**
 
 `pinch-in-past-max-1`'s camera capture should peak above 2.05 and end at 2.
 
 If not, the page didn't take the new path. Debug it through `.claude/skills/debugging-breezy` before going on.
 
-- [ ] **Step 4: Point level 2 and its calibration at the new build**
+- [x] **Step 4: Point level 2 and its calibration at the new build**
 
 Run: `node --test web/test/feel-levels.test.ts web/test/web-core-strokes.test.ts`
 
 Expected: calibration passes. The ratchet's findings for the new build are no more than Task 2's, stroke for stroke. Write them in.
 
-- [ ] **Step 5: Run level 3 on this Mac and update its ratchets**
+- [x] **Step 5: Run level 3 on this Mac and update its ratchets**
 
 ```bash
 STROKES_WRITE=1 \
@@ -221,13 +228,13 @@ Expected:
 - Diff each `strokes-known/mac/*.json` against main's, every rule, before committing.
 - A stroke that gains a rule is a regression: stop and debug it.
 
-- [ ] **Step 6: Run the whole Node suite and the plants**
+- [x] **Step 6: Run the whole Node suite and the plants**
 
 Run: `npm test && node scripts/plants.ts --level L1`, then `node scripts/plants.ts --level L6 --where strokes`
 
 Expected: all pass. `zoom-slow` and `native-scroll-scale` read `caught`.
 
-- [ ] **Step 7: Commit, push and open the PR**
+- [x] **Step 7: Commit, push and open the PR**
 
 Run the strokes job on the branch:
 

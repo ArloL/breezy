@@ -1,4 +1,4 @@
-- [Native feel reference testing](native-feel-reference-testing.md) — Mac edge measured against AppKit (try/bounded-canvas); iOS twin parked
+- [Native feel reference testing](native-feel-reference-testing.md) — native reference, native panning and feel levels done on main (plans' Status sections); iOS's UIKit twin not begun
 - [Trackpad edge findings](trackpad-edge-findings.md) — what real trackpad streams showed (momentum vs slow drag, tails, rebound); read build/flight/ first
 - [AppKit edge findings](appkit-edge-findings.md) — AppKit's band ~8× stiffer than WheelPan's, own short coast; Firefox native matches stretch; replay setup quirks
 - [iOS native scroll quirks](ios-native-scroll-quirks.md) — what iOS WebKit does to native panning + zoom on top; taken pans unstoppable but by an overlay
