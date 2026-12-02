@@ -230,11 +230,13 @@ export function scrollers(t: FrameTrack): Finding[] {
   return runs(ts, bad, "scrollers", (a, b) => `a scroller's knob changed size at a steady zoom, ${kh[a - 1]}→${kh[b]} across and ${kv[a - 1]}→${kv[b]} down`);
 }
 
-/** When a track's gesture begins: its first frame with any input, a pinch's step, a wheel's delta or phase, a gesture
- * or a finger, else its first frame; a recorder may keep no gesture's begin, and its frames may start before it. */
+/** When a track's gesture begins: its first frame with any input, a pinch's step, a wheel's delta, a gesture or a
+ * finger, else its first frame; a recorder may keep no gesture's begin, and its frames may start before it. Not a wheel's
+ * phase alone: AppKit's fingers resting before a pinch, scrolls in phase MayBegin then Cancelled with no delta, which no
+ * browser hands a page, put AppKit's pinch 42 to 167 ms behind the page's and 0.27 to 0.66 of zoom apart (#385). */
 function startOf(t: FrameTrack): number {
   const [g, w, dx, dy, m, f] = ["gesture", "wheelPhase", "wheelDX", "wheelDY", "magnify", "f1x"].map((k) => maybe(t, k)), ts = column(t, "t");
-  const i = t.rows.findIndex((_, i) => num(g[i]) !== 0 || num(w[i]) !== 0 || num(dx[i]) !== 0 || num(dy[i]) !== 0 || num(m[i]) !== 0 || f[i] !== null);
+  const i = t.rows.findIndex((_, i) => num(g[i]) !== 0 || num(dx[i]) !== 0 || num(dy[i]) !== 0 || num(m[i]) !== 0 || f[i] !== null);
   return num(ts[Math.max(0, i)]);
 }
 
