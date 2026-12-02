@@ -39,6 +39,8 @@ export const PLANTS: Plant[] = [
   { plant: "merge-local", class: "B4", level: "L1", command: test("web/test/merge.test.ts"), expect: /✖ merges match the shared cases/ },
   { plant: "merge-local", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /lost in the merge/ },
   { plant: "pushed-skip", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "2", "--swift", "2"], expect: /boards differ/ },
+  // it needs cards made at once on 3 web devices: seed 38 is the first of 1–40 that finds it, the rest converge
+  { plant: "order-all", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "38", "--web", "3", "--swift", "0"], expect: /boards differ/ },
   { plant: "half-deploy", class: "B5", level: "L1", command: test("web/test/sw.test.ts"), expect: /✖ a deploy caught halfway/ },
   {
     plant: "no-snapshot", class: "B5", level: "L6", env: { SCENARIO_PAIRS: "chromium:chromium" },
