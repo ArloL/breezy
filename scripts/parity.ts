@@ -3,7 +3,7 @@
 // the same case and kinds, by the decisions each device took, not in what order or how the harness got there (a real
 // device's harness makes a card by editing it, the hub's by an op). A fake that decides what its real device never did
 // lies, as the fake that drew a turned card at its front's size did before #129. Differences known and explained are in
-// scripts/parity-known.json. As Markdown for the nightly summary, a report while it proves itself:
+// scripts/parity-known.json. As Markdown for the nightly summary, which is red when it names anything:
 // node scripts/parity.ts REAL_DIR HUB_DIR
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

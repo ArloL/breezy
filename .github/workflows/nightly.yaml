@@ -681,9 +681,9 @@ jobs:
           if [ -d build/nightly ]; then node scripts/runner-facts.ts build/nightly --json build/night-report/runner-facts.json ${NIGHT_BEFORE:+--against "$NIGHT_BEFORE"}; fi
           # each failure beside a run of its case that passed: where their recordings part
           if [ -d build/nightly ]; then node scripts/controls.ts build/nightly; fi
-          # the hub's fakes against the real devices they stand for, a report while it proves itself
-          if [ -d build/hub-nightly ]; then node scripts/parity.ts build/nightly build/hub-nightly; fi
-          # what each device did a different number of times than the night before, a report while it proves itself
+          # the hub's fakes against the real devices they stand for: anything named turns the night red, below
+          if [ -d build/hub-nightly ]; then node scripts/parity.ts build/nightly build/hub-nightly | tee build/night-report/parity.md; fi
+          # what each device did a different number of times than the night before, a report and no gate (TESTING.md)
           if [ -d build/night-before ]; then node scripts/nights.ts build/night-before build/nightly; fi
           echo
           echo "| Job | Result |"
@@ -692,6 +692,8 @@ jobs:
         } | tee build/night-report/report.md >> "$GITHUB_STEP_SUMMARY"
         cat build/night-report/report.md
         red=$(jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")' <<< "$RESULTS")
+        # a fake that decided otherwise than its real device lies, whatever the jobs say
+        if grep -q . build/night-report/parity.md 2>/dev/null; then red="${red:+$red, }parity"; fi
         if [ "$GITHUB_REF" = "refs/heads/main" ]; then
           open=$(gh issue list --label nightly --state open --limit 1 --json number --jq '.[0].number // empty')
           if [ -n "$red" ]; then
