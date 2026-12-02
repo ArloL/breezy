@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { cases } from "./cases.ts";
-import { outOfSight, watchSight } from "./sight.ts";
+import { matchOutOfSight, outOfSight, selectionOutOfSight, watchSight } from "./sight.ts";
 import { Device, type Sight } from "./device.ts";
 import { World } from "./world.ts";
 import { PHONE } from "../web/test/fakes.ts";
@@ -48,6 +48,40 @@ test("nothing edited is nothing to check", () => {
 test("a failure names the focus, the caret and what shows", () => {
   assert.equal(outOfSight({ focus: { x: 20, y: 520, w: 240, h: 48 }, caret: { x: 32, y: 532, w: 0, h: 24 }, visible: board }),
     "the edited card at 20,520 240×48, its caret at 32,532 0×24, the board showing 0,120 402×374");
+});
+
+test("a search match inside what shows is in sight, and one off the board is not", () => {
+  assert.equal(matchOutOfSight({ focus: null, caret: null, visible: board, found: { x: 20, y: 200, w: 240, h: 48 } }), null);
+  assert.equal(matchOutOfSight({ focus: null, caret: null, visible: board, found: { x: 20, y: 520, w: 240, h: 48 } }),
+    "the search match at 20,520 240×48, the board showing 0,120 402×374");
+});
+
+test("a search match too big to show whole is in sight by any of it, as the app centres it", () => {
+  assert.equal(matchOutOfSight({ focus: null, caret: null, visible: board, found: { x: 20, y: 0, w: 240, h: 900 } }), null);
+  assert.notEqual(matchOutOfSight({ focus: null, caret: null, visible: board, found: { x: 20, y: 600, w: 240, h: 900 } }), null);
+});
+
+test("no search match is nothing to check", () => {
+  assert.equal(matchOutOfSight({ focus: null, caret: null, visible: board }), null);
+});
+
+const selected = { a: { x: 20, y: 200, w: 240, h: 48 }, b: { x: 20, y: 520, w: 240, h: 48 } };
+
+test("only what a step newly selected must be in sight: what was selected before may be anywhere", () => {
+  assert.equal(selectionOutOfSight({ focus: null, caret: null, visible: board, selected }, new Set(["a"])), null);
+  assert.equal(selectionOutOfSight({ focus: null, caret: null, visible: board, selected }, new Set()), null);
+  assert.equal(selectionOutOfSight({ focus: null, caret: null, visible: board, selected }, new Set(["b"])),
+    "the item just selected at 20,520 240×48, the board showing 0,120 402×374");
+});
+
+test("items newly selected are in sight by any of one of them, as a lane picked by its header may reach under the bar", () => {
+  const lane = { a: { x: 412, y: 200, w: 216, h: 540 } }, low = { x: 0, y: 58, w: 1200, h: 656 };
+  assert.equal(selectionOutOfSight({ focus: null, caret: null, visible: low, selected: lane }, new Set(["a"])), null);
+  const far = { ...selected, c: { x: 20, y: 1200, w: 240, h: 48 } };
+  assert.equal(selectionOutOfSight({ focus: null, caret: null, visible: board, selected: far }, new Set(["a", "c"])), null);
+  assert.notEqual(selectionOutOfSight({ focus: null, caret: null, visible: board, selected: far }, new Set(["b", "c"])), null);
+  assert.match(selectionOutOfSight({ focus: null, caret: null, visible: board, selected: { ...far, d: { x: 20, y: 1300, w: 240, h: 48 } } }, new Set(["c", "d"])) ?? "",
+    /^the 2 items just selected at 20,1200 240×148/);
 });
 
 /** A device whose edited card, from a tap on, is at `y(ms since the tap)`, and whose page has been told the size it
@@ -151,4 +185,56 @@ test("a tap is checked in three readings 50 ms apart, as a keyboard may be on it
   const d = new Moving(() => 200);
   await watchSight(d).tap({ x: 1, y: 2 });
   assert.equal(d.now, 100);
+});
+
+/** A device that selects what `picks` gives for each tap, at rest where `at` puts each, all its cards when `all`. */
+class Picking extends Device {
+  readonly kind = "test";
+  taps = 0;
+  picks: string[][];
+  at: Record<string, { x: number; y: number; w: number; h: number }>;
+  all: boolean;
+  constructor(picks: string[][], at: Picking["at"], all = false) {
+    super();
+    this.picks = picks;
+    this.at = at;
+    this.all = all;
+  }
+  async pointer() {}
+  async key(_key: string) {}
+  async scene() {
+    const cards = Object.entries(this.at).map(([id, r]) => ({ id, ...r, selected: this.all || this.chosen().includes(id), held: false }));
+    return { cards, lanes: [], turned: null, marquee: null, camera: { x: 0, y: 0, zoom: 1 } };
+  }
+  async addCard() {
+    return "";
+  }
+  async addLane() {
+    return "";
+  }
+  async wait() {}
+  override async tap(_p: Point) {
+    this.taps++;
+  }
+  private chosen() {
+    return this.picks[this.taps - 1] ?? [];
+  }
+  override async sight(): Promise<Sight> {
+    return { focus: null, caret: null, visible: board, selected: Object.fromEntries(this.chosen().map((id) => [id, this.at[id]!])) };
+  }
+}
+
+test("a step that selects an item it leaves out of sight fails, naming the step", async () => {
+  await assert.rejects(watchSight(new Picking([["b"]], selected)).tap({ x: 1, y: 2 }), /^Error: out of sight on test after tap\(\{"x":1,"y":2\}\): the item just selected at 20,520/);
+});
+
+test("an item selected out of sight by an earlier step, as a case scrolled it away, fails no later step", async () => {
+  const d = watchSight(new Picking([["a"], ["a", "b"], ["a", "b"]], { ...selected, c: { x: 20, y: 1200, w: 240, h: 48 } }));
+  await d.tap({ x: 1, y: 2 });
+  await assert.rejects(d.tap({ x: 1, y: 2 }), /just selected at 20,520/);
+  await d.tap({ x: 1, y: 2 });
+});
+
+test("selecting every card, as ⌘A does wherever they are, is no selection to keep in sight", async () => {
+  await watchSight(new Picking([["a", "b"]], selected, true)).tap({ x: 1, y: 2 });
 });
