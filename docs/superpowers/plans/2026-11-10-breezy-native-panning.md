@@ -6,29 +6,36 @@
 
 **Architecture:**
 - **Surfaces.** The view stops applying the camera itself and hands it to a surface: `CameraSurface`, today's transformed world and canvas grid, or `NativeSurface`, a scroll container whose position is the camera.
-- **Pure decisions.** Every decision native mode makes is a pure function in `web/native/`, tested in Node. The DOM wiring follows the spike (`spike/native-pan`, commits 399c23b..5121480), tested in desktop browser cases.
+- **Pure decisions.** Every decision native mode makes is a pure function in `web/native/`, tested in Node. The DOM wiring follows the spike (`spike/native-pan`, commits 399c23b..5121480, deleted with the branch: see Status), tested in desktop browser cases.
 - **Opt-in.** The mode is chosen when the board opens (`?pan=`, remembered, plus a temporary menu item). The default stays the camera everywhere in this plan.
 
 **Tech Stack:** TypeScript (Node 26 type stripping, `node --test`), the DOM, Playwright-driven browser cases in `scenarios/`, Python for screen tracking (`ffmpeg`), the replay helper and reference app from the native reference work.
 
-**Spec:** `docs/superpowers/specs/2026-11-10-breezy-native-panning-design.md` (read "Spike findings" first; the spike's code is on branch `spike/native-pan`, `web/native-pan.ts`).
+**Spec:** `docs/superpowers/specs/2026-11-10-breezy-native-panning-design.md` (read "Spike findings" first; the spike's code was on branch `spike/native-pan`, `web/native-pan.ts`, deleted on 2026-12-02: see Status).
 
-## Before you start (state on 2026-11-10, when work paused)
+## Status (2026-12-02): finished
 
-**Branches and PRs**
-- PR #271 (the bounded board and trackpad rubber band) has **merged**.
-- The measuring kit (the reference app in `Reference/`, the replay helper and scripts, the fixture and test in `web/test/appkit-edge*`, the owner's strokes in `scripts/reference-strokes/`), the specs and this plan go in their own PR off main.
-- The tuned band and spring (cc352c2 on `try/bounded-canvas`) follow in the next PR, as they depend on the kit.
-- Build this plan on a new branch off main after both.
-- **The spike** is on `spike/native-pan`: the native mode in `web/native-pan.ts`, the measuring tools in `spike-tools/` (the page, capture, scoring, tracker and window bounds). It's throwaway: read it, don't merge it. Its base is the branch before that rebase, so the hashes above hold; don't rebase it. Keep it until native mode has merged: Tasks 5 and 6 build on its `web/native-pan.ts` and CSS, Task 7 on its tracker and scoring; then delete it, locally and on origin.
+- **Tasks 1 to 6 have merged:** Tasks 2, 3 and 4 in #277, Tasks 1, 5 and 6 in #278, both on 2026-11-11. Native panning is opt-in on every platform (`?pan=native` or the menu); the camera stays the default.
+- **Task 7 is superseded,** and was never built: no `scripts/screen-track.py`, no `scripts/native-capture.ts`, no `--native` in `scripts/appkit-score.ts`, and no experimental coast in `web/wheel.ts`. The native reference's phase 2 scores both modes against AppKit instead, by the rules over frames (`scripts/frames/`): `scripts/web-fixture.ts --pan camera|native` captures the owner's strokes in Firefox from real input, and `scripts/test/web-pinch.test.ts` holds each mode's findings in `web-pinch-known.json`. The levels that hold the cheaper replays to those captures are in `TESTING.md`.
+- **The spike** was on `spike/native-pan`, deleted on 2026-12-02 at `8e5c150d3cdd8374f8850cc11b5f24a02173d5a5` once native mode had merged. While GitHub still holds the commit, `git push origin 8e5c150d3cdd8374f8850cc11b5f24a02173d5a5:refs/heads/spike/native-pan` brings it back.
+- **Still open:**
+  - Firefox on the Mac with a trackpad: native by default? The owner's call, from the camera's and native panning's findings in `web-pinch-known.json`, and the owner's feel.
+  - The iPhone: decided after the UIKit twin's plan, not written yet.
+  - Android keeps the camera.
+
+**The plan as written, on 2026-11-10**
+- PR #271 (the bounded board and trackpad rubber band) had merged. The measuring kit (the reference app in `Reference/`, the replay helper and scripts, the fixture and test in `web/test/appkit-edge*`, the owner's strokes in `scripts/reference-strokes/`), the specs and this plan were to go in their own PR off main, then the tuned band and spring (cc352c2), then this plan on a new branch off main after both.
+- The experimental coast (the spec's "My calls") wasn't in the code. It was to be a third candidate on the Mac, scored in Task 7 beside native and the camera.
+
+The setup below is as it stood then.
 
 **Setup on the Mac**
 - **Permissions.** Accessibility and Screen Recording are granted to Visual Studio Code. Run the replay helper and `screencapture` from a session inside it, or grant them to the terminal you use.
 - **Replay helper:** `swift scripts/replay-helper.swift`. It answers only requests with the header `X-Breezy-Replay: 1`.
 - **Dev server:** `npm run dev`. Keep exactly one Breezy tab open in Firefox: every open page answers `/goto`.
 - **Reference app:** build it with `xcodegen generate && xcodebuild build -project Breezy.xcodeproj -scheme BreezyReference -destination 'platform=macOS' -derivedDataPath build/reference-dd`.
-- **The owner's strokes:** copy them into `build/reference/` (`cp scripts/reference-strokes/*.json build/reference/`) before running `scripts/reference-batch.ts`, or Task 7's capture. `build/` isn't kept.
-- **Earlier recordings and runs:** `origin/try/bounded-canvas` keeps, unmerged, the 157 pages' flight recordings as of 2026-11-10, Mac and iPhone, in `scripts/flight-recordings/`, and `build/reference/` and `build/reference-pilot/` in `scripts/reference-runs/`: the replays into AppKit, Firefox's captures and `cases.json` that `scripts/reference-fixture.ts` builds `web/test/appkit-edge.json` from. To put them back: `git archive origin/try/bounded-canvas scripts/flight-recordings scripts/reference-runs | tar -x -C build/`, then `cp -R build/scripts/reference-runs/* build/` and `mv build/scripts/flight-recordings build/flight`. Delete the branch once nothing needs them.
+- **The owner's strokes:** copy them into `build/reference/` (`cp scripts/reference-strokes/*.json build/reference/`) before running `scripts/reference-batch.ts`. `build/` isn't kept.
+- **Earlier recordings and runs:** the 157 pages' flight recordings as of 2026-11-10, Mac and iPhone, and `build/reference/` and `build/reference-pilot/` (the replays into AppKit, Firefox's captures and the `cases.json` that `scripts/reference-fixture.ts` builds `web/test/appkit-edge.json` from) were kept, unmerged, on `try/bounded-canvas`, in `scripts/flight-recordings/` and `scripts/reference-runs/`. The branch was deleted on 2026-12-02, at `fbcfad039b223661bfc88fb7beff7f0b111c2759`. While GitHub still holds the commit, `git push origin fbcfad039b223661bfc88fb7beff7f0b111c2759:refs/heads/try/bounded-canvas` brings it back; then `git archive origin/try/bounded-canvas scripts/flight-recordings scripts/reference-runs | tar -x -C build/`, `cp -R build/scripts/reference-runs/* build/` and `mv build/scripts/flight-recordings build/flight` put them in place.
 - **Claude Code's memory:** `.claude/settings.local.json` isn't kept, and it holds `"autoMemoryDirectory"`, the absolute path to `.claude/memory/`. Recreate it on a new Mac, or the memory notes aren't read.
 
 **Setup on the iPhone**
@@ -37,12 +44,6 @@
 - **Its recording.** Each page posts its flight recording to `build/flight/browser <id>.json` every 5 s.
 - **Screen recording,** with the phone on USB: `swiftc -O -o /tmp/phone-record scripts/phone-record.swift`, then `/tmp/phone-record OUT.mov SECONDS`. Make a contact sheet with `ffmpeg -i OUT.mov -vf "fps=2,scale=120:-1,tile=15x8" -frames:v 1 sheet.png`.
 - **What's already known.** Memory notes `ios-native-scroll-quirks` and `appkit-edge-findings` hold what took rounds to find; read them first.
-
-**Decisions still open**
-- Firefox on the Mac with a trackpad: native by default after Task 7? The owner's call.
-- The iPhone: decided after the UIKit twin's plan.
-- Android keeps the camera.
-- The experimental coast (the spec's "My calls") isn't in the code. It's a third candidate on the Mac, scored in Task 7 beside native and the camera.
 
 ## Global Constraints
 
@@ -76,16 +77,16 @@
   - `export const PAN_KEY = "breezy.pan"`, the `localStorage` key, written whenever `?pan=` is given or the menu item is used.
 - The menu item reads "Panning: Native" or "Panning: Camera". Choosing it writes the other mode and reloads the page.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `panMode("?pan=native", null) === "native"`;
   - `panMode("?pan=camera", "native") === "camera"`;
   - `panMode("", "native") === "native"` (Review Focus 4);
   - `panMode("?demo", null) === "camera"`;
   - `panMode("?pan=fast", "native") === "native"`, an unknown value ignored.
-- [ ] **Step 2: Run them.** `node --test web/test/pan-mode.test.ts`. Expected: FAIL, the module is missing.
-- [ ] **Step 3: Implement `panMode`,** and in `main.ts` store `?pan=` and read the mode before the view is made. Add the menu item in `index.html` and `ui.ts` beside the existing ⋯ items, following their `data-act` pattern (`data-act="pan-mode"`).
-- [ ] **Step 4: Run them to see them pass,** then `npm run check`. Expected: PASS, no type errors.
-- [ ] **Step 5: Commit.**
+- [x] **Step 2: Run them.** `node --test web/test/pan-mode.test.ts`. Expected: FAIL, the module is missing.
+- [x] **Step 3: Implement `panMode`,** and in `main.ts` store `?pan=` and read the mode before the view is made. Add the menu item in `index.html` and `ui.ts` beside the existing ⋯ items, following their `data-act` pattern (`data-act="pan-mode"`).
+- [x] **Step 4: Run them to see them pass,** then `npm run check`. Expected: PASS, no type errors.
+- [x] **Step 5: Commit.**
 
 ### Task 2: Surfaces — the camera's place on screen
 
@@ -104,9 +105,9 @@
 - Produces `export class CameraSurface implements Surface`, made with `(world: HTMLElement, grid: Grid)`. It does what `view.ts:204-215` does today.
 - `View` gains `surface: Surface`, set in its constructor to a `CameraSurface`, and `useSurface(s: Surface)`, which swaps it and re-applies the camera.
 
-- [ ] **Step 1: Move the code.** Move `apply`'s transform and grid drawing and `stage()` into `CameraSurface`; `View` calls `this.surface`.
-- [ ] **Step 2: Run the suite.** `npm test && npm run check`. Expected: all pass, as before (821 at the tuned band, before the rebase onto main).
-- [ ] **Step 3: Commit.**
+- [x] **Step 1: Move the code.** Move `apply`'s transform and grid drawing and `stage()` into `CameraSurface`; `View` calls `this.surface`.
+- [x] **Step 2: Run the suite.** `npm test && npm run check`. Expected: all pass, as before (821 at the tuned band, before the rebase onto main).
+- [x] **Step 3: Commit.**
 
 ### Task 3: Native touch decisions, pure
 
@@ -121,7 +122,7 @@
   - `export function followVelocity(prev: { x: number; y: number }, dx: number, dy: number, dt: number): { x: number; y: number }`. It smooths 0.7 new and 0.3 old, from the spike, with `dt` at least 1.
   - `export function coastFromLift(v: { x: number; y: number }, sinceLastMove: number): { x: number; y: number }`. It returns `v` within 50 ms of the last move, else 0.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - **`stopsBrowserPan`**, one test per row:
 
     | Case | Result |
@@ -141,10 +142,10 @@
     - a coast that ended before this touch began (`pannedThisTouch: false`) gives `"own"` (Review Focus 2).
   - **`followVelocity`:** `({x: 0, y: 0}, 10, 0, 10)` gives `{x: 0.7, y: 0}`.
   - **`coastFromLift`:** at 49 ms it returns `v`; at 51 ms, `{x: 0, y: 0}`.
-- [ ] **Step 2: Run them.** `node --test web/test/native-touch.test.ts`. Expected: FAIL, the module is missing.
-- [ ] **Step 3: Implement them.**
-- [ ] **Step 4: Run them to see them pass.** Expected: PASS.
-- [ ] **Step 5: Commit.**
+- [x] **Step 2: Run them.** `node --test web/test/native-touch.test.ts`. Expected: FAIL, the module is missing.
+- [x] **Step 3: Implement them.**
+- [x] **Step 4: Run them to see them pass.** Expected: PASS.
+- [x] **Step 5: Commit.**
 
 ### Task 4: Native geometry, pure
 
@@ -166,16 +167,16 @@
   - `export function pinchTransform(anchor: Point, board: Rect, z0: number, z: number, mid: Point, scroll: Point): string`. It returns `translate(mid.x − qx·s + scroll.x px, mid.y − qy·s + scroll.y px) scale(s)`, where `s = z / z0` and `q = (anchor − board)·z0`. In the overlay, `scroll` is `{0, 0}`.
   - `export const pinchCamera = (anchor: Point, z: number, mid: Point): Cam => ({ x: mid.x − anchor.x·z, y: mid.y − anchor.y·z, zoom: z })`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `layoutOf` of the empty board `{−1194, −1194, 2388, 2388}` at 0.25 with client 1158 × 864 has width 1159 and height 865. Its 1 × 1 grid case: `gridSize` 6.25.
   - `layoutOf` with a client of 3000 × 3000 at zoom 1 is 3001 × 3001 (Review Focus 1).
   - `camOf(scrollOf(cam, b), b, cam.zoom)` round-trips `{x: 600, y: −200, zoom: 0.75}` to a millionth.
   - `isEcho({x: 10.5, y: 3}, {x: 10, y: 3})` is true; at 11.2 it's false (Review Focus 3).
   - With `pinchTransform` and `pinchCamera` from the same inputs, the anchor maps to `mid` on screen. Check it by applying the transform to `q` and subtracting `scroll`: equal to `mid` within 0.01, at z0 0.75 and z 1.5.
-- [ ] **Step 2: Run them.** Expected: FAIL, the module is missing.
-- [ ] **Step 3: Implement them.**
-- [ ] **Step 4: Run them to see them pass.** Expected: PASS.
-- [ ] **Step 5: Commit.**
+- [x] **Step 2: Run them.** Expected: FAIL, the module is missing.
+- [x] **Step 3: Implement them.**
+- [x] **Step 4: Run them to see them pass.** Expected: PASS.
+- [x] **Step 5: Commit.**
 
 ### Task 5: NativeSurface — the board scrolls natively on the Mac
 
@@ -199,15 +200,15 @@
   - `stage()` returns the board's client area.
   - It notes `native scroll start`, `native scroll end` and `native scroll refused` in the flight recording, as the spike did.
 
-- [ ] **Step 1: Write the failing browser cases** in `scenarios/native.e2e.ts`:
+- [x] **Step 1: Write the failing browser cases** in `scenarios/native.e2e.ts`:
   - `a wheel pans the native board`: `page.mouse.wheel(0, 300)`, then the scene's camera y fell by 300 ± 2;
   - `⌘-scroll zooms around the pointer, and the board stays put under it`: the point under the pointer stays within 2 pt;
   - `find glides to a match`: the camera stands at the match after 800 ms, and moved in more than one step on the way;
   - `zoomed out to 25 %, the board still covers the window`: `.native-content`'s size is at least the window's plus one.
-- [ ] **Step 2: Run them.** `node --test scenarios/native.e2e.ts`. Expected: FAIL, native mode is absent.
-- [ ] **Step 3: Implement `NativeSurface`** and the `main.ts` and `input.ts` changes, after `spike/native-pan`'s `web/native-pan.ts`. Use the pure functions; no monkeypatching of `View`.
-- [ ] **Step 4: Run the cases, then the suite.** `node --test scenarios/native.e2e.ts && npm test && npm run check`. Expected: PASS.
-- [ ] **Step 5: Commit.**
+- [x] **Step 2: Run them.** `node --test scenarios/native.e2e.ts`. Expected: FAIL, native mode is absent.
+- [x] **Step 3: Implement `NativeSurface`** and the `main.ts` and `input.ts` changes, after `spike/native-pan`'s `web/native-pan.ts`. Use the pure functions; no monkeypatching of `View`.
+- [x] **Step 4: Run the cases, then the suite.** `node --test scenarios/native.e2e.ts && npm test && npm run check`. Expected: PASS.
+- [x] **Step 5: Commit.**
 
 ### Task 6: Native touch on iOS
 
@@ -228,19 +229,22 @@
   - **Ending:** a pinch still for 400 ms ends, and so does one left with fewer than 2 touches. The finger left after a pinch pans the board and coasts.
   - **Editing:** `.editing` (on `focusin`/`focusout` of the editor) stops scrolling, but `.pan-anyway` lets a touch begun outside the editor pan.
 
-- [ ] **Step 1: Write the failing simulator cases:**
+- [x] **Step 1: Write the failing simulator cases:**
   - `a pinch zooms the native board without moving the point between the fingers`, within 4 pt;
   - `a second finger on a native pan zooms`: the zoom changes, and the board point between the fingers stays within 8 pt;
   - `a held card drags, and the board does not pan`: the card moved and the camera didn't;
   - `a double tap and a drag zooms`;
   - `the spacebar's caret, run to the line's start, leaves the board where it was` (Review Focus 5). Drive the spacebar through the simulator's keyboard. If `scripts/sim-hid.py` can't hold the spacebar, replace this case with a check that `#board` has `.editing` and computed `overflow: hidden` while an editor has focus.
-- [ ] **Step 2: Run them.** `node --test scenarios/native-ios.e2e.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement the wiring.**
-- [ ] **Step 4: Run the cases, then the suite.** Expected: PASS.
-- [ ] **Step 5: Ask the owner to feel it on their iPhone.** In the Home Screen app, switch "Panning: Native" in the menu, then try a pan, a flick, a pull past an edge, a pinch fresh and mid-pan, a hold-drag, a double tap and drag, and editing with the spacebar. Expected: nothing broken. Anything the owner finds is debugged from the phone's flight recording first (`.claude/skills/debugging-breezy`), with a test at the lowest level that shows it.
-- [ ] **Step 6: Commit.**
+- [x] **Step 2: Run them.** `node --test scenarios/native-ios.e2e.ts`. Expected: FAIL.
+- [x] **Step 3: Implement the wiring.**
+- [x] **Step 4: Run the cases, then the suite.** Expected: PASS.
+- [x] **Step 5: Ask the owner to feel it on their iPhone.** In the Home Screen app, switch "Panning: Native" in the menu, then try a pan, a flick, a pull past an edge, a pinch fresh and mid-pan, a hold-drag, a double tap and drag, and editing with the spacebar. Expected: nothing broken. Anything the owner finds is debugged from the phone's flight recording first (`.claude/skills/debugging-breezy`), with a test at the lowest level that shows it.
+- [x] **Step 6: Commit.**
 
-### Task 7: The Mac scored — native mode against AppKit
+### Task 7: The Mac scored — native mode against AppKit (superseded)
+
+Superseded, never built: see Status. Its steps are left unticked as they were written.
+
 
 **Files:**
 - Create:
