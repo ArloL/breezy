@@ -10,15 +10,16 @@ export const trace: { stage: { w: number; h: number }; gestures: Gesture[] } =
 
 /** Plays `g`'s wheel events through a WheelPan on a fake clock at 120 frames a second, resting the stream as View
  * does `rest` ms after its last event; gives the camera's x each frame, from the first event, and when momentum was
- * handed to the spring; `track` has the camera's y too. */
+ * handed to the spring or to a coast of WheelPan's own; `track` has the camera's y too. */
 export function replay(g: Gesture, limits: Limits, rest = 120, onStream?: WheelPan["onStream"]) {
   let t = 0, queue: ((t: number) => void)[] = [];
   const cam = new Camera(() => {}, { now: () => t, raf: (f) => queue.push(f), caf: () => (queue = []) });
   cam.limits = () => limits;
   cam.set(g.from);
-  const springs: number[] = [];
-  const rebound = cam.rebound.bind(cam);
+  const springs: number[] = [], coasts: number[] = [];
+  const rebound = cam.rebound.bind(cam), coast = cam.coast.bind(cam);
   cam.rebound = (...a) => (springs.push(t), rebound(...a));
+  cam.coast = (v, decel) => (v.x || v.y ? coasts.push(t) : 0, coast(v, decel));
   const size = g.stage ?? trace.stage, stage = { left: 0, top: 0, right: size.w, bottom: size.h };
   const w = new WheelPan(cam, () => limits, () => stage);
   if (onStream) w.onStream = onStream;
@@ -39,5 +40,5 @@ export function replay(g: Gesture, limits: Limits, rest = 120, onStream?: WheelP
       track.push([t, cam.cam.x, cam.cam.y]);
     }
   }
-  return Object.assign(xs, { springs, track });
+  return Object.assign(xs, { springs, coasts, track });
 }

@@ -119,7 +119,7 @@ export function unbanded(c: Cam, l: Limits, s: Area, k = PAN_BAND): Cam {
 type AxisKey = "x" | "y" | "z";
 
 interface Axis {
-  coast?: { from: number; v: number; t0: number };
+  coast?: { from: number; v: number; t0: number; decel?: number };
   spring?: { value: number; v: number; to: number };
   /** `w`: AppKit's critically damped spring at that rate, 1/s; Chromium's curve without. */
   rebound?: { from: number; v: number; to: number; t0: number; w?: number };
@@ -197,8 +197,8 @@ export class Camera {
     this.around = null;
   }
 
-  /** Coasts the pan from velocity `v` in pt/ms. */
-  coast(v: Point) {
+  /** Coasts the pan from velocity `v` in pt/ms, keeping `decel` of it each millisecond: by default, Freeform's. */
+  coast(v: Point, decel?: number) {
     const l = this.limits?.(this.cam.zoom);
     const to = l ? inside(this.cam, l) : this.cam;
     if (Math.hypot(v.x, v.y) < STOP_V && to.x === this.cam.x && to.y === this.cam.y) {
@@ -207,8 +207,8 @@ export class Camera {
     }
     const t0 = this.now();
     this.run({
-      x: { coast: { from: this.cam.x, v: v.x, t0 } },
-      y: { coast: { from: this.cam.y, v: v.y, t0 } },
+      x: { coast: { from: this.cam.x, v: v.x, t0, decel } },
+      y: { coast: { from: this.cam.y, v: v.y, t0, decel } },
     });
   }
 
@@ -291,15 +291,15 @@ export class Camera {
       if (a.coast) {
         const c = a.coast;
         const elapsed = t - c.t0;
-        this.put(k, c.from + coastOffset(c.v, elapsed));
+        this.put(k, c.from + coastOffset(c.v, elapsed, c.decel));
         const l = this.limits?.(this.cam.zoom);
         const to = l ? inside(this.cam, l)[k as "x" | "y"] : this.cam[k as "x" | "y"];
         if (to !== this.cam[k as "x" | "y"]) {
           // past the edge: what is left of the coast carries into the rebound, which is the bounce
           a.coast = undefined;
-          a.rebound = { from: this.cam[k as "x" | "y"], v: decay(c.v, elapsed), to, t0: t };
+          a.rebound = { from: this.cam[k as "x" | "y"], v: decay(c.v, elapsed, c.decel), to, t0: t };
           busy = true;
-        } else if (Math.abs(decay(c.v, elapsed)) >= STOP_V) busy = true;
+        } else if (Math.abs(decay(c.v, elapsed, c.decel)) >= STOP_V) busy = true;
       } else if (a.rebound) {
         const r = a.rebound, sec = Math.max(0, t - r.t0) / 1000;
         const x0 = r.from - r.to, v = r.v * 1000;

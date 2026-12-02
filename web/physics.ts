@@ -15,8 +15,8 @@ const EDGE_MIN = 0.03;
 const EDGE_TAU = 400;
 const EDGE_MAX = 0.6;
 
-export const decay = (v: number, ms: number) => v * DECEL ** ms;
-export const coastOffset = (v: number, ms: number) => (v * (DECEL ** ms - 1)) / K;
+export const decay = (v: number, ms: number, decel = DECEL) => v * decel ** ms;
+export const coastOffset = (v: number, ms: number, decel = DECEL) => (v * (decel ** ms - 1)) / Math.log(decel);
 export const projection = (v: number) => -v / K;
 
 /** UIKit's rubber band: how far content moves when pulled `x` past its limit, for a dimension `d`. */

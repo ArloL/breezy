@@ -1,6 +1,6 @@
 - [Native feel reference testing](native-feel-reference-testing.md) — native reference, native panning and feel levels done on main (plans' Status sections); iOS's UIKit twin not begun
 - [Trackpad edge findings](trackpad-edge-findings.md) — what real trackpad streams showed (momentum vs slow drag, tails, rebound); read build/flight/ first
-- [AppKit edge findings](appkit-edge-findings.md) — AppKit's band ~8× stiffer than WheelPan's, own short coast; Firefox native matches stretch; replay setup quirks
+- [AppKit edge findings](appkit-edge-findings.md) — AppKit's band ~8× stiffer than WheelPan's, own short coast, Chromium's snap from the finger's speed; momentum on one axis; replay setup quirks
 - [iOS native scroll quirks](ios-native-scroll-quirks.md) — what iOS WebKit does to native panning + zoom on top; taken pans unstoppable but by an overlay
 - [CI probe economy](ci-probe-economy.md) — name the question; a finished step's log often answers; cancel to read it; one step's question gets a job on its own runner
 - [Ratchet compares all rules](frames-ratchet-all-rules.md) — before mac-pinch-known.json takes a build, diff every rule against main's
