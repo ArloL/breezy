@@ -117,9 +117,9 @@ export function mutants(source: string, swift = false): Mutant[] {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const KIT = "BreezyKit/Sources/BreezyKit";
-/** What each side's tests read: the web's beside web/, and package.json, whose "type": "module" has the vendored Motion
- * set its global; BreezyKit's package, built in each copy once. */
-export const TREE = { web: ["package.json", "web", "relay/src", "BreezyKit/Tests/Fixtures"], swift: ["BreezyKit/Package.swift", "BreezyKit/Sources", "BreezyKit/Tests", "web/test/clip-fixture.html", "scripts/frames/fields.json"] };
+/** What each side's tests read: the web's beside web/, the frame rules camera.ts's tests check with, and package.json,
+ * whose "type": "module" has the vendored Motion set its global; BreezyKit's package, built in each copy once. */
+export const TREE = { web: ["package.json", "web", "relay/src", "BreezyKit/Tests/Fixtures", "scripts/frames"], swift: ["BreezyKit/Package.swift", "BreezyKit/Sources", "BreezyKit/Tests", "web/test/clip-fixture.html", "scripts/frames/fields.json"] };
 /** The modules whose tests are held to a floor: the web core's pure rules, the camera, the input, and the sync, each
  * with a test of its own; and all of BreezyKit's. */
 export const MODULES = [
@@ -130,7 +130,7 @@ export const MODULES = [
 const FLOORS = join(root, "scripts/mutation-floors.json");
 
 /** The test files that import `module`. */
-function testsOf(module: string) {
+export function testsOf(module: string) {
   const dir = join(root, "web/test");
   return readdirSync(dir).filter((f) => f.endsWith(".test.ts")).filter((f) => {
     const imports = [...readFileSync(join(dir, f), "utf8").matchAll(/from "(\.[^"]+)"/g)].map((m) => join(dir, m[1]!));
@@ -232,7 +232,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const swift = side(module) === "swift", dirs = workers[side(module)]!;
       const source = readFileSync(join(root, module), "utf8"), all = mutants(source, swift);
       if (!swift && !testsOf(module).length) throw new Error(`no test imports ${module}`);
-      if (!swift && (await verdict(dirs[0]!, module)) !== "survived") throw new Error(`${module}'s tests fail unchanged`);
+      if (!swift && (await verdict(dirs[0]!, module)) !== "survived") {
+        // once more where all can see why: the log said only this while an import was missing from the copy (#378)
+        spawnSync("node", ["--test", ...testsOf(module)], { cwd: dirs[0]!, stdio: "inherit", timeout: 60_000 });
+        throw new Error(`${module}'s tests fail unchanged`);
+      }
       const survived: Mutant[] = [];
       let refused = 0, next = 0;
       const started = Date.now();
