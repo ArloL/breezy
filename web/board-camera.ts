@@ -90,6 +90,14 @@ export class BoardCamera {
     if (animate && !this.camera.moving) this.rest();
   }
 
+  /** Opens the board with the camera at `cam`, where it rests: the board takes in what shows, as native panning's scroll
+   * does once it is laid out. Set alone, the view an empty board opens with in a wide window stood past the board's edge,
+   * drawn without its dots, and a first pan sprang it back by as much, or a first pinch took it in at once (#384). */
+  openAt(cam: Cam) {
+    this.setCamera(cam);
+    this.rest();
+  }
+
   /** As far as the cards and lanes, the margin, and what showed when the camera last rested. */
   board(): Rect {
     const b = this.ports.board();

@@ -41,9 +41,9 @@ export function offsetOf([x, y, , h]: number[], inner: { x: number; y: number })
   return { dx: inner.x - x, dy: inner.y - (y + h - REFERENCE_STAGE_H) };
 }
 
-/** `t` from the frame before `from` on, the page's clock: the stroke and the state it began in, not the page's setup,
- * as a stroke begun at 50 % on the empty board opens with the view past it, which camera mode takes in at its first rest
- * and the rules read as grey and a flicker before the gesture. */
+/** `t` from the frame before `from` on, the page's clock: the stroke and the state it began in, not the page's setup.
+ * Until #384, camera mode took in a view opened past the board's edge only at its first rest, which the rules read as
+ * grey and a flicker before the gesture. */
 export function strokeOf(t: FrameTrack, from: number): FrameTrack {
   const i = t.rows.findIndex((r) => (r[0] ?? 0) >= from);
   return { fields: t.fields, rows: i <= 0 ? t.rows : t.rows.slice(i - 1) };

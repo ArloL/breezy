@@ -178,6 +178,11 @@ export class FakeView implements ViewPort {
     else this.camera.set(cam);
   }
 
+  /** Opens the board at `cam`, as View does; the fake's board has no edge for it to take in. */
+  openAt(cam: Cam) {
+    this.setCamera(cam);
+  }
+
   /** What the board shows through: between the bars, and above a phone's keyboard and its keys bar while it is up. */
   screenArea(): Area {
     const s = this.screen;
