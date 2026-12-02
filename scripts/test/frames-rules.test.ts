@@ -215,6 +215,18 @@ test("curve aligns tracks at their first input, though a recorder kept no gestur
   assert.deepEqual(curve(breezy, ref, "zoom", 0.01), []);
 });
 
+test("curve and coverage align a reference whose fingers rested before its pinch at the pinch, as no page is handed that", () => {
+  // AppKit's replay of pinch-out-slow-2: 150 ms of scrolls in phase only, MayBegin (32) then Cancelled (16), no delta,
+  // before its first magnify; the page's track begins at its first ⌃-wheel, and aligned at the rest read 0.33 apart (#385)
+  const resting = Array.from({ length: 10 }, (_, i) => ({ wheelPhase: i < 9 ? 32 : 16 }));
+  const ref = track([...resting, ...pinch(range(1, 0.25, 20))]), page = track(pinch(range(1, 0.25, 20)));
+  assert.deepEqual(curve(page, ref, "zoom", 0.01), []);
+  // the view past the board as the pinch went on, at the same moment of it in both
+  const past = (z: number) => (z < 0.5 ? { boardX: 1000 - 600 / 0.5, boardY: 800 - 400 / 0.5 } : {});
+  const refPast = track([...resting, ...pinch(range(1, 0.25, 20), (_, z) => past(z))]), pagePast = track(pinch(range(1, 0.25, 20), (_, z) => past(z)));
+  assert.deepEqual(coverage(pagePast, refPast), []);
+});
+
 test("curve finds a zoom curve 0.02 off the reference's with tol 0.01", () => {
   const ref = track(pinch(range(1, 0.5, 20)));
   const off = track(pinch(range(1, 0.5, 20).map((z, i) => (i > 10 ? z + 0.02 : z))));
