@@ -15,12 +15,23 @@ export interface Sight {
   screen?: Rect;
   /** How a real device read `visible`, for a failure to explain itself. */
   how?: string;
+  /** The search match the find bar shows, card or lane, while it shows one. */
+  found?: Rect | null;
+  /** Each selected card and lane by id, for a scenario to check that what a step selected is in sight. */
+  selected?: Record<string, Rect>;
 }
 
 const inside = (a: Rect, b: Rect) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
 /** Whether the app shows `a` whole in `b`: within 16 pt of each edge, else only the caret's line (app.ts, revealEditing). */
 const fits = (a: Rect, b: Rect) => a.w + 32 <= b.w + 1 && a.h + 32 <= b.h + 1;
 const say = (b: Rect | null) => b ? `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}×${Math.round(b.h)}` : "none";
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** Whether `a` shows in `b`: whole where it fits, else any of it, as the app centres a search match too big to show whole. */
+const shows = (a: Rect, b: Rect) => fits(a, b) ? inside(a, b) : overlaps(a, b);
+const bounds = (rs: Rect[]) => {
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
 
 /** What is wrong with `s`, or null: the edited card shows whole, or of one too big to, its caret does, and the bar at
  * the top of the screen shows. */
@@ -32,18 +43,36 @@ export function outOfSight(s: Sight): string | null {
   return `the edited card at ${say(focus)}, its caret at ${say(caret)}, the board showing ${say(visible)}${s.how ? ` (${s.how})` : ""}`;
 }
 
+/** What is wrong with the search match `s` shows, or null: it shows whole, or of one too big to, some of it. */
+export function matchOutOfSight(s: Sight): string | null {
+  if (!s.found || shows(s.found, s.visible)) return null;
+  return `the search match at ${say(s.found)}, the board showing ${say(s.visible)}${s.how ? ` (${s.how})` : ""}`;
+}
+
+/** What is wrong with the items `fresh` names, those a step just selected, or null: some of one of them shows. Not all
+ * of it: the app reveals a paste's copies (app.ts, place), but not what its user picks, as a lane whose header they
+ * pressed, its foot 26 pt under the bottom bar. What was selected before may be anywhere. */
+export function selectionOutOfSight(s: Sight, fresh: ReadonlySet<string>): string | null {
+  const rs = Object.entries(s.selected ?? {}).filter(([id]) => fresh.has(id)).map(([, r]) => r);
+  if (!rs.length || rs.some((r) => overlaps(r, s.visible))) return null;
+  return `${rs.length === 1 ? "the item" : `the ${rs.length} items`} just selected at ${say(bounds(rs))}, the board showing ${say(s.visible)}${s.how ? ` (${s.how})` : ""}`;
+}
+
 /**
  * What the sight check needs of the editor, and no more: the card being edited, its caret and what of the screen shows
  * the board, as readEditor reads them, without a box for each character, which made each key's check cost 120 ms on a
- * runner. Null when nothing is edited. Runs in the page.
+ * runner; and the search match and the selected items. Null when nothing is edited, found or selected. Runs in the page.
  */
 export function readSight(): Sight | null {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el?.isContentEditable) return null;
+  const active = document.activeElement as HTMLElement | null, el = active?.isContentEditable ? active : null;
   const box = (r: DOMRect) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
-  const card = el.closest(".cards > [data-id]")?.getBoundingClientRect();
+  const found = document.querySelector(".cards > .found, .lanes > .found");
+  const selected = Object.fromEntries([...document.querySelectorAll<HTMLElement>(".cards > .selected, .lanes > .selected")]
+    .map((e) => [e.dataset.id!, box(e.getBoundingClientRect())]));
+  if (!el && !found && !Object.keys(selected).length) return null;
+  const card = el?.closest(".cards > [data-id]")?.getBoundingClientRect();
   const sel = getSelection();
-  const range = sel?.rangeCount && el.contains(sel.focusNode) ? sel.getRangeAt(0) : null;
+  const range = el && sel?.rangeCount && el.contains(sel.focusNode) ? sel.getRangeAt(0) : null;
   let at = range?.getClientRects()[0] ?? range?.getBoundingClientRect();
   // a caret between an element's children, as Chrome on Android leaves it after a card's last text, has no box of its
   // own: the same place in the text beside it has
@@ -69,7 +98,7 @@ export function readSight(): Sight | null {
     }
   }
   // nor has a caret in an empty editor, as the back of a card just turned: it is where the text would start, a line high
-  if (!at?.height && range?.collapsed && !el.textContent) {
+  if (el && !at?.height && range?.collapsed && !el.textContent) {
     const b = el.getBoundingClientRect(), cs = getComputedStyle(el), z = el.offsetHeight ? b.height / el.offsetHeight : 1;
     at = new DOMRect(b.left + Number.parseFloat(cs.paddingLeft) * z, b.top + Number.parseFloat(cs.paddingTop) * z, 0, (Number.parseFloat(cs.lineHeight) || Number.parseFloat(cs.fontSize) * 1.2) * z);
   }
@@ -92,6 +121,8 @@ export function readSight(): Sight | null {
     visible: { x: vx, y: top, w: v.width, h: bottom - top },
     bar: above && box(above),
     screen: { x: vx, y: vy, w: v.width, h: v.height },
+    found: found && box(found.getBoundingClientRect()),
+    selected,
     how: `visual viewport ${Math.round(vy)}+${Math.round(v.height)} in ${innerHeight}, layout from ${Math.round(layout.top)}, above ${above ? Math.round(above.bottom) : "none"}, below ${below.map((b) => Math.round(b.top)).join(" ") || "none"}`,
   };
 }

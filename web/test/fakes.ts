@@ -314,15 +314,23 @@ export class FakeView implements ViewPort {
     }, this.screen.keyboardMs);
   }
 
-  /** The card being edited and its caret's line, and what of the screen the board shows. */
+  /** The card being edited and its caret's line, the search match and the selected items, and what of the screen the
+   * board shows. */
   sight(): Sight {
-    const e = this.app.state.editing;
-    const c = e && R.card(this.shown(), e.id);
+    const st = this.app.state, b = this.shown(), e = st.editing;
+    const c = e && R.card(b, e.id);
     const visible = this.area(), v = { x: visible.left, y: visible.top, w: visible.right - visible.left, h: visible.bottom - visible.top };
-    if (!e || !c) return { focus: null, caret: null, visible: v };
-    const r = this.rectOf(c), { zoom } = this.cam, s = this.toScreen(r);
+    const onScreen = (id: string) => {
+      const card = R.card(b, id), lane = !card && R.lane(b, id), r = card ? this.rectOf(card) : lane ? R.laneRect(lane) : null;
+      if (!r) return null;
+      const { zoom } = this.cam, s = this.toScreen(r);
+      return { x: s.x, y: s.y, w: r.w * zoom, h: r.h * zoom };
+    };
+    const found = st.found ? onScreen(st.found) : null;
+    const selected = Object.fromEntries([...st.selection].map((id) => [id, onScreen(id)]).filter(([, r]) => r));
+    if (!e || !c) return { focus: null, caret: null, visible: v, found, selected };
     const caret = this.caretRect(e.id, e.back, this.editorOf(e.id, e.back)?.caret() ?? 0);
-    return { focus: { x: s.x, y: s.y, w: r.w * zoom, h: r.h * zoom }, caret: caret && { x: caret.x, y: caret.y, w: 0, h: caret.h }, visible: v };
+    return { focus: onScreen(c.id), caret: caret && { x: caret.x, y: caret.y, w: 0, h: caret.h }, visible: v, found, selected };
   }
 
   private field(key: string) {
