@@ -58,6 +58,13 @@ test("a frame's magnification no one ⌃-wheel step can give fails the replay, r
   assert.throws(() => replayCapture({ fields, rows } as FrameTrack), /magnification -1\.1 at 8 ms/);
 });
 
+test("a capture's wheels, one event a row at its row's time, replay as its rows do", () => {
+  const capture = track(`${fixtures}web-pinch/pans-2ba8656-camera/pan-straight-1.json`), i = (k: string) => capture.fields.indexOf(k);
+  const wheels = capture.rows.filter((r) => r[i("wheelDX")] || r[i("wheelDY")]).map((r) => [r[0]!, r[i("wheelDX")]!, r[i("wheelDY")]!]);
+  assert.ok(wheels.length > 10);
+  assert.deepEqual(replayCapture({ ...capture, wheels }, { wide: true }), replayCapture(capture, { wide: true }));
+});
+
 test("a frame drawn between the replay's ticks is replayed at its own time: a large first step is no frame late", () => {
   // pinch-out-slow-4's capture drew its first pinch, one step of −0.176, at 10 ms; on an 8 ms grid the replay drew it
   // at 16, and the two parted by 0.141 for a frame, past the stroke's spread

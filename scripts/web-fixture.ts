@@ -66,6 +66,15 @@ export function postedAt(said: string, origin: number): number | undefined {
   return at ? Math.round((at - origin) * 10) / 10 : undefined;
 }
 
+/** Each wheel event of the wheel streams among `entries`, [t, dx, dy], on the rows' clock and AppKit's way round, as the
+ * rows hold them: a stream keeps when it began and each event's time after, and the pan it gave, which is that. */
+export function wheelsOf(entries: Recording["entries"]): number[][] {
+  return entries.filter(([, kind, what]) => kind === "input" && what === "wheel").flatMap(([, , , d]) => {
+    const s = d as { at: number; events: number[][] };
+    return s.events.map(([t, dx, dy]) => [Math.round((s.at + t) * 10) / 10, dx, dy]);
+  });
+}
+
 /** A run's spreads over the strokes it replayed, with the others' kept: a run of a few left the rest's tolerance at 0.12. */
 export function mergeSpread(old: Record<string, number>, now: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries({ ...old, ...now }).sort(([a], [b]) => a.localeCompare(b)));
@@ -94,6 +103,8 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: REFERENCE_VIEW.w, height: REFERENCE_VIEW.h } });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const frames = () => page.evaluate(() => (globalThis as { breezyFlight?: { recording(): Recording } }).breezyFlight?.recording().frames ?? null);
+  // each wheel event the page panned by, from its wheel streams (web/wheel.ts), as level 2 replays them one by one
+  const wheels = () => page.evaluate(() => (globalThis as { breezyFlight?: { recording(): Recording } }).breezyFlight?.recording().entries ?? []).then(wheelsOf);
   // Playwright's Firefox to the front, as the poster posts into whatever is in front: by its process, run from
   // Playwright's own folder, as the owner's Firefox has the same name
   // Playwright's own folder, as the owner's Firefox has the same name; of its processes, the one with a window
@@ -148,8 +159,8 @@ async function main() {
         const dir = n === 1 ? join(repo, "scripts/test/fixtures/web-pinch", `${build}-${pan}`) : join(repo, "build/web-pinch", `${build}-${pan}-${n}`);
         mkdirSync(dir, { recursive: true });
         t = strokeOf(t, began);
-        const posted = postedAt(said, origin);
-        writeFileSync(join(dir, name), JSON.stringify({ ...small(t), ...(posted === undefined ? {} : { posted }) }) + "\n");
+        const posted = postedAt(said, origin), w = (await wheels()).filter(([at]) => at >= (t.rows[0]?.[0] ?? 0));
+        writeFileSync(join(dir, name), JSON.stringify({ ...small(t), ...(posted === undefined ? {} : { posted }), ...(w.length ? { wheels: w } : {}) }) + "\n");
         kept.push(t);
         console.log(`${name} ${n}/${repeats}: ${said}, ${t.rows.length} frames`);
       }

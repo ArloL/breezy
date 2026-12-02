@@ -14,7 +14,7 @@ import { restGap, zoomGap } from "../../scripts/frames/gaps.ts";
 const fixtures = new URL("../../scripts/test/fixtures/web-pinch/", import.meta.url).pathname;
 /** The captures level 2 calibrates against: camera mode, with each stroke's own repeat spread beside them; the
  * pinches', and the pans' on a board as wide as the reference app's. */
-const BUILDS = ["zoom-band-3c61c2d-camera", "pans-2ba8656-camera"];
+const BUILDS = ["zoom-band-3c61c2d-camera", "pans-55f560e-camera"];
 const BUILD = BUILDS[0]!;
 /** Never under AppKit's replays' own error, as Firefox's spread is far under it for most strokes: 38 of the 41. */
 const FLOOR = 0.12;

@@ -2,7 +2,7 @@
 // put it (Breezy/Support/Replay.swift), and the events moved from the reference's view onto the page's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSpread, missed, offsetOf, postedAt, startCam, strokeOf } from "../web-fixture.ts";
+import { mergeSpread, missed, offsetOf, postedAt, startCam, strokeOf, wheelsOf } from "../web-fixture.ts";
 
 test("startCam places a stroke as Replay.swift does", () => {
   // 100, 50 pt from where a view centred on the reference's 40,032 pt board would begin, at 100 %: as far from the
@@ -48,4 +48,9 @@ test("a capture keeps when its first moving scroll was posted, on the page's clo
 
 test("a run's spreads join those of strokes it did not replay", () => {
   assert.deepEqual(mergeSpread({ a: 0.1, b: 0.2 }, { b: 0.05, c: 0.3 }), { a: 0.1, b: 0.05, c: 0.3 });
+});
+
+test("a capture keeps each wheel event the page panned by, on the rows' clock, from its wheel streams", () => {
+  const stream = { at: 700.5, from: [0, 0, 1], limits: [0, 0, 0, 0], stage: [1495, 932], events: [[0, -3, 1, 3, -1], [8, -5, 0, 8, -1]], bounced: [] };
+  assert.deepEqual(wheelsOf([[700.5, "input", "wheel", stream], [705, "decision", "sight broken", {}]]), [[700.5, -3, 1], [708.5, -5, 0]]);
 });

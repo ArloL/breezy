@@ -13,6 +13,9 @@ export interface FrameTrack {
   rows: (number | null)[][];
   /** When a replayed stroke's first moving scroll was posted, on the rows' clock (scripts/web-fixture.ts). */
   posted?: number;
+  /** Each wheel event the page panned by, [t, dx, dy], on the rows' clock and AppKit's way round as the rows hold
+   * them: a capture's input event by event, where a row sums a frame's (scripts/web-fixture.ts). */
+  wheels?: number[][];
 }
 
 /** A device's entries, `t` ms after `origin` on the wall clock. */

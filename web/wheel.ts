@@ -46,10 +46,12 @@ const HANDED_RISING = 120;
 // AppKit runs a coast of its own from the finger's speed in place of the momentum's deltas, and stops short of them:
 // 545 pt of flick-9's deltas moved its view 261, which kept 0.995 of its speed each ms.
 export const APPKIT_DECEL = 0.995;
-// The finger's speed, which AppKit springs back and coasts from, over its last few events: AppKit's spring back on the
-// owner's 12 strokes whose momentum began past the edge is Chromium's curve (camera.ts), within 0.5 to 4.3 pt rms, from
-// a speed this many events give within 0.3 to 3.7 pt/ms, where the momentum's own deltas are up to 6 off.
-const FINGER_EVENTS = 5;
+// The finger's speed, which AppKit springs back and coasts from: AppKit's spring back on the owner's 12 strokes whose
+// momentum began past the edge is Chromium's curve (camera.ts), within 0.5 to 4.3 pt rms, from the finger's speed,
+// where the momentum's own deltas are up to 6 pt/ms off. It is taken over a time, not a count of events, as browsers
+// group them: Firefox handed a page pan-flick-2's first 169 pt within one frame, which over its last five events read
+// 12.6 pt/ms, and one event a frame 0.4 (web/test/feel-levels.test.ts); over 50 ms both read 3.5.
+const FINGER_MS = 50;
 // what a stream keeps for the flight recorder: about 12 s of a trackpad's events
 const KEEP = 1500;
 
@@ -105,7 +107,7 @@ export class WheelPan {
   oneAxisFrom = 0;
   /** Whether each of the last few events moved on both axes, latest last. */
   wobble: boolean[] = [];
-  /** The last few events, [t, x, y], for the finger's speed. */
+  /** The events of the last 2 FINGER_MS, [t, x, y], for the finger's speed. */
   recent: number[][] = [];
   /** A rise over handed momentum waits an event, as two of its events merged into one carry twice a delta. */
   rose = false;
@@ -127,7 +129,7 @@ export class WheelPan {
   scroll(by: Point, t: number) {
     this.scrolled(by, t);
     const st = this.stream, c = this.camera.cam;
-    if (st && st.events.length < KEEP) st.events.push([Math.round(t - this.t0), tenth(by.x), tenth(by.y), tenth(c.x), tenth(c.y)]);
+    if (st && st.events.length < KEEP) st.events.push([tenth(t - this.t0), tenth(by.x), tenth(by.y), tenth(c.x), tenth(c.y)]);
   }
 
   scrolled(by: Point, t: number) {
@@ -141,7 +143,7 @@ export class WheelPan {
       if (!this.oneAxis++) this.oneAxisFrom = t;
     } else this.oneAxis = 0;
     this.wobble = [...this.wobble.slice(1 - WOBBLE_OF), minor !== 0];
-    this.recent = [...this.recent.slice(-(FINGER_EVENTS + HANDED_RUN)), [t, by.x, by.y]];
+    this.recent = [...this.recent.filter(([u]) => u >= t - 2 * FINGER_MS), [t, by.x, by.y]];
     if (this.bounced) {
       // momentum only dies away, by whole points that wobble by one: a rise of two over its lowest, or a turn, is a
       // finger, however much slower than the momentum was
@@ -204,12 +206,12 @@ export class WheelPan {
     }
   }
 
-  /** The finger's speed in pt/ms over its last events before `before`, when momentum took over. */
+  /** The finger's speed in pt/ms over the FINGER_MS before `before`, when momentum took over, or since the stream
+   * began, an event's worth before its first. */
   fingerSpeed(before: number): Point {
-    const f = this.recent.filter(([t]) => t < before).slice(-1 - FINGER_EVENTS);
-    if (f.length < 2) return { x: 0, y: 0 };
-    const span = Math.max(8, f.at(-1)![0] - f[0][0]), moved = f.slice(1).reduce((m, [, x, y]) => ({ x: m.x + x, y: m.y + y }), { x: 0, y: 0 });
-    return { x: moved.x / span, y: moved.y / span };
+    const w = Math.max(8, Math.min(FINGER_MS, before - this.t0 + 8));
+    const moved = this.recent.filter(([t]) => t < before && t >= before - w).reduce((m, [, x, y]) => ({ x: m.x + x, y: m.y + y }), { x: 0, y: 0 });
+    return { x: moved.x / w, y: moved.y / w };
   }
 
   /** The stream has rested: a stretch springs back. */
