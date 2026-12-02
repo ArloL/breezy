@@ -1,0 +1,8 @@
+{
+  "case": "⌘V in a card being edited pastes the copied card's front as text, not a copy of the card",
+  "pair": [
+    "chromium",
+    "chromium"
+  ],
+  "verdict": "passed"
+}

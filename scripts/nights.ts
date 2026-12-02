@@ -2,7 +2,7 @@
 // A night held to the one before by what each device did in each case that passed on both: how often it took each
 // decision, went through each transition and took each gesture. A case's input is the same each night, so a count that
 // changed is behaviour that moved before anything failed; geometry and timing move with the runner and are left out.
-// As Markdown for the nightly summary, a report while it proves itself:
+// As Markdown for the nightly summary, a report and no gate, as TESTING.md says why:
 //   node scripts/nights.ts LAST_NIGHT_DIR THIS_NIGHT_DIR
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";

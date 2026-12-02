@@ -8,5 +8,15 @@
     "signature": "decision reveal back/fits",
     "only": "real",
     "reason": "the Mac's view pans to show a turned card's back, which the Swift core leaves to it, and the hub's Swift device has no view (#232)"
+  },
+  {
+    "signature": "decision key",
+    "only": "real",
+    "reason": "the page's keydown listener in web/main.ts notes each key it judges, and the hub's web device hands its keys to keys.ts's command and perform past it"
+  },
+  {
+    "signature": "decision board rest",
+    "only": "real",
+    "reason": "the Mac's view notes where its board came to rest (CanvasView.rest), which the Swift core leaves to it, and the hub's Swift device has no view, as for decision reveal back/fits"
   }
 ]

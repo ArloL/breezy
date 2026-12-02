@@ -36,6 +36,12 @@ export const PLANTS: Plant[] = [
     plant: "stale-hover", class: "B3", level: "L2", env: { PARITY_SEEDS: "21:200" },
     command: test("scenarios/parity.test.ts"), expect: /✖ the cores agree on drawn steps/,
   },
+  // not a past bug: a fake that lies about what the app decides, which scripts/parity.ts holds against a real Chromium's
+  // recording of the same case, as the nightly holds every fake to its real device
+  {
+    plant: "tall-fake-cards", class: "B1", level: "L2",
+    command: test("scenarios/fake-parity.test.ts"), expect: /only the fake decided `decision reveal caret\/too tall`/,
+  },
   { plant: "merge-local", class: "B4", level: "L1", command: test("web/test/merge.test.ts"), expect: /✖ merges match the shared cases/ },
   { plant: "merge-local", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /lost in the merge/ },
   { plant: "pushed-skip", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "2", "--swift", "2"], expect: /boards differ/ },

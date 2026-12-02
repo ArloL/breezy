@@ -2,6 +2,7 @@
 import { Camera, clampZoom, revealing } from "../camera.ts";
 import * as R from "../rules.ts";
 import { sceneOf } from "../scene.ts";
+import { planted } from "../sync/plant.ts";
 import type { App } from "../app.ts";
 import type { Area, Shown } from "../view.ts";
 import type { Field, FieldEvents, Ports, PresencePort, UIPort, ViewPort } from "../ports.ts";
@@ -133,7 +134,8 @@ export class FakeView implements ViewPort {
   onRender = () => {};
   onMagnify = (_by: number, _phase: "began" | "changed" | "ended") => {};
   shown: () => Board;
-  heightOf = (id: string) => fakeHeight(R.card(this.shown(), id)?.text);
+  // planted, a fake that measures each card 60 lines taller than a browser draws it, for scripts/parity.ts to name
+  heightOf = (id: string) => fakeHeight(R.card(this.shown(), id)?.text) + (planted("tall-fake-cards") ? 60 * 24 : 0);
 
   constructor(app: App) {
     this.app = app;
