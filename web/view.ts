@@ -210,6 +210,11 @@ export class View {
     this.core.setCamera(cam, animate);
   }
 
+  /** Opens the board with the camera at `cam`, where it rests: the board takes in what shows. */
+  openAt(cam: Cam) {
+    this.core.openAt(cam);
+  }
+
   apply(cam: Cam) {
     this.surface.apply(cam);
     this.drawGrid();

@@ -160,7 +160,7 @@ export class Library {
     const lib = await Library.open(this.app);
     if (id && lib.spaces.groupOf(id)) {
       lib.open(id);
-      this.app.view.setCamera(camera);
+      this.app.view.openAt(camera);
     }
     return lib;
   }

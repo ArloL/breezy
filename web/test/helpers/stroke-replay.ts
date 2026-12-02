@@ -41,7 +41,8 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
     step: (t) => core.camera.stepNow(t),
   }, { raf: clock.raf, caf: clock.caf, hidden: () => false });
   const wheels = new WheelFrames(recorder, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
-  core.setCamera({ x: -v(first, "camX") * z0, y: -v(first, "camY") * z0, zoom: z0 });
+  // opened there, as the page opens its board (web/main.ts)
+  core.openAt({ x: -v(first, "camX") * z0, y: -v(first, "camY") * z0, zoom: z0 });
   recorder.wake();
 
   const t0 = first[0] ?? 0;

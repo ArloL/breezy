@@ -56,6 +56,18 @@ test("a wheel pan past the board's edge stretches, and springs back once the str
   assert.ok(Math.abs(c.cam.x - 1194) < 1, `rests at ${c.cam.x}, the view's left on the board's edge at 1194`);
 });
 
+test("a board opened with the view past its edge takes in what shows: a first pan does not spring the view back", () => {
+  // an empty board opened at the app's 75 %, 16 pt in, in a view as wide as the reference's, 1,495 pt: the view's right
+  // edge 584 pt past the board's, and a first pan of the camera mode's sprang it back by as much (#384)
+  const { c, tick } = setup();
+  c.openAt({ x: 16 - 1100, y: 66, zoom: 0.75 });
+  const x0 = c.cam.x, right = (1000 - x0) / 0.75, b = c.board();
+  assert.ok(b.x + b.w >= right, `the board ends at ${b.x + b.w}, the view at ${right}`);
+  for (let i = 0; i < 10; i++) (c.wheelPan({ x: 2, y: 0 }), tick(16));
+  tick(8, 400);
+  assert.ok(Math.abs(c.cam.x - (x0 + 20)) < 1, `rests at ${c.cam.x}, 20 pt on from ${x0}`);
+});
+
 const focus = { x: 500, y: 400 };
 /** `n` ⌃-wheel pinch steps of `factor` about `focus`, 8 ms apart, each zoom as shown. */
 const pinch = (s: ReturnType<typeof setup>, factor: number, n: number) =>
