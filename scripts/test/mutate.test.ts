@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { mutants, run, TREE } from "../mutate.ts";
+import { dirname, join, relative } from "node:path";
+import { MODULES, mutants, run, testsOf, TREE } from "../mutate.ts";
 
 test("what BreezyKit's tests read from the repo is in the copy they run in", () => {
   const root = new URL("../../", import.meta.url).pathname;
@@ -12,6 +12,28 @@ test("what BreezyKit's tests read from the repo is in the copy they run in", () 
     .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/\broot\.appendingPathComponent\("([^"]+)"\)/g)].map((m) => m[1]!));
   assert.ok(read.length > 0);
   for (const path of read) assert.ok(TREE.swift.some((t) => path === t || path.startsWith(`${t}/`)), `${path} is not copied`);
+});
+
+// web/test/frames-recorder.test.ts, one of camera.ts's tests, came to import scripts/frames/rules.ts, which was not
+// copied, and the unchanged run failed with ERR_MODULE_NOT_FOUND (#378)
+test("what a web module's tests import or read from the repo is in the copy they run in", () => {
+  const root = new URL("../../", import.meta.url).pathname;
+  const seen = new Set<string>();
+  const walk = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    if (!file.endsWith(".ts")) return;
+    const text = readFileSync(join(root, file), "utf8");
+    const paths = [...text.matchAll(/\bfrom "(\.[^"]+)"|\bimport\("(\.[^"]+)"\)|\bnew URL\("(\.[^"]+)", import\.meta\.url\)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
+    for (const p of paths) {
+      const to = relative(root, join(root, dirname(file), p));
+      assert.ok(existsSync(join(root, to)), `${file} reads ${to}, which does not exist`);
+      walk(to);
+    }
+  };
+  for (const module of MODULES.filter((m) => m.endsWith(".ts"))) for (const t of testsOf(module)) walk(t);
+  assert.ok(seen.has("web/camera.ts"));
+  for (const path of seen) assert.ok(TREE.web.some((t) => path === t || path.startsWith(`${t}/`)), `${path} is not copied`);
 });
 
 test("each operator gives one mutant per place, with its line", () => {
