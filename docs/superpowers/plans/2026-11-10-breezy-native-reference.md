@@ -13,6 +13,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-10-breezy-native-reference-design.md`
 
+## Status (2026-12-02): finished
+
+Every task has merged, all in one PR, #275, on 2026-11-11. Main differs from the plan in these ways; the tasks below are as written:
+- **Task 1:** the reference app takes events in its scroll view's `scrollWheel`, not a local monitor. It later gained pinches (#284) and the edge board (#343).
+- **Task 2:** `scripts/replay.ts` has no `--who`. `intoFirefox` names the page with an id of its own.
+- **Tasks 3 and 4:** the deltas are checked by their running sums, not event by event or by count, as AppKit merges events.
+- **Task 5:** `scripts/reference-batch.ts` feeds `scripts/reference-fixture.ts`. The fixture holds 35 strokes on a 1158 × 864 stage, and its gaps are held in `web/test/appkit-edge-known.json`, not as `todo`s.
+- **Task 6:** the owner's raw strokes are kept in `scripts/reference-strokes/`, not only in `build/`, with flick and flick-mid in place of three flick speeds.
+- **Task 7:** the spike's verdict is in the spec ("Spike verdict"). Its tools lived in `spike-tools/` on `spike/native-pan`, deleted on 2026-12-02 at `8e5c150d3cdd8374f8850cc11b5f24a02173d5a5`; while GitHub still holds the commit, `git push origin 8e5c150d3cdd8374f8850cc11b5f24a02173d5a5:refs/heads/spike/native-pan` brings it back. Native panning (`docs/superpowers/plans/2026-11-10-breezy-native-panning.md`) followed it.
+
 ## Global Constraints
 
 - **Board.** Both sides show an empty board at zoom 1: Freeform's margin, `MARGIN = 1194` pt, on every side of an empty board's origin, so 2,388 pt square.
@@ -21,7 +31,7 @@
 - **Time.** t = 0 is a stroke's first scroll event, on both sides, in ms.
 - **Localhost only.** Test against localhost (`npm run dev`, port 58565), never breezy.k5d.de. The replay helper listens on 127.0.0.1:58569 only, posts only scroll events, and exits after 3,600 s without a request.
 - **Bounded waits.** Every wait has a deadline: the helper's requests, the replay CLI and the tests end on their own, and test files carry a whole-file deadline.
-- **Branches.** Work starts on `try/bounded-canvas`. Once PR #271 merges, small PRs go off main; none merges with a red job.
+- **Branches.** Work started on `try/bounded-canvas` (#271, merged 2026-11-10; the branch was deleted on 2026-12-02, at `fbcfad039b223661bfc88fb7beff7f0b111c2759`). Small PRs go off main; none merges with a red job.
 - **Comments and options.** Comments only where something isn't obvious. Long CLI options where macOS supports them.
 
 ## Review Focus
@@ -54,23 +64,23 @@
   - Frames before the first event are not kept.
   - `frame` returns the finished stroke once `restAfter` ms have passed with no event and the origin has stayed within 0.01 pt for 100 ms.
 
-- [ ] **Step 1: Write the failing tests** in `StrokeRecorderTests`:
+- [x] **Step 1: Write the failing tests** in `StrokeRecorderTests`:
   - `testTimesFromFirstEvent`: events at 10.000 s and 10.008 s give event times `[0, 8]`.
   - `testFramesBeforeFirstEventDropped`
   - `testEndsAfterRestAndStillOrigin`: no stroke at 1,499 ms after the last event; a stroke at 1,600 ms with the origin still.
   - `testMomentumOnlyStrokeEnds`: phase 0 and momentum 1, 4, 8 only (Review Focus 2).
   - `testOriginStillMovingKeepsStrokeOpen`: a rebound still under way at 1,600 ms keeps it open.
-- [ ] **Step 2: Run them to see them fail.** `xcodegen generate && xcodebuild test -project Breezy.xcodeproj -scheme BreezyReference -destination 'platform=macOS'`. Expected: build fails, `StrokeRecorder` is undefined.
-- [ ] **Step 3: Implement `StrokeRecorder`.**
-- [ ] **Step 4: Implement `ReferenceApp`.**
+- [x] **Step 2: Run them to see them fail.** `xcodegen generate && xcodebuild test -project Breezy.xcodeproj -scheme BreezyReference -destination 'platform=macOS'`. Expected: build fails, `StrokeRecorder` is undefined.
+- [x] **Step 3: Implement `StrokeRecorder`.**
+- [x] **Step 4: Implement `ReferenceApp`.**
   - **Arguments.** `--stage 1200x762`, `--start 0,813`, `--name push-hold`.
   - **Window and scroll view.** A window whose content is exactly the stage. One `NSScrollView` with no scrollers, magnification off, and elasticity `.allowed` on both axes. Its document is a flipped 2388 × 2388 view drawn in a dot grid (25 pt), with a solid 4 pt red bar at x = 0, for the spike's capture.
   - **Recording.** `NSEvent.addLocalMonitorForEvents(matching: .scrollWheel)` feeds the recorder and passes the event on. A `CADisplayLink` feeds the clip's `bounds.origin` every frame.
   - **Each finished stroke** is written, and its path is printed on stdout.
   - **Keys.** `r` sets the clip to `start` without animating and arms a new stroke; `q` quits.
-- [ ] **Step 5: Run the tests to see them pass.** Same command. Expected: `** TEST SUCCEEDED **`.
-- [ ] **Step 6: Check it by hand.** Launch with `--start 0,813` and push right into the left edge. Expected: the board stretches past x = 0, a file appears in `build/reference/`, and its frames have clip x < 0 during the stretch, which proves the overscroll can be read from the clip view.
-- [ ] **Step 7: Commit.**
+- [x] **Step 5: Run the tests to see them pass.** Same command. Expected: `** TEST SUCCEEDED **`.
+- [x] **Step 6: Check it by hand.** Launch with `--start 0,813` and push right into the left edge. Expected: the board stretches past x = 0, a file appears in `build/reference/`, and its frames have clip x < 0 during the stretch, which proves the overscroll can be read from the clip view.
+- [x] **Step 7: Commit.**
 
 ### Task 2: The replay helper
 
@@ -90,22 +100,22 @@
   - **Momentum:** `began 1 → 1`, `changed 4 → 2`, `ended 8 → 3`, `none 0 → 0`.
 - Produces: `node scripts/replay.ts <stroke.json> --into reference|firefox [--who <id>]`. It prints the path it wrote: the reference's new stroke, or Task 4's capture.
 
-- [ ] **Step 1: Write the failing test** `toCGPhases maps every NSEvent phase`. Assert the table above, and that unknown values throw.
-- [ ] **Step 2: Run it.** `node --test scripts/test/replay.test.ts`. Expected: FAIL, the module is missing.
-- [ ] **Step 3: Implement `toCGPhases`, and the CLI's `--into reference` path.**
+- [x] **Step 1: Write the failing test** `toCGPhases maps every NSEvent phase`. Assert the table above, and that unknown values throw.
+- [x] **Step 2: Run it.** `node --test scripts/test/replay.test.ts`. Expected: FAIL, the module is missing.
+- [x] **Step 3: Implement `toCGPhases`, and the CLI's `--into reference` path.**
   - Check `/ping`, failing in 2 s with "start the helper from Terminal.app: swift scripts/replay-helper.swift".
   - Launch the reference with `open -n` and `--args`, passing the stroke's `--stage`, `--start` and `--name <name>-replay`.
   - Post `/replay` with `app: "local.breezy.reference"`; the helper finds the window itself.
   - Wait for the new file in `build/reference/`, with a 20 s deadline.
-- [ ] **Step 4: Implement the helper.**
+- [x] **Step 4: Implement the helper.**
   - **Server.** A `Network.framework` `NWListener` bound to 127.0.0.1.
   - **Each replay.** Activate the app by bundle id, warp the pointer to the centre of its frontmost window, and wait 300 ms. Then post each event with `CGEvent(scrollWheelEvent2Source:units: .pixel, wheelCount: 2, …)` at its recorded time, scheduled from `mach_absolute_time`, with these fields set:
     - `scrollWheelEventIsContinuous = 1`;
     - `scrollWheelEventPointDeltaAxis1 = dy` and `Axis2 = dx`, and the fixed-point delta fields to match;
     - `scrollWheelEventScrollPhase` and `scrollWheelEventMomentumPhase` from the table.
   - **Exit.** After 3,600 s without a request.
-- [ ] **Step 5: Run the test to see it pass.** Expected: PASS.
-- [ ] **Step 6: Commit.**
+- [x] **Step 5: Run the test to see it pass.** Expected: PASS.
+- [x] **Step 6: Commit.**
 
 ### Task 3: Fidelity — a replay reproduces AppKit
 
@@ -128,20 +138,20 @@
   - `export function referenceLimits(stage: { w: number; h: number }): Limits`: `panLimits(boardOf({x:0,y:0,w:0,h:0}, null), 1, stage)`.
 - Produces: `node scripts/reference-check.ts <recorded.json> <replayed.json>`. It prints each measure for both, and the gap. It exits 1 when the deltas differ (Review Focus 1) or a measure differs by more than the tolerance.
 
-- [ ] **Step 1: Write the failing tests** in `measures.test.ts`:
+- [x] **Step 1: Write the failing tests** in `measures.test.ts`:
   - `referenceLimits at 1200 × 762 are x 6..1194, y −432..1194`;
   - `fromClip maps clip 0 to the left limit`;
   - `measure of a hand-built curve`: up 0→40 pt by 200 ms, lift at 200, back under 0.5 pt at 420; expect stretch 40, overshoot 40, settle 420;
   - `pastEdge picks the axis crossed furthest` in a diagonal;
   - `gap of a curve with itself is 0, and with one shifted 10 pt is 10`.
-- [ ] **Step 2: Run them.** `node --test web/test/measures.test.ts`. Expected: FAIL, the module is missing.
-- [ ] **Step 3: Implement `measures.ts`.**
-- [ ] **Step 4: Run them to see them pass.**
-- [ ] **Step 5: Implement `reference-check.ts`.** The tolerance is the larger of each measure's spread over the owner's repeats of that stroke, from Task 6's recordings (`--repeats <glob>`), and 2 pt or 16 ms.
-- [ ] **Step 6: Check one stroke, with the owner.** Start the helper, record one push-and-hold in the reference, replay it into the reference, and compare. Expected: exit 0.
+- [x] **Step 2: Run them.** `node --test web/test/measures.test.ts`. Expected: FAIL, the module is missing.
+- [x] **Step 3: Implement `measures.ts`.**
+- [x] **Step 4: Run them to see them pass.**
+- [x] **Step 5: Implement `reference-check.ts`.** The tolerance is the larger of each measure's spread over the owner's repeats of that stroke, from Task 6's recordings (`--repeats <glob>`), and 2 pt or 16 ms.
+- [x] **Step 6: Check one stroke, with the owner.** Start the helper, record one push-and-hold in the reference, replay it into the reference, and compare. Expected: exit 0.
   - **If the deltas differ only in sign,** fix the sign in the helper.
   - **If the measures differ beyond the tolerance,** stop: the spec's fallback applies (the owner strokes in Firefox while a `CGEventTap` records). Report it to the owner before going on.
-- [ ] **Step 7: Commit.**
+- [x] **Step 7: Commit.**
 
 ### Task 4: Firefox capture
 
@@ -160,20 +170,20 @@
   - It is the last `input wheel` entry of `build/flight/firefox <who>.json`, with each event's camera dropped.
   - Deltas are stored as the browser's `deltaX/deltaY`, the sign `replay()` expects.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `referenceStart("?reference=1194,381&who=a")` deep-equals `{x: 1194, y: 381, zoom: 1}`.
   - `referenceStart("?demo")` and `referenceStart("?reference=x")` are `null`.
-- [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement the parameters and `/goto`.**
-- [ ] **Step 4: Run it to see it pass.** Also `npm run check`. Expected: PASS, no type errors.
-- [ ] **Step 5: Implement `--into firefox`.**
+- [x] **Step 2: Run it.** Expected: FAIL.
+- [x] **Step 3: Implement the parameters and `/goto`.**
+- [x] **Step 4: Run it to see it pass.** Also `npm run check`. Expected: PASS, no type errors.
+- [x] **Step 5: Implement `--into firefox`.**
   1. Post `/goto?url=/?reference=<cam>&who=<id>` and wait 1.5 s.
   2. Replay into `org.mozilla.firefox`.
   3. Wait for `build/flight/firefox <id>.json` to hold a wheel stream newer than the replay, with a 12 s deadline: pages post every 5 s.
   4. Refuse if the stream's event count is more than 2 short of the stroke's (Review Focus 3).
   5. Write the capture.
-- [ ] **Step 6: Check it by hand.** Replay Task 3's stroke into Firefox. Expected: a capture whose stage is the reference's. If it isn't, resize Firefox's window and repeat.
-- [ ] **Step 7: Commit.**
+- [x] **Step 6: Check it by hand.** Replay Task 3's stroke into Firefox. Expected: a capture whose stage is the reference's. If it isn't, resize Firefox's window and repeat.
+- [x] **Step 7: Commit.**
 
 ### Task 5: The fixture and the comparison test
 
@@ -189,20 +199,20 @@
   - `appkit` holds one curve per repeat.
   - `lift` is the ms of the last event with a finger phase.
 
-- [ ] **Step 1: Write the test.** For each stroke, take the median repeat by overshoot as AppKit's curve, and run `replay()` on Firefox's events with `referenceLimits`. Then:
+- [x] **Step 1: Write the test.** For each stroke, take the median repeat by overshoot as AppKit's curve, and run `replay()` on Firefox's events with `referenceLimits`. Then:
   - `test("<name>: stretch | overshoot | settle | gap within the owner's spread")` prints all four measures for both;
   - each assertion runs through `test(..., { todo: "<measure>: WheelPan <a> vs AppKit <b>" })` where it fails today, and as a plain test where it passes.
 
   Also, unconditionally: `the fixture has a push-hold, a release, three flicks, a push after a bounce, a pull back, and a diagonal`. The file ends with a 30 s deadline.
-- [ ] **Step 2: Build the fixture from Task 6's recordings and run it.** `node scripts/reference-fixture.ts && node --test web/test/appkit-edge.test.ts`. Expected: exit 0; the todo lines name each gap.
-- [ ] **Step 3: Run the suite.** `npm test && npm run check`, including `scripts/test/docs.test.ts` for the TESTING.md path. Expected: PASS.
-- [ ] **Step 4: Commit.**
+- [x] **Step 2: Build the fixture from Task 6's recordings and run it.** `node scripts/reference-fixture.ts && node --test web/test/appkit-edge.test.ts`. Expected: exit 0; the todo lines name each gap.
+- [x] **Step 3: Run the suite.** `npm test && npm run check`, including `scripts/test/docs.test.ts` for the TESTING.md path. Expected: PASS.
+- [x] **Step 4: Commit.**
 
 ### Task 6: The owner's recording session
 
 There's no code in this task; it gathers what Tasks 3–5 run on. It comes after Task 2 and before Task 3's Step 5.
 
-- [ ] **Step 1: Hand the owner the commands**, split across short lines:
+- [x] **Step 1: Hand the owner the commands**, split across short lines:
 
   ```bash
   swift scripts/replay-helper.swift
@@ -210,7 +220,7 @@ There's no code in this task; it gathers what Tasks 3–5 run on. It comes after
     --args --stage 1200x762 --start 0,813 --name push-hold
   ```
 
-- [ ] **Step 2: The owner strokes.** Each stroke is repeated 5 times, with `r` between repeats.
+- [x] **Step 2: The owner strokes.** Each stroke is repeated 5 times, with `r` between repeats.
 
   | Name | Start (clip) | Stroke |
   |---|---|---|
@@ -221,8 +231,8 @@ There's no code in this task; it gathers what Tasks 3–5 run on. It comes after
   | pull-back | 0,813 | push past the edge, then drag back inside before lifting |
   | diagonal | 0,813 | push past the left edge, drifting down |
 
-- [ ] **Step 3: Capture Firefox.** Replay each stroke's median repeat into the reference (Task 3's check) and into Firefox (Task 4).
-- [ ] **Step 4: Commit the fixture.** It's built in Task 5. The raw recordings stay in `build/`.
+- [x] **Step 3: Capture Firefox.** Replay each stroke's median repeat into the reference (Task 3's check) and into Firefox (Task 4).
+- [x] **Step 4: Commit the fixture.** It's built in Task 5. The raw recordings stay in `build/`.
 
 ### Task 7: Spike — Firefox's own scrolling (throwaway)
 
@@ -230,11 +240,11 @@ There's no code in this task; it gathers what Tasks 3–5 run on. It comes after
 - Create: `web/spike/native-scroll.html`, copied as a static file by the dev server; not linked from the app.
 - Create: `scripts/spike-capture.ts`
 
-- [ ] **Step 1: The page.** A `overflow: scroll` container the size of the stage, holding a 2388 × 2388 board with the same red bar at x = 0 and a CSS `zoom: 1`. The page logs `scrollLeft/scrollTop` every rAF into the flight-style post.
-- [ ] **Step 2: Measure past the edge, where script can't read it.**
+- [x] **Step 1: The page.** A `overflow: scroll` container the size of the stage, holding a 2388 × 2388 board with the same red bar at x = 0 and a CSS `zoom: 1`. The page logs `scrollLeft/scrollTop` every rAF into the flight-style post.
+- [x] **Step 2: Measure past the edge, where script can't read it.**
   - Record the screen with `screencapture -v -V <s>` during a replay.
   - Extract frames with `ffmpeg`, then track the red bar's x per frame for the overscroll.
   - Join the two at the edge.
   - Before trusting it, check the bar tracking against the reference app's own clip curve, replayed and recorded on screen.
-- [ ] **Step 3: Measure.** Replay every stroke into the page and compute Task 3's measures against AppKit, beside `WheelPan`'s from Task 5.
-- [ ] **Step 4: Record the verdict.** Add a `## Spike verdict` section to the spec: a table of the four measures per stroke for AppKit, `WheelPan` and native scrolling. Then the owner tries both pages by hand on the same strokes and confirms or overrules it. Commit only that section; delete the spike files.
+- [x] **Step 3: Measure.** Replay every stroke into the page and compute Task 3's measures against AppKit, beside `WheelPan`'s from Task 5.
+- [x] **Step 4: Record the verdict.** Add a `## Spike verdict` section to the spec: a table of the four measures per stroke for AppKit, `WheelPan` and native scrolling. Then the owner tries both pages by hand on the same strokes and confirms or overrules it. Commit only that section; delete the spike files.
