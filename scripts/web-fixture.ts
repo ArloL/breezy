@@ -13,11 +13,18 @@
 // three or more, each stroke's spread, how far its repeats' zoom parted, goes to …/<build>-<pan>-spread.json. Replays
 // move the cursor and take the front window: leave the Mac alone while they run.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FrameTrack, Recording } from "../web/flight.ts";
+
+/** Whether the poster at `binary` must be built from `source` again: it is missing, or older than its source. Built only
+ * when missing, a poster from before d57164c captured #400's pans: it printed no "first move at", so they kept no
+ * `posted`, and it posted each stroke's first events cold, late and at once. */
+export function posterStale(binary: string, source: string): boolean {
+  return !existsSync(binary) || statSync(source).mtimeMs > statSync(binary).mtimeMs;
+}
 
 /** The reference app's board and view, and where Breezy's reference page puts its empty board: Replay.swift's. */
 const REFERENCE_BOARD = 40032, REFERENCE_VIEW = { w: 1495, h: 932 }, REFERENCE_STAGE_H = 949, MARGIN = 1194;
@@ -97,8 +104,8 @@ async function main() {
   const site = mkdtempSync(join(tmpdir(), "web-fixture-"));
   buildSite(site);
   const server = serveStatic(site, 58571);
-  const poster = join(repo, "build/post-stroke");
-  if (!existsSync(poster)) execFileSync("swiftc", ["-O", join(repo, "scripts/post-stroke.swift"), "-o", poster], { stdio: "inherit", timeout: 300_000 });
+  const poster = join(repo, "build/post-stroke"), posterSource = join(repo, "scripts/post-stroke.swift");
+  if (posterStale(poster, posterSource)) execFileSync("swiftc", ["-O", posterSource, "-o", poster], { stdio: "inherit", timeout: 300_000 });
   const browser = await firefox.launch({ headless: false });
   const page = await browser.newPage({ viewport: { width: REFERENCE_VIEW.w, height: REFERENCE_VIEW.h } });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
