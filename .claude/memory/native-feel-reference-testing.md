@@ -1,25 +1,31 @@
 ---
 name: native-feel-reference-testing
-description: "Idea parked 2026-11-10 for a fresh session — measure Breezy's pan/zoom/bounce against native UIScrollView/NSScrollView reference apps, and a native-scroll-container spike"
+description: "Breezy's pan/zoom/bounce measured against native NSScrollView reference apps, and native panning beside the camera: Mac and web done by 2026-11-30, the iPhone's UIKit twin not begun"
 metadata:
   node_type: memory
   type: project
   originSessionId: a7f3b882-e6ff-4486-a48c-c78deacb57b8
-  modified: 2026-11-11T20:37:18.927Z
+  modified: 2026-12-02T12:00:00.000Z
 ---
 
-The owner wants panning and zooming to feel like a native iOS/Mac app, "whatever it takes". Parked on 2026-11-10, to pick up in a fresh session once the bounded-canvas / trackpad rubber-band work (branch try/bounded-canvas) is finished:
+The owner wants panning and zooming to feel like a native iOS/Mac app, "whatever it takes": recorded native behaviour as ground truth, the same input replayed into Breezy, compared frame by frame.
 
-1. **Reference apps as ground truth.** A tiny UIKit app with one UIScrollView set up like Freeform's canvas (content = board + 1,194 pt margin, bounces), logging contentOffset per frame (CADisplayLink) and the touches it got; a Mac twin with NSScrollView for the trackpad.
-2. **Same input into both.** iPhone: scripts/wda.py timed touches (smooths moves). Simulator: scripts/sim-hid.py exact HID touch streams, CI-able. Mac: CGEvent scroll events with scrollPhase/momentumPhase fields (needs Accessibility for the posting app; VS Code lacked it, Terminal.app can be granted).
-3. **Compare** with Breezy's camera per frame (flight recording) — overshoot, settle time, stretch per pt of pull, curve diff — as a gate like the feel gate. Capture the owner's real strokes in the reference app once, replay forever.
-4. **Spike:** let the browser scroll natively (a scroll container sized to the board, our zoom on top) — the only way a page gets the OS's trackpad gesture/momentum phases, which JS wheel events lack; Breezy's WheelPan guesses them from delta shapes.
+**Why:** tuning by feel loops ("feels off", "too slow"); the owner suggested recording native behaviour and replaying it.
 
-**Why:** tuning by feel loops ("feels off", "too slow"); the owner suggested recording native behaviour and replaying it onto Safari.
-**Status 2026-11-10:** Mac edge measured against AppKit; WheelPan tuned (band 0.07, AppKit spring). Owner chose: best feel per platform by score + feel, "however big". Native panning (board in a real scroll container, Breezy zoom on top) designed in docs/superpowers/specs/2026-11-10-breezy-native-panning-design.md; throwaway spike on branch spike/native-pan passed every risk on Mac Firefox and iPhone (Firefox for iOS) by the owner's hand ("Spike findings" in that spec). Paused 2026-11-10: resume from docs/superpowers/plans/2026-11-10-breezy-native-panning.md, its 'Before you start' section (PR order: measuring kit, then tuned band, then native mode, each off main; #271 merged). Then the UIKit twin's plan; Android keeps camera. See [[appkit-edge-findings]], [[ios-native-scroll-quirks]].
-**2026-11-11:** phase 2 designed (docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md): frames recorded by default, "That looked off" on every platform, rules over frames, judged by whether they pinpoint what the owner reports. iOS is the north star, not a floor; Android/Windows aim at UIKit's feel, not their own; consistent and natural always beats iOS-like only at best, and a platform limit must be proven (recording + spike), never assumed, before falling back. mac-bounded-board waits on its step 1.
-**Paused 2026-11-11 mid-plan** (docs/superpowers/plans/2026-11-11-breezy-native-reference-2.md): ledger at .superpowers/sdd/2026-11-11-breezy-native-reference-2/progress.md says what's done; #280, #281, #283 merged; #282 (Mac frames, That Looked Off) awaits CI and the owner's merge; branch reference-pinch (worktree ../breezy-ref-pinch) is local only; the owner's strokes must be re-recorded (7 of 35 done, build/reference-strokes). Pinches replay only in-app (posted CGEvents never zoom NSScrollView), and recorders must listen at the window: magnify(with:) misses pinch ends.
-**2026-11-14:** recorders must take events from NSApplication.nextEvent: monitors miss what NSScrollView pulls itself (fast pinch ends), a CGEventTap sees ~8× what AppKit applies; every stroke so far is unusable, all 35 to re-record (owner deferred to another day). Ledger has the state; #282 holds until its pinch-end self-test passes.
-**2026-11-24:** reference app's drawn board starved live pinches out (4–14 fps); #302 makes it draw nothing (as GridView). take-5 holds all 41 strokes; Task 9's checks merged (#307). #308 = mac-bounded-board rebased + resize-loop fix + animator crash fix (worktree ../breezy-mac, branch bounded-fix). #308 red on CI (bounded-board pull: AppKit's bounce stops 8 pt short at scale 1.0, a rest takes it in); fix first. Then bounded's other three reports (coverage, edgePops, curve), new fixture into mac-pinch-known.json, then Task 10. Ledger has the state.
-**2026-11-26:** #308, #309 merged; #310 (knobs) open. On the owner's 41 strokes the bounded board now shows none of their four reports (grey, flicker, scrollbars, jump back). Next: Task 10; ledger has the rest.
-**How to apply:** follow that plan, not more heuristic tuning. Measured facts so far are in docs/superpowers/specs/2026-10-07-breezy-touch-native-feel-design.md; trackpad traces in web/test/trackpad-edge.json; see [[trackpad-edge-findings]].
+**Where it stands (2026-12-02):** every plan of it so far is finished on main, each with a Status section saying what merged and where main differs:
+- `docs/superpowers/plans/2026-11-10-breezy-native-reference.md`: the reference app, replay helper and the trackpad's edge against AppKit (#275).
+- `docs/superpowers/plans/2026-11-10-breezy-native-panning.md`: native panning (#277, #278), opt-in by `?pan=native` or the menu; the camera is still every platform's default. Its Task 7 (screen tracker, experimental coast) is superseded by the rules over frames.
+- `docs/superpowers/plans/2026-11-11-breezy-native-reference-2.md`: frames, That Looked Off and the rules over frames on the Mac, up to the Mac's plants (Task 10, 90499db, #311). Its Step 3, the iPhone's UIKit twin and Android, has no plan yet.
+- `docs/superpowers/plans/2026-11-26-breezy-native-reference-2-web.md`, `2026-11-26-breezy-feel-levels.md` and `2026-11-30-breezy-zoom-band.md`: the web's frames, the owner's strokes judged at four levels (`TESTING.md`, "Feel, at four levels"), and the trackpad's zoom band.
+
+**Still the owner's call:** Firefox on the Mac with a trackpad, native by default? From the camera's and native panning's findings in `scripts/test/web-pinch-known.json`, and the owner's feel. The iPhone's mode waits for the UIKit twin; Android keeps the camera.
+
+**Gone:** the branches `spike/native-pan` (at 8e5c150d3cdd8374f8850cc11b5f24a02173d5a5) and `try/bounded-canvas` (at fbcfad039b223661bfc88fb7beff7f0b111c2759, the 2026-11-10 flight recordings and reference runs) were deleted on 2026-12-02; while GitHub holds the commits, `git push origin <sha>:refs/heads/<name>` brings one back. The `.superpowers/sdd` ledgers are gone too: the plans' Status sections replace them.
+
+**Learned on the way:**
+- Posted CGEvents never zoom NSScrollView, so pinches replay inside the apps (`Reference/RawReplay.swift`, Breezy's `-BreezyReplay`).
+- Recorders take events from `NSApplication.nextEvent`: monitors miss what NSScrollView pulls itself (fast pinch ends), and a CGEventTap sees about 8× what AppKit applies.
+- A reference app that draws a board starves live pinches (4–14 fps): it draws nothing (#302).
+- The owner's strokes are kept in `scripts/reference-strokes/` (the 41 pinches in `pinches/`), not `build/`.
+
+**How to apply:** follow the plans and the rules over frames, not more heuristic tuning. Measured facts are in docs/superpowers/specs/2026-10-07-breezy-touch-native-feel-design.md and the native reference specs; trackpad traces in web/test/trackpad-edge.json. See [[appkit-edge-findings]], [[ios-native-scroll-quirks]], [[trackpad-edge-findings]].

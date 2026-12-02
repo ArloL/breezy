@@ -10,6 +10,22 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md`. Phase 1: `docs/superpowers/specs/2026-11-10-breezy-native-reference-design.md`.
 
+## Status (2026-12-02): Steps 1 and 2 finished, Step 3 not begun
+
+- **Step 1, the Mac's pinch, has merged:** Tasks 1 and 2 in #280 and #281, Tasks 3 and 4 in #282, Task 7 in #283, Tasks 5 and 6 in #284, #302 to #306, Tasks 8 and 9 in #307 (the strokes again in #330), `mac-bounded-board`'s fix in #308 to #310, and Task 10 in #311 (90499db), the last on 2026-11-26.
+- **Step 2, the web app,** is `docs/superpowers/plans/2026-11-26-breezy-native-reference-2-web.md`, finished.
+- **Step 3, the iPhone and Android,** has no plan yet: no UIKit twin is built.
+- **The ledger** this work kept in `.superpowers/sdd/` is gone; this section and the PRs say where it stands.
+
+Main differs from the plan in these ways; the tasks below are as written:
+- **Tasks 1 and 6:** posted pinches never zoom an `NSScrollView`, so strokes replay inside the apps: `Reference/RawReplay.swift`, and Breezy's `-BreezyReplay` (#304). The helper's `/replay-raw`, `postRaw` and `gesture-tap.swift` were never built; the reference app records through its own `StrokeRecorder`, taking events from `NSApplication.nextEvent`. `spike/pinch-replay` isn't on origin; its verdict is in the spec's "Spike findings".
+- **Task 3:** `Breezy/Window/FrameRecorder.swift` writes the frames. The Mac's fields gained `knobHAt`, `knobVAt` and `fading`.
+- **Task 4:** That Looked Off sends reason `off`, from `BreezyKit/Sources/BreezyKit/LookedOff.swift`; its menu item is in `MainMenu.swift`. `scripts/diag.ts` doesn't draw frames.
+- **Task 7:** `scripts/frames/pixels.ts` reads a pixel track from a video through `ffmpeg`. `scripts/capture-frames.swift` was never built.
+- **Task 8:** the owner's 41 strokes are in `scripts/reference-strokes/pinches/`, by kind (`double-tap-*`, `lift-mid-band-*` and so on).
+- **Task 9:** the four reports are pinpointed by `curve`, `edgePops`, `scrollers` and `flicker`. Step 3, the fixture under load, wasn't done: `frames-fixture.ts --load` exists, but no `*-load` fixture. `mac-bounded-board` and `7e0248e` are gone, its fix merged as #308 to #310.
+- **Task 10:** no capture: `fades` finds the cross-fade from layer state, and `editorHolds` the editor's shift from SelfTest's bitmap pixels.
+
 ## Global Constraints
 
 - Never `breezy.k5d.de` in a copy of the owner's Firefox profile; test against localhost (`AGENTS.md`).
@@ -43,10 +59,10 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
 - Create: `scripts/gesture-tap.swift` (kept: Task 6 takes it over)
 - Create, throwaway: a 60-line AppKit window with one `NSScrollView` (`allowsMagnification`, `minMagnification` 0.25, `maxMagnification` 2, document 40,032 pt square) that prints `[t, magnification, clipX, clipY]` per `CADisplayLink` frame as JSON lines
 
-- [ ] **Step 1:** `gesture-tap.swift`: a listen-only `CGEventTap` on `.scrollWheel`, gesture (type 29), magnify and the mouse's moves. Each event is written as `[tMs, base64(CGEvent.data)]` to a JSON file, from the first event to 1.5 s after the last. Bounded: exits after 120 s.
-- [ ] **Step 2:** The owner pinches past 25 % three times in the throwaway window while the tap records. Run: `swift scripts/gesture-tap.swift --out build/spike/pinch-<n>.json --seconds 60`.
-- [ ] **Step 3:** Replay each into the same window: `CGEvent(withDataAllocator: nil, data:)`, posted with `.cghidEventTap` at the recorded times, cursor warped to the recorded location. Compare the magnification curve with the recording's.
-- [ ] **Step 4: Verdict.** Pass means each replay's magnification stays within 0.01 of the recording's, and its end within 0.002. If posted gestures are dropped or don't start a live magnify, try the fallback in the same throwaway app: `NSEvent(cgEvent:)` sent with `window.sendEvent`. Record which path works, with its numbers, under "Spike findings" in the spec. If neither works, stop and bring the evidence to the owner. That is a proven limit and changes Tasks 6–9.
+- [x] **Step 1:** `gesture-tap.swift`: a listen-only `CGEventTap` on `.scrollWheel`, gesture (type 29), magnify and the mouse's moves. Each event is written as `[tMs, base64(CGEvent.data)]` to a JSON file, from the first event to 1.5 s after the last. Bounded: exits after 120 s.
+- [x] **Step 2:** The owner pinches past 25 % three times in the throwaway window while the tap records. Run: `swift scripts/gesture-tap.swift --out build/spike/pinch-<n>.json --seconds 60`.
+- [x] **Step 3:** Replay each into the same window: `CGEvent(withDataAllocator: nil, data:)`, posted with `.cghidEventTap` at the recorded times, cursor warped to the recorded location. Compare the magnification curve with the recording's.
+- [x] **Step 4: Verdict.** Pass means each replay's magnification stays within 0.01 of the recording's, and its end within 0.002. If posted gestures are dropped or don't start a live magnify, try the fallback in the same throwaway app: `NSEvent(cgEvent:)` sent with `window.sendEvent`. Record which path works, with its numbers, under "Spike findings" in the spec. If neither works, stop and bring the evidence to the owner. That is a proven limit and changes Tasks 6–9.
 
 ### Task 2: Frame tracks and the checker
 
@@ -71,7 +87,7 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
   - `scrollers(t: FrameTrack): Finding[]`. While `zoom` is unchanged, `knobH` and `knobV` don't change.
   - `curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number): Finding[]`. Aligned at the gesture's first frame, the largest gap in `field` stays within `tol`.
 
-- [ ] **Step 1: Write the failing tests** in `scripts/test/frames-rules.test.ts`, each with a hand-built track:
+- [x] **Step 1: Write the failing tests** in `scripts/test/frames-rules.test.ts`, each with a hand-built track:
   - `coverage finds grey along the top and left during a pinch`: a pinch whose `boardX` rises above `camX` from 30 % down to 23 % gives one finding spanning those frames. The same with a pan pulling left gives none.
   - `follow finds the board slipping under a pinch's centre`: the world point under `px, py` moving 3 pt gives a finding with `tol` 0.5.
   - `continuity finds a jump back at the pinch's end`: zoom 0.23 at `gesture` 3, then 0.25 in the next frame, gives a finding. The same over 15 frames on a spring gives none.
@@ -80,10 +96,10 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
   - `scrollers finds a knob changing at a constant zoom`.
   - `curve finds a zoom curve 0.02 off the reference's with tol 0.01`.
   - `frames reads a recording's track, and column names a missing field in its error`.
-- [ ] **Step 2:** Run `node --test scripts/test/frames-rules.test.ts`. Expected: fails, with modules not found.
-- [ ] **Step 3:** Implement `track.ts` and `rules.ts`. Each rule is a pure function, with no I/O.
-- [ ] **Step 4:** Run `node --test scripts/test/frames-rules.test.ts && npm run check`. Expected: all pass.
-- [ ] **Step 5:** Commit, then open the PR.
+- [x] **Step 2:** Run `node --test scripts/test/frames-rules.test.ts`. Expected: fails, with modules not found.
+- [x] **Step 3:** Implement `track.ts` and `rules.ts`. Each rule is a pure function, with no I/O.
+- [x] **Step 4:** Run `node --test scripts/test/frames-rules.test.ts && npm run check`. Expected: all pass.
+- [x] **Step 5:** Commit, then open the PR.
 
 ### Task 3: The Mac app records frames
 
@@ -97,16 +113,16 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
 - Consumes: Task 2's `FIELDS` and the Mac fields, in the same order. A test reads `scripts/frames/track.ts`'s list from a JSON file Task 2 writes beside it (`scripts/frames/fields.json`), so the two can't drift.
 - Produces: `Flight.frame(_ row: [Double?])`; `Flight.frameFields: [String]`; `Recording.frames: FrameTrack?`, encoded as `{fields, rows}`. Frames older than 30 s by `t` are dropped. `Flight(frameSeconds: 30)` sets the window.
 
-- [ ] **Step 1: Write the failing tests** in `FlightTests.swift`:
+- [x] **Step 1: Write the failing tests** in `FlightTests.swift`:
   - `testFramesKeepThirtySeconds`: 4,000 frames at 8.3 ms keep those within 30 s of the newest.
   - `testFramesEncodeAsFieldsAndRows`: the JSON matches web's `FrameTrack` shape.
   - `testFieldsMatchTheChecker`: `Flight.frameFields` equals `scripts/frames/fields.json`.
-- [ ] **Step 2:** Run `swift test --package-path BreezyKit --filter FlightTests`. Expected: fails.
-- [ ] **Step 3:** Implement in `Flight.swift`.
-- [ ] **Step 4:** Write frames from `BoardScrollView`'s display link, on every frame while a gesture is live (`scrolling`, `magnifying`, a spring or a pan), and once after it rests. The input fields come from the last events seen in `scrollWheel`, `magnify(with:)` and `smartMagnify(with:)`. `knobH` and `knobV` are `knobProportion`; `grey` is how far the view extends past the canvas's frame, in view pt.
-- [ ] **Step 5:** Add SelfTest check `frames`. A magnification spring, then `smartMagnify` (a two-finger double tap), then a window resize at a backing scale of 1 and of 2 must give rows with `t` increasing, `zoom` changing on each, and one row after rest. Named in the check's output: `frames are in points at a backing scale of 1 and 2`.
-- [ ] **Step 6:** Run `swift test --package-path BreezyKit` and `scripts/selftest.sh frames`. Expected: pass. Bench: the zoom's p95 frame time is no worse than the reference build's in `scripts/bench.sh`, in turns on this Mac.
-- [ ] **Step 7:** Commit.
+- [x] **Step 2:** Run `swift test --package-path BreezyKit --filter FlightTests`. Expected: fails.
+- [x] **Step 3:** Implement in `Flight.swift`.
+- [x] **Step 4:** Write frames from `BoardScrollView`'s display link, on every frame while a gesture is live (`scrolling`, `magnifying`, a spring or a pan), and once after it rests. The input fields come from the last events seen in `scrollWheel`, `magnify(with:)` and `smartMagnify(with:)`. `knobH` and `knobV` are `knobProportion`; `grey` is how far the view extends past the canvas's frame, in view pt.
+- [x] **Step 5:** Add SelfTest check `frames`. A magnification spring, then `smartMagnify` (a two-finger double tap), then a window resize at a backing scale of 1 and of 2 must give rows with `t` increasing, `zoom` changing on each, and one row after rest. Named in the check's output: `frames are in points at a backing scale of 1 and 2`.
+- [x] **Step 6:** Run `swift test --package-path BreezyKit` and `scripts/selftest.sh frames`. Expected: pass. Bench: the zoom's p95 frame time is no worse than the reference build's in `scripts/bench.sh`, in turns on this Mac.
+- [x] **Step 7:** Commit.
 
 ### Task 4: "That looked off"
 
@@ -121,14 +137,14 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
 - Produces: `LookedOff.save(_ r: Flight.Recording, space: SpaceState?) async -> (file: URL, sent: Bool)`. It writes `~/Library/Application Support/Breezy/looked-off/<ISO time>.json` always, and POSTs to `diag.php` with reason `looked-off`, deflated as `web/diag.ts` sends, when `space?.invite` exists. The token comes from `SpaceKeys`, as sync's does.
 - Menu: Help ▸ That Looked Off, ⌥⌘L. It saves the last 30 s and says where they went.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `diag.php takes looked-off up to 2 MiB and refuses past it`.
   - `fitting drops the oldest frames first, then the oldest entries` (`scripts/test/diag.test.ts`).
   - `LookedOff writes the file with no space, and sends nothing`.
-- [ ] **Step 2:** Run the server tests (`server/test.sh`), `node --test scripts/test/diag.test.ts`, and the BreezyKit tests. Expected: fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the same. Expected: pass. Then on this Mac: open a throwaway board (`-BreezyBoard`), pinch, choose That Looked Off, and run `node scripts/frames/check.ts <file>` (Task 9's CLI, or `jq '.frames.rows|length'` until then). Expected: rows from the pinch.
-- [ ] **Step 5:** Commit; open the PR with Task 3.
+- [x] **Step 2:** Run the server tests (`server/test.sh`), `node --test scripts/test/diag.test.ts`, and the BreezyKit tests. Expected: fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the same. Expected: pass. Then on this Mac: open a throwaway board (`-BreezyBoard`), pinch, choose That Looked Off, and run `node scripts/frames/check.ts <file>` (Task 9's CLI, or `jq '.frames.rows|length'` until then). Expected: rows from the pinch.
+- [x] **Step 5:** Commit; open the PR with Task 3.
 
 ### Task 5: The reference app pinches
 
@@ -141,11 +157,11 @@ Throwaway, on `spike/pinch-replay`, never merged. It settles the spec's first ri
 - Consumes: Task 2's `FIELDS`, through `scripts/frames/fields.json`.
 - Produces: `BreezyReference --zoom --stage 1512x949 --name <n>`. The window is the hand-check build's size and the document is 40,032 pt square (main's board, with no edge to show). It has `allowsMagnification`, `minMagnification` 0.25, `maxMagnification` 2, AppKit's own scrollers and elasticity, and nothing of Breezy's. Each stroke is a `Recording`-shaped JSON (`{schema: 1, origin, dropped: 0, context: {app: "reference"}, entries: [], frames}`) in `build/reference/<n>-<k>.json`. Strokes split as `StrokeRecorder` splits them, with magnify and gesture phases counted as touch.
 
-- [ ] **Step 1: Write the failing test** `testPinchFramesCarryZoomAndKnobs` over `FrameWriter` with fed values.
-- [ ] **Step 2:** Run `xcodebuild test -scheme BreezyReference`. Expected: fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run it. Expected: pass. Then by hand: one pinch past 25 % writes a stroke whose `zoom` dips below 0.25 and returns.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1: Write the failing test** `testPinchFramesCarryZoomAndKnobs` over `FrameWriter` with fed values.
+- [x] **Step 2:** Run `xcodebuild test -scheme BreezyReference`. Expected: fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run it. Expected: pass. Then by hand: one pinch past 25 % writes a stroke whose `zoom` dips below 0.25 and returns.
+- [x] **Step 5:** Commit.
 
 ### Task 6: Replay of raw gestures
 
@@ -158,9 +174,9 @@ By the path Task 1 proved.
 - If Task 1 proved only the in-app path: `Breezy/Support/Control.swift` and the reference app take `{"cmd": "events", "events": [[t, base64]]}` in Debug builds, posting `NSEvent(cgEvent:)` to the board window on schedule, and the helper's endpoint is not built.
 - Test: `scripts/test/replay.test.ts` (`postRaw refuses an event that is not a gesture's`, against a stub helper)
 
-- [ ] **Step 1:** Write the failing test. **Step 2:** Run it; it fails. **Step 3:** Implement. **Step 4:** Run it; it passes.
-- [ ] **Step 5:** On this Mac: replay Task 1's spike pinches into `BreezyReference --zoom`. Expected: `curve(replayed, recorded, "zoom", 0.01)` finds nothing.
-- [ ] **Step 6:** Commit.
+- [x] **Step 1:** Write the failing test. **Step 2:** Run it; it fails. **Step 3:** Implement. **Step 4:** Run it; it passes.
+- [x] **Step 5:** On this Mac: replay Task 1's spike pinches into `BreezyReference --zoom`. Expected: `curve(replayed, recorded, "zoom", 0.01)` finds nothing.
+- [x] **Step 6:** Commit.
 
 ### Task 7: Pixels from a capture
 
@@ -169,16 +185,16 @@ By the path Task 1 proved.
 - Create: `scripts/frames/pixels.ts`: `pixelTrack(capturePath: string): FrameTrack`; `align(pixels: FrameTrack, frames: FrameTrack): FrameTrack`, joining them on `t` by the first gesture event both see.
 - Test: `scripts/test/frames-pixels.test.ts`, over `scripts/test/fixtures/owner-pinch-pixels.json`: the pixel track of the owner's recording `build/native-reference-2/owner-pinch-handcheck-2026-11-11.mkv`, 11.4–20.6 s, made once by `node scripts/frames/pixels.ts --from-video` and checked in (small).
 
-- [ ] **Step 1: Write the failing test:** `the owner's recording shows the grey band from about 14.9 s and the flicker the owner saw`. `coverage` (on `grey`) and `flicker(["grey", "bg"])` each find frames within 14.6–15.4 s.
-- [ ] **Step 2:** Run it. Expected: fail. **Step 3:** Implement. **Step 4:** Run it. Expected: pass.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1: Write the failing test:** `the owner's recording shows the grey band from about 14.9 s and the flicker the owner saw`. `coverage` (on `grey`) and `flicker(["grey", "bg"])` each find frames within 14.6–15.4 s.
+- [x] **Step 2:** Run it. Expected: fail. **Step 3:** Implement. **Step 4:** Run it. Expected: pass.
+- [x] **Step 5:** Commit.
 
 ### Task 8: The owner's strokes
 
 A session with the owner, on this Mac.
 
-- [ ] **Step 1:** Show the owner `build/native-reference-2/grey-band-frames.png` and the recording. Ask what "the scrollbars are weird" meant, and write the answer into the spec. If it isn't the knobs' size, add a rule to Task 2's file for it before going on.
-- [ ] **Step 2:** In `BreezyReference --zoom`, with `gesture-tap.swift` running, the owner makes:
+- [x] **Step 1:** Show the owner `build/native-reference-2/grey-band-frames.png` and the recording. Ask what "the scrollbars are weird" meant, and write the answer into the spec. If it isn't the knobs' size, add a rule to Task 2's file for it before going on.
+- [x] **Step 2:** In `BreezyReference --zoom`, with `gesture-tap.swift` running, the owner makes:
   - a slow pinch out past 25 % and a fast one, ×5 each;
   - a pinch past 25 % at the board's top-left corner, ×3;
   - a pinch in past 200 %, ×3;
@@ -187,7 +203,7 @@ A session with the owner, on this Mac.
   - the finger lifted mid-band, ×3.
 
   Strokes are saved as `build/reference/pinch-<kind>-<k>.json` with their raw events beside them.
-- [ ] **Step 3:** Replay each into the reference. Expected: `curve(…, "zoom", tol)`, with `tol` set from the spread of the owner's repeats, finds nothing. A stroke that fails is re-recorded, never loosened.
+- [x] **Step 3:** Replay each into the reference. Expected: `curve(…, "zoom", tol)`, with `tol` set from the spread of the owner's repeats, finds nothing. A stroke that fails is re-recorded, never loosened.
 
 ### Task 9: The fixture, and the four pinpointed
 
@@ -196,8 +212,8 @@ A session with the owner, on this Mac.
 - Create: `scripts/frames/check.ts`: `node scripts/frames/check.ts <recording.json> [--ref <ref.json>]` prints each finding with its frames.
 - Test: `scripts/test/mac-pinch.test.ts`, and `scripts/test/mac-pinch-known.json`, a ratchet as `web/test/appkit-edge-known.json` is.
 
-- [ ] **Step 1:** Build `mac-bounded-board` rebased onto main with Tasks 3–4 merged, as `7e0248e` plus frames: `build/handcheck`, Release, `local.breezy.handcheck`. Run `node scripts/frames-fixture.ts --app build/handcheck/… --build bounded-7e0248e`.
-- [ ] **Step 2: Write the tests:**
+- [x] **Step 1:** Build `mac-bounded-board` rebased onto main with Tasks 3–4 merged, as `7e0248e` plus frames: `build/handcheck`, Release, `local.breezy.handcheck`. Run `node scripts/frames-fixture.ts --app build/handcheck/… --build bounded-7e0248e`.
+- [x] **Step 2: Write the tests:**
   - `the reference passes every rule on every stroke`: no finding from `follow`, `coverage`, `continuity`, `flicker`, `scrollers`.
   - `bounded-7e0248e: the background looks off`: `coverage` finds the grey band on the pinch past 25 %.
   - `bounded-7e0248e: the scrollbars are weird`: `scrollers`, or Task 8's rule.
@@ -206,17 +222,17 @@ A session with the owner, on this Mac.
 
   Each test asserts that its rule fails, and names the frames.
 - [ ] **Step 3: Under load too.** Make the fixture a second time with every core busy (`scripts/frames-fixture.ts --load`, which runs one spinning process per core for the replay's length and ends them), as `bounded-7e0248e-load` and `reference-load`. The tests above run over both: the reference still passes, and the four findings are the same ones.
-- [ ] **Step 4:** Run `node --test scripts/test/mac-pinch.test.ts`. Expected: pass, meaning each of the four is pinpointed. Any that can't be is a rule to fix first (spec: "if the idea can't pinpoint those issues it's useless").
-- [ ] **Step 5:** Commit; open the PR. `mac-bounded-board`'s fix then turns the four into assertions that pass, its fixture rebuilt from the fixed build.
+- [x] **Step 4:** Run `node --test scripts/test/mac-pinch.test.ts`. Expected: pass, meaning each of the four is pinpointed. Any that can't be is a rule to fix first (spec: "if the idea can't pinpoint those issues it's useless").
+- [x] **Step 5:** Commit; open the PR. `mac-bounded-board`'s fix then turns the four into assertions that pass, its fixture rebuilt from the fixed build.
 
 ### Task 10: The Mac's plants
 
 **Files:** `BreezyKit/Sources/BreezyKit/Plant.swift` (names), the code each fix touched, `scripts/plants.ts` (rows), `scripts/test/fixtures/mac-plants/`.
 
-- [ ] **Step 1:** Plant `cross-fade`, the board cross-fading as a card layer is added (`5c41379`), and `editor-shift`, a card's text moving as its editor opens (`5d78bca`).
-- [ ] **Step 2:** For each, a SelfTest stroke records frames and a capture from the planted build and from the clean one into `scripts/test/fixtures/mac-plants/<plant>/`. `flicker` on the pixel track, and on the layers' opacity where Task 3 records it, fails on the planted build and passes on the clean one. If layer state alone finds the cross-fade, say so in the spec's risk.
-- [ ] **Step 3:** `scripts/plants.ts` rows run the checker over those fixtures. `TESTING.md`'s matrix marks B8 owned at L7 for the Mac, naming both plants.
-- [ ] **Step 4:** Commit; open the PR.
+- [x] **Step 1:** Plant `cross-fade`, the board cross-fading as a card layer is added (`5c41379`), and `editor-shift`, a card's text moving as its editor opens (`5d78bca`).
+- [x] **Step 2:** For each, a SelfTest stroke records frames and a capture from the planted build and from the clean one into `scripts/test/fixtures/mac-plants/<plant>/`. `flicker` on the pixel track, and on the layers' opacity where Task 3 records it, fails on the planted build and passes on the clean one. If layer state alone finds the cross-fade, say so in the spec's risk.
+- [x] **Step 3:** `scripts/plants.ts` rows run the checker over those fixtures. `TESTING.md`'s matrix marks B8 owned at L7 for the Mac, naming both plants.
+- [x] **Step 4:** Commit; open the PR.
 
 ---
 

@@ -10,6 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md`; step 1's plan: `docs/superpowers/plans/2026-11-11-breezy-native-reference-2.md`.
 
+## Status (2026-12-02): finished
+
+Every task has merged, all on 2026-11-26: Task 1 in #312, Tasks 2 and 3 in #313, Task 5 in #314, Task 4 in #315, and Tasks 6 and 7 in #316; the repeats and their spread followed in #317. Main differs from the plan in these ways; the tasks below are as written:
+- **Task 4:** the browsers' check is an assertion in the two-finger pinch case in `scenarios/cases.ts`, not a case of its own in `browsers.e2e.ts`.
+- **Task 5:** its tests are in `web/test/keys.test.ts`.
+- **Task 6:** the spike kept no branch; its verdict is in the spec's "Spike findings". Strokes reach Firefox as fresh events from `scripts/post-stroke.swift`, not through `replay-helper.swift`, and pinches arrive as ⌃-wheel.
+- **Task 7:** `scripts/web-fixture.ts` drives Firefox only, with no `--browser`; it takes `--pan`, `--repeats`, `--smoke`, `--list` and `--wide`. The repeats' spread is in `<build>-spread.json`. The `firefox-<sha>` captures are gone: the captures now are `zoom-band-3c61c2d-*` and `pans-2ba8656-*`, taken again on 2026-12-01 (#375). The strokes come from `scripts/reference-strokes/pinches/`.
+- **Line numbers** the tasks cite in `web/` have moved since.
+
 ## Global Constraints
 
 - Never `breezy.k5d.de` in a copy of the owner's Firefox profile; test against localhost (`npm run dev`) (`AGENTS.md`).
@@ -43,15 +52,15 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
 - Produces: `WEB_FIELDS: readonly string[]` from `track.ts`; rule `chrome(t): Finding[]` (`rule: "chrome"`), a frame with `coverTop` 1 being one finding; `check(t, ref?, tol?)` runs `scrollers` and `fades` only when the track has `knobH` and `fading`, `chrome` only when it has `coverTop`, and adds `grid` to `flicker`'s fields when present.
 - `coverTop`: 1 when the board paints over the top bar, else 0. `grid`: how far, in view pt, the dot canvas falls short of the view, as the Mac's `grey`.
 
-- [ ] **Step 1: Write the failing tests** in `frames-rules.test.ts`:
+- [x] **Step 1: Write the failing tests** in `frames-rules.test.ts`:
   - `check reads a web track`: a track of `FIELDS` + `WEB_FIELDS` with two still frames gives `[]`, and does not throw.
   - `chrome finds the board over the top bar`: `coverTop` 0, 1, 1, 0 gives one finding over the middle two frames.
   - `the grid falling short for a frame is a flicker`: `grid` 0, 40, 0 gives one `flicker`.
   - `AppKit's replays still pass every rule`: every `mac-pinch/reference-replay` track gives `[]` with `REPLAYED`.
-- [ ] **Step 2:** Run `node --test scripts/test/frames-rules.test.ts`. Expected: the first three fail (`the track has no field knobH`, no `chrome`).
-- [ ] **Step 3:** Implement as the Interfaces say; `Finding["rule"]` gains `"chrome"`.
-- [ ] **Step 4:** Run `node --test scripts/test/frames-rules.test.ts scripts/test/mac-pinch.test.ts scripts/test/mac-plants.test.ts` and `npm run check`. Expected: pass.
-- [ ] **Step 5:** Commit; open the PR.
+- [x] **Step 2:** Run `node --test scripts/test/frames-rules.test.ts`. Expected: the first three fail (`the track has no field knobH`, no `chrome`).
+- [x] **Step 3:** Implement as the Interfaces say; `Finding["rule"]` gains `"chrome"`.
+- [x] **Step 4:** Run `node --test scripts/test/frames-rules.test.ts scripts/test/mac-pinch.test.ts scripts/test/mac-plants.test.ts` and `npm run check`. Expected: pass.
+- [x] **Step 5:** Commit; open the PR.
 
 ### Task 2: `Flight` keeps frames
 
@@ -64,16 +73,16 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
 - Produces: `Flight.frameFields: readonly string[]` (static, `common` + `web`); `Flight.frame(values: (number | null)[]): void`, every field after `t`, `t` stamped on the entries' clock to a tenth of a ms; a row of another length is not kept; rows older than `frameMs` (default 30,000) by `t` go; `recording().frames` is `{ fields, rows }`, or absent with no rows. `new Flight({ now, wall, size, frameMs })`.
 - The fields are a literal array in `flight.ts` (the web bundle can't read JSON at runtime); a test holds it to `fields.json`.
 
-- [ ] **Step 1: Write the failing tests** in `flight.test.ts`:
+- [x] **Step 1: Write the failing tests** in `flight.test.ts`:
   - `frames keep thirty seconds at 120 Hz`: 7,200 frames 8.3 ms apart keep those within 30 s of the newest, and an internal compaction keeps the backing array under 2 × that.
   - `frame fields match the checker`: `Flight.frameFields` equals `fields.json`'s `common` then `web`.
   - `a frame of another length is not kept`.
   - `no frames while recording is off`: with `__breezyNoFlight` set, `recording().frames` is absent.
   - `frames hold numbers only`: every cell of every row is a number or null.
-- [ ] **Step 2:** Run `node --test web/test/flight.test.ts`. Expected: the new tests fail.
-- [ ] **Step 3:** Implement, compacting as the Swift `Flight.frame` does (`frameHead`, drop past 4,096).
-- [ ] **Step 4:** Run `node --test web/test/flight.test.ts web/test/diag.test.ts`. Expected: pass.
-- [ ] **Step 5:** Commit (the PR opens with Task 3).
+- [x] **Step 2:** Run `node --test web/test/flight.test.ts`. Expected: the new tests fail.
+- [x] **Step 3:** Implement, compacting as the Swift `Flight.frame` does (`frameHead`, drop past 4,096).
+- [x] **Step 4:** Run `node --test web/test/flight.test.ts web/test/diag.test.ts`. Expected: pass.
+- [x] **Step 5:** Commit (the PR opens with Task 3).
 
 ### Task 3: The recorder
 
@@ -89,7 +98,7 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
 - What a row holds, field by field: `zoom` = `cam.zoom`; `camX`, `camY` = the board point at the view's top left, `-cam.x / zoom`, `-cam.y / zoom` (the Mac's convention; the web's `cam` is a translate, `web/scene.ts:21`); `viewW`, `viewH` = `stage()`; `board*` = `board()`; `px`, `py` = the pinch's centre or the pointer, in view pt; `f1*`, `f2*` = the first two live touches in id order, null when none; `wheelDX`, `wheelDY` = the deltas since the last row as AppKit's `scrollingDelta` (the browser's `deltaX` negated); `wheelPhase`, `momentumPhase` = NSEvent's codes (began 1, changed 4, ended 8), from `WheelPan`'s guesses; `magnify` = the scale's change since the last row, as AppKit's magnification (`scale / last − 1`); `gesture` = began 1, changed 2, ended 3, as the Mac's `FrameRecorder` keeps it (a begin held until a row keeps it); `coverTop` 1 or 0; `grid` = `gridShort()`.
 - The loop: a row each rAF tick while what shows or the input changed, then one row once still; it stops after 30 still ticks, and while `hidden()`; `wake()` restarts it. No loop is ever started while `__breezyNoFlight` is set.
 
-- [ ] **Step 1: Write the failing tests** with a fake clock (`raf` queue and `tick()`, as `camera.test.ts` does) and a fake source:
+- [x] **Step 1: Write the failing tests** with a fake clock (`raf` queue and `tick()`, as `camera.test.ts` does) and a fake source:
   - `a row each frame while the camera moves, one once still, then none`.
   - `camX is the board point at the view's top left`: `cam` {x: −200, y: −100, zoom: 2} gives `camX` 100, `camY` 50.
   - `a native pinch's frames follow its transform`: a source whose `cam()` changes with no `wake()` from the camera, woken by `magnify`, keeps a row each tick with the changing zoom.
@@ -97,9 +106,9 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
   - `wheel deltas are AppKit's way round`: `wheel(10, 0, 4, 0)`, a browser `deltaX` of 10, gives `wheelDX` −10.
   - `a hidden page keeps no loop, and wakes on input`.
   - `no loop while recording is off`.
-- [ ] **Step 2:** Run `node --test web/test/frames-recorder.test.ts`. Expected: fails, no module.
-- [ ] **Step 3:** Implement `web/frames.ts`.
-- [ ] **Step 4:** Run it. Expected: pass. Commit; open the PR with Task 2.
+- [x] **Step 2:** Run `node --test web/test/frames-recorder.test.ts`. Expected: fails, no module.
+- [x] **Step 3:** Implement `web/frames.ts`.
+- [x] **Step 4:** Run it. Expected: pass. Commit; open the PR with Task 2.
 
 ### Task 4: The app records frames, in every browser
 
@@ -111,15 +120,15 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
 - Consumes: Task 3's `FrameRecorder`, `FrameSource`; `View.board()` (`web/view.ts:227`), `View.stage()` (`:222`).
 - Produces: `App.frames: FrameRecorder`; `NativeSurface.shownCam()`; `Grid.short(view)`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `flight-app.test.ts`, `a pan keeps frames in the recording`: with `FakeView`, a two-finger pinch through `App`'s inputs gives a recording whose `frames` rows have `zoom` changing and `gesture` 1, 2 and 3.
   - `grid.test.ts`, `the grid's shortfall`: a canvas rect 40 pt short of the view's right gives 40; covering, 0.
   - `browsers.e2e.ts`, in each pair's existing pinch or wheel case (Chromium, WebKit, Firefox, Chrome and Firefox on the Android emulator, Safari on the iOS Simulator as an iPhone 17 and as the Home Screen app): after the gesture, `globalThis.breezyFlight.recording().frames` has rows, its fields are `Flight.frameFields`, and `zoom` or `camX` changes across them. Name: `frames are kept on <device>`.
-- [ ] **Step 2:** Run `node --test web/test/flight-app.test.ts web/test/grid.test.ts`. Expected: fail.
-- [ ] **Step 3:** Implement the wiring; `FrameSource.cam()` is `NativeSurface.shownCam()` in native mode, `View.cam` in camera mode.
-- [ ] **Step 4:** Run `npm test`, `npm run check`, and `SCENARIO_PAIRS=chromium:chromium,webkit:webkit,firefox:firefox node --test scenarios/browsers.e2e.ts --test-name-pattern="frames are kept"`. Expected: pass.
-- [ ] **Step 5:** Launch: `node scripts/launch.ts --ref-without-recorder`, in turns on this Mac. Expected: no `WORSE`. The numbers go in the PR.
-- [ ] **Step 6:** Commit; open the PR; dispatch `nightly.yaml --ref <branch> --field only=ios` and `only=android` for the devices Main doesn't run.
+- [x] **Step 2:** Run `node --test web/test/flight-app.test.ts web/test/grid.test.ts`. Expected: fail.
+- [x] **Step 3:** Implement the wiring; `FrameSource.cam()` is `NativeSurface.shownCam()` in native mode, `View.cam` in camera mode.
+- [x] **Step 4:** Run `npm test`, `npm run check`, and `SCENARIO_PAIRS=chromium:chromium,webkit:webkit,firefox:firefox node --test scenarios/browsers.e2e.ts --test-name-pattern="frames are kept"`. Expected: pass.
+- [x] **Step 5:** Launch: `node scripts/launch.ts --ref-without-recorder`, in turns on this Mac. Expected: no `WORSE`. The numbers go in the PR.
+- [x] **Step 6:** Commit; open the PR; dispatch `nightly.yaml --ref <branch> --field only=ios` and `only=android` for the devices Main doesn't run.
 
 ### Task 5: "That looked off" on the web
 
@@ -131,22 +140,22 @@ PRs, each off main, in this order: Task 1; Tasks 2–3; Task 4; Task 5; Task 6 (
 - Consumes: `Reporter.report("off")` (`web/diag.ts`); Task 4's frames.
 - Produces: `Library.lookedOff(): Promise<boolean>`; the key action `"looked-off"`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `that looked off sends the frames as "off"`: with a fake `send`, `lookedOff()` sends `why` `"off"` and the recording's frames.
   - `that looked off is not limited to once in ten minutes`: two in a row both send.
   - `⌥⌘L is that looked off on the Mac, Ctrl+Alt+L elsewhere`.
-- [ ] **Step 2:** Run them. Expected: fail.
-- [ ] **Step 3:** Implement; the toast says what Report a Problem's says, naming "That Looked Off".
-- [ ] **Step 4:** Run `npm test`, then by hand in Firefox on `npm run dev`: ⌥⌘L after a pinch, then `BREEZY_INVITE='<a dev space's invite>' node scripts/diag.ts` lists it with reason `off` and its frames. Expected: listed.
-- [ ] **Step 5:** Commit; open the PR.
+- [x] **Step 2:** Run them. Expected: fail.
+- [x] **Step 3:** Implement; the toast says what Report a Problem's says, naming "That Looked Off".
+- [x] **Step 4:** Run `npm test`, then by hand in Firefox on `npm run dev`: ⌥⌘L after a pinch, then `BREEZY_INVITE='<a dev space's invite>' node scripts/diag.ts` lists it with reason `off` and its frames. Expected: listed.
+- [x] **Step 5:** Commit; open the PR.
 
 ### Task 6: Spike — do posted strokes replay into Firefox?
 
 Throwaway, on `spike/firefox-replay`, never merged. It settles whether Task 7 can be done, and how.
 
-- [ ] **Step 1:** With `npm run dev` and Firefox (a fresh profile, never the owner's) on a board in native panning, post `build/reference-strokes/take-5`'s pan strokes with `scripts/replay-helper.swift` (phase 1's route, as `scripts/reference-batch.ts` does), then one pinch stroke. Pull the page's recording (`globalThis.breezyFlight`, or the dev upload to `build/flight/`).
-- [ ] **Step 2:** Compare each replay's frames against the stroke's own `reference-replay` track with `node scripts/frames/check.ts --ref … --replayed`. A pan passes when every event arrived (delta sums equal, as `appkit-edge-findings` says to count) and the curve holds within `REPLAYED`. A pinch: whether Firefox zooms on a posted gesture at all, which NSScrollView does not.
-- [ ] **Step 3:** Write the verdict in the spec's "Spike findings": which strokes replay, by which route, with their numbers. If posted pinches don't reach Firefox, say so; Task 7 then judges pans only, and pinches wait for a route that is proven.
+- [x] **Step 1:** With `npm run dev` and Firefox (a fresh profile, never the owner's) on a board in native panning, post `build/reference-strokes/take-5`'s pan strokes with `scripts/replay-helper.swift` (phase 1's route, as `scripts/reference-batch.ts` does), then one pinch stroke. Pull the page's recording (`globalThis.breezyFlight`, or the dev upload to `build/flight/`).
+- [x] **Step 2:** Compare each replay's frames against the stroke's own `reference-replay` track with `node scripts/frames/check.ts --ref … --replayed`. A pan passes when every event arrived (delta sums equal, as `appkit-edge-findings` says to count) and the curve holds within `REPLAYED`. A pinch: whether Firefox zooms on a posted gesture at all, which NSScrollView does not.
+- [x] **Step 3:** Write the verdict in the spec's "Spike findings": which strokes replay, by which route, with their numbers. If posted pinches don't reach Firefox, say so; Task 7 then judges pans only, and pinches wait for a route that is proven.
 
 ### Task 7: The owner's strokes, replayed into Firefox
 
@@ -158,6 +167,6 @@ Throwaway, on `spike/firefox-replay`, never merged. It settles whether Task 7 ca
 - Consumes: Task 6's route; Tasks 1–4.
 - Produces: `node scripts/web-fixture.ts --browser firefox --build <name> [--only <prefix>]`.
 
-- [ ] **Step 1:** Write `web-pinch.test.ts` as `mac-pinch.test.ts`: each build's findings, every rule, against `reference-replay` with a replay tolerance measured from Firefox's own repeats (three replays of each stroke, the spread written beside the tolerance).
-- [ ] **Step 2:** Record main's build. Count every rule per stroke; write `web-pinch-known.json`.
-- [ ] **Step 3:** Run `node --test scripts/test/web-pinch.test.ts`. Expected: pass. Commit; open the PR; each finding is listed in the PR for the owner, not fixed here.
+- [x] **Step 1:** Write `web-pinch.test.ts` as `mac-pinch.test.ts`: each build's findings, every rule, against `reference-replay` with a replay tolerance measured from Firefox's own repeats (three replays of each stroke, the spread written beside the tolerance).
+- [x] **Step 2:** Record main's build. Count every rule per stroke; write `web-pinch-known.json`.
+- [x] **Step 3:** Run `node --test scripts/test/web-pinch.test.ts`. Expected: pass. Commit; open the PR; each finding is listed in the PR for the owner, not fixed here.
