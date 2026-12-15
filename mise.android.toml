@@ -1,7 +1,7 @@
 # MISE_ENV=android: the SDK for running the web app in Android's emulator; scripts/android.ts installs the rest
 [tools]
 android-sdk = { version = "23.0", build_tools = false }
-java = "temurin-21.0.12+101.0.LTS"
+java = "temurin-21.0.13.1+2.0.LTS"
 
 [env]
 # avdmanager follows XDG_CONFIG_HOME, the emulator does not
