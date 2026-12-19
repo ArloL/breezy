@@ -341,7 +341,12 @@ jobs:
         include:
         - iphone: iPhone 17
           slug: '17'
-        # the iPhone whose first cases failed under the boot's load (#231), slim; the iPhone 17 stays stock, as its control
+        # its stock job was red on 5 of 16 nights to 2026-12-19, each time differently (#414)
+        - iphone: iPhone 17
+          kind: ios-home
+          slim: '1'
+        # the iPhone whose first cases failed under the boot's load (#231), slim; the iPhone 17 in Safari stays stock, as
+        # the control
         - iphone: iPhone 13 mini
           slug: 13-mini
           slim: '1'
