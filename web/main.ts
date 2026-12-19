@@ -219,8 +219,9 @@ addEventListener("wheel", (e) => {
   if (pan === "native" && !e.ctrlKey && !e.metaKey) {
     if (!app.view.camera.moving) return;
     e.preventDefault();
-    app.view.camera.stop();
     const by = wheelAction(e).pan!;
+    if (native?.springing) return app.view.camera.panBy(by);
+    app.view.camera.stop();
     return board.scrollBy({ left: -by.x, top: -by.y, behavior: "smooth" });
   }
   e.preventDefault();

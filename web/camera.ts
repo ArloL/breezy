@@ -151,8 +151,9 @@ export class Camera {
   limits: ((zoom: number) => Limits) | null;
   /** Called when a coast or spring ends. */
   onRest: () => void;
-  /** A zoom's rebound keeps `world` under `focus`, moving by `shift` as it goes, to end within the limits. */
-  around: { focus: Point; world: Point; shift: Point; from: number; to: number } | null = null;
+  /** A zoom's rebound keeps `world` under `focus`, moving by `shift` as it goes, to end within the limits; a `flick`
+   * coasts on under it. */
+  around: { focus: Point; world: Point; shift: Point; from: number; to: number; flick?: { v: Point; t0: number } } | null = null;
 
   constructor(
     apply: (cam: Cam) => void,
@@ -210,6 +211,19 @@ export class Camera {
       x: { coast: { from: this.cam.x, v: v.x, t0, over } },
       y: { coast: { from: this.cam.y, v: v.y, t0, over } },
     });
+  }
+
+  /** A finger's pan by `by`: a zoom's spring back runs on under it. */
+  panBy(by: Point) {
+    const { x, y, zoom } = this.cam, a = this.around;
+    if (a) a.focus = { x: a.focus.x + by.x, y: a.focus.y + by.y };
+    else this.set({ x: x + by.x, y: y + by.y, zoom });
+  }
+
+  /** Coasts from `panBy`'s pan, let go at `v` in pt/ms. */
+  flick(v: Point) {
+    if (this.around) this.around.flick = { v, t0: this.now() };
+    else this.coast(v);
   }
 
   /** Springs to `target`, starting from velocity `v` (pt/ms, and zoom as a fraction per ms). */
@@ -324,11 +338,12 @@ export class Camera {
         this.put(k, s.value);
       }
     }
-    const a = this.around;
+    const a = this.around, f = a?.flick;
     if (a) {
       const p = (Math.log(this.cam.zoom) - a.from) / (a.to - a.from);
-      this.cam.x = a.focus.x - a.world.x * this.cam.zoom + a.shift.x * p;
-      this.cam.y = a.focus.y - a.world.y * this.cam.zoom + a.shift.y * p;
+      const gone = (v = 0) => (f ? coastOffset(v, t - f.t0) : 0);
+      this.cam.x = a.focus.x + gone(f?.v.x) - a.world.x * this.cam.zoom + a.shift.x * p;
+      this.cam.y = a.focus.y + gone(f?.v.y) - a.world.y * this.cam.zoom + a.shift.y * p;
       // exactly at the limit, which exp(log(limit)) may miss by a bit
       if (!busy) this.cam.zoom = clampZoom(this.cam.zoom);
     }
@@ -337,7 +352,8 @@ export class Camera {
     else {
       this.axes = null;
       this.around = null;
-      this.onRest();
+      if (f) this.coast({ x: decay(f.v.x, t - f.t0), y: decay(f.v.y, t - f.t0) });
+      else this.onRest();
     }
   }
 
