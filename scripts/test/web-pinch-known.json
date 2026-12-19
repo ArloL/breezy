@@ -53,5 +53,15 @@
    "pan-straight-4",
    "pan-straight-5"
   ]
+ },
+ "pans-71381ec-camera": {
+  "path": [
+   "pan-diagonal-2",
+   "pan-flick-1",
+   "pan-flick-2",
+   "pan-flick-4",
+   "pan-flick-5",
+   "pan-straight-3"
+  ]
  }
 }
