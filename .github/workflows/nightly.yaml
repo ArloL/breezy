@@ -412,6 +412,12 @@ jobs:
       env:
         SCENARIO_PAIRS: ${{ matrix.kind }}:chromium chromium:${{ matrix.kind }}
       run: node --test --test-force-exit scenarios/browsers.e2e.ts
+    # a passing job's too, as the control (#414)
+    - name: Keep what CoreSimulator says of an iPhone going down
+      if: ${{ always() }}
+      continue-on-error: true
+      timeout-minutes: 5
+      run: node scripts/ios-down.ts build/scenarios
     - name: Count the cases
       if: ${{ always() }}
       run: node scripts/scenario-stats.ts build/scenarios | tee -a "$GITHUB_STEP_SUMMARY"
