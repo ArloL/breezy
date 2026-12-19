@@ -1,5 +1,6 @@
 import { planted } from "./sync/plant.ts";
 import { APPKIT_REBOUND, TOUCH_ZOOM_BAND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, bandZoom, banded, clampZoom, inside, unbandZoom, unbanded } from "./camera.ts";
+import { appkitCoastMs } from "./physics.ts";
 import type { Camera, Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Point } from "./types.ts";
@@ -43,9 +44,6 @@ const WOBBLE_OF = 5;
 const WOBBLED = 2;
 // Momentum rises for its first 0.1 s, past the finger's last deltas, before it dies away.
 const HANDED_RISING = 120;
-// AppKit runs a coast of its own from the finger's speed in place of the momentum's deltas, and stops short of them:
-// 545 pt of flick-9's deltas moved its view 261, which kept 0.995 of its speed each ms.
-export const APPKIT_DECEL = 0.995;
 // The finger's speed, which AppKit springs back and coasts from: AppKit's spring back on the owner's 12 strokes whose
 // momentum began past the edge is Chromium's curve (camera.ts), within 0.5 to 4.3 pt rms, from the finger's speed,
 // where the momentum's own deltas are up to 6 pt/ms off. It is taken over a time, not a count of events, as browsers
@@ -54,6 +52,9 @@ export const APPKIT_DECEL = 0.995;
 const FINGER_MS = 50;
 // how often a trackpad's events come
 const EVENT_MS = 8.3;
+// A coast's start is read over longer: of 25 to 100 ms, 75 to 85 came nearest the speed AppKit's coasts began at on the
+// owner's flicks, 13 % off, where AppKit's own replays of them began up to 20 % off.
+const COAST_MS = 80;
 // what a stream keeps for the flight recorder: about 12 s of a trackpad's events
 const KEEP = 1500;
 
@@ -107,6 +108,8 @@ export class WheelPan {
   /** How many events in a row have moved on one axis alone, as momentum does, and when the first came. */
   oneAxis = 0;
   oneAxisFrom = 0;
+  /** Where the camera was before the first of them. */
+  handedAt: Point = { x: 0, y: 0 };
   /** Whether each of the last few events moved on both axes, latest last. */
   wobble: boolean[] = [];
   /** The events of the last 2 FINGER_MS, [t, x, y], for the finger's speed. */
@@ -142,7 +145,7 @@ export class WheelPan {
     this.prev = by;
     const minor = Math.min(Math.abs(by.x), Math.abs(by.y)), major = Math.max(Math.abs(by.x), Math.abs(by.y));
     if (minor === 0 && major >= HANDED_FROM && same && (this.oneAxis || this.wobble.filter(Boolean).length >= WOBBLED)) {
-      if (!this.oneAxis++) this.oneAxisFrom = t;
+      if (!this.oneAxis++) [this.oneAxisFrom, this.handedAt] = [t, { x: this.camera.cam.x, y: this.camera.cam.y }];
     } else this.oneAxis = 0;
     this.wobble = [...this.wobble.slice(1 - WOBBLE_OF), minor !== 0];
     this.recent = [...this.recent.filter(([u]) => u >= t - 2 * FINGER_MS), [t, by.x, by.y]];
@@ -197,7 +200,7 @@ export class WheelPan {
       this.rose = false;
       this.stream?.bounced.push(Math.round(t - this.t0));
       if (stretched) this.camera.rebound(back, f);
-      else this.camera.coast(f, APPKIT_DECEL);
+      else this.coastOn(this.coastSpeed(this.oneAxisFrom), t);
       return;
     }
     const momentum = this.run >= MOMENTUM_RUN && this.runFrom >= MOMENTUM_FROM && mag < this.runFrom;
@@ -218,11 +221,34 @@ export class WheelPan {
     return moved <= ((this.bounced + 2) * (t - last[0]![0]!)) / EVENT_MS;
   }
 
+  /** Coasts on from the finger's speed `f` as AppKit does from the lift, to where its coast ends and when: the events that
+   * told the lift, at `t`, have gone part of the way. */
+  coastOn(f: Point, t: number) {
+    const over = appkitCoastMs(Math.hypot(f.x, f.y)), left = Math.max(8, over - (t - this.oneAxisFrom)), cam = this.camera.cam;
+    const to = (k: "x" | "y") => ((this.handedAt[k] + (f[k] * over) / 4 - cam[k]) * 4) / left;
+    const v = { x: to("x"), y: to("y") };
+    // never back against the finger, where they went further than AppKit's whole coast
+    this.camera.coast(v.x * f.x + v.y * f.y > 0 ? v : { x: 0, y: 0 }, left);
+  }
+
   /** The finger's speed in pt/ms over the FINGER_MS before `before`, when momentum took over, or since the stream
    * began, an event's worth before its first. */
   fingerSpeed(before: number): Point {
     const w = Math.max(8, Math.min(FINGER_MS, before - this.t0 + 8));
-    const moved = this.recent.filter(([t]) => t < before && t >= before - w).reduce((m, [, x, y]) => ({ x: m.x + x, y: m.y + y }), { x: 0, y: 0 });
+    const moved = this.recent.slice(0, -this.oneAxis).filter(([t]) => t >= before - w).reduce((m, [, x, y]) => ({ x: m.x + x, y: m.y + y }), { x: 0, y: 0 });
+    return { x: moved.x / w, y: moved.y / w };
+  }
+
+  /** The speed AppKit's coast starts at: the finger's over the COAST_MS before `before`. An event's delta is the way since
+   * the event before, so one that reaches back out of them counts by its share. */
+  coastSpeed(before: number): Point {
+    const w = Math.max(8, Math.min(COAST_MS, before - this.t0 + 8)), moved = { x: 0, y: 0 };
+    // by their order: the finger's last event can come with the momentum's first, in the same ms
+    this.recent.slice(0, -this.oneAxis).forEach(([t, x, y], i) => {
+      const since = t - (this.recent[i - 1]?.[0] ?? t - 8), share = Math.max(0, Math.min(1, (t - (before - w)) / Math.max(1, since)));
+      moved.x += x * share;
+      moved.y += y * share;
+    });
     return { x: moved.x / w, y: moved.y / w };
   }
 

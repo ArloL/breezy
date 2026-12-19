@@ -148,3 +148,12 @@ test("momentum a held-up browser hands over two events at a time coasts on", () 
   };
   assert.equal(went([...finger, ...late]), went([...finger, ...momentum]));
 });
+
+test("a flick coasts as far when the finger's last event comes with the momentum's first, in the same ms", () => {
+  // the owner's pan-flick-3, whose last finger event, 277 pt, came so in one Firefox capture of two
+  const finger: [number, number, number][] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 72].map((t, i) => [t, i % 3, 20 + 12 * i]);
+  const momentum: [number, number, number][] = Array.from({ length: 80 }, (_, i) => [104 + i * 8, 0, Math.max(1, 130 - 2 * i)]);
+  const rests = (last: number) => replay({ name: "flick", stage: { w: 1158, h: 864 }, from: { x: 0, y: 0, zoom: 1 }, restsAt: { x: 0, y: 0 }, events: [...finger, [last, 1, 277], ...momentum] }, { x0: -1e5, x1: 1e5, y0: -1e5, y1: 1e5 }).track.at(-1)![2];
+  const apart = rests(100), together = rests(104);
+  assert.ok(Math.abs(together / apart - 1) < 0.02, `${together.toFixed(0)} pt with it, ${apart.toFixed(0)} pt after it`);
+});
