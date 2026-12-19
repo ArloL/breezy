@@ -52,6 +52,8 @@ export const PLANTS: Plant[] = [
     plant: "no-snapshot", class: "B5", level: "L6", env: { SCENARIO_PAIRS: "chromium:chromium" },
     command: test("--test-name-pattern=launched without network", "scenarios/browsers.e2e.ts"), expect: /launched without network/,
   },
+  // Firefox on the Mac's emoji picker and another app taking focus, as recorded, replayed into each browser
+  { plant: "focus-away", class: "B2", level: "L5", command: test("scenarios/platform/replay.test.ts"), expect: /✖ firefox-mac\/A1-picker\.json in firefox/ },
   // the measure in turns with the same build unplanted, as the nightly measures it with a reference build
   { plant: "uncached-heights", class: "B6", level: "L7", command: ["node", "scripts/launch.ts"], expect: /to a drawn board .* WORSE/ },
   // the Mac's SelfTest strokes, kept from the clean build and the planted one: the rules over what each drew
