@@ -21,6 +21,9 @@ function db(): Promise<IDBDatabase> {
   return opened;
 }
 
+/** Whether the database has opened: an answer still missing is then a transaction's. */
+export const isOpen = () => connection !== null;
+
 function forget(d: IDBDatabase): void {
   d.close();
   if (connection === d) connection = opened = null;

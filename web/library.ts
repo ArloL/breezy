@@ -1,6 +1,7 @@
 import { withFreshIDs } from "./sync/store.ts";
 import { Spaces } from "./sync/spaces.ts";
-import { storage } from "./sync/idb.ts";
+import { isOpen, storage } from "./sync/idb.ts";
+import { orSilent } from "./silence.ts";
 import { Binding } from "./binding.ts";
 import { sampleBoard } from "./sample.ts";
 import { ask } from "./sheet.ts";
@@ -28,7 +29,12 @@ export class Library {
   static async open(app: App) {
     let spaces: Spaces;
     try {
-      spaces = await Spaces.open(storage);
+      spaces = await orSilent(Spaces.open(storage), {
+        flight: app.flight,
+        opened: isOpen,
+        say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
+        unsay: () => (document.getElementById("sheet")!.hidden = true),
+      });
     } catch (error) {
       // saving now could overwrite boards that failed to load
       console.warn("boards not loaded", error);

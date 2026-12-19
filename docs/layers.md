@@ -14,7 +14,7 @@ Where to look for the next fact, by platform and layer, from the application dow
 | Application | decisions, transitions, gestures as taken, geometry, errors, version | `<who> flight.json`, and the `app` lines in `timeline.txt` | yes |
 | Application | the board each device shows, its sync status | the end of `timeline.txt` | yes |
 | Network | pulls, pushes and their bodies, relay messages, failed requests | the page's lines in `timeline.txt` (`scenarios/browser.ts`, `logSync`) | yes |
-| Storage | snapshot, IndexedDB, service worker version | `life` and `context` entries; otherwise a page script through `page.evaluate` | partly |
+| Storage | snapshot, IndexedDB, service worker version | `life` and `context` entries, and `decision storage silent`, with whether the database had opened, 5 s into a launch IndexedDB does not answer; otherwise a page script through `page.evaluate` | partly |
 | Runtime | frames per second, long tasks (Chromium), timers running late | the page's `frames` and `long task` lines (`logPage`) | yes |
 | Runtime | input as the page got it, and its lag from what was sent | the page's `page down`/`up` lines, and `down/up lags` in the summary | yes |
 | Engine | layout, paint, compositing | Playwright's `page.screenshot()`; Chromium's tracing by hand | on failure |
