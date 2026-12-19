@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { MODULES, mutants, run, testsOf, TREE } from "../mutate.ts";
+import { MODULES, mutants, removeCopy, run, testsOf, TREE } from "../mutate.ts";
 
 test("what BreezyKit's tests read from the repo is in the copy they run in", () => {
   const root = new URL("../../", import.meta.url).pathname;
@@ -134,4 +134,13 @@ test("what a command starts in a group of its own is killed with it, as swift te
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a copy with a folder a killed test left read-only is removed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "breezy-mutate-test-")), folder = join(dir, "tmp", "Spaces");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "local.json"), "{}");
+  chmodSync(folder, 0o500);
+  removeCopy(dir);
+  assert.equal(existsSync(dir), false);
 });
