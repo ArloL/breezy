@@ -597,11 +597,18 @@ extension SelfTest {
   /// A trackpad's pinch, as the window server sends one: a gesture event of HID type zoom, `m` the magnification's
   /// change, in phase began 1, changed 2 or ended 4, at window point `p`.
   static func magnifyEvent(_ phase: Int64, _ m: Double, at p: NSPoint, in w: NSWindow) -> NSEvent {
+    gestureEvent(8, at: p, in: w) {
+      $0.setDoubleValueField(CGEventField(rawValue: 113)!, value: m)
+      $0.setIntegerValueField(CGEventField(rawValue: 132)!, value: phase)
+    }
+  }
+
+  /// A trackpad's gesture of HID type `type`, at window point `p`: 22 is a two-finger double tap.
+  static func gestureEvent(_ type: Int64, at p: NSPoint, in w: NSWindow, _ set: (CGEvent) -> Void = { _ in }) -> NSEvent {
     let e = CGEvent(source: nil)!
     e.type = CGEventType(rawValue: 29)!
-    e.setIntegerValueField(CGEventField(rawValue: 110)!, value: 8)
-    e.setDoubleValueField(CGEventField(rawValue: 113)!, value: m)
-    e.setIntegerValueField(CGEventField(rawValue: 132)!, value: phase)
+    e.setIntegerValueField(CGEventField(rawValue: 110)!, value: type)
+    set(e)
     let screen = w.convertPoint(toScreen: p)
     e.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y)
     return NSEvent(cgEvent: e)!
@@ -689,14 +696,28 @@ extension SelfTest {
         }
       }
     }
-    // a two-finger double tap that zooms out to show the whole document, animated as AppKit animates its smart zoom
+    // an animated zoom out to the whole document, then two-finger double taps, to 150 % and back, each about the finger
     d.wc.place(origin: corner.origin, zoom: 1)
     d.later(0.3) {
       NSAnimationContext.runAnimationGroup { _ in sv.animator().magnify(toFit: clip.convert(c.bounds, from: c)) }
       d.later(0.8) {
         shot(d, "whole-board")
         bounded("after an animated zoom to the whole board")
-        pinches()
+        d.wc.place(origin: NSPoint(x: corner.minX + 300, y: corner.minY + 200), zoom: 1)
+        d.later(0.3) { tap(to: 1.5) { tap(to: 1, then: pinches) } }
+      }
+    }
+    func tap(to zoom: CGFloat, then next: @escaping () -> Void) {
+      let p = clip.convert(NSPoint(x: clip.bounds.midX + 100, y: clip.bounds.midY + 50), to: nil), held = c.convert(p, from: nil)
+      let e = gestureEvent(22, at: p, in: d.window)
+      if e.type != .smartMagnify { finish(name, "the double tap's event is of type \(e.type.rawValue)") }
+      sv.smartMagnify(with: e)
+      d.later(0.8) {
+        if abs(sv.magnification - zoom) > 0.001 { finish(name, "a double tap zoomed to \(sv.magnification), not \(zoom)") }
+        let under = c.convert(p, from: nil), slip = hypot(under.x - held.x, under.y - held.y) * zoom
+        if slip > 2 { finish(name, "a double tap to \(zoom) moved the board \(slip) pt from under the finger") }
+        bounded("after a double tap to \(zoom)")
+        next()
       }
     }
     func pinches() {
