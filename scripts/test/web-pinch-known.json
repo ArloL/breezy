@@ -8,6 +8,9 @@
    "double-tap-9",
    "pinch-pan-15",
    "pinch-pan-16"
+  ],
+  "path": [
+   "pinch-pan-13"
   ]
  },
  "zoom-band-3c61c2d-native": {
@@ -20,6 +23,9 @@
    "pinch-in-past-max-5",
    "pinch-pan-15",
    "pinch-pan-16"
+  ],
+  "path": [
+   "pinch-pan-13"
   ]
  },
  "pans-2ba8656-camera": {
