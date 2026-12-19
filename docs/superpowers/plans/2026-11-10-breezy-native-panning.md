@@ -19,7 +19,7 @@
 - **Task 7 is superseded,** and was never built: no `scripts/screen-track.py`, no `scripts/native-capture.ts`, no `--native` in `scripts/appkit-score.ts`, and no experimental coast in `web/wheel.ts`. The native reference's phase 2 scores both modes against AppKit instead, by the rules over frames (`scripts/frames/`): `scripts/web-fixture.ts --pan camera|native` captures the owner's strokes in Firefox from real input, and `scripts/test/web-pinch.test.ts` holds each mode's findings in `web-pinch-known.json`. The levels that hold the cheaper replays to those captures are in `TESTING.md`.
 - **The spike** was on `spike/native-pan`, deleted on 2026-12-02 at `8e5c150d3cdd8374f8850cc11b5f24a02173d5a5` once native mode had merged. While GitHub still holds the commit, `git push origin 8e5c150d3cdd8374f8850cc11b5f24a02173d5a5:refs/heads/spike/native-pan` brings it back.
 - **Still open:**
-  - Firefox on the Mac with a trackpad: native by default? The owner's call, from the camera's and native panning's findings in `web-pinch-known.json`, and the owner's feel.
+  - Firefox on the Mac with a trackpad: decided 2026-12-19, the camera stays (#382); the spec's Mac verdict has the numbers.
   - The iPhone: decided after the UIKit twin's plan, not written yet.
   - Android keeps the camera.
 
