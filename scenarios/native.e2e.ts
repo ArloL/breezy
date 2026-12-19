@@ -234,6 +234,8 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
       await page.keyboard.down("Control");
       for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -10);
       await page.keyboard.up("Control");
+      // not settled yet, though still for 200 ms: the spring waits 120 ms, then for a frame, late on a busy runner
+      await page.waitForFunction(() => nativeCamera().zoom === 2, null, { timeout: 5000 });
       const to = await settled(page), peak = await page.evaluate(() => globalThis.peakZoom);
       assert.ok(peak > 2.02 && peak < 2 * Math.exp(0.26), `peaked at ${peak}`);
       assert.equal(to.zoom, 2);
