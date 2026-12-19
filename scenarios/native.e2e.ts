@@ -162,6 +162,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
       browsers.push(browser);
       const context = await browser.newContext({ viewport: WINDOW });
       await context.addInitScript(`globalThis.nativeCamera = ${camera}; globalThis.nativeFind = ${find}; globalThis.nativeFound = ${found}; globalThis.nativeFingers = ${fingers}; globalThis.nativeShown = ${shown}; globalThis.nativeFrames = ${frames}; globalThis.nativeSpreadOut = ${spreadOut}; globalThis.nativeLaidOut = ${laidOut};`);
+      if (process.env.BREEZY_PLANT) await context.addInitScript(`globalThis.__breezyPlant = ${JSON.stringify(process.env.BREEZY_PLANT)};`);
       page = await context.newPage();
     }, { timeout: MS });
     beforeEach(() => open(page), { timeout: MS });
@@ -442,6 +443,24 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         return { w: r.width, h: r.height, iw: innerWidth, ih: innerHeight };
       });
       assert.ok(size.w >= size.iw + 1 && size.h >= size.ih + 1, JSON.stringify(size));
+    }));
+
+    test("a pan's end lets the board go of what a zoom out showed past it, where the camera is", { timeout: MS, skip: kind === "firefox" && "headless Firefox tells no scrollend of a synthetic wheel" }, (t) => kept(t, async () => {
+      const laid = () => page.evaluate(() => document.querySelector<HTMLElement>(".native-content")!.offsetWidth / nativeCamera().zoom);
+      const board = await laid();
+      // at the board's right edge, zoomed out about the window's left: the board takes in what shows past the edge
+      await page.mouse.wheel(5000, 0);
+      await settled(page);
+      await page.mouse.move(20, 420);
+      while ((await page.evaluate(() => nativeCamera())).zoom > 0.5) await zoomBy(page, 50);
+      const out = await settled(page), grown = await laid();
+      assert.ok(grown > board + 300, `the board took in ${grown - board} pt`);
+      await page.mouse.wheel(-5000, 0);
+      const back = await settled(page);
+      assert.ok(back.x > out.x + 200, `the pan went from ${out.x} to ${back.x}`);
+      for (const end = Date.now() + 3000; Date.now() < end && (await laid()) > board + 5;) await sleep(50);
+      near(await laid(), board, 5, "the board's width at rest");
+      near((await settled(page)).x, back.x, 0.5, "x");
     }));
 
     test("a larger window leaves the camera where it was, the board still past the window", { timeout: MS }, (t) => kept(t, async () => {
