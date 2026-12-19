@@ -1910,10 +1910,12 @@ async function joinSpace(page: Page, hash: string, name: string) {
     const was = await page.evaluate(async () => {
       const within = <T>(p: Promise<T>) => Promise.race([p, new Promise<string>((r) => setTimeout(() => r("no answer in 2 s"), 2000))]);
       const locks = await within(navigator.locks?.query().then((q) => ({ held: q.held?.map((l) => l.name), pending: q.pending?.map((l) => l.name) })) ?? Promise.resolve("none"));
-      const idb = await within(new Promise<string>((r) => Object.assign(indexedDB.open("breezy"), { onsuccess: (e: Event) => { (e.target as IDBOpenDBRequest).result.close(); r("opens"); }, onerror: () => r("fails"), onblocked: () => r("blocked") })));
+      const opens = (name: string) => within(new Promise<string>((r) => Object.assign(indexedDB.open(name), { onsuccess: (e: Event) => { (e.target as IDBOpenDBRequest).result.close(); r("opens"); }, onerror: () => r("fails"), onblocked: () => r("blocked") })));
+      // another database opening, where this one does not, tells the database stuck from the browser's storage (#419)
+      const idb = await opens("breezy"), otherIdb = await opens("breezy-probe");
       return JSON.stringify({
         url: location.href.replace(/#join=.*/, "#join=…"), screen: document.body.dataset.screen, ready: document.readyState,
-        sheet: document.querySelector("#sheet:not([hidden]) .sheet-title")?.textContent ?? null, locks, idb,
+        sheet: document.querySelector("#sheet:not([hidden]) .sheet-title")?.textContent ?? null, locks, idb, otherIdb,
         // how this page came, whether the board list was drawn, and how long ago
         came: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type,
         groups: document.querySelectorAll(".boards-groups > *").length, age: Math.round(performance.now()),
