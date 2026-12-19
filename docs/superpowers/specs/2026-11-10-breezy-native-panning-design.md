@@ -131,3 +131,21 @@ Tried by the owner on 2026-11-10 in Firefox on the Mac and Firefox for iOS (WebK
 - **Editing.** While a card is being edited the board doesn't scroll, except for a touch begun outside the editor. iOS scrolled it to keep a dragged or spacebar-moved caret in view, taking the card out of sight.
 - **The Mac.** The owner found everything good: the rubber band at any zoom, find's glide, flicks, dragging cards.
 - **The iPhone.** Native mode's own pan, flick and edge haven't yet been scored against UIKit or felt against camera mode on their own.
+
+## Mac verdict
+
+**Firefox on a Mac trackpad pans with the camera by default** (2026-12-19, #382). The owner asked for the better of the two, and the scores are not close. Strokes found to part from AppKit, real input posted into Firefox on the owner's Mac (`scripts/test/web-pinch-known.json`):
+
+| Captures | Camera | Native |
+|---|---|---|
+| 16 pans, `path`, the same build (`2ba8656`) | **6** | 12 |
+| 16 pans, `path`, the newest build (`71381ec`) | 6 | not captured |
+| 41 pinches, `curve` | **7** | 8 |
+| 41 pinches, `path` | 1 | 1 |
+| Moving frames over 12.5 ms apart in the pans of `2ba8656` | 2.6 % | 2.4 % |
+
+- **Why native loses:** Firefox's axis lock takes the minor axis of a diagonal pan, which a board is panned along and AppKit here leaves free. A page cannot turn it off.
+- **Native is no smoother** on these captures.
+- **Not compared:** pans that run into the board's edge. Look again if #334's strokes put native ahead there.
+
+The iPhone's default waits for its own score (#379).
