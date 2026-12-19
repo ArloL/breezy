@@ -12,6 +12,7 @@ import { Agent } from "./agent.ts";
 import { buildSite, freshSafari, serveStatic } from "./browser.ts";
 import { item, readFlight, type Frame, type Scene } from "./device.ts";
 import { bootedIphoneAsync, iosState, iosUnfit, IosDevice, SimHid, simctlAsync } from "./ios.ts";
+import { askedFor } from "./unfit.ts";
 import { exitsAfter } from "./exit.ts";
 import type { Cam, Point } from "../web/types.ts";
 
@@ -19,7 +20,7 @@ import type { Cam, Point } from "../web/types.ts";
 const PORT = 58574;
 const MS = 120_000;
 const out = new URL("../build/native-ios/", import.meta.url).pathname;
-const unfit = await iosUnfit();
+const unfit = askedFor(await iosUnfit());
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const agent = new Agent(), page = agent.page;
 let web: ReturnType<typeof serveStatic> | undefined, hid: SimHid | undefined, d: IosDevice;
