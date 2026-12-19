@@ -160,6 +160,25 @@ test("search finds fronts, backs and lane titles in reading order, ignoring case
   assert.deepEqual(R.search(b, "  "), []);
 });
 
+test("C2 Find matches an accent typed as one character or as two", () => {
+  const b = board([card("one", 0, 0, "caf\u00e9"), card("two", 0, 72, "cafe\u0301"), card("none", 0, 144, "cafe"), card("jamo", 0, 216, "\u1100\u1161")]);
+  const found = (q: string) => R.search(b, q, "en").map((m) => m.id);
+  assert.deepEqual(found("CAF\u00c9"), ["one", "two"]);
+  assert.deepEqual(found("cafe\u0301"), ["one", "two"]);
+  // an accent left out is another letter, as in the Mac's find
+  assert.deepEqual(found("cafe"), ["none"]);
+  assert.deepEqual(found("\uac00"), ["jamo"]);
+});
+
+test("C3 Find folds case as Foundation does, by the person's locale", () => {
+  const hit = (text: string, q: string, locale: string) => R.search(board([card("a", 0, 0, text)]), q, locale).length === 1;
+  for (const [text, q] of [["Stra\u00dfe", "STRASSE"], ["STRASSE", "stra\u00dfe"], ["\u039f\u0394\u039f\u03a3", "\u03bf\u03b4\u03bf\u03c2"], ["\u039f\u0394\u039f\u03a3", "\u03bf\u03b4\u03bf\u03c3"]] as const) assert.ok(hit(text, q, "en"), `${q} in ${text}`);
+  // Turkish has two i's: the capital of i is \u0130, that of \u0131 is I
+  for (const [text, q] of [["\u0130stanbul", "istanbul"], ["ISPARTA", "\u0131sparta"]] as const) assert.ok(hit(text, q, "tr"), `${q} in ${text}`);
+  assert.ok(!hit("Isparta", "isparta", "tr"));
+  assert.ok(hit("Isparta", "isparta", "en"));
+});
+
 test("a pile is the card and the cards below it in its lane's column", () => {
   const b = board([card("a", 24, 72), card("b", 24, 144), card("c", 24, 216), card("side", 264, 144)], [lane("l", 0, 0, 480, 720)]);
   assert.deepEqual(R.pile(b, "b", h48), ["b", "c"]);

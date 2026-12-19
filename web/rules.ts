@@ -310,9 +310,13 @@ export interface Match {
   side: "title" | "front" | "back";
 }
 
+/** Text as Find compares it, as the Mac's find does: accents composed, and case folded by the person's `locale`, upper as
+ * lower case has one letter too many for ß and for a word's last Σ. */
+const folded = (s: string, locale?: string) => s.normalize("NFC").toLocaleUpperCase(locale).normalize("NFC");
+
 /** Lane titles, card fronts and card backs containing `query`, in reading order. */
-export function search(b: Board, query: string): Match[] {
-  const q = query.trim().toLowerCase();
+export function search(b: Board, query: string, locale?: string): Match[] {
+  const q = folded(query.trim(), locale);
   if (!q) return [];
   type Item = { x: number; y: number; parts: (Match & { text: string })[] };
   const items = [
@@ -326,6 +330,6 @@ export function search(b: Board, query: string): Match[] {
   items.sort((p, q2) => p.y - q2.y || p.x - q2.x);
   return items
     .flatMap((i) => i.parts)
-    .filter((p) => p.text.toLowerCase().includes(q))
+    .filter((p) => folded(p.text, locale).includes(q))
     .map(({ id, side }) => ({ id, side }));
 }

@@ -28,8 +28,8 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | B5 | Middle-click paste (Linux) | – | – | – | untested |
 | B6 | Drag text in, out and within a card; drop files and links | 1 | 1 | 3 | untested |
 | C1 | Multi-code-point emoji are one character; caret offsets agree | 1 | 1 | 1 | green on android (Backspace after a skin-toned emoji) |
-| C2 | Precomposed and decomposed accents match in Find | 1 | 1 | 1 | untested |
-| C3 | Locale-aware case folding in Find | unit | unit | unit | untested |
+| C2 | Precomposed and decomposed accents match in Find | 1 | 1 | 1 | green on the web, by a unit test of its search (`web/test/rules.test.ts`): é typed as one character and as two did not match, fixed; the Mac app finds through the system's find bar, untested |
+| C3 | Locale-aware case folding in Find | unit | unit | unit | green on the web, by a unit test (`web/test/rules.test.ts`): ß, a final Σ and Turkish i, as Foundation's find has them, fixed; the Mac app finds through the system's find bar, untested |
 | C4 | Right-to-left and mixed text | 1 | 1 | 1 | untested |
 | C5 | Typed zero-width characters survive | 1 | 1 | 1 | untested |
 | C6 | Emoji render, not boxes or letters (Windows, Linux) | – | – | – | untested |
