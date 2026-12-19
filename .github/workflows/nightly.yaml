@@ -189,7 +189,7 @@ jobs:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'android' }}
     runs-on: ubuntu-latest
     # apt and the scenarios each take half again as long on some runners
-    timeout-minutes: 90
+    timeout-minutes: 115
     permissions:
       contents: read
     env:
@@ -291,7 +291,8 @@ jobs:
         path: ~/.local/share/mise/installs/android-sdk
     # each of the emulator's browsers acting once and watching once, as the two never share its screen
     - name: Scenarios on Android
-      timeout-minutes: 50
+      # 40 minutes on a fast runner, and on 2026-12-19 a slow one had 83 of the 97 cases done in 50
+      timeout-minutes: 75
       env:
         SCENARIO_PAIRS: chromium:firefox-android firefox-android:webkit android:chromium webkit:android
       run: |

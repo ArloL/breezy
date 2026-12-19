@@ -290,6 +290,8 @@ const wrapping = (input: "mouse" | "touch"): Case => ({
   input,
   edits: true,
   draws: true,
+  // some 130 keys, each looked at: 67 to 130 s on Android, by the runner
+  ...(input === "touch" ? { ms: 180_000 } : {}),
   // docs/platform-expectations.md
   notOnIphone: "after the backspaces, iOS's keyboard replaces \"for the\" typed after them with \"for\", in any editable element",
   async run(s) {
