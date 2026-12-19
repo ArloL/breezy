@@ -189,8 +189,16 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     return NSRect(x: b.x, y: b.y, width: b.w, height: b.h)
   }
 
-  func reachedBoard() -> NSRect {
-    let content = BoardBounds.extent(board.cards.map(drawnRect) + board.lanes.map(\.rect))
+  /// What the cards and lanes span, as `fitBoard` last measured them.
+  private var content = Rect(x: 0, y: 0, w: 0, h: 0)
+  /// How often they were measured, for the bounded-board check.
+  private(set) var measures = 0
+
+  func reachedBoard(measuring: Bool = true) -> NSRect {
+    if measuring {
+      content = BoardBounds.extent(board.cards.map(drawnRect) + board.lanes.map(\.rect))
+      measures += 1
+    }
     let b = reach.board(content)
     return NSRect(x: b.x, y: b.y, width: b.w, height: b.h)
   }
@@ -221,7 +229,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   func takeIn(_ proposed: NSRect, of clip: NSClipView) -> CGVector {
     let r = convert(proposed, from: clip)
     reach.takeIn(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    return fitBoard()
+    return fitBoard(measuring: false)
   }
 
   /// A pinch begins: the board grows at once to all it could show, zoomed out about the cursor, where AppKit zooms a
@@ -247,14 +255,15 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     guard smaller || sv.zooming && !bounds.insetBy(dx: -0.01, dy: -0.01).contains(showing) else { return }
     let r = showing
     reach.takeIn(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    fitBoard()
+    fitBoard(measuring: false)
   }
 
   /// Fits the canvas to the board. Grown or shrunk at its left or top, the clip view's points move under what shows,
   /// and its scroll position moves by as much in the same pass, so that nothing on screen moves; returns how far.
+  /// A zoom moves no card, so its steps do not measure them again.
   @discardableResult
-  func fitBoard() -> CGVector {
-    var b = reachedBoard()
+  func fitBoard(measuring: Bool = true) -> CGVector {
+    var b = reachedBoard(measuring: measuring)
     let old = bounds
     guard b != old else { return .zero }
     // while zooming, grown or shrunk at its left or top by whole pixels too, which AppKit then leaves where they are
@@ -263,7 +272,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       let ex = BoardBounds.onPixels(old.minX - b.minX, pixelsPerPoint: q), ey = BoardBounds.onPixels(old.minY - b.minY, pixelsPerPoint: q)
       if ex > 0 || ey > 0 {
         reach.takeIn(Rect(x: b.minX - ex, y: b.minY - ey, w: 1, h: 1))
-        b = reachedBoard()
+        b = reachedBoard(measuring: false)
       }
     }
     rebasing = true
