@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { networkFailures } from "../feel-network.ts";
+import { delayLine, networkFailures } from "../feel-network.ts";
 
 const sent = (requestId: string, method: string, url: string, timestamp: number, wallTime: number) =>
   ({ method: "Network.requestWillBeSent", params: { requestId, request: { url, method }, timestamp, wallTime, type: "Fetch" } });
@@ -46,4 +46,21 @@ test("feel.ts listens on each page from its start, and keeps what failed beside 
   assert.ok(src.indexOf('await send("Network.enable")') < src.indexOf('await send("Page.addScriptToEvaluateOnNewDocument"'));
   assert.equal(src.split('"Network.enable"').length, 2);
   assert.match(src, /\["network\.json", async \(\) => `\$\{JSON\.stringify\(p\.failures\)\}\\n`\]/);
+});
+
+test("what a delay line takes in one millisecond goes in order, though the clock turns as the second is timed", async () => {
+  const real = Date.now, clock = [0, 0, 0, 1];
+  Date.now = () => clock.shift()!;
+  const out: string[] = [];
+  let done = Promise.resolve();
+  try {
+    const line = delayLine(() => Date.now() + 40);
+    done = new Promise((r) => {
+      for (const part of ["headers", "body"]) line(() => out.push(part) === 2 && r());
+    });
+  } finally {
+    Date.now = real;
+  }
+  await done;
+  assert.deepEqual(out, ["headers", "body"]);
 });

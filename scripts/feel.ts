@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { chromium as playwright } from "playwright-core";
 import { parseArgs } from "node:util";
 import { inviteLink } from "../web/sync/crypto.ts";
-import { networkFailures } from "./feel-network.ts";
+import { delayLine, networkFailures } from "./feel-network.ts";
 import type { Failure } from "./feel-network.ts";
 
 type Message = {
@@ -145,11 +145,8 @@ function delayProxy(port: number, to: number, ms: number) {
   const conns = new Set<{ down: Socket; up: Socket; dead: boolean }>();
   const proxy: { until?: number } = {};
   const pipe = (from: Socket, into: Socket, c: { dead: boolean }) => {
-    let due = 0;
-    const later = (fn: () => void) => {
-      due = Math.max(due, Date.now() + ms + Math.random() * JITTER, stallUntil + ms);
-      setTimeout(() => c.dead || into.destroyed || fn(), due - Date.now());
-    };
+    const line = delayLine(() => Math.max(Date.now() + Math.random() * JITTER, stallUntil) + ms);
+    const later = (fn: () => void) => line(() => c.dead || into.destroyed || fn());
     from.on("data", (chunk: Buffer) => c.dead || later(() => into.write(chunk)));
     // a side's end reaches the other after what it sent before
     from.on("end", () => c.dead || later(() => into.end()));
