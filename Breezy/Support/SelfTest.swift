@@ -441,8 +441,9 @@ extension SelfTest {
     if c.bounds != corner { finish(name, "the board is \(c.bounds) once the far card went, was \(corner)") }
     if !near(c.showing.origin, shown.origin) || !near(screen("a"), a) { finish(name, "shrinking moved what shows") }
     // zoomed out around the middle, the view shows past the top left: the board takes it in, and the middle holds
-    let mid = centre()
+    let mid = centre(), measures = c.measures
     sv.setMagnification(0.25, centeredAt: c.clipPoint(mid))
+    if c.measures != measures { finish(name, "zooming out measured every card \(c.measures - measures) times, though none moved") }
     if !centred(mid) { finish(name, "zooming out moved the middle from \(mid) to \(centre())") }
     if !c.bounds.insetBy(dx: -0.01, dy: -0.01).contains(c.showing) { finish(name, "zoomed out, the view shows \(c.showing) past the board \(c.bounds)") }
     d.later(0.4) {
