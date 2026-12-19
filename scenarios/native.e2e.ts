@@ -347,8 +347,10 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox]] as con
         nativeSpreadOut();
         const held = nativeShown({ x: 600, y: 420 }).zoom;
         nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
-        await nativeFrames(2);
-        const mid = { x: 500, y: 300 }, before = nativeShown(mid);
+        const mid = { x: 500, y: 300 };
+        // until it springs: two frames on a busy runner once moved it 6e-6
+        for (let t0 = performance.now(); nativeShown(mid).zoom >= held - 0.001 && performance.now() - t0 < 5000;) await nativeFrames(1);
+        const before = nativeShown(mid);
         nativeFingers("touchstart", [[400, 300], [600, 300]]);
         nativeFingers("touchmove", [[400, 300], [600, 300]]);
         const after = nativeShown(mid);
