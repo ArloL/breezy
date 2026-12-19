@@ -18,6 +18,7 @@ The tooling fails like the app does. A tap's 317 ms was idb's companion overrunn
   - a run's `build/scenarios/<when> <case>/`: `timeline.txt`, `case.json`, and `<who> flight.json` per device;
   - a failing hub case's `build/hub/<test>/`, on CI the failed run's `hub` artifact;
   - a nightly's artifacts: `gh run download`, a failing case's `<who> video` among them when the night filmed;
+  - "no booted iPhone" on a night: the job's step "Keep what CoreSimulator says of an iPhone going down" says when and who asked; its artifact holds `CoreSimulatorService.log` and `iPhone down/`;
   - a feel turn's wait that timed out: the `feel` artifact's `feel-failure/` (the reference's `feel-ref-failure/`), each page's `flight.json`, `state.json` (focus, each card's classes and editor), `screen.png` and `network.json` (each request Chrome failed, with its error, where the flight says "unreachable"); one the page did not give up itself is also a line of `feel.txt`, whether or not a wait timed out;
   - a page on the dev server (`npm run dev`): its flight recording, posted every 5 s to `build/flight/<browser> <page>.json`, a new page id on each reload; each wheel stream is one `wheel` entry, deltas and camera per event;
   - a night's `night-report` artifact: its summary as Markdown, and `runner-facts.json`, what ran under its cases job by job (`scripts/runner-facts.ts`);
