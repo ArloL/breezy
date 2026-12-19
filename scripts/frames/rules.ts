@@ -131,10 +131,11 @@ export function continuity(t: FrameTrack, { gapMs = 34 } = {}): Finding[] {
   };
   const push = (i: number, dz: number, dx: number, dy: number, dt: number) => rates.push({ t: num(c.t[i]), z: dz / dt, x: dx / dt, y: dy / dt });
   // AppKit starts a motion of its own as a gesture ends, as a two-finger double tap's zoom, easing in from rest
-  let ended = -Infinity;
+  let ended = -Infinity, letGo = -Infinity;
   for (let i = 1; i < n; i++) {
     const dt = num(c.t[i]) - num(c.t[i - 1]);
     if (num(c.gesture[i - 1]) === 3) ended = num(c.t[i - 1]);
+    if (num(c.wheelPhase[i - 1]) === 8 || num(c.momentumPhase[i - 1]) === 1) letGo = num(c.t[i - 1]);
     if (dt <= 0) continue;
     const z = num(c.zoom[i]);
     const dz = lz[i] - lz[i - 1], dx = (centre(i, "X") - centre(i - 1, "X")) * z, dy = (centre(i, "Y") - centre(i - 1, "Y")) * z;
@@ -151,9 +152,10 @@ export function continuity(t: FrameTrack, { gapMs = 34 } = {}): Finding[] {
     const zr = under("z", num(c.t[i - 1])), zoomed = Math.max(Math.abs(dz), Math.max(Math.abs(zr[0]), Math.abs(zr[1])) * dt);
     const zoomShiftX = zoomed * (touching ? Math.abs(hx - num(c.viewW[i]) / 2) : num(c.viewW[i]) / 2) * 1.5;
     const zoomShiftY = zoomed * (touching ? Math.abs(hy - num(c.viewH[i]) / 2) : num(c.viewH[i]) / 2) * 1.5;
-    // and pulls a view past the board back, as a spring, harder the further past: a tenth of it each 16 ms at most
-    const pull = touching ? 0 : (0.1 * Math.max(0, past[i - 1]) * dt) / FRAME;
+    // and pulls a view past the board back, as a spring, harder the further past: a tenth of it each 16 ms at most, but
+    // up to half as the fingers let go of a stretched board, which AppKit's own replays of the edge strokes jump by
     const now = num(c.t[i - 1]);
+    const pull = touching ? 0 : ((now - letGo <= 50 ? 0.5 : 0.1) * Math.max(0, past[i - 1]) * dt) / FRAME;
     const what = band(dz, under("z", now), dt, zin, EPS_ZOOM * starting) ? `zoom by ${(Math.exp(dz) * 100 - 100).toFixed(1)} %`
       : band(dx, under("x", now), dt, panIn + zoomShiftX + pull, EPS_PAN * starting) ? `${dx.toFixed(1)} pt across`
       : band(dy, under("y", now), dt, panIn + zoomShiftY + pull, EPS_PAN * starting) ? `${dy.toFixed(1)} pt down` : null;
@@ -169,7 +171,8 @@ export function continuity(t: FrameTrack, { gapMs = 34 } = {}): Finding[] {
     const ended = (num(c.wheelPhase[h]) === 8 && CONTACT_PHASES.has(num(c.wheelPhase[h - 1]))) || (c.f1x[h] === null && c.f1x[h - 1] !== null && num(c.gesture[h - 1]) === 0);
     if (!ended) continue;
     const before = (speed(h - 2) + speed(h - 1) + speed(h)) / 3, after = (speed(h + 1) + speed(h + 2) + speed(h + 3)) / 3;
-    if (before < EPS_PAN / FRAME) continue;
+    // past the board its band slows the pan, and the coast back over the board goes at the finger's own speed
+    if (before < EPS_PAN / FRAME || past[h - 2] > 0) continue;
     if (after < before / 2 || after > before * 2)
       out.push({ rule: "continuity", from: num(c.t[h - 2]), to: num(c.t[h + 3]), say: `the pan's speed went from ${(before * FRAME).toFixed(1)} to ${(after * FRAME).toFixed(1)} pt a frame as it was let go` });
   }
