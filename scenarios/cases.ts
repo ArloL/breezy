@@ -96,7 +96,8 @@ async function nothing(d: Device) {
  * phone, the lane at the top left and the card below it. */
 async function laneAndCard({ devices: [a], settle }: Stage) {
   const narrow = (await a!.size()).w < 900;
-  const at = await a!.world(narrow ? { x: 24, y: 96 } : { x: 450, y: 440 });
+  // the lane's corner clear of the bottom EDGE_ZONE once the lane is selected, where a slow drag scrolls the board
+  const at = await a!.world(narrow ? { x: 24, y: 96 } : { x: 450, y: 380 });
   const lane = await a!.addLane(narrow ? at.x + LANE_W / 2 : at.x, narrow ? at.y + LANE_H / 2 : at.y);
   const l = item(await a!.scene(), lane);
   // below the lane, where a short screen shows none: the page of Safari on an iPhone 13 mini ends 60 pt above it, so the
@@ -989,7 +990,8 @@ export const cases: Case[] = [
       const [a, b] = s.devices as [Device, Device];
       const { lane } = await laneAndCard(s);
       const l = item(await a.scene(), lane);
-      await a.drag({ x: l.x + l.w - 6, y: l.y + l.h - 6 }, { x: l.x + l.w + 90, y: l.y + l.h - 102 });
+      // as slow as a busy runner's
+      await a.drag({ x: l.x + l.w - 6, y: l.y + l.h - 6 }, { x: l.x + l.w + 90, y: l.y + l.h - 102 }, { ms: 300 });
       await s.settle();
       const seen = item(await b.scene(), lane);
       assert.deepEqual({ w: seen.w, h: seen.h }, { w: l.w + 96, h: l.h - 96 });
