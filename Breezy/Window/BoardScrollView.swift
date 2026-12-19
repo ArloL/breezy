@@ -36,8 +36,7 @@ final class BoardScrollView: NSScrollView {
           guard let self else { return }
           self[keyPath: flag] = now
           if !now { self.onGestureEnd?() }
-          // a two-finger double tap, which AppKit animates as a zoom in, needs no more board
-          if now && name == Self.willStartLiveMagnifyNotification && !self.tapped { self.onPinchBegin?() }
+          if now && name == Self.willStartLiveMagnifyNotification { self.onPinchBegin?() }
         }
       }
     }
@@ -139,18 +138,16 @@ final class BoardScrollView: NSScrollView {
   override func magnify(with event: NSEvent) {
     stopSpring()
     stopPan()
-    tapped = false
     super.magnify(with: event)
   }
 
-  /// Whether the last of the trackpad's zooms was a two-finger double tap, not a pinch.
-  private var tapped = false
-
+  /// A two-finger double tap zooms as AppKit's own, from 100 % to 150 % and from any other zoom to 100 %, but about the
+  /// finger: AppKit's goes about the document's point taken for the clip view's, off by the board's origin (#388).
   override func smartMagnify(with event: NSEvent) {
     stopSpring()
     stopPan()
-    tapped = true
-    super.smartMagnify(with: event)
+    let zoom = abs(magnification - 1) < 0.001 ? 1.5 : 1, at = contentView.convert(event.locationInWindow, from: nil)
+    NSAnimationContext.runAnimationGroup { _ in animator().setMagnification(zoom, centeredAt: at) }
   }
 
   /// Springs the zoom to `zoom` keeping clip view point `centre` in place, in log space so zooming
