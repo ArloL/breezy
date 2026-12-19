@@ -134,3 +134,17 @@ test("a mouse's wheel, on one axis only, is never taken for momentum: each notch
   assert.deepEqual([xs.springs, xs.coasts], [[], []]);
   assert.equal(xs.track.at(-1)![2], -53 * 12);
 });
+
+test("momentum a held-up browser hands over two events at a time coasts on", () => {
+  // the owner's pan-flick-6 in Firefox on 2026-12-19: after 22 ms with none, events of 49 pt came as 92 and 88
+  const finger: [number, number, number][] = Array.from({ length: 12 }, (_, i) => [i * 8, i % 2, 20 + 4 * i]);
+  const momentum: [number, number, number][] = Array.from({ length: 80 }, (_, i) => [96 + i * 8, 0, Math.max(1, 70 - i)]);
+  const y = (t: number) => momentum.find(([u]) => u === t)![2];
+  const late = [...momentum.filter(([t]) => t < 296), [310, 0, y(296)], [319, 0, y(304) + y(312)], [327, 0, y(320) + y(328)], ...momentum.filter(([t]) => t > 328)] as [number, number, number][];
+  const went = (events: [number, number, number][]) => {
+    const xs = replay({ name: "late", stage: { w: 1158, h: 864 }, from: { x: 0, y: 0, zoom: 1 }, restsAt: { x: 0, y: 0 }, events }, { x0: -1e5, x1: 1e5, y0: -1e5, y1: 1e5 });
+    assert.equal(xs.coasts.length, 1);
+    return xs.track.at(-1)![2];
+  };
+  assert.equal(went([...finger, ...late]), went([...finger, ...momentum]));
+});

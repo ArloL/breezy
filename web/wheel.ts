@@ -52,6 +52,8 @@ export const APPKIT_DECEL = 0.995;
 // group them: Firefox handed a page pan-flick-2's first 169 pt within one frame, which over its last five events read
 // 12.6 pt/ms, and one event a frame 0.4 (web/test/feel-levels.test.ts); over 50 ms both read 3.5.
 const FINGER_MS = 50;
+// how often a trackpad's events come
+const EVENT_MS = 8.3;
 // what a stream keeps for the flight recorder: about 12 s of a trackpad's events
 const KEEP = 1500;
 
@@ -154,8 +156,9 @@ export class WheelPan {
         // momentum told by its one axis is over once both axes move again; it rises as it begins, and a rise later waits
         // an event, as two of its events merged into one carry twice a delta
         const rising = same && t - this.oneAxisFrom < HANDED_RISING;
-        momentum = minor === 0 && (dying || rising || !this.rose);
-        this.rose = momentum && !dying && !rising;
+        const onPace = same && this.onPace(t);
+        momentum = minor === 0 && (dying || rising || onPace || !this.rose);
+        this.rose = momentum && !dying && !rising && !onPace;
       }
       if (momentum) return;
       this.bounced = 0;
@@ -204,6 +207,15 @@ export class WheelPan {
       this.stream?.bounced.push(Math.round(t - this.t0));
       this.camera.rebound(back, stopped ? { x: 0, y: 0 } : v, APPKIT_REBOUND);
     }
+  }
+
+  /** Whether the last three events, at `t`, went no faster together than the momentum's slowest: a browser held up hands
+   * over several as one, and two such in a row, taken for a finger, stopped a coast dead. */
+  onPace(t: number) {
+    const last = this.recent.slice(-4);
+    if (last.length < 4) return false;
+    const moved = last.slice(1).reduce((m, [, x, y]) => m + Math.hypot(x!, y!), 0);
+    return moved <= ((this.bounced + 2) * (t - last[0]![0]!)) / EVENT_MS;
   }
 
   /** The finger's speed in pt/ms over the FINGER_MS before `before`, when momentum took over, or since the stream
