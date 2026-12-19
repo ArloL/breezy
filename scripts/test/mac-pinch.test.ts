@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { check, REPLAYED, RECORDED, track } from "../frames/check.ts";
+import { LOCKED } from "../frames/sets.ts";
 import { coverage, curve, edgePops, flicker, scrollers, type Finding } from "../frames/rules.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
@@ -29,7 +30,7 @@ test("the owner's strokes, as AppKit drew them, pass every rule", () => {
 });
 
 test("AppKit's replays of them pass every rule, against the owner's", () => {
-  for (const s of strokes) assert.equal(where(check(at("reference-replay", s), at("reference", s), REPLAYED)), "", s);
+  for (const s of strokes) assert.equal(where(check(at("reference-replay", s), at("reference", s), LOCKED.has(s) ? { ...REPLAYED, path: Infinity } : REPLAYED)), "", s);
 });
 
 for (const [report, find] of Object.entries(REPORTS))

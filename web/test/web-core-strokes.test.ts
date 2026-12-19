@@ -2,7 +2,7 @@
 // Firefox handed each to the page in camera mode (scripts/web-fixture.ts's captures), replayed in Node through the
 // web core, the board's camera, the wheel's pan and the recorder of frames, and judged by every rule against AppKit's
 // replay of the stroke, a pan's path from when it was posted, as web-pinch's. Each build's findings are held in
-// web-core-strokes-known.json, a ratchet as web-pinch's. The pans' `path` findings are the
+// web-core-strokes-known.json, a ratchet as web-pinch's. The pans' `path` findings, and pinch-pan-13's, five pans, are the
 // platform's (#386, #402): AppKit coasts from the finger's speed at the lift, which no page is told at once, and shows
 // each delta a frame later than a page does (TESTING.md, "Feel, at four levels").
 import { test } from "node:test";

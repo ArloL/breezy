@@ -277,13 +277,6 @@ test("the grid falling short for a frame is a flicker", () => {
   assert.deepEqual(f.map((x) => x.rule), ["flicker"], JSON.stringify(f));
 });
 
-test("AppKit's replays still pass every rule", () => {
-  const dir = new URL("./fixtures/mac-pinch/", import.meta.url).pathname;
-  for (const s of readdirSync(dir + "reference-replay")) {
-    assert.deepEqual(check(read(`${dir}reference-replay/${s}`), read(`${dir}reference/${s}`), REPLAYED), [], s);
-  }
-});
-
 test("curve holds a track still past its last frame, to the reference's end, as a recorder writes none while still", () => {
   // a double tap the page never saw: two rows at load, where the reference zoomed from 1 to 1.5 over 300 ms
   const page = track([{ t: 0 }, { t: 13 }]);

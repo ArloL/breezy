@@ -101,6 +101,9 @@
   "curve": [
    "pinch-out-fast-11",
    "pinch-out-fast-6"
+  ],
+  "path": [
+   "pinch-pan-13"
   ]
  },
  "bounded-8623007": {
@@ -154,25 +157,10 @@
    "pinch-corner-3",
    "pinch-corner-4",
    "pinch-corner-5"
+  ],
+  "path": [
+   "pinch-pan-13"
   ]
  },
- "bounded-12eb874": {
-  "continuity": [
-   "double-tap-10",
-   "double-tap-11",
-   "double-tap-7",
-   "double-tap-8",
-   "double-tap-9"
-  ],
-  "flicker": [
-   "pinch-corner-1",
-   "pinch-corner-2",
-   "pinch-corner-3",
-   "pinch-corner-4",
-   "pinch-corner-5"
-  ],
-  "curve": [
-   "pinch-out-fast-7"
-  ]
- }
+ "double-tap-3f80e3a": {}
 }
