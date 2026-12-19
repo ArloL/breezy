@@ -1,5 +1,6 @@
 // Level 3's input: a capture's rows as the browser input Playwright can send in time. Each wheel call is a round trip
 // to the browser, 11 to 33 ms, where a capture's rows are 8 to 17 ms apart, so the rows due at once go as one step.
+import { isDeepStrictEqual } from "node:util";
 import { ZOOM_PER_PT } from "../web/wheel.ts";
 import type { FrameTrack } from "../web/flight.ts";
 
@@ -53,6 +54,21 @@ export function judged(m: Record<string, string[]>, o: { strokes: string[]; know
       .map(([r, s]) => [r, s.filter((x) => o.strokes.includes(x) && !unjudged.has(x) && !(r === "curve" && o.borderline.includes(x)))])
       .filter(([, s]) => s.length),
   );
+}
+
+/** Whether one play's findings of stroke `s` are `known`'s, as `judged` compares them. */
+export function agrees(s: string, play: Record<string, string[]>, known: Record<string, string[]>, borderline: boolean) {
+  const o = (k: Record<string, string[]>) => ({ strokes: [s], known: k, borderline: borderline ? [s] : [] });
+  return isDeepStrictEqual(judged(play, o(known)), judged(known, o(play)));
+}
+
+/** Plays up to `most` times, until a play agrees, and gives that one, else the last: one play of a stroke whose gap
+ * lands either side of its line differs from any list now and then, a real change every time (#385). */
+export async function playUntil<T>(play: () => Promise<T>, ok: (t: T) => boolean, most: number): Promise<T> {
+  for (let n = 1; ; n++) {
+    const t = await play();
+    if (n >= most || ok(t)) return t;
+  }
 }
 
 /** How often `t`'s browser drew, in ms: the median time between its rows (the owner's Mac 8, CI's runner 17 and more). */
