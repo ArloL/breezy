@@ -57,6 +57,8 @@ export const PLANTS: Plant[] = [
   // the Mac's SelfTest strokes, kept from the clean build and the planted one: the rules over what each drew
   { plant: "cross-fade", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ nothing cross-fades as the cards change/ },
   { plant: "editor-shift", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ a card's pixels hold as its editor opens/ },
+  // not a past bug: past every level when planted on 2026-11-26 (#334), as no case looked at the board a pan lets go of
+  { plant: "native-no-settle", class: "B6", level: "L6", command: test("--test-name-pattern=lets the board go", "scenarios/native.e2e.ts"), expect: /the board's width at rest/ },
   { plant: "half-uploaded", class: "B7", level: "L8", command: ["node", "scripts/deploy-check.ts"], expect: /app\.js is not as built/ },
   // not past bugs: what the feel levels are for (TESTING.md), planted 2026-11-26 when CI's level 3 against AppKit,
   // and level 2, missed a native board's camera read short of its scroll, and level 3 against AppKit a slow zoom
