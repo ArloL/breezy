@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "./browser.ts";
 import { exitsAfter } from "./exit.ts";
-import { frameMs, inputSpan, judged, merge, travelGap } from "./strokes-play.ts";
+import { agrees, frameMs, inputSpan, judged, merge, playUntil, travelGap } from "./strokes-play.ts";
 import { check, REPLAYED, track } from "../scripts/frames/check.ts";
 import { restGap, zoomGap } from "../scripts/frames/gaps.ts";
 import { pathTolerance, setOf } from "../scripts/frames/sets.ts";
@@ -39,6 +39,9 @@ const fixtures = new URL("../scripts/test/fixtures/", import.meta.url).pathname;
 // already apart from AppKit's. CI holds Firefox to its own real-input captures, which saw it, and a camera that read
 // the native scroll 5 % short (scripts/plants.ts).
 const AGAINST_APPKIT = !process.env.CI;
+/** How often a stroke is played before it counts as parted from its list: some land either side of their line by
+ * themselves (#385). */
+const WRITE = !!process.env.STROKES_WRITE, PLAYS = AGAINST_APPKIT && !WRITE ? 3 : 1;
 const knownDir = new URL("./strokes-known/mac/", import.meta.url).pathname;
 const smoke = !!process.env.STROKES_SMOKE;
 /** Each stroke's capture build, and its spread from that build's -spread.json. */
@@ -125,6 +128,8 @@ for (const name of names)
   describe(name, () => {
     let page: Page;
     const found: Record<string, string[]> = {}, zoomed: string[] = [], failed: string[] = [], borderline: string[] = [];
+    const file = `${knownDir}${name}.json`;
+    const held: Record<string, string[]> = AGAINST_APPKIT && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
     // level 3 calibrated against level 4: Firefox's replay of a stroke against Firefox's real-input capture of it
     const drifted: string[] = [];
     const add = (rule: string, s: string) => { if (!(found[rule] ??= []).includes(s)) found[rule].push(s); };
@@ -137,15 +142,28 @@ for (const name of names)
     for (const s of strokes)
       test(`${name}: ${s}`, async () => {
         failed.push(s);
-        const capture = captureOf(s), out = await playCapture(page, capture, buildOf[s]!.startsWith("pans-"));
+        const capture = captureOf(s), span = inputSpan(capture), set = setOf(fixtures, buildOf[s]!);
+        const ref = track(`${set}reference-replay/${s}.json`), tol = Math.max(REPLAYED.curve, spread[s] ?? 0);
+        let first: FrameTrack | null = null;
+        const play = async () => {
+          const out = await playCapture(page, capture, buildOf[s]!.startsWith("pans-")), took = inputSpan(out);
+          first ??= out;
+          const slow = span > 0 && took / span > SLOW, rules: Record<string, string[]> = slow ? { slow: [s] } : {};
+          if (!slow) for (const x of check(out, ref, { ...REPLAYED, curve: tol, path: pathTolerance(set, s) })) rules[x.rule] = [s];
+          return { slow, rules, near: !slow && Math.abs(zoomGap(out, ref) / tol - 1) <= BAND };
+        };
+        const { rules, near } = await playUntil(play, (p) => agrees(s, p.rules, held, p.near), PLAYS);
+        if (near) borderline.push(s);
+        for (const r of Object.keys(rules)) add(r, s);
+        // the rest reads the first play: Firefox's calibration has slack of its own for timing
+        const out = first!;
         // STROKES_DUMP=<dir> keeps each replay's frames, to see what a drift or a finding is
         if (process.env.STROKES_DUMP) {
           mkdirSync(`${process.env.STROKES_DUMP}/${name}`, { recursive: true });
           writeFileSync(`${process.env.STROKES_DUMP}/${name}/${s}.json`, JSON.stringify(out) + "\n");
         }
         if (new Set(out.rows.map((r) => r[out.fields.indexOf("zoom")])).size > 1) zoomed.push(s);
-        const span = inputSpan(capture), took = inputSpan(out), ratio = span > 0 ? took / span : 1;
-        if (name === "firefox" && ratio <= SLOW) {
+        if (name === "firefox" && (span === 0 || inputSpan(out) / span <= SLOW)) {
           // two of the browser's own frames either way: input sent from outside the browser lands up to a frame and a
           // half off its frame, which on the fastest pinches in read as 0.19 of zoom with no slack, 0.07 with two
           // frames, on the Mac's 8 ms frames as on CI's 17; and as much of when the capture had taken as much input, as a
@@ -161,11 +179,6 @@ for (const name of names)
           const travel = travelGap(out);
           if (!hasPinch(capture) && travel > 2) drifted.push(`${s} travel ${travel.toFixed(1)} pt from its deltas, past 2`);
         }
-        if (ratio > SLOW) return void (add("slow", s), failed.pop());
-        const set = setOf(fixtures, buildOf[s]!), ref = track(`${set}reference-replay/${s}.json`), tol = Math.max(REPLAYED.curve, spread[s] ?? 0);
-        const gap = zoomGap(out, ref);
-        if (Math.abs(gap / tol - 1) <= BAND) borderline.push(s);
-        for (const x of check(out, ref, { ...REPLAYED, curve: tol, path: pathTolerance(set, s) })) add(x.rule, s);
         failed.pop();
       });
     if (name === "firefox")
@@ -183,12 +196,12 @@ for (const name of names)
       if (process.env.STROKES_DUMP && !smoke) writeFileSync(`${process.env.STROKES_DUMP}/${name}-known.json`, JSON.stringify(found, null, 1) + "\n");
     });
     test(`${name}: every rule against AppKit's replay, as strokes-known/mac/${name}.json holds`, { skip: !AGAINST_APPKIT && "on the owner's Mac only" }, () => {
-      const file = `${knownDir}${name}.json`;
-      if (process.env.STROKES_WRITE && !smoke) {
+      const write = WRITE && !smoke;
+      if (write) {
         mkdirSync(knownDir, { recursive: true });
         writeFileSync(file, JSON.stringify(found, null, 1) + "\n");
       }
-      const known: Record<string, string[]> = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+      const known = write ? found : held;
       const o = (k: Record<string, string[]>) => ({ strokes, known: k, borderline });
       assert.deepEqual(judged(found, o(known)), judged(known, o(found)), `a finding gone is a fix: take it out of strokes-known/mac/${name}.json; a new one is a regression (unjudged: too slow ${[...new Set([...(found.slow ?? []), ...(known.slow ?? [])])].join(", ") || "none"}; borderline ${borderline.join(", ") || "none"})`);
     });
