@@ -1,0 +1,47 @@
+// Clicks on a card's text (docs/platform-expectations.md, D6 and E6), in headless Chromium, Firefox and WebKit.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { demo, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
+
+const open = demo();
+
+for (const engine of ENGINES) {
+  // on the words themselves: the cases on real devices double-click a card's middle, which is below its title
+  for (const on of ["offsite", "dates"]) test(`D6 a double-click on ${on} in a card opens the card with its caret at the end, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const at = await middleOf(page, on);
+    await page.mouse.dblclick(at.x, at.y);
+    await page.keyboard.type("!");
+    assert.deepEqual(await editor(page), { text: `${TEXT}!`, at: TEXT.length + 1, kind: "front", editing: true });
+  }));
+
+  test(`D6 in a card being edited a double-click selects the word and a triple-click the line, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    const word = await middleOf(page, "dates");
+    await page.mouse.dblclick(word.x, word.y);
+    assert.equal(await selected(page), "dates");
+    await page.keyboard.type("days");
+    assert.equal((await editor(page)).text, TEXT.replace("dates", "days"));
+    // another place, so no more clicks on the word
+    const title = await middleOf(page, "offsite");
+    await page.mouse.click(title.x, title.y, { clickCount: 3 });
+    // Chromium and WebKit take the line's newline too, as AppKit does
+    assert.equal((await selected(page)).replace(/\n$/, ""), "Plan the offsite");
+    assert.equal(await ends(page), TEXT.replace("dates", "days"));
+  }));
+
+  test(`E6 a right-click gets the browser's menu in a card being edited, and none on the board, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await page.evaluate(() => {
+      const seen: string[] = (window as unknown as { menus: string[] }).menus = [];
+      // after the app's own listeners
+      addEventListener("contextmenu", (e) => seen.push(`${(e.target as HTMLElement).closest(".card, .lane, #board")!.className || "board"} ${e.defaultPrevented ? "none" : "menu"}`));
+    });
+    const menus = () => page.evaluate(() => (window as unknown as { menus: string[] }).menus.splice(0).map((m) => m.replace(/^(card|lane)\b.* /, "$1 ")));
+    const word = await middleOf(page, "dates"), other = await middleOf(page, "hiring", "c-hiring");
+    const lane = (await page.locator('[data-id="l-doing"]').boundingBox())!;
+    await page.mouse.click(word.x, word.y, { button: "right" });
+    assert.deepEqual(await menus(), ["card menu"]);
+    assert.equal((await editor(page)).editing, true);
+    for (const p of [other, { x: lane.x + 5, y: lane.y + 100 }, { x: lane.x - 20, y: lane.y + 100 }]) await page.mouse.click(p.x, p.y, { button: "right" });
+    assert.deepEqual(await menus(), ["card none", "lane none", "board none"]);
+    assert.equal(await ends(page), TEXT);
+  }));
+}

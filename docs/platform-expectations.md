@@ -2,7 +2,7 @@
 
 What people assume works when they type, paste, pick and point on each platform, one row each. `docs/superpowers/specs/2026-10-19-breezy-platform-input-design.md` says how each is tested; `scenarios/platform/rows.ts` holds the rows that have tests, and `scenarios/traces/` what each platform sent for them.
 
-Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on every push; 3 by hand on a device, recording a trace. `–` means the row does not apply to that target; a row naming other platforms waits for them.
+Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on every push; 3 by hand on a device, recording a trace. A Status naming headless browsers is neither: Playwright's keys, mouse and clipboard in its own Chromium, Firefox and WebKit on macOS, on every push (`scenarios/platform/page.ts`), which no operating system's input went through. `–` means the row does not apply to that target; a row naming other platforms waits for them.
 
 | Row | Expectation | mac | firefox-mac | android | Status |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | D3 | Word, line and forward delete | 1 | 1 | 1 | untested |
 | D4 | Ctrl+Y redo (Windows) | – | – | – | untested |
 | D5 | Every undo path shares one history | 1 | 1 | 3 | untested |
-| D6 | Double/triple-click, long-press select | 1 | 1 | 1 | untested |
+| D6 | Double/triple-click, long-press select | 1 | 1 | 1 | double- and triple-click green in headless Chromium, Firefox and WebKit on macOS, a closed card's double-click too, which WebKit opened and ended at once on the title, fixed (`click.test.ts`); Safari and stock Firefox themselves, mac and android's long press untested |
 | D7 | Spacebar trackpad | – | – | 1, 3 | green on android (caret moved by the keyboard) |
 | D8 | Shortcuts on non-Latin layouts | 1 | 1 | 1 | untested |
 | D9 | Shortcuts don't take browser ones | – | 1 | – | untested |
@@ -52,7 +52,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | E3 | Middle-drag autoscroll (Windows) | – | – | – | untested |
 | E4 | Pen and stylus | – | – | 1 | untested |
 | E5 | Touch, mouse and keyboard mixed (Windows, Linux) | – | – | – | untested |
-| E6 | Context menu | 1 | 1 | 1 | untested |
+| E6 | Context menu | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS as far as the page decides it: prevented on the board, left to the browser in an editor (`click.test.ts`); the menu itself, mac and android untested |
 | E7 | Back gesture, overscroll, pull-to-refresh | – | – | 1 | untested |
 | E8 | No double-tap zoom, magnifier or callout on the board | – | – | 1 | untested |
 | F1 | Edit survives focus leaving briefly | 1 | 1 | 1 | green on firefox-mac: another app or a picker keeps the edit; another tab, a minimized window or a phone app sent away (the page hidden) ends it, keeping its text; android by hand only: the emulator's Chrome is never hidden when the app goes away |
@@ -70,7 +70,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 ## Running
 
 ```bash
-node --test scenarios/platform/*.test.ts                 # rows' checks and every trace's replay, on every push
+node --test scenarios/platform/*.test.ts                 # rows' checks, every trace's replay and the rows headless browsers answer, on every push
 node --test scenarios/platform/native.e2e.ts             # each row through the platform's own input; takes over this Mac
 RECORD=1 node --test scenarios/platform/native.e2e.ts    # the same, keeping each trace in scenarios/traces/
 MISE_ENV=android mise exec -- node --test --test-force-exit scenarios/platform/android.e2e.ts   # each row through an Android keyboard's calls into Chrome on the emulator
