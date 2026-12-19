@@ -7,8 +7,13 @@ import { pathGap } from "./gaps.ts";
 /** The set a capture build's strokes belong to: its fixtures' folder, with reference/ and reference-replay/ in it. */
 export const setOf = (fixtures: string, build: string) => `${fixtures}${build.startsWith("pans-") ? "mac-pans" : "mac-pinch"}/`;
 
+/** Recorded while the reference app's scrolls kept to the axis they began on (#327), and replayed into one whose axes are
+ * free: its replays, from AppKit or the Mac app, end 166 pt from the owner's and within 13 of each other. */
+export const LOCKED = new Set(["pinch-pan-13"]);
+
 /** A stroke's own path tolerance: twice how far AppKit's replay of it travelled otherwise than the owner's recording, as a
  * flick's coast replays up to 12 % short, and never under REPLAYED.path. */
 export function pathTolerance(set: string, stroke: string): number {
+  if (LOCKED.has(stroke)) return REPLAYED.path;
   return Math.max(REPLAYED.path, 2 * pathGap(track(`${set}reference-replay/${stroke}.json`), track(`${set}reference/${stroke}.json`)));
 }
