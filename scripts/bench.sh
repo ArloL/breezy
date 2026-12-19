@@ -18,6 +18,12 @@ for board in "$@"; do
     sleep 1
     ( sleep 90; pkill -f "BreezyBench $dir" ) >/dev/null 2>&1 &
     "$app" -ApplePersistenceIgnoreState YES -BreezyBoard "$dir/run.breezy" -BreezyBench "$dir/out.json" 2>/dev/null
+    # nothing is drawn in a window behind a full screen app, and a zoom costs half
+    if ! jq --exit-status 'del(.hidden) | [.[] | objects | select(has("visible")) | .visible] | all' "$dir/out.json" >/dev/null; then
+      echo "$label on $name ran in a window not on screen: show its desktop, not a full screen app" >&2
+      rm -rf "$dir"
+      exit 1
+    fi
     echo "{\"label\":\"$label\",\"board\":\"$name\",\"r\":$(cat "$dir/out.json")}" >> "$out"
     rm -rf "$dir"
   done
