@@ -109,6 +109,7 @@ export class BoardCamera {
     // a zoom left past a limit, its spring back stopped by a pan or a scroll, springs back now, about the pointer that
     // stretched it, and rests after
     const s = this.ports.stage();
+    if (!this.zoom.active && !this.camera.moving && this.zoom.unhold()) return;
     if (!this.zoom.active && !this.camera.moving && stretched(this.cam.zoom))
       return this.camera.reboundZoom(this.zoom.focus ?? { x: (s.left + s.right) / 2, y: (s.top + s.bottom) / 2 }, TRACKPAD_ZOOM_BAND.w);
     this.seen = seenFrom(this.cam, this.ports.stage());

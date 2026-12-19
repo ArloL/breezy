@@ -309,6 +309,14 @@ export class WheelPan {
   }
 }
 
+// AppKit's hold at 100 %, measured with made-up pinches (web/test/appkit-hold.json, #385): a step that lands past 100 %
+// from the side the pinch came from, and no further than this, zooms by this share of itself
+const HOLD_WITHIN = 0.05;
+const HOLD_SHARE = 0.05;
+
+/** Which side of 100 % a zoom is, from its natural log. */
+const sideOf = (log: number) => (Math.abs(log) < 1e-6 ? 0 : Math.sign(log));
+
 /** A ⌃-wheel pinch, which has no end to wait for: past a zoom limit it stretches as AppKit's does, and `idle()`, once
  * the stream rests, springs it back around the pointer. */
 export class WheelZoom {
@@ -320,6 +328,10 @@ export class WheelZoom {
   focus: Point | null = null;
   /** The band the stream stretches by. */
   band = TRACKPAD_ZOOM_BAND;
+  /** The side of 100 % the pinch came from, which it is held leaving. */
+  from = 0;
+  /** A zoom held past 100 %, and the pointer: it springs back to 100 % once the pinch is over. */
+  held: { zoom: number; at: Point } | null = null;
 
   constructor(camera: Camera) {
     this.camera = camera;
@@ -337,18 +349,33 @@ export class WheelZoom {
       // made it
       this.band = Math.abs(Math.log(cam.zoom / clampZoom(cam.zoom))) < TRACKPAD_ZOOM_BAND.reach ? TRACKPAD_ZOOM_BAND : TOUCH_ZOOM_BAND;
       this.raw = Math.log(unbandZoom(cam.zoom, this.band));
+      this.from = sideOf(this.raw);
     }
-    this.raw += Math.log(factor);
+    const to = this.raw + Math.log(factor);
+    const holds = this.from !== 0 && sideOf(to) === -this.from && Math.abs(Math.exp(to) - 1) <= HOLD_WITHIN;
+    this.raw = holds ? this.raw + Math.log1p((factor - 1) * HOLD_SHARE) : to;
+    if (!holds) this.from = sideOf(to);
     const zoom = bandZoom(Math.exp(this.raw), this.band);
+    this.held = holds && sideOf(this.raw) === -this.from ? { zoom, at: c } : null;
     this.focus = c;
     return { x: c.x - ((c.x - cam.x) / cam.zoom) * zoom, y: c.y - ((c.y - cam.y) / cam.zoom) * zoom, zoom };
   }
 
-  /** The stream has rested: a stretch springs back. */
+  /** The stream has rested: a stretch springs back, and a zoom held past 100 % to it. */
   idle() {
     this.end();
     // an animation begun since, as ⌘− or find's glide, keeps its own zoom within the limits
-    if (this.focus && !this.camera.moving) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
+    if (this.camera.moving || this.unhold()) return;
+    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
+  }
+
+  /** Springs a zoom still held past 100 % to it; whether it was. */
+  unhold() {
+    const h = this.held;
+    this.held = null;
+    if (h?.zoom !== this.camera.cam.zoom) return false;
+    this.camera.reboundZoom(h.at, TRACKPAD_ZOOM_BAND.w, 1);
+    return true;
   }
 
   end() {
