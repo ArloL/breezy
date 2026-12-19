@@ -1,0 +1,88 @@
+// The app's demo board in headless Chromium, Firefox and WebKit, for the rows of docs/platform-expectations.md that a
+// browser's own keys, mouse and clipboard answer. They are Playwright's, as the browser takes them: no operating
+// system's keyboard, input method, picker or menu is in them.
+import { after, before } from "node:test";
+import type { AddressInfo } from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
+import { buildSite, serveStatic } from "../browser.ts";
+import type { EditorState } from "../../web/record.ts";
+
+const types = { chromium, firefox, webkit };
+export type Engine = keyof typeof types;
+export const ENGINES = Object.keys(types) as Engine[];
+
+/** The sample board's first card, which ?demo=edit has open, its caret at the end. */
+export const CARD = "c-offsite";
+export const TEXT = "Plan the offsite\nVenue, dates, budget";
+
+/** The editor the page has open, as web/record.ts reads it. */
+export const editor = (page: Page): Promise<EditorState> =>
+  page.evaluate(async () => ((await import("/record.js" as string)) as typeof import("../../web/record.ts")).editorState());
+
+export const selected = (page: Page) => page.evaluate(() => getSelection()!.toString());
+
+/** The text of card `id`'s front as the board has it, once its edit has ended, which draws it afresh. */
+export async function ends(page: Page, id = CARD): Promise<string> {
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".card.editing"));
+  return page.evaluate((id) => document.querySelector(`[data-id="${id}"] .front`)!.textContent!, id);
+}
+
+/** The middle of `text` as drawn in card `id`'s front. */
+export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate(([text, id]) => {
+  const walk = document.createTreeWalker(document.querySelector(`[data-id="${id}"] .front`)!, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    const at = n.data.indexOf(text!);
+    if (at < 0) continue;
+    const r = document.createRange();
+    r.setStart(n, at);
+    r.setEnd(n, at + text!.length);
+    const b = r.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  }
+  throw new Error(`no ${text} in ${id}`);
+}, [text, id]);
+
+/** Once the camera has stood still for 100 ms: opening an edit at the sample's 75 % zooms to 100 %. */
+export const still = (page: Page) => page.waitForFunction(() => {
+  const w = window as unknown as { cam?: string; since?: number }, now = document.querySelector<HTMLElement>(".world")!.style.transform;
+  if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
+  return performance.now() - w.since! >= 100;
+});
+
+/** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
+ * `body` with it, and fails on any error the page threw. */
+export function demo() {
+  const browsers = new Map<Engine, Browser>(), dir = mkdtempSync(join(tmpdir(), "breezy-page-"));
+  let site: ReturnType<typeof serveStatic>;
+  before(async () => {
+    buildSite(dir);
+    site = serveStatic(dir, 0);
+    for (const engine of ENGINES) browsers.set(engine, await types[engine].launch());
+  });
+  after(async () => {
+    for (const b of browsers.values()) await b.close();
+    site.close();
+    site.closeAllConnections();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => {
+    const context = await browsers.get(engine)!.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", ...options });
+    try {
+      const page = await context.newPage(), thrown: string[] = [];
+      page.setDefaultTimeout(10_000);
+      page.on("pageerror", (e) => thrown.push(e.message));
+      if (process.env.BREEZY_PLANT) await page.addInitScript((p) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
+      await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
+      await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
+      await still(page);
+      await body(page);
+      if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
+    } finally {
+      await context.close();
+    }
+  };
+}
