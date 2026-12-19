@@ -1,5 +1,6 @@
 import { composingKey } from "./ime.ts";
 import type { Field, FieldEvents } from "./ports.ts";
+import { planted } from "./sync/plant.ts";
 
 function caretToEnd(el: HTMLElement) {
   const r = document.createRange();
@@ -146,7 +147,7 @@ export class DomField implements Field {
       document.addEventListener("selectionchange", this.clamp);
     }
     // Focus that leaves the window, for the emoji picker, another app or a notification, comes back to the editor.
-    el.onblur = () => document.hasFocus() && on.done();
+    el.onblur = () => (document.hasFocus() || planted("focus-away")) && on.done();
     this.hidden = () => document.hidden && on.done();
     document.addEventListener("visibilitychange", this.hidden);
     if (on.enter) {
