@@ -1,7 +1,7 @@
 // How level 3 turns a capture's rows into the browser input it can send in time (scenarios/strokes-play.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frameMs, inputSpan, judged, merge, travelGap } from "./strokes-play.ts";
+import { agrees, frameMs, inputSpan, judged, merge, playUntil, travelGap } from "./strokes-play.ts";
 
 const fields = ["t", "px", "py", "wheelDX", "wheelDY", "magnify"];
 
@@ -31,6 +31,23 @@ test("a stroke too slow to judge on either run is left out of the comparison, an
   const found = { slow: ["b"], curve: ["a", "c", "d"] }, known = { slow: ["c"], curve: ["a", "b"], follow: ["c"] };
   assert.deepEqual(judged(found, { strokes, known, borderline: ["d"] }), { curve: ["a"] });
   assert.deepEqual(judged(known, { strokes, known: found, borderline: ["d"] }), { curve: ["a"] });
+});
+
+test("a stroke either side of its line from one play to the next agrees with its list on one of three, a change on none", async () => {
+  // WebKit's pinch-in-past-max-4, its gap near 0.09 or near 0.17 of 0.12 allowed (#385)
+  const over = { curve: ["s"] }, under = {}, known = { curve: ["s", "other"], path: ["other"] };
+  const playing = (...plays: Record<string, string[]>[]) => { let n = 0; return { play: async () => plays[n++]!, count: () => n }; };
+  const ok = (k: Record<string, string[]>) => (p: Record<string, string[]>) => agrees("s", p, k, false);
+  const flips = playing(under, over, under);
+  assert.deepEqual(await playUntil(flips.play, ok(known), 3), over);
+  assert.equal(flips.count(), 2);
+  const gone = playing(under, under, under);
+  assert.deepEqual(await playUntil(gone.play, ok(known), 3), under);
+  assert.equal(gone.count(), 3);
+  const fresh = playing({ follow: ["s"] }, { follow: ["s"] }, { follow: ["s"] });
+  assert.deepEqual(await playUntil(fresh.play, ok({}), 3), { follow: ["s"] });
+  assert.ok(agrees("s", under, known, true), "a borderline curve counts as whatever the list holds");
+  assert.ok(agrees("s", { slow: ["s"] }, known, false), "a play too slow to judge says nothing against the list");
 });
 
 test("a track's frame is the median time between its rows, as a browser at 60 Hz draws every 17 ms", () => {
