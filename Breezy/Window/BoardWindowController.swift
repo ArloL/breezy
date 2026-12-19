@@ -141,7 +141,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     }
     updateGrid()
     // a zoom step moves the bounds more than once; the cards follow once, when the frame is laid out
-    canvas.needsLayout = true
+    if planted("layout-each-move") { canvas.layoutCards() } else { canvas.needsLayout = true }
     window?.invalidateRestorableState()
     // while zooming at once, or the frame drawn in between shows the board's edge
     if scrollView.zooming { canvas.coverView() } else { DispatchQueue.main.async { [weak self] in self?.canvas.coverView() } }

@@ -16,7 +16,7 @@ Bugs used to reach the owner first, by hand, some long after they were made. Her
 | 2a drag, p95 frame ≤ 16.7 ms on Android | `scripts/bench.sh`, on the Mac | Android |
 | 2b key to glyph ≤ 50 ms on Android | `scripts/feel.ts`, in desktop Chromium | Android |
 | 2c launch ≤ 1.5 s | `scripts/launch.ts` nightly: a warm launch of a 500-card board in Chromium at a phone's size with its CPU slowed 4×, at most 1.5 s and no worse than the reference build; `uncached-heights` (L7) | the iPhone's and Android's own launch |
-| 2d no measure worse than its baseline | `scripts/gate.ts` nightly | a plant shows it for launch alone (L7) |
+| 2d no measure worse than its baseline | `scripts/gate.ts` nightly | plants show it for launch, a recolour on the other screen and the Mac's zoom alone (L7) |
 | 3a both offline edits shown ≤ 10 s after | the offline case on real devices; the fuzzer's partitions | the Mac offline; the 10 s |
 | 3b both edits to a card survive | the fuzzer's merge probes; `merge-local` (L1, L4) | |
 | 3c fuzzer seeds and scenarios pass | Main | |
@@ -88,7 +88,7 @@ Every run keeps what each device's app recorded (`web/flight.ts`, and in the sam
 | L6 | plants, in Chromium | nightly, `.github/workflows/nightly.yaml` |
 | L5 | not yet: `ime-keys` survives it | |
 | L8 | `scripts/deploy-check.ts` runs the checks after a deploy against the site as built, served here with PHP; plants | weekly |
-| L7 | the launch measure in turns with the same build unplanted (`uncached-heights`); feel and bench not yet | nightly, `.github/workflows/nightly.yaml` |
+| L7 | the same build unplanted in turns with the planted one: the launch measure (`uncached-heights`), feel's gate (`edit-after-push`) and the Mac's bench (`layout-each-move`) | nightly, `.github/workflows/nightly.yaml` |
 
 ## Matrix
 
@@ -99,7 +99,7 @@ Every run keeps what each device's app recorded (`web/flight.ts`, and in the sam
 | B3 | plant: lost-release | plant: stale-hover | claimed | — | — | claimed | claimed | — |
 | B4 | plant: merge-local | — | claimed | plant: pushed-skip, merge-local, order-all | — | claimed | — | — |
 | B5 | plant: half-deploy | — | — | claimed | — | plant: no-snapshot | claimed | — |
-| B6 | plant: zoom-slow | — | — | — | — | plant: native-scroll-scale | plant: uncached-heights | — |
+| B6 | plant: zoom-slow | — | — | — | — | plant: native-scroll-scale | plant: uncached-heights, edit-after-push, layout-each-move | — |
 | B7 | — | — | — | — | — | — | — | plant: half-uploaded |
 | B8 | — | — | — | — | — | — | plant: cross-fade, editor-shift | — |
 

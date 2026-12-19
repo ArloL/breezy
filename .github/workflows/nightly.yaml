@@ -485,6 +485,17 @@ jobs:
           build/feel-*.log
           build/feel-failure/
           build/feel-ref-failure/
+    # that the gate finds what it is for: a recolour shown once pushed, planted (scripts/plants.ts)
+    - name: Plants
+      if: ${{ !cancelled() }}
+      timeout-minutes: 20
+      run: node scripts/plants.ts --level L7 --where feel
+    - if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: plants-feel
+        path: build/plants
   # this commit's Release build against the reference's in scripts/baselines/bench-ref, on the same runner and in turns:
   # one runner measured zoom 4 times slower than the next, which no baseline from other runners could allow for
   bench:
@@ -538,6 +549,17 @@ jobs:
         path: build/bench*.jsonl
     - name: Compare with the reference
       run: node scripts/gate.ts build/bench.jsonl build/bench-ref.jsonl
+    # that the gate finds what it is for: a zoom's cards laid out more than once a step, planted (scripts/plants.ts)
+    - name: Plants
+      if: ${{ !cancelled() }}
+      timeout-minutes: 40
+      run: node scripts/plants.ts --level L7 --where bench
+    - if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: plants-bench
+        path: build/plants
   # quality goal 2c: this commit's launch on a phone's CPU against bench-ref's, the Mac's reference too, in turns on the same runner, and at
   # most 1.5 s from a launch to a drawn board; then the measure's plant, a launch that must come out worse
   launch:

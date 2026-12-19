@@ -2,7 +2,8 @@
 // How collaborating feels between two headless Chromiums on this Mac, against server/dev.sh and the relay under wrangler
 // dev, each behind a proxy that delays every chunk: how far a cursor and a dragged card trail, how long a recolour takes
 // to show on the other screen, and how long both take again after the network drops. Needs what direct-e2e.ts needs.
-// With --app, the web app, relay and server of that checkout, as the nightly measures its reference in turns with this one.
+// With --app, the web app, relay and server of that checkout, as the nightly measures its reference in turns with this one;
+// without it, BREEZY_PLANT plants a past bug in both pages, as scripts/plants.ts does.
 //   node scripts/feel.ts [--direct] [--relay-ms 25] [--server-ms 40] [--runs 10] [--only cursor,drag,colour,outage] [--app DIR]
 import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
@@ -280,8 +281,9 @@ async function browser(name: string) {
     await send("Runtime.enable");
     listeners.push((m) => m.method === "Runtime.consoleAPICalled" && console.log(`  [${name} ${Date.now() % 100000}]`, m.params!.args.map((x) => x.value ?? x.description).join(" ")));
   }
+  const plant = !opt.app && process.env.BREEZY_PLANT ? `globalThis.__breezyPlant = ${JSON.stringify(process.env.BREEZY_PLANT)};` : "";
   const own = name === "a" ? "const W = WebSocket; window.WebSocket = function (u, p) { return new W(String(u).replace(':58569/', ':58570/'), p); }; WebSocket.prototype = W.prototype; Object.assign(WebSocket, { OPEN: 1, CLOSED: 3, CONNECTING: 0, CLOSING: 2 });" : "";
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: (opt.direct ? "" : "delete window.RTCPeerConnection;") + own + PROBE });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: (opt.direct ? "" : "delete window.RTCPeerConnection;") + plant + own + PROBE });
   const go = async (url: string) => {
     const loaded = new Promise<void>((r) => listeners.push(function l(m: Message) { if (m.method === "Page.loadEventFired") { listeners.splice(listeners.indexOf(l), 1); r(); } }));
     await send("Page.navigate", { url });

@@ -72,3 +72,22 @@ test("a night with nothing worse measures nothing again", () => {
   assert.equal(r.status, 0);
   assert.throws(() => readFileSync(join(dir, "calls.txt")));
 });
+
+test("with --only, this build is measured in turns with itself, only its own turns with the plant", () => {
+  const dir = mkdtempSync(join(tmpdir(), "breezy-feel-gate-")), feel = join(dir, "feel.mjs");
+  writeFileSync(feel, `import { appendFileSync } from "node:fs";
+const plant = process.env.BREEZY_PLANT ?? "";
+appendFileSync(${JSON.stringify(join(dir, "calls.txt"))}, process.argv.slice(2).join(" ") + " [" + plant + "]\\n");
+console.log(JSON.stringify({ opt: {}, results: { "recolour shows on b": [plant ? 170 : 80] }, groups: { "recolour shows on b": "colour" } }));
+`);
+  const { BREEZY_PLANT: _, ...env } = process.env;
+  const run = (plant?: string) => spawnSync("node", [feelGate, "--only", "colour", "--turns", "2", "--feel", feel], { env: plant ? { ...env, BREEZY_PLANT: plant } : env, encoding: "utf8", timeout: 60_000 });
+  const clean = run();
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  const planted = run("late");
+  assert.equal(planted.status, 1, planted.stdout + planted.stderr);
+  assert.match(planted.stdout, /recolour shows on b .* WORSE/);
+  const calls = readFileSync(join(dir, "calls.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(calls.slice(0, 4), Array(4).fill("--runs 1 --only colour []"));
+  assert.deepEqual(calls.slice(4, 8), Array.from({ length: 4 }, (_, i) => `--runs 1 --only colour [${i % 2 ? "late" : ""}]`));
+});

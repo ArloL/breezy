@@ -102,7 +102,7 @@ final class CardLayer: CALayer {
     guard look != self.look || size != self.size || scale != contentsScale else { return }
     let turning = look.back != self.look?.back || (look.turning == nil) != (self.look?.turning == nil)
     // only the scale changed: the old bitmap, stretched, can show until the sharp one is drawn
-    refining = look == self.look && size == self.size && appearance == self.appearance && contents != nil
+    refining = !planted("zoom-draws-now") && look == self.look && size == self.size && appearance == self.appearance && contents != nil
     self.look = look
     self.size = size
     self.appearance = appearance
