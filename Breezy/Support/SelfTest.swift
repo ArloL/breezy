@@ -712,13 +712,14 @@ extension SelfTest {
     }
     func tap(to zoom: CGFloat, then next: @escaping () -> Void) {
       let p = clip.convert(NSPoint(x: clip.bounds.midX + 100, y: clip.bounds.midY + 50), to: nil), held = c.convert(p, from: nil)
+      let was = c.showing, board = c.bounds
       let e = gestureEvent(22, at: p, in: d.window)
       if e.type != .smartMagnify { finish(name, "the double tap's event is of type \(e.type.rawValue)") }
       sv.smartMagnify(with: e)
       d.later(0.8) {
         if abs(sv.magnification - zoom) > 0.001 { finish(name, "a double tap zoomed to \(sv.magnification), not \(zoom)") }
         let under = c.convert(p, from: nil), slip = hypot(under.x - held.x, under.y - held.y) * zoom
-        if slip > 2 { finish(name, "a double tap to \(zoom) moved the board \(slip) pt from under the finger") }
+        if slip > 2 { finish(name, "a double tap to \(zoom) moved the board \(slip) pt from under the finger: \(p), the event at \(e.locationInWindow) in \(e.window.map { "\($0.frame)" } ?? "no window"), the window \(d.window.frame), the view \(was) to \(c.showing) on \(board) to \(c.bounds)") }
         bounded("after a double tap to \(zoom)")
         next()
       }
