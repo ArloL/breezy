@@ -59,3 +59,16 @@ export function networkFailures() {
     }
   };
 }
+
+/** Runs each function at the time `at` gives as it comes, in the order they came: a timer each does not, as a
+ * millisecond that passes between reading the time and setting the second makes it 39 ms to the first's 40, and Node
+ * fires it first. */
+export function delayLine(at: () => number) {
+  const queue: (() => unknown)[] = [];
+  let due = 0;
+  return (fn: () => unknown) => {
+    due = Math.max(due, at());
+    queue.push(fn);
+    setTimeout(() => queue.shift()!(), due - Date.now());
+  };
+}
