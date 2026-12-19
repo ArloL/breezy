@@ -2,6 +2,7 @@
 // (web/board-camera.ts), on a fake clock.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { BoardCamera } from "../board-camera.ts";
 import { track } from "../../scripts/frames/check.ts";
 import type { Cam } from "../types.ts";
@@ -308,4 +309,60 @@ test("a pinch taken up again mid-spring, the spring bringing the board back with
   s.tick(8, 300);
   const l = s.c.limits(2);
   assert.ok(near(s.c.cam.zoom, 2) && s.c.cam.x <= l.x1 + 0.5 && s.c.cam.y <= l.y1 + 0.5, `rests at ${JSON.stringify(s.c.cam)}, within ${JSON.stringify(l)}`);
+});
+
+/** AppKit's zoom at 100 %, pinched with made-up steps in the reference app on 2026-12-19 (#385): `steps`, each a
+ * magnification and how often; its zoom after each; and where it came to rest. */
+const holds: { name: string; start: number; steps: [number, number][]; zooms: number[]; rest: number }[] =
+  JSON.parse(readFileSync(new URL("./appkit-hold.json", import.meta.url), "utf8"));
+/** A pinch of `h`'s steps about `focus`, each zoom as shown. */
+const pinched = (s: ReturnType<typeof setup>, h: (typeof holds)[number]) =>
+  h.steps.flatMap(([m, n]) => Array.from({ length: n }, () => (s.c.wheelZoom(focus, 1 + m, false), s.tick(8), s.c.cam.zoom)));
+
+for (const h of holds)
+  test(`a pinch holds at 100 % as AppKit's does: ${h.name}`, () => {
+    const s = setup({ x: 0, y: 0, zoom: h.start }), zs = pinched(s, h);
+    // up to the step that would pass a limit, where the bands take over
+    const ms = h.steps.flatMap(([m, n]) => Array<number>(n).fill(m)), asked = (i: number) => (i ? h.zooms[i - 1]! : h.start) * (1 + ms[i]!);
+    const past = ms.findIndex((_, i) => asked(i) > 2 || asked(i) < 0.25);
+    h.zooms.slice(0, past < 0 ? undefined : past).forEach((z, i) => assert.ok(near(zs[i]!, z, 0.002), `step ${i}: ${zs[i]}, AppKit ${z}`));
+    if (past >= 0) return;
+    s.tick(8, 200);
+    assert.ok(near(s.c.cam.zoom, h.rest, 0.002), `rests at ${s.c.cam.zoom}, AppKit at ${h.rest}`);
+  });
+
+const held = holds.find((h) => h.name === "lifted past 100 %")!;
+
+test("a pinch held past 100 % comes to rest at 100 % exactly, the point under the pointer kept", () => {
+  const s = setup({ x: 0, y: 0, zoom: held.start }), w = s.c.toWorld(focus);
+  assert.ok(pinched(s, held).at(-1)! > 1.02);
+  s.tick(8, 200);
+  assert.equal(s.c.cam.zoom, 1);
+  const at = s.c.toScreen(w);
+  assert.ok(Math.hypot(at.x - focus.x, at.y - focus.y) < 0.5, JSON.stringify(at));
+});
+
+test("Safari's pinch held past 100 % springs to it as the fingers lift", () => {
+  const s = setup({ x: 0, y: 0, zoom: 0.9 });
+  for (let i = 0; i < 40; i++) (s.c.pinchZoom(focus, 1.01), s.tick(8));
+  assert.ok(s.c.cam.zoom > 1, `${s.c.cam.zoom}`);
+  s.c.pinchEnd();
+  s.tick(8, 60);
+  assert.equal(s.c.cam.zoom, 1);
+});
+
+test("a pan that follows a held pinch before it rests ends at 100 %", () => {
+  const s = setup({ x: 0, y: 0, zoom: held.start });
+  pinched(s, held);
+  for (let i = 0; i < 10; i++) (s.c.wheelPan({ x: 5, y: 0 }), s.tick(8));
+  s.tick(8, 200);
+  assert.equal(s.c.cam.zoom, 1);
+});
+
+test("a zoom set by the app after a held pinch stays where it was set", () => {
+  const s = setup({ x: 0, y: 0, zoom: held.start });
+  pinched(s, held);
+  s.c.zoomAround(focus, 1.25);
+  s.tick(8, 200);
+  assert.equal(s.c.cam.zoom, 1.25);
 });

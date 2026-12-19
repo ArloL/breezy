@@ -270,9 +270,10 @@ export class Camera {
     if (!this.around) this.stop();
   }
 
-  /** Back from past a zoom limit to it, the world point under `focus` kept there, with AppKit's spring at rate `w`. */
-  reboundZoom(focus: Point, w: number) {
-    const { x, y, zoom } = this.cam, z = clampZoom(zoom);
+  /** Back from past a zoom limit to it, or to zoom `z`, the world point under `focus` kept there, with AppKit's spring at
+   * rate `w`. */
+  reboundZoom(focus: Point, w: number, z = clampZoom(this.cam.zoom)) {
+    const { x, y, zoom } = this.cam;
     if (z === zoom) return;
     const world = { x: (focus.x - x) / zoom, y: (focus.y - y) / zoom };
     const at = { x: focus.x - world.x * z, y: focus.y - world.y * z, zoom: z }, l = this.limits?.(z), to = l ? inside(at, l) : at;
