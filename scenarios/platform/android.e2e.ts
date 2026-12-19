@@ -13,17 +13,18 @@ import { broadcastArgs, runRow } from "./harness.ts";
 import { sleep } from "./oskeys.ts";
 import { rows, type AndroidNative } from "./rows.ts";
 import { exitsAfter } from "../exit.ts";
+import { askedFor } from "../unfit.ts";
 
 const root = new URL("../..", import.meta.url).pathname;
 const IME = "de.k5d.breezy.ime/.Ime";
 const adb = (...args: string[]) => execFileSync("adb", ["-s", EMULATOR_TCP, ...args], { encoding: "utf8", timeout: 60_000 });
-const skip = (() => {
+const skip = askedFor((() => {
   try {
     return !execFileSync("adb", ["devices"], { encoding: "utf8", timeout: 30_000 }).includes(`${EMULATOR_TCP}\tdevice`) && "no emulator: run node scripts/android.ts";
   } catch {
     return "no adb: run under MISE_ENV=android mise exec --";
   }
-})();
+})());
 
 let device: AndroidDevice, context: BrowserContext, page: Page, touchscreen: Touchscreen, emulatorConsole: EmulatorConsole;
 let site: ReturnType<typeof serveStatic>, keyboard = "", rotation: string[] = [];

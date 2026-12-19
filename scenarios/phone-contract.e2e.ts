@@ -11,6 +11,7 @@ import { ANDROID, MINI, PHONE, SAFARI, SAFARI_MINI } from "../web/test/fakes.ts"
 import { BrowserDevice, RealWorld } from "./browser.ts";
 import { iosUnfit, IosDevice } from "./ios.ts";
 import { exitsAfter } from "./exit.ts";
+import { askedFor } from "./unfit.ts";
 
 // the Home Screen app, as the owner uses it, unless asked for a tab or Android
 const kind = process.env.PHONE_KIND === "ios-safari" || process.env.PHONE_KIND === "android" ? process.env.PHONE_KIND : "ios-home";
@@ -18,7 +19,7 @@ const kind = process.env.PHONE_KIND === "ios-safari" || process.env.PHONE_KIND =
  * by hundreds of ms. */
 const PT = 24, MS = kind === "android" ? 400 : 250;
 
-test(`the hub's phone shows the board, and brings the keyboard, as the phone does (${kind})`, { skip: kind !== "android" && await iosUnfit(), timeout: 300_000 }, async () => {
+test(`the hub's phone shows the board, and brings the keyboard, as the phone does (${kind})`, { skip: askedFor(kind !== "android" && await iosUnfit()), timeout: 300_000 }, async () => {
   const w = new RealWorld();
   try {
     await w.start([kind]);

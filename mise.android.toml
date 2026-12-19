@@ -4,5 +4,8 @@ android-sdk = { version = "23.0", build_tools = false }
 java = "temurin-21.0.13.1+2.0.LTS"
 
 [env]
+# scripts/android.ts installs it after mise has cached the SDK's own paths, which a restored cache leaves stale: without
+# this, `mise exec` finds no adb
+_.path = { path = "{{env.ANDROID_HOME}}/platform-tools", tools = true }
 # avdmanager follows XDG_CONFIG_HOME, the emulator does not
 ANDROID_AVD_HOME = "{{env.HOME}}/.android/avd"

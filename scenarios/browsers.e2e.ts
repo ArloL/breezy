@@ -10,6 +10,7 @@ import { iosUnfit } from "./ios.ts";
 import { macUnfit } from "./mac.ts";
 import { exitsAfter } from "./exit.ts";
 import { smoke } from "./smoke.ts";
+import { askedFor } from "./unfit.ts";
 
 const noMac = macUnfit();
 const noIos = process.env.SCENARIO_PAIRS?.includes("ios-") ? await iosUnfit() : "Safari on iOS runs where SCENARIO_PAIRS names it";
@@ -79,7 +80,7 @@ for (const c of smoke(cases)) {
   for (const [a, b] of pairs) {
     // Safari on the iOS Simulator has one finger, and cannot go offline, be kept busy or start outside the space yet
     if (c.input === "touch" && a === "mac" || c.input === "mouse" && phone(a) || c.acts && !c.acts.includes(a) || c.watches && !c.watches.includes(b) || ios(a) && ((c.fingers ?? 1) > 1 || c.offline || c.busy || c.fresh || c.notOnIphone)) continue;
-    const skip = [a, b].includes("mac") && noMac || [a, b].some(android) && noAndroid || [a, b].some(ios) && noIos;
+    const skip = askedFor([a, b].includes("mac") && noMac || [a, b].some(android) && noAndroid || [a, b].some(ios) && noIos);
     test(`${c.name} (${a} → ${b})`, { skip, timeout: START_MS + (c.ms ?? MS) + 60_000 }, async (t) => {
       if (unserved >= 2) throw new Error(`not run: the servers did not start for the last ${unserved} cases: ${unservedBy}`);
       // outside the run's time, as a panic in the case before leaves a phone booting
