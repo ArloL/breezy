@@ -19,7 +19,7 @@ export function replay(g: Gesture, limits: Limits, rest = 120, onStream?: WheelP
   const springs: number[] = [], coasts: number[] = [];
   const rebound = cam.rebound.bind(cam), coast = cam.coast.bind(cam);
   cam.rebound = (...a) => (springs.push(t), rebound(...a));
-  cam.coast = (v, decel) => (v.x || v.y ? coasts.push(t) : 0, coast(v, decel));
+  cam.coast = (v, over) => (v.x || v.y ? coasts.push(t) : 0, coast(v, over));
   const size = g.stage ?? trace.stage, stage = { left: 0, top: 0, right: size.w, bottom: size.h };
   const w = new WheelPan(cam, () => limits, () => stage);
   if (onStream) w.onStream = onStream;
