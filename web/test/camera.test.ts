@@ -103,6 +103,32 @@ test("the touch band stretches as stretchZoom does, is taken up again without a 
   assert.equal(b.c.cam.zoom, MAX_ZOOM);
 });
 
+test("a pan during a zoom's spring back moves the board with the finger, and its flick coasts on past the zoom's rest", () => {
+  const f = { x: 100, y: 200 }, a = setup({ x: 0, y: 0, zoom: 2.6 }), b = setup({ x: 0, y: 0, zoom: 2.6 });
+  for (const { c } of [a, b]) c.reboundZoom(f, TOUCH_ZOOM_BAND.w);
+  for (let i = 1; i <= 8; i++) {
+    b.c.panBy({ x: 16, y: -8 });
+    a.tick();
+    b.tick();
+    assert.equal(b.c.cam.zoom, a.c.cam.zoom);
+    near(b.c.cam.x, a.c.cam.x + 16 * i, 1e-9);
+    near(b.c.cam.y, a.c.cam.y - 8 * i, 1e-9);
+  }
+  b.c.flick({ x: 1, y: -0.5 });
+  let last = b.c.cam.x - a.c.cam.x, zoomedFor = 0;
+  for (let i = 0; i < 200 && b.c.moving; i++) {
+    if (b.c.cam.zoom !== MAX_ZOOM) zoomedFor = i;
+    a.tick();
+    b.tick();
+    const x = b.c.cam.x - a.c.cam.x;
+    assert.ok(x >= last - 1e-9 && x - last <= 16, `moved ${x - last} in frame ${i}`);
+    last = x;
+  }
+  assert.ok(zoomedFor > 10, `the flick ended the spring back after ${zoomedFor} frames`);
+  assert.equal(b.c.cam.zoom, MAX_ZOOM);
+  near(last, 128 + projection(1), 12);
+});
+
 test("settling keeps the focus point still while the zoom returns", () => {
   const { c, tick } = setup();
   const f = { x: 100, y: 200 };

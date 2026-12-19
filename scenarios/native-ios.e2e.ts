@@ -96,6 +96,23 @@ function watchLift() {
   addEventListener("touchcancel", at, { passive: true });
 }
 
+type Drawn = { zoom: number; x: number; y: number; width: string; fingers: number };
+
+/** Every frame as drawn from now on: the zoom, a pinch's scale included, the first card's corner, the width the content
+ * is laid out at, and the fingers down: runs in the page. */
+function watchFrames() {
+  const w = window as { drawn?: Drawn[]; watching?: number }, el = document.querySelector<HTMLElement>(".cards > [data-id]")!;
+  let fingers = 0;
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(type, (e) => void (fingers = (e as TouchEvent).touches.length), { capture: true, passive: true });
+  const rows: Drawn[] = (w.drawn = []);
+  const frame = () => {
+    const r = el.getBoundingClientRect();
+    rows.push({ zoom: r.width / el.offsetWidth, x: r.left, y: r.top, width: document.querySelector<HTMLElement>(".native-content")!.style.width, fingers });
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
+
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const toScreen = (c: Cam, p: Point) => ({ x: p.x * c.zoom + c.x, y: p.y * c.zoom + c.y });
@@ -183,6 +200,49 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
     assert.ok(await page.evaluate(() => !!(document.querySelector(".native-overlay")!.compareDocumentPosition(document.getElementById("top")!) & Node.DOCUMENT_POSITION_FOLLOWING)), "the overlay paints over the bars");
     const anchor = toWorld(at.cam, at.mid), off = dist(toScreen(after, anchor), end);
     assert.ok(off <= 8, `the board point between the fingers as the second came is ${off.toFixed(1)} pt from them`);
+  }));
+
+  /** The frames drawn as two fingers level about `m` go from `from` to `to` pt apart, then lift. */
+  const pinched = async (m: Point, from: number, to: number, rest = 16) => {
+    await page.evaluate(watchFrames);
+    const at = (d: number): [number, Point][] => [[0, { x: m.x - d / 2, y: m.y }], [1, { x: m.x + d / 2, y: m.y }]];
+    const moves: Frame[] = Array.from({ length: 24 }, (_, i): Frame => [16, "move", at(from + ((to - from) * (i + 1)) / 24)]);
+    await d.gesture([[0, "down", at(from)], ...moves, [rest, "up", at(to)]]);
+    await d.still("the zoom to spring back");
+    await sleep(800);
+    return page.evaluate(() => (window as { drawn?: Drawn[] }).drawn!);
+  };
+
+  for (const [limit, from, to] of [[2, 40, 320], [0.25, 320, 40]] as const) {
+    test(`a pinch past ${limit * 100} % stretches, and springs back around the fingers, laid out once it rests`, { timeout: MS }, (t) => kept(t, async () => {
+      const { w, h } = await d.size(), m = { x: w / 2, y: h * 0.6 }, past = (z: number) => Math.abs(Math.log(z / limit));
+      const rows = await pinched(m, from, to), up = rows.findLastIndex((r) => r.fingers > 0) + 1;
+      const held = rows[up - 1]!, after = rows.slice(up), end = rows.at(-1)!;
+      t.diagnostic(`stretched to ${held.zoom.toFixed(4)}, ${after.filter((r) => past(r.zoom) > 1e-3).length} frames back, ${new Set(after.map((r) => r.width)).size} layouts`);
+      assert.ok(past(held.zoom) > 0.1 && past(held.zoom) < 0.4, `stretched to ${held.zoom}`);
+      near(end.zoom, limit, 1e-4, "the zoom at rest");
+      after.forEach((r, i) => assert.ok(i === 0 || past(r.zoom) <= past(after[i - 1]!.zoom) + 1e-4, `the zoom turned at frame ${i}`));
+      // the board point under the fingers, in card points from the card's corner
+      const under = (r: Drawn) => ({ x: (m.x - r.x) / r.zoom, y: (m.y - r.y) / r.zoom });
+      for (const r of after) assert.ok(dist(under(r), under(held)) * r.zoom < 3, `the point under the fingers is ${dist(under(r), under(held)) * r.zoom} pt off at ${r.zoom}`);
+      assert.deepEqual([...new Set(after.filter((r) => past(r.zoom) > 1e-3).map((r) => r.width))], [held.width], "laid out while it sprang back");
+    }));
+  }
+
+  test("a finger that comes as the zoom springs back pans the board", { timeout: MS }, (t) => kept(t, async () => {
+    const { w, h } = await d.size(), m = { x: w / 2, y: h * 0.4 }, from = { x: w / 2, y: h * 0.8 }, to = { x: from.x, y: from.y - 120 };
+    await page.evaluate(watchFrames);
+    const at = (half: number): [number, Point][] => [[0, { x: m.x - half, y: m.y }], [1, { x: m.x + half, y: m.y }]];
+    const spread: Frame[] = Array.from({ length: 16 }, (_, i): Frame => [16, "move", at(20 + 8.75 * (i + 1))]);
+    await d.gesture([[0, "down", at(20)], ...spread, [16, "up", at(160)], [64, "down", [[0, from]]], ...line(from, to, 12), [200, "move", [[0, to]]], [16, "up", [[0, to]]]]);
+    await d.still("the board to stand still");
+    await sleep(800);
+    const rows = await page.evaluate(() => (window as { drawn?: Drawn[] }).drawn!);
+    const held = rows[rows.findLastIndex((r) => r.fingers === 2)]!, came = rows.findLast((r) => r.fingers === 1 && r.zoom > 2.005), end = rows.at(-1)!;
+    assert.ok(came, "the finger came after the spring back");
+    near(end.zoom, 2, 1e-4, "the zoom at rest");
+    near((m.y - held.y) / held.zoom * 2 + end.y, m.y - 120, 5, "y of the point the pinch had under its fingers");
+    near((m.x - held.x) / held.zoom * 2 + end.x, m.x, 5, "x of that point");
   }));
 
   /** After `pinch`, which ends with finger 1 lifted, finger 0 drags 100 pt down and rests before it lifts: the board

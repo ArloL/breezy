@@ -17,9 +17,9 @@ const middle = (t: TouchList) => ({ x: (t[0]!.clientX + t[1]!.clientX) / 2, y: (
  * Touch on a native board, which the browser pans with one finger: what Breezy does with a touch, a lifted card, a quick
  * drag, the one-finger zoom, keeps the browser from panning too; two fingers pinch from the touches themselves, as the
  * browser cancels a panning finger's pointer, past a zoom limit stretching as the camera's pinch does, to spring back
- * around them at its end; the finger left after a pinch pans the board, as iOS starts no pan for a
- * touch already down; and while a card edited by touch is open the board scrolls only for a touch begun outside the editor. Undone by
- * the returned function.
+ * around them at its end; the finger left after a pinch pans the board, as iOS starts no pan for a touch already down,
+ * and so does one that comes as a zoom springs back, which the browser cannot pan under; and while a card edited by touch
+ * is open the board scrolls only for a touch begun outside the editor. Undone by the returned function.
  */
 export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, gestures: Gestures) {
   const off = new AbortController(), signal = off.signal;
@@ -29,7 +29,7 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
   /** Whether a touch of the sequence kept the browser from panning, which the flight recording notes once. */
   let stopped = false;
   /** A pinch: `raw` is the zoom its fingers ask for, `zoom` what shows, past a limit stretched by UIKit's band. */
-  let pinch: { d: number; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
+  let pinch: { own: boolean; d: number; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
   /** The fingers' spread as the second came down, which the pinch scales from: its first move is already some way on. */
   let spreadAtDown = 0;
   let follow: { id: number; x: number; y: number; t: number; v: Point } | null = null;
@@ -49,7 +49,10 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
   board.addEventListener("touchstart", (e) => {
     if (!ours) panned = stopped = false;
     ours = true;
-    if (!editorOf(e.target)) board.classList.add("pan-anyway");
+    if (!editorOf(e.target)) {
+      if (!surface.springing) board.classList.add("pan-anyway");
+      else if (e.touches.length === 1) followFrom(e.touches[0], e.timeStamp);
+    }
     if (e.target) heard(e.target);
   }, { passive: true, signal });
   document.addEventListener("touchstart", (e) => {
@@ -78,6 +81,8 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       inEditor: !!editorOf(e.target),
     });
     if (!stop) return;
+    // what keeps the browser from panning keeps Breezy from it too, but for the finger left after a pinch
+    if (!pinched) follow = null;
     if (e.cancelable) e.preventDefault();
     if (!stopped) app.flight.note("input", "native pan stopped", { cancelable: e.cancelable, lifted: state.lifted.size, held: gestures.one?.state === "held", drag: input.drag?.action ?? null });
     stopped = true;
@@ -91,10 +96,12 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     pinch = null;
     surface.pinchEnd(zoom, mid, how);
   };
-  // not while a stretched zoom springs back, which a pan would stop: the finger left pans nothing, as in camera mode
   const followFrom = (t: Touch | undefined, at: number) => {
-    follow = t && !view.camera.moving ? { id: t.identifier, x: t.clientX, y: t.clientY, t: at, v: { x: 0, y: 0 } } : null;
+    follow = t ? { id: t.identifier, x: t.clientX, y: t.clientY, t: at, v: { x: 0, y: 0 } } : null;
   };
+
+  // while a stretched zoom springs back, the finger left pans nothing, as in camera mode
+  const followLeft = (e: TouchEvent) => followFrom(surface.springing ? undefined : e.touches[0], e.timeStamp);
 
   // on the document: in the overlay, the touches' targets are no longer in the board
   const moved = (e: TouchEvent) => {
@@ -102,15 +109,15 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     if (e.touches.length < 2) {
       if (pinch) {
         end("fingers");
-        return followFrom(e.touches[0], e.timeStamp);
+        return followLeft(e);
       }
       const f = follow, t = f && [...e.touches].find((u) => u.identifier === f.id);
       if (!f || !t) return;
       if (e.cancelable) e.preventDefault();
-      const dx = t.clientX - f.x, dy = t.clientY - f.y, c = view.cam;
+      const dx = t.clientX - f.x, dy = t.clientY - f.y;
       f.v = followVelocity(f.v, dx, dy, e.timeStamp - f.t);
       Object.assign(f, { x: t.clientX, y: t.clientY, t: e.timeStamp });
-      view.setCamera({ ...c, x: c.x + dx, y: c.y + dy });
+      view.camera.panBy({ x: dx, y: dy });
       return;
     }
     if (e.cancelable) e.preventDefault();
@@ -120,10 +127,11 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       // a first finger the browser panned had its pointer cancelled, and the second would be taken for a touch of its own
       if (!gestures.two) gestures.cancelAll();
       view.camera.stop();
-      surface.pinchStart(mid, pinchKind({ cancelable: e.cancelable, pannedThisTouch: panned }));
+      const kind = pinchKind({ cancelable: e.cancelable, pannedThisTouch: panned });
+      surface.pinchStart(mid, kind);
       pinched = true;
       // a stretch caught in its spring back is taken up where it stands
-      pinch = { d: spreadAtDown || d, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
+      pinch = { own: kind === "own", d: spreadAtDown || d, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
       spreadAtDown = 0;
     }
     pinch.raw *= d / pinch.d;
@@ -135,7 +143,8 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     pinch.mid = mid;
     surface.pinchTo(pinch.zoom, mid);
     clearTimeout(pinch.still);
-    pinch.still = setTimeout(() => end("still"), STILL_MS);
+    // a stretch holds until the fingers lift, as in camera mode
+    if (!(past && pinch.own)) pinch.still = setTimeout(() => end("still"), STILL_MS);
   };
   document.addEventListener("touchmove", moved, { passive: false, signal });
 
@@ -145,16 +154,18 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     if (follow && e.touches.length === 0) {
       const v = coastFromLift(follow.v, e.timeStamp - follow.t);
       follow = null;
-      view.camera.coast(v);
+      view.camera.flick(v);
     }
     // a pinch held still has ended already, and its finger left would pan nothing
     if ((pinch || pinched) && e.touches.length === 1) {
       end(e.type);
-      followFrom(e.touches[0], e.timeStamp);
+      followLeft(e);
     } else if (pinch && e.touches.length < 2) end(e.type);
     if (e.touches.length === 0) {
       ours = false;
       board.classList.remove("pan-anyway");
+      // a spring back something stopped, as a drag's cancel puts the camera back where it was
+      if (surface.springing && !view.camera.moving) surface.settle();
     }
   };
   for (const type of ["touchend", "touchcancel"] as const) document.addEventListener(type, lifted, { signal });

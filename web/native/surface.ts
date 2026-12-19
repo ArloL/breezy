@@ -1,4 +1,4 @@
-import { TOUCH_ZOOM_BAND } from "../camera.ts";
+import { TOUCH_ZOOM_BAND, clampZoom } from "../camera.ts";
 import { planted } from "../sync/plant.ts";
 import { camOf, isEcho, layoutOf, pinchCamera, pinchTransform, px, scrollOf } from "./geometry.ts";
 import type { Flight } from "../flight.ts";
@@ -18,16 +18,18 @@ interface Shown {
   h: number;
 }
 
-/** A pinch under way: the content as laid out at `z0`, scaled around world point `anchor` on the compositor. */
+/** A pinch under way, or its zoom springing back: the content as laid out at `z0`, scaled on the compositor. */
 interface Pinch {
+  /** The world point under the fingers. */
   anchor: Point;
   z0: number;
   board: Rect;
   /** The content moved out of the scroll container, from a pan the browser would not let go of. */
   overlaid: boolean;
-  /** Where the pinch last drew: its zoom and its fingers' middle, which the frames read as the camera. */
-  zoom: number;
-  mid: Point;
+  /** The camera as last drawn. */
+  cam: Cam;
+  /** The fingers have lifted past a zoom limit: the camera springs back, drawn as the pinch was. */
+  springing: boolean;
 }
 
 /**
@@ -81,8 +83,15 @@ export class NativeSurface implements Surface {
     this.resize.observe(board);
   }
 
+  /** Whether the zoom springs back from a pinch past a limit: the browser pans nothing until it rests. */
+  get springing() {
+    return !!this.pinch?.springing;
+  }
+
   apply(cam: Cam) {
-    if (!this.following) this.lay(cam);
+    if (this.following) return;
+    if (this.springing && clampZoom(cam.zoom) !== cam.zoom) this.draw(cam);
+    else this.lay(cam);
   }
 
   stage(): Area {
@@ -93,8 +102,7 @@ export class NativeSurface implements Surface {
   drawGrid() {}
 
   shownCam(cam: Cam): Cam {
-    const p = this.pinch;
-    return p ? pinchCamera(p.anchor, p.zoom, p.mid) : cam;
+    return this.pinch?.cam ?? cam;
   }
 
   /** Whether the content, lifted to the overlay for a pinch, paints over the top bar: only from after it in the page. */
@@ -114,11 +122,9 @@ export class NativeSurface implements Surface {
   }
 
   dispose() {
-    if (this.pinch) this.view.onMagnify(0, "ended");
-    if (this.pinch?.overlaid) this.home.replaceWith(this.content);
+    if (this.pinch && !this.springing) this.view.onMagnify(0, "ended");
+    this.land();
     this.overlay?.remove();
-    this.board.classList.remove("pinching");
-    this.content.style.transform = "";
     this.off.abort();
     this.resize.disconnect();
     this.board.classList.remove("native");
@@ -135,48 +141,61 @@ export class NativeSurface implements Surface {
    * A pinch begins, its fingers' middle at screen point `mid`. The browser's scrolling stops for it: going on under it, at
    * a position script reads late, it threw the scaled board about. A pinch on a pan the browser has `taken` goes on
    * panning whatever the page does, `overflow: hidden` included, so the content leaves for an overlay that does not
-   * scroll, where it shows the same, and the browser's pan has nothing left to move.
+   * scroll, where it shows the same, and the browser's pan has nothing left to move. A pinch begun in the last one's
+   * spring back goes on from what is drawn.
    */
   pinchStart(mid: Point, kind: "own" | "taken") {
-    const s = this.shown ?? this.layout(this.view.cam.zoom), at = this.at();
+    const s = this.shown ?? this.layout(this.view.cam.zoom), at = this.at(), cam = { ...this.view.cam };
     this.pinching = true;
-    this.pinch = { anchor: this.view.toWorld(mid), z0: s.zoom, board: s.board, overlaid: false, zoom: s.zoom, mid };
+    this.pinch = { anchor: this.view.toWorld(mid), z0: s.zoom, board: s.board, overlaid: !!this.pinch?.overlaid, cam, springing: false };
     this.view.onMagnify(0, "began");
     this.board.classList.add("pinching");
-    this.flight.note("input", "native pinch start", { scroll: [r(at.x), r(at.y)], zoom: s.zoom, kind });
-    if (kind === "taken") this.lift(at);
+    this.flight.note("input", "native pinch start", { scroll: [r(at.x), r(at.y)], zoom: cam.zoom, kind });
+    if (kind === "taken" && !this.pinch.overlaid) this.lift(at);
   }
 
-  /** The content as drawn scaled to `zoom`, the anchor under `mid`; laid out each step, iOS showed grey where it had not
-   * painted the new size. The grid's canvas, drawn for the window, stands in for the pattern. */
   pinchTo(zoom: number, mid: Point) {
     const p = this.pinch;
     if (!p) return;
-    this.content.style.transform = pinchTransform(p.anchor, p.board, p.z0, zoom, mid, p.overlaid ? { x: 0, y: 0 } : this.at());
-    this.grid.draw(pinchCamera(p.anchor, zoom, mid));
-    const by = zoom / p.zoom - 1;
-    p.zoom = zoom;
-    p.mid = mid;
+    const by = zoom / p.cam.zoom - 1;
+    this.draw(pinchCamera(p.anchor, zoom, mid));
     this.view.onMagnify(by, "changed");
   }
 
-  /** The pinch ends at `zoom`, its fingers' middle last at `mid`: laid out once, and the board takes in what shows, a
-   * zoom past a limit once it has sprung back around `mid`. */
+  /** The content as laid out, scaled to show `cam`; laid out each step, iOS showed grey where it had not painted the new
+   * size. The grid's canvas, drawn for the window, stands in for the pattern. */
+  private draw(cam: Cam) {
+    const p = this.pinch!, b = p.board, corner = { x: cam.x + b.x * cam.zoom, y: cam.y + b.y * cam.zoom };
+    this.content.style.transform = pinchTransform(b, b, p.z0, cam.zoom, corner, p.overlaid ? { x: 0, y: 0 } : this.at());
+    this.grid.draw(cam);
+    p.cam = { ...cam };
+  }
+
+  /** The pinch ends at `zoom`, its fingers' middle last at `mid`: laid out once, and the board takes in what shows; past
+   * a limit, only once the zoom has sprung back around `mid`. */
   pinchEnd(zoom: number, mid: Point, how: string) {
     const p = this.pinch;
-    if (!p) return;
-    this.pinch = null;
-    if (p.overlaid) this.home.replaceWith(this.content);
-    this.board.classList.remove("pinching");
-    this.content.style.transform = "";
-    this.pinching = false;
+    if (!p || p.springing) return;
+    const cam = pinchCamera(p.anchor, zoom, mid);
     this.userScrolled = false;
-    this.view.setCamera(pinchCamera(p.anchor, zoom, mid));
+    p.springing = clampZoom(zoom) !== zoom;
+    if (p.springing) this.view.takeIn(cam);
+    else this.land();
+    this.view.setCamera(cam);
     this.view.onMagnify(0, "ended");
-    this.view.camera.reboundZoom(mid, TOUCH_ZOOM_BAND.w);
-    if (!this.view.camera.moving) this.settle();
+    if (p.springing) this.view.camera.reboundZoom(mid, TOUCH_ZOOM_BAND.w);
+    else this.settle();
     const at = this.at();
     this.flight.note("input", "native pinch end", { how, zoom, scroll: [r(at.x), r(at.y)] });
+  }
+
+  /** The content back in the scroll container, unscaled, to be laid out. */
+  private land() {
+    if (this.pinch?.overlaid) this.home.replaceWith(this.content);
+    this.pinch = null;
+    this.pinching = false;
+    this.board.classList.remove("pinching");
+    this.content.style.transform = "";
   }
 
   private lift(at: Point) {
@@ -188,7 +207,7 @@ export class NativeSurface implements Surface {
     this.content.replaceWith(this.home);
     this.overlay.append(this.content);
     this.pinch!.overlaid = true;
-    this.content.style.transform = `translate(${px(-at.x)}, ${px(-at.y)})`;
+    this.draw(this.pinch!.cam);
     this.flight.note("input", "native pinch overlay", { scroll: [r(at.x), r(at.y)] });
   }
 
@@ -236,6 +255,7 @@ export class NativeSurface implements Surface {
   /** The board takes in what `cam` shows first: past it, as find's glide to an outermost card far out, the browser held
    * the scroll position short of where the camera asked, and clicks went to what was not under them. */
   private lay(cam: Cam) {
+    if (this.springing) this.land();
     this.view.takeIn(cam);
     this.write(scrollOf(cam, this.layout(cam.zoom).board));
   }
