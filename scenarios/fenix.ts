@@ -54,6 +54,8 @@ const answered: Record<string, (params: Record<string, unknown>) => void> = {
   "browser.setDownloadBehavior": () => {},
   // the page has the phone's size
   "browsingContext.setViewport": () => {},
+  // unknown to Firefox 157; Playwright 1.65 asks for the light scheme, which the emulator has
+  "emulation.setMediaFeaturesOverride": () => {},
   // fails on GeckoView's tabs: the page loses this machine's servers instead, as a phone loses the network
   "emulation.setNetworkConditions": ({ networkConditions }) => {
     for (const port of [WEB, SERVER, RELAY]) {
