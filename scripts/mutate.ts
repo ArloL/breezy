@@ -138,6 +138,12 @@ export function testsOf(module: string) {
   }).map((f) => join("web/test", f));
 }
 
+/** Removes a copy, with the folders a test killed before its defer left read-only. */
+export function removeCopy(dir: string) {
+  spawnSync("chmod", ["-R", "u+rwx", dir]);
+  rmSync(dir, { recursive: true, force: true });
+}
+
 const running = new Set<number>();
 /** Whether `command` passes within `ms` and `mb`, run in a process group of its own and killed whole: a looping mutant's
  * test file outlived its runner and spun for hours, and BreezyKit's looping tests, which no heap limit holds, outlived
@@ -198,7 +204,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const workers: Record<string, string[]> = {};
   const cleanUp = () => {
     for (const pid of running) try { process.kill(-pid, "SIGKILL"); } catch {}
-    for (const dir of Object.values(workers).flat()) rmSync(dir, { recursive: true, force: true });
+    for (const dir of Object.values(workers).flat()) removeCopy(dir);
   };
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => (cleanUp(), process.exit(130)));
   const out = join(root, "build", "mutation");
