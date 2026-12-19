@@ -1,8 +1,8 @@
 name: Plants
 
 # Each plant in TESTING.md's matrix put back, and each level that claims its class required to fail with it and pass
-# without it (scripts/plants.ts): the levels that run in Node here; the real devices' (L6) and the launch measure's (L7)
-# in Nightly.
+# without it (scripts/plants.ts): the levels that run in Node here; the replays' (L5), the real devices' (L6) and the launch
+# measure's (L7) in Nightly.
 on:
   schedule:
   - cron: "11 5 * * 1"
