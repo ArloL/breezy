@@ -11,3 +11,7 @@ function button(ui: string, texts: string[]): { text: string; x: number; y: numb
 
 /** The button that sends away what shows over the page unasked. */
 export const dismissal = (ui: string) => button(ui, AWAY);
+
+/** Whose screen a `uiautomator dump` is of, and its texts. */
+export const shown = (ui: string) =>
+  `${/package="([^"]+)"/.exec(ui)?.[1] ?? "nothing"} shows ${[...ui.matchAll(/text="([^"]+)"/g)].map((m) => m[1]).join(" | ")}`;
