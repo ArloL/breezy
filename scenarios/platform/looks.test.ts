@@ -8,6 +8,25 @@ import { CARD, demo, ENGINES, ends, middleOf } from "./page.ts";
 
 const open = demo();
 
+/** The darkest red of `selector` as drawn on white, and that of `--ink3` on it. */
+async function greyOf(page: Page, selector: string) {
+  await page.addStyleTag({ content: `:is(button, .field):has(> svg) { background: #fff !important; }` });
+  const png = (await page.locator(selector).screenshot()).toString("base64");
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const x = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+    x.drawImage(image, 0, 0);
+    const drawn = x.getImageData(0, 0, image.width, image.height).data.filter((_, i) => i % 4 === 0).reduce((a, b) => Math.min(a, b));
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, 1, 1);
+    x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink3");
+    x.fillRect(0, 0, 1, 1);
+    return { drawn, ink3: x.getImageData(0, 0, 1, 1).data[0]! };
+  }, png);
+}
+
 /** The contrast of each kind of text on a card of each colour, as WCAG counts it, by the colours as they are drawn. */
 const contrast = (page: Page) => page.evaluate(() => {
   const over = (...colours: string[]) => {
@@ -38,6 +57,14 @@ for (const engine of ENGINES) {
     // WCAG's AA is 4.5: the body of a pink, blue, green or grey card is at 4.3 to 4.5 in light, a yellow one's in dark
     for (const { part, sheet, ratio } of read) assert.ok(ratio >= (part === ".headline" ? 7 : 4.3), `${part} on ${sheet} is at ${ratio.toFixed(2)}`);
   }, { colorScheme }));
+
+  test(`a faint icon is one even grey, where its strokes cross too, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.keyboard.press("ControlOrMeta+f");
+    for (const icon of ['[data-act="undo"]:disabled svg', '[data-act="redo"]:disabled svg', "#find .field > svg"]) {
+      const { drawn, ink3 } = await greyOf(page, icon);
+      assert.ok(Math.abs(drawn - ink3) <= 4, `${icon}: ${drawn} at its darkest, where one stroke is ${ink3}`);
+    }
+  }, { deviceScaleFactor: 2 }));
 
   test(`G6 nothing moves by itself where less motion is asked for, in ${engine}`, async () => {
     // what goes somewhere or grows by steps; a fade may
