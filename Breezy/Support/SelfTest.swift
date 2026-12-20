@@ -21,6 +21,7 @@ enum SelfTest {
     }
     switch name {
     case "drag-into-lane": dragIntoLane(d)
+    case "drop-on-top": dropOnTop(d)
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -109,6 +110,43 @@ enum SelfTest {
     if !lane.rect.containsCentre(of: centre) { finish(name, "card not in lane: \(moved.x), \(moved.y)") }
     if !d.model.undoManager.canUndo { finish(name, "no undo step") }
     finish(name, nil)
+  }
+}
+
+extension SelfTest {
+  /// A card let go over others is drawn over them in every frame until it rests, and no longer.
+  fileprivate static func dropOnTop(_ d: Driver) {
+    let name = "drop-on-top"
+    skipUnlessVisible(name, d)
+    Spring.always = true
+    guard let a = d.board.card("a"), let card = d.canvas.cardLayers["a"], let cards = card.superlayer else { finish(name, "fixture missing") }
+    // four times slower, for enough frames on a busy Mac
+    cards.speed = 0.25
+    let from = NSPoint(x: a.x + a.w / 2, y: a.y + 24), to = NSPoint(x: from.x + 120, y: from.y + 130)
+    d.mouse(.leftMouseDown, from)
+    for i in 1...10 { d.mouse(.leftMouseDragged, NSPoint(x: from.x + (to.x - from.x) * Double(i) / 10, y: from.y + (to.y - from.y) * Double(i) / 10)) }
+    var slid = 0, covered: [String] = []
+    let z = { (l: CardLayer) in (l.presentation() ?? l).zPosition }
+    func look(since: Double) {
+      let ms = Int((CACurrentMediaTime() - since) * 1000), at = (card.presentation() ?? card).frame
+      if abs(at.midX - card.position.x) > 1 || abs(at.midY - card.position.y) > 1 {
+        slid += 1
+        let over = d.canvas.cardLayers.filter { $0.value !== card && z($0.value) > z(card) && ($0.value.presentation() ?? $0.value).frame.intersects(at) }
+        if !over.isEmpty { covered.append("\(ms) ms: \(over.keys.sorted().joined(separator: ","))") }
+      }
+      if card.animationKeys()?.isEmpty == false, ms < 20000 { return d.later(0.016) { look(since: since) } }
+      if slid < 5 { finish(name, "the card slid in \(slid) frames") }
+      if !covered.isEmpty { finish(name, "cards over it, \(covered.joined(separator: "; "))") }
+      if z(card) > 100 { finish(name, "still over the others at rest, at \(z(card))") }
+      finish(name, nil)
+    }
+    // lifted on screen first
+    d.later(3) {
+      d.mouse(.leftMouseUp, to)
+      let since = CACurrentMediaTime()
+      // once Core Animation has the drop
+      d.later(0.03) { look(since: since) }
+    }
   }
 }
 

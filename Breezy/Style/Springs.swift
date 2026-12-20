@@ -11,7 +11,9 @@ extension Spring {
     return a
   }
 
-  static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// Moves whatever the system asks: CI's Macs ask for less motion, and a self-test may need some.
+  static var always = false
+  static var reduced: Bool { !always && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 }
 
 extension CALayer {

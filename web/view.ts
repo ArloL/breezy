@@ -43,7 +43,11 @@ export interface Shown {
   my?: MotionValue;
   ms?: MotionValue;
   to?: { x: number; y: number; scale: number };
+  /** Lifted, or let go and not at rest yet: drawn over the others. */
+  above?: boolean;
 }
+
+const moving = (e: Shown) => [e.mx, e.my, e.ms].some((v) => v?.isAnimating());
 
 /** Draws the board as DOM in a world layer moved by the camera; measures card heights with the same CSS. */
 /** Where the character at offset `at` of `side`'s text is drawn: on an empty line, the newline ending it, where a caret
@@ -397,14 +401,19 @@ export class View {
       if (held || still) {
         v.stop();
         v.set(to);
-      } else if (e.to![k] !== to) animate(v, to, SETTLE);
+      } else if (e.to![k] !== to) animate(v, to, SETTLE).then(() => this.rested(e));
       e.to![k] = to;
     }
     if (e.to!.scale !== scale) {
       if (still) e.ms!.jump(scale);
-      else animate(e.ms!, scale, LIFT);
+      else animate(e.ms!, scale, LIFT).then(() => this.rested(e));
       e.to!.scale = scale;
     }
+  }
+
+  /** A card let go goes back among the others once it lies still. */
+  rested(e: Shown) {
+    if (e.above && !moving(e)) this.invalidate();
   }
 
   /** A deleted card or lane shrinks and fades while the others close up. */
@@ -440,17 +449,19 @@ export class View {
       s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen"].filter(Boolean).join(" ");
     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
     const e = this.element(c.id, this.cardsEl, SHEET);
+    const lifted = s.lifted.has(c.id);
     const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, p]);
-    if (e.key === key) return;
+    if (e.key === key && (!e.above || lifted || moving(e))) return;
     e.key = key;
     const el = e.el;
     el.className = r.h > Number.parseFloat(el.style.height) ? `${flags} grew` : flags;
     el.style.setProperty("--who", mark);
     el.dataset.who = who?.name ?? "";
-    this.place(e, c.x + f.x, c.y + f.y, s.held.has(c.id) || s.taken.has(c.id), s.lifted.has(c.id) ? 1.05 : 1);
+    this.place(e, c.x + f.x, c.y + f.y, s.held.has(c.id) || s.taken.has(c.id), lifted ? 1.05 : 1);
+    e.above = lifted || e.above && moving(e);
     el.style.width = `${r.w}px`;
     el.style.height = `${r.h}px`;
-    el.style.zIndex = String(turned || t || s.lifted.has(c.id) ? 1000000 : i);
+    el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : i);
     const sheet = el.firstChild as Element;
     sheet.className = `sheet c${c.color}`;
     const [front, back, ear] = sheet.children as HTMLCollectionOf<HTMLElement>;

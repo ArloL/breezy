@@ -121,11 +121,22 @@ final class CardLayer: CALayer {
     let from = presentation()?.transform ?? transform
     transform = on ? CATransform3DMakeScale(1.05, 1.05, 1) : CATransform3DIdentity
     setShadow(animated: animated)
+    removeAnimation(forKey: "above")
     guard animated else { return }
+    if !on { stayAbove() }
     let a = Spring.lift.animation("transform")
     a.fromValue = NSValue(caTransform3D: from)
     a.toValue = NSValue(caTransform3D: transform)
     add(a, forKey: "lift")
+  }
+
+  /// Let go, the card is drawn over the others until its springs rest, under any lifted since.
+  private func stayAbove() {
+    let a = CABasicAnimation(keyPath: "zPosition")
+    a.fromValue = zPosition + 5e5
+    a.toValue = zPosition + 5e5
+    a.duration = max(Spring.settle.animation("position").duration, Spring.lift.animation("transform").duration)
+    add(a, forKey: "above")
   }
 
   private func setShadow(animated: Bool) {
