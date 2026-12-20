@@ -1,7 +1,7 @@
 // A device's recording, read into a case's timeline on the wall clock beside the harness's own lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { busiest, flightLines, hottest, logcatLines, tools } from "./record.ts";
+import { busiest, flightLines, hottest, logcatLines, makeAgain, tools } from "./record.ts";
 
 test("a recording's entries become timeline lines on the wall clock", () => {
   const r = { schema: 1 as const, origin: 1000, dropped: 0, context: null, entries: [[5, "decision", "reveal", { path: "card" }], [7, "life", "hidden"]] as never };
@@ -30,6 +30,29 @@ test("the emulator's log keeps when a process starts, dies or is killed: a panic
   assert.deepEqual(logcatLines(log, "emulator logcat").map(([at, , what]) => [at, what.split(":")[0]]), [
     [1761628730120, "I am_proc_start"], [1761628731500, "I am_proc_died"], [1761628731600, "I am_kill"],
   ]);
+});
+
+test("the emulator's log keeps a touch Android did not hand on to Chrome's page, which no page event tells of", () => {
+  const log = [
+    "1797722315.498  616  1655 D InputManagerService: transferTouchGesture: transferEntireGesture=true",
+    "1797722315.498  616  1655 D InputDispatcher: Touch transfer failed because from window is not being touched.",
+  ].join("\n");
+  assert.deepEqual(logcatLines(log, "d0 android logcat"), [
+    [1797722315498, "d0 android logcat", "D InputDispatcher: Touch transfer failed because from window is not being touched."],
+  ]);
+});
+
+test("a gesture the page missed is made again only where Android refused Chrome a touch of it, and at most twice", () => {
+  const refused = "1797722315.498  616  1655 D InputDispatcher: Touch transfer failed because from window is not being touched.";
+  const handed = "1797722315.498  616  1655 D InputManagerService: transferTouchGesture: transferEntireGesture=true";
+  const since = 1797722315_200;
+  assert.equal(makeAgain(refused, since, true, 0), true);
+  assert.equal(makeAgain(refused, since, true, 1), true);
+  assert.equal(makeAgain(refused, since, true, 2), false, "a third time");
+  assert.equal(makeAgain(handed, since, true, 0), false, "no refusal: something else took the touch");
+  assert.equal(makeAgain("", since, true, 0), false, "no log");
+  assert.equal(makeAgain(refused, since + 1000, true, 0), false, "a refusal before the gesture");
+  assert.equal(makeAgain(refused, since, false, 0), false, "a finger still down, or down before it");
 });
 
 test("the busiest processes by name, added up, as a load says nothing of whose it is", () => {
