@@ -37,7 +37,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | D1 | Word, line, document movement keys | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS, with Playwright's keys (`scenarios/platform/keys.test.ts`); a hardware keyboard, mac and android untested |
 | D2 | Emacs keys | 1 | 1 | – | untested |
 | D3 | Word, line and forward delete | 1 | 1 | 1 | green in the same headless browsers and test: in Firefox a last line deleted, cut or typed over took its newline with it, and what was typed next went on the line above, fixed; mac and android untested |
-| D4 | Ctrl+Y redo (Windows) | – | – | – | untested |
+| D4 | Ctrl+Y redo (Windows) | – | – | – | green by a unit test of the board's keys (`web/test/keys.test.ts`): only Ctrl+Shift+Z redid, fixed; no browser on Windows tried it |
 | D5 | Every undo path shares one history | 1 | 1 | 3 | untested |
 | D6 | Double/triple-click, long-press select | 1 | 1 | 1 | double- and triple-click green in headless Chromium, Firefox and WebKit on macOS, a closed card's double-click too, which WebKit opened and ended at once on the title, fixed (`click.test.ts`); Safari and stock Firefox themselves, mac and android's long press untested |
 | D7 | Spacebar trackpad | – | – | 1, 3 | green on android (caret moved by the keyboard) |

@@ -19,6 +19,14 @@ test("⌘ shortcuts on the Mac, Ctrl elsewhere", () => {
   assert.equal(key("e", { metaKey: true }), "find-selection");
 });
 
+test("Ctrl+Y redoes off the Mac, where ⌘Y is the browser's", () => {
+  assert.equal(key("y", { ctrlKey: true }, { mac: false }), "redo");
+  assert.equal(key("y", { ctrlKey: true }, { mac: false, typing: "card" }), "redo");
+  assert.equal(key("y", { ctrlKey: true }, { mac: false, typing: "field" }), null);
+  assert.equal(key("y", { metaKey: true }), null);
+  assert.equal(key("y", { ctrlKey: true }), null);
+});
+
 test("zoom keys: ⌘+ or ⌘=, ⌘-, ⌘0 and ⇧0 by position", () => {
   assert.equal(key("=", { metaKey: true }), "zoom-in");
   assert.equal(key("+", { metaKey: true, shiftKey: true }), "zoom-in");

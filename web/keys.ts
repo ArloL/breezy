@@ -62,7 +62,8 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
   // l too, as Windows hands AltGr to the page as Ctrl and Alt, and AltGr+L types ł; and once, not as the key repeats
   if (mod && e.altKey && !other && !e.shiftKey && e.code === "KeyL" && (mac || k === "l")) return e.repeat ? null : "looked-off";
   if (mod && !e.altKey && !other) {
-    const cmd = modified(k, e.shiftKey);
+    // Windows' other redo
+    const cmd = k === "y" && !e.shiftKey && !mac ? "redo" : modified(k, e.shiftKey);
     if (!cmd) return null;
     if (ANYWHERE.has(cmd)) return cmd;
     if (cmd === "end-edit") return typing === "card" ? cmd : null;
