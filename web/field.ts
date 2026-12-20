@@ -213,12 +213,15 @@ export class DomField implements Field {
     el.classList.remove("placeholder");
     el.contentEditable = "plaintext-only";
     el.oninput = (ev) => {
-      // An input method's text is redrawn once it is done with it.
-      if (!(ev as InputEvent).isComposing) this.composed();
+      // An input method's text is redrawn once it is done with it, and a dragged one once it is dropped: Chromium drops
+      // it on the text it was lifted from, and nowhere once that was drawn afresh.
+      const { isComposing, inputType } = ev as InputEvent;
+      if (!isComposing && inputType !== "deleteByDrag") this.composed();
       on.input();
     };
     el.addEventListener("beforeinput", this.editing);
     el.addEventListener("compositionend", this.composed);
+    el.addEventListener("dragend", this.composed);
     if (this.kind === "front") {
       el.addEventListener("compositionstart", this.composing);
       document.addEventListener("selectionchange", this.clamp);
@@ -261,6 +264,7 @@ export class DomField implements Field {
     this.el.removeEventListener("beforeinput", this.editing);
     this.el.removeEventListener("compositionstart", this.composing);
     this.el.removeEventListener("compositionend", this.composed);
+    this.el.removeEventListener("dragend", this.composed);
     document.removeEventListener("selectionchange", this.clamp);
     document.removeEventListener("visibilitychange", this.hidden);
   }

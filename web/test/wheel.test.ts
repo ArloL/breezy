@@ -18,6 +18,13 @@ test("a wheel counting lines pans 16 pt a line", () => {
   assert.deepEqual(wheel({ deltaY: 3, deltaMode: 1 }), { pan: { x: -0, y: -3 * LINE } });
 });
 
+test("a ⇧-wheel pans sideways: Firefox off the Mac leaves its delta upright, a Mac's trackpad means it so", () => {
+  const e = { deltaX: 0, deltaY: 3, deltaMode: 1, ctrlKey: false, metaKey: false, shiftKey: true };
+  assert.deepEqual(wheelAction(e, false), { pan: { x: -3 * LINE, y: 0 } });
+  assert.deepEqual(wheelAction(e, true), { pan: { x: -0, y: -3 * LINE } });
+  assert.deepEqual(wheelAction({ ...e, deltaX: 3, deltaY: 0 }, false), { pan: { x: -3 * LINE, y: -0 } });
+});
+
 test("a pinch, or ⌘-scroll, zooms: up zooms in", () => {
   assert.ok(Math.abs(wheel({ deltaY: -10, ctrlKey: true }).zoom! - Math.exp(0.1)) < 1e-9);
   assert.ok(wheel({ deltaY: 10, metaKey: true }).zoom! < 1);
