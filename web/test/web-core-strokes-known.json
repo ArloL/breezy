@@ -16,5 +16,27 @@
    "pan-flick-5",
    "pan-straight-3"
   ]
+ },
+ "edges-e0d4139-camera": {
+  "path": [
+   "edge-corner-1",
+   "edge-corner-2",
+   "edge-corner-3",
+   "edge-corner-4",
+   "edge-flick-1",
+   "edge-flick-2",
+   "edge-flick-3",
+   "edge-flick-4",
+   "edge-flick-5",
+   "edge-hold-1",
+   "edge-hold-2",
+   "edge-hold-3",
+   "edge-hold-4",
+   "edge-hold-5",
+   "edge-pull-back-1",
+   "edge-pull-back-2",
+   "edge-pull-back-3",
+   "edge-release-4"
+  ]
  }
 }
