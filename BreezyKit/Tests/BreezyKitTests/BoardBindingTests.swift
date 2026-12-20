@@ -55,6 +55,28 @@ import Testing
   #expect(texts.contains("x mine, typed on"), "\(texts)")
 }
 
+@MainActor @Test func typingOnInACardChangedElsewhereGoesOnInTheMergesCopyShownBesideItOnceTheEditEnds() async throws {
+  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x"), card("b", 0, 400, "other")]))
+  model.begin()
+  model.update { $0.setText("a", "x mine") }
+  binding.flush()
+  store.merge([Incoming(id: "a", version: 2, record: Records.card(card("a", 0, 0, "x theirs"), board: id, order: store.orders(of: id)["a"] ?? "m"))])
+  binding.pull()
+  model.update { $0.setText("a", "x mine, typed on") }
+  binding.flush()
+  model.update { $0.setText("a", "x mine, typed on and on") }
+  model.end("Edit Card")
+  let shown = { (b: Board) in b.cards.map { "\($0.text) \(Int($0.x)) \(Int($0.y))" }.sorted() }
+  let expected = ["other 0 400", "x mine, typed on and on 24 24", "x theirs 0 0"]
+  try await eventually { shown(model.board) == expected }
+  #expect(shown(store.board(id)) == expected)
+  model.begin()
+  model.update { $0.setText("a", "x theirs, mine too") }
+  model.end("Edit Card")
+  binding.flush()
+  #expect(store.board(id).card("a")?.text == "x theirs, mine too", "diverted no longer")
+}
+
 @MainActor @Test func editsFlushOnceAfterAPauseAndAgainAfterTheNextPause() {
   let store = Store()
   let id = store.createBoard(title: "B", contents: board([card("a", 0, 0)]))

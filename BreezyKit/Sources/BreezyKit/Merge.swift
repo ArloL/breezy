@@ -38,10 +38,12 @@ public enum Merge {
     return MergeResult(record: Record(out), copy: conflict ? copy(of: local) : nil)
   }
 
-  /// `r` 24 pt right of and below where it was.
+  /// How far right of and below the original a copy stands.
+  static let copyOffset = 24.0
+
   static func copy(of r: Record) -> Record {
     var c = r
-    if let p = Records.unpair(r["pos"]) { c["pos"] = Records.pair(p.0 + 24, p.1 + 24) }
+    if let p = Records.unpair(r["pos"]) { c["pos"] = Records.pair(p.0 + copyOffset, p.1 + copyOffset) }
     return c
   }
 }

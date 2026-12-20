@@ -4,6 +4,10 @@ import Foundation
 /// so they never overwrite a field the other device changed. Changes merged from the server come
 /// back once no gesture is under way, stacked as this device shows them; the restacked positions
 /// stay local, as devices measure text differently and would push each other's layouts forever.
+///
+/// A card open here whose text or notes another device changed or deleted meanwhile, as while this one was offline
+/// or asleep, is not written over: typing goes on in a copy, the merge's own when it made one, and the copy shows once
+/// the gesture ends, beside the other device's card.
 public final class BoardBinding {
   public let id: String
   public let model: BoardModel
@@ -18,6 +22,8 @@ public final class BoardBinding {
   public var afterGesture: (() -> Void)?
   /// The board as last given to or taken from the store, stacked as shown.
   public private(set) var seen: Board
+  /// Cards of the model whose changes go to a copy in the store, by the copy's id, until the next pull.
+  public private(set) var diverted: [String: String] = [:]
   private var waiting = false
   private var flushing = false
   private let schedule: Schedule
@@ -66,7 +72,9 @@ public final class BoardBinding {
   @discardableResult public func flush() -> Bool {
     guard model.board != seen else { return false }
     let held = taken()
-    let changes = Records.changes(from: seen, to: model.board, board: id, orders: store.orders(of: id)).filter { !held.contains($0.key) }
+    let fresh = divert()
+    let changes = Records.changes(from: view(seen, skip: fresh), to: view(model.board), board: id, orders: store.orders(of: id))
+      .filter { !held.contains($0.key) }
     seen = model.board
     guard !changes.isEmpty else { return false }
     store.apply(changes)
@@ -81,9 +89,56 @@ public final class BoardBinding {
       return
     }
     waiting = false
+    diverted = [:]
     var b = store.board(id)
     restack?(&b)
     seen = b
     model.applyRemote(b)
   }
+
+  /// Diverts each card whose text or notes changed here over a store that changed them too since; → those with no
+  /// copy yet.
+  private func divert() -> Set<String> {
+    var fresh = Set<String>()
+    let seenCards = Dictionary(seen.cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    var stored: [String: Card]?
+    for c in model.board.cards {
+      guard let was = seenCards[c.id], diverted[c.id] == nil, textChanged(was, c) else { continue }
+      let now = stored ?? Dictionary(store.board(id).cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      stored = now
+      if let theirs = now[c.id], !clashes(was, c, theirs) { continue }
+      if let copy = store.copies[c.id], let kept = now[copy], !textChanged(was, kept) {
+        diverted[c.id] = copy
+      } else {
+        diverted[c.id] = newID()
+        fresh.insert(c.id)
+      }
+    }
+    return fresh
+  }
+
+  /// `b` with each diverted card as its copy, but those in `skip`, left out so that the copy is written whole.
+  private func view(_ b: Board, skip: Set<String> = []) -> Board {
+    guard !diverted.isEmpty else { return b }
+    var out = b
+    out.cards = b.cards.compactMap { c in
+      guard let to = diverted[c.id] else { return c }
+      guard !skip.contains(c.id) else { return nil }
+      var copy = c
+      copy.id = to
+      copy.x += Merge.copyOffset
+      copy.y += Merge.copyOffset
+      return copy
+    }
+    return out
+  }
+}
+
+private func textChanged(_ a: Card, _ b: Card) -> Bool { a.text != b.text || (a.notes ?? "") != (b.notes ?? "") }
+
+/// Whether `mine` and `theirs` both changed the text or the notes of `was`, each differently.
+private func clashes(_ was: Card, _ mine: Card, _ theirs: Card) -> Bool {
+  let n = { (c: Card) in c.notes ?? "" }
+  return (mine.text != was.text && theirs.text != was.text && theirs.text != mine.text)
+    || (n(mine) != n(was) && n(theirs) != n(was) && n(theirs) != n(mine))
 }
