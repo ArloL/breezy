@@ -11,7 +11,7 @@
     "scenarios": "node --test scenarios/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.12",
     "playwright-core": "1.65.1",
     "typescript": "7.0.2"
   }
