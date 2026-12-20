@@ -278,7 +278,7 @@ function inputLag(t: FrameTrack, ref: FrameTrack, a0: number, b0: number): (u: n
 
 /** `field` over time as the reference's, from each one's gesture start, within `tol`, every 8 ms both cover, read on a
  * straight line between frames. */
-export function curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number, slackMs = 0): Finding[] {
+export function curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number, slackMs = 0, byInput = true): Finding[] {
   const a0 = startOf(t), b0 = startOf(ref);
   const pa = column(t, "t").map((u, i) => [num(u) - a0, num(column(t, field)[i])]), pb = column(ref, "t").map((u, i) => [num(u) - b0, num(column(ref, field)[i])]);
   // on a straight line between frames: a display link skips frames where nothing redraws, 100 ms and more
@@ -289,8 +289,9 @@ export function curve(t: FrameTrack, ref: FrameTrack, field: string, tol: number
   // with `slackMs`, how far from the reference's values within that much either way: a replay's input, sent from
   // outside the browser, comes a frame early or late, which on a fast zoom reads as a gap of 0.1 and more; and as much
   // either way of when the reference had taken as much input as `t` had: a stalled runner's Firefox drew frames 90 to
-  // 160 ms apart and took a replay's input up to 250 ms late, then 40 to 70 ms early, read as 0.16 of zoom apart
-  const lag = slackMs ? inputLag(t, ref, a0, b0) : () => 0;
+  // 160 ms apart and took a replay's input up to 250 ms late, then 40 to 70 ms early, read as 0.16 of zoom apart.
+  // Not without `byInput`: a web page's `magnify` of touches is its zoom's, not its fingers'
+  const lag = slackMs && byInput ? inputLag(t, ref, a0, b0) : () => 0;
   const off = (u: number) => {
     const a = at(pa, u);
     let lo = Infinity, hi = -Infinity;

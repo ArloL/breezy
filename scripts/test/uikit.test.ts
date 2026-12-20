@@ -21,6 +21,14 @@ for (const build of Object.keys(KNOWN))
     assert.deepEqual(found, KNOWN[build], "a finding gone is a fix: take it out of uikit-known.json; a new one is a regression");
   });
 
+test("UIKit's own pinch shown 17 ms late is on time, 50 ms late is found", () => {
+  for (const s of ["pinch-past-max", "pinch-max-mid-band"]) {
+    const ref = track(`${dir}reference/${s}.json`), late = (ms: number) => ({ ...ref, rows: ref.rows.map(([t, ...r]) => [t! + ms, ...r]) });
+    const found = (ms: number) => judge(late(ms), ref, SPREAD[s]!).some((f) => f.rule === "curve");
+    assert.deepEqual([found(17), found(50)], [false, true], s);
+  }
+});
+
 test("every build kept is judged", () => {
   assert.deepEqual(readdirSync(dir).filter((f) => !f.endsWith(".json")).sort(), Object.keys(KNOWN).sort());
 });

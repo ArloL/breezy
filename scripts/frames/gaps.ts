@@ -3,9 +3,10 @@
 import { curve, path } from "./rules.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
-/** How far, at worst, `a`'s zoom parted from `b`'s, both aligned at their first input, within `slackMs` either way. */
-export const zoomGap = (a: FrameTrack, b: FrameTrack, slackMs = 0) =>
-  Math.max(0, ...curve(a, b, "zoom", 0, slackMs).map((f) => Number(/up to ([0-9.]+)/.exec(f.say)?.[1] ?? 0)));
+/** How far, at worst, `a`'s zoom parted from `b`'s, both aligned at their first input, within `slackMs` either way; with
+ * `byInput`, also of when `b` had taken as much input. */
+export const zoomGap = (a: FrameTrack, b: FrameTrack, slackMs = 0, byInput = true) =>
+  Math.max(0, ...curve(a, b, "zoom", 0, slackMs, byInput).map((f) => Number(/up to ([0-9.]+)/.exec(f.say)?.[1] ?? 0)));
 
 /** How far apart, in view pt, `a` and `b` came to rest. */
 export const restGap = (a: FrameTrack, b: FrameTrack) => {
