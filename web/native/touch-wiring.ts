@@ -3,7 +3,7 @@ import { planted } from "../sync/plant.ts";
 import { isEcho } from "./geometry.ts";
 import { coastFromLift, followVelocity, pinchKind, stopsBrowserPan } from "./touch.ts";
 import type { App } from "../app.ts";
-import { PINCH_SLOP, type Gestures } from "../gestures.ts";
+import { zoomsFrom, type Gestures } from "../gestures.ts";
 import type { NativeSurface } from "./surface.ts";
 import type { Point } from "../types.ts";
 
@@ -30,11 +30,11 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
   /** Whether a touch of the sequence kept the browser from panning, which the flight recording notes once. */
   let stopped = false;
   /** A pinch: `raw` is the zoom its fingers ask for, `zoom` what shows, past a limit stretched by UIKit's band. It
-   * zooms once its fingers have gone PINCH_SLOP closer or apart. */
-  let pinch: { own: boolean; d: number; zooms: boolean; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
+   * zooms once its fingers have gone PINCH_SLOP closer or apart. `last` is its last move. */
+  let pinch: { own: boolean; d: number; last: { d: number; t: number }; zooms: boolean; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
   /** The fingers' spread as the second came down: the pinch's first move is already some way on. None for a pinch that
    * ended held still and goes on. */
-  let spreadAtDown = 0;
+  let spreadAtDown: { d: number; t: number } | null = null;
   let follow: { id: number; x: number; y: number; t: number; v: Point } | null = null;
 
   /** Each sequence's listeners at its touches' targets. */
@@ -59,7 +59,7 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
     if (e.target) heard(e.target);
   }, { passive: true, signal });
   document.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 2) spreadAtDown = spread(e.touches);
+    if (e.touches.length === 2) spreadAtDown = { d: spread(e.touches), t: e.timeStamp };
   }, { passive: true, signal });
   board.addEventListener("scroll", () => {
     if (ours && !pinch && !isEcho({ x: board.scrollLeft, y: board.scrollTop }, surface.written)) panned = true;
@@ -124,7 +124,7 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       return;
     }
     if (e.cancelable) e.preventDefault();
-    const d = spread(e.touches), mid = middle(e.touches);
+    const d = spread(e.touches), now = { d, t: e.timeStamp }, mid = middle(e.touches);
     if (!pinch) {
       follow = null;
       // a first finger the browser panned had its pointer cancelled, and the second would be taken for a touch of its own
@@ -134,11 +134,16 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       surface.pinchStart(mid, kind);
       pinched = true;
       // a stretch caught in its spring back is taken up where it stands
-      pinch = { own: kind === "own", d: spreadAtDown || d, zooms: !spreadAtDown, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
-      spreadAtDown = 0;
+      pinch = { own: kind === "own", d: spreadAtDown?.d ?? d, last: spreadAtDown ?? now, zooms: !spreadAtDown, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
+      spreadAtDown = null;
     }
-    if (pinch.zooms) pinch.raw *= d / pinch.d;
-    if (pinch.zooms ||= Math.abs(d - pinch.d) >= PINCH_SLOP) pinch.d = d;
+    const from = pinch.zooms ? pinch.d : zoomsFrom(pinch.d, pinch.last, now);
+    if (from !== null) {
+      pinch.raw *= d / from;
+      pinch.d = d;
+      pinch.zooms = true;
+    }
+    pinch.last = now;
     pinch.zoom = bandZoom(pinch.raw, TOUCH_ZOOM_BAND);
     const past = pinch.zoom !== pinch.raw;
     if (past && !pinch.past) app.ui.haptic();

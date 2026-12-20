@@ -159,6 +159,27 @@ test("a pinch zooms from where UIKit's did, by its own frames of the fingers", (
   }
 });
 
+test("a pinch a busy page hands over as one move of each finger, or two, zooms by nearly all of it", () => {
+  for (const moves of [[8], [4, 8]]) {
+    const { g, log } = setup();
+    g.down(1, 150, 0, 0);
+    g.down(2, 250, 0, 0);
+    for (const i of moves) [150 - 6.25 * i, 250 + 6.25 * i].forEach((x, f) => g.move(f + 1, x, 0, 16 * i));
+    const [, , scale] = log.findLast((e) => e[0] === "pinch")!;
+    assert.ok((scale as number) > 1.6 && (scale as number) < 1.85, `×${scale}, in ${moves.length}`);
+  }
+});
+
+test("one finger's merged move of a pinch zooms by the lift at the latest", () => {
+  const { g, log } = setup();
+  g.down(1, 0, 0, 0);
+  g.down(2, 100, 0, 0);
+  g.move(2, 200, 0, 128);
+  g.up(2, 200, 0, 130);
+  const [, , scale] = log.findLast((e) => e[0] === "pinch")!;
+  assert.ok((scale as number) > 1.6, JSON.stringify(log));
+});
+
 test("a second finger ends a one-finger drag first", () => {
   const { g, log } = setup();
   g.down(1, 0, 0, 0);
