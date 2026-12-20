@@ -183,8 +183,9 @@ extension BreezyUITests {
     app.typeText("Place")
     XCTAssertEqual(text, "Plan the offsite\nPlace, dates, budget")
     point(30, 48).doubleClick()
-    // let go as it arrives, the drag can end before AppKit has seen it move
-    point(30, 48).click(forDuration: 0.5, thenDragTo: point(17, 24), withVelocity: .default, thenHoldForDuration: 0.5)
+    // a word selected has AppKit look up what can share it, which on CI kept the app from seeing the press for 2 s, and a
+    // press that seems to move at once selects; and AppKit sees a drag move only once it has begun, some 30 ms in
+    point(30, 48).click(forDuration: 3, thenDragTo: point(17, 24), withVelocity: XCUIGestureVelocity(50), thenHoldForDuration: 0.5)
     XCTAssertTrue(text.hasPrefix("Place"), text)
     XCTAssertEqual(text.components(separatedBy: "Place").count, 2, text)
     press(.escape)
