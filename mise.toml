@@ -1,5 +1,5 @@
 [tools]
-node = "26.13.1"
+node = "26.15.0"
 xcodegen = "2.49.1"
 
 # GitHub's runner path; locally: xcodes install 26.6, then ln -s /Applications/Xcode-26.6.0.app /Applications/Xcode_26.6.app
