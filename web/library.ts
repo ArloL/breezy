@@ -32,6 +32,11 @@ export class Library {
       spaces = await orSilent(Spaces.open(storage), {
         flight: app.flight,
         opened: isOpen,
+        again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
+        reload: () => {
+          console.warn("storage silent: the page loads again");
+          location.reload();
+        },
         say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
         unsay: () => (document.getElementById("sheet")!.hidden = true),
       });
