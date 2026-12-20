@@ -20,7 +20,7 @@ import { MacDevice } from "./mac.ts";
 import { adb, adbBytes, environment, flightLines, logcatLines, makeAgain, RECORDS, sampleRunner, Steps, timeline, type Line, type Step } from "./record.ts";
 import { watchSight } from "./sight.ts";
 import { Agent, AGENT_SCRIPT, fromIphone, type AgentPage } from "./agent.ts";
-import { dismissal } from "./prompts.ts";
+import { dismissal, shown } from "./prompts.ts";
 import { answerNote, isReport, sentNote } from "./sync-log.ts";
 import type { Point } from "../web/types.ts";
 
@@ -376,7 +376,7 @@ export class Touchscreen {
       }
       t.dismiss();
     }
-    throw new Error(`the page sees no touches: something of Chrome's covers it; ${t.texts()}`);
+    throw new Error(`the page sees no touches: ${t.texts()}`);
   }
 
   /** Whether no finger is down. */
@@ -408,7 +408,6 @@ export class Touchscreen {
     return Promise.all(parts.map(async ([name, p]): Promise<[string, Buffer | string]> => [name, await p.catch((e: Error) => `none: ${e.message}\n`)]));
   }
 
-  /** The texts on screen, and the screen in build/android-touches.png, for a person to tell what covers the page. */
   /** Sends away what a browser shows over the page unasked, as Firefox's survey once did, by its button: a person
    * says No Thanks too. */
   dismiss() {
@@ -418,11 +417,12 @@ export class Touchscreen {
     } catch {}
   }
 
+  /** Whose screen it is and its texts, and the screen in build/android-touches.png, to tell what covers the page. */
   texts() {
     try {
       writeFileSync(join(root, "build", "android-touches.png"), this.capture());
       const ui = execFileSync("adb", ["-s", this.serial, "shell", "uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml"], { encoding: "utf8", timeout: 20_000 });
-      return `the screen shows ${[...ui.matchAll(/text="([^"]+)"/g)].map((m) => m[1]).join(" | ")}`;
+      return shown(ui);
     } catch (e) {
       return `nothing uiautomator could read: ${e}`;
     }

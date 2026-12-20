@@ -186,10 +186,15 @@ if (fenix !== FENIX_VERSION) {
   }
   run("adb", [...device, "install", "-r", "-d", apk], { timeout: 300_000 });
 }
+// an AVD set up before may hold its onboarding as done
+if (!fromSnapshot) await settled("Firefox afresh", "shell", "pm", "clear", FENIX);
 await settled("Firefox's notifications granted", "shell", "pm", "grant", FENIX, "android.permission.POST_NOTIFICATIONS");
-// Chrome stays the default browser
-await firstRun("Firefox", FENIX, () => adb("shell", "am", "start", "-n", `${FENIX}/org.mozilla.fenix.HomeActivity`),
+// Chrome stays the default browser. Launched as under automation, Firefox skips its onboarding without noting when: from
+// the day after one it noted, by the date, it goes on with it over the page, asking first to be the default browser
+await firstRun("Firefox", FENIX, () => adb("shell", "am", "start", "-n", `${FENIX}/org.mozilla.fenix.HomeActivity`, "--ez", "automationtest", "true"),
   /Tabs Open/, ["Continue", "Cancel", "Not now"]);
+await within(30, "Firefox to say it has no onboarding to go on with", succeeds(() =>
+  adb("logcat", "-d", "-s", "ContinuousOnboardingStageProviderDefault").trim().split("\n").at(-1)!.includes("Initial onboarding has not been completed")));
 adb("shell", "am", "force-stop", FENIX);
 
 // all of it as a snapshot, once, for the boots after this one; set up from cold, as one loaded may have had its time
