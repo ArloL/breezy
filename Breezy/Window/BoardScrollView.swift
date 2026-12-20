@@ -54,8 +54,9 @@ final class BoardScrollView: NSScrollView {
     set()
   }
 
-  // dynamic: this class is final, so Swift called the setter itself on `animator()`'s proxy, whose super call handed
-  // AppKit the proxy as the scroll view and faulted; through the runtime the proxy animates it, as AppKit means
+  // dynamic, each override `animator()` reaches: this class is final, so Swift called the setter itself on the proxy, whose
+  // super call handed AppKit the proxy as the scroll view and faulted, and `zoom` counted in the proxy's memory, past its
+  // end (#504); through the runtime the proxy animates it, as AppKit means
   override dynamic var magnification: CGFloat {
     get { super.magnification }
     set { zoom { super.magnification = newValue } }
@@ -65,7 +66,7 @@ final class BoardScrollView: NSScrollView {
     zoom { super.setMagnification(magnification, centeredAt: point) }
   }
 
-  override func magnify(toFit rect: NSRect) { zoom { super.magnify(toFit: rect) } }
+  override dynamic func magnify(toFit rect: NSRect) { zoom { super.magnify(toFit: rect) } }
 
   /// Whether the view moves of itself, on a spring.
   var animating: Bool { spring != nil || pan != nil }
