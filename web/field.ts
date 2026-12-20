@@ -66,15 +66,50 @@ function isDrawn(el: HTMLElement) {
   const [head, rest, ...more] = el.childNodes;
   if (!(head instanceof HTMLSpanElement) || head.className !== "headline" || more.length) return false;
   const [title, ...split] = head.childNodes;
-  return !split.length && (!title || title instanceof Text && !title.data.includes("\n"))
-    && (!rest || rest instanceof Text && rest.data.startsWith("\n"));
+  return !split.length && (!title || title instanceof Text && !/[\r\n]/.test(title.data))
+    && (!rest || rest instanceof Text && /^\n[^\r]*$/.test(rest.data));
 }
 
-/** The text of `n` as drawn, a <br> as the newline it draws. */
+const isBlock = (n: Node | undefined) => n?.nodeName === "DIV" || n?.nodeName === "P";
+
+/**
+ * The text of `n` as drawn: a <br> as the newline it draws, and a block, which Chromium and WebKit make of each line
+ * after the first of what a keyboard inserts, on a line of its own; a pasted carriage return, which Firefox keeps, as
+ * the newline it stands for.
+ */
 function plain(n: Node): string {
-  if (n instanceof Text) return n.data;
+  if (n instanceof Text) return n.data.replace(/\r\n?/g, "\n");
   if (n.nodeName === "BR") return "\n";
-  return [...n.childNodes].map(plain).join("");
+  let s = "";
+  n.childNodes.forEach((c, i, all) => {
+    if (i && (isBlock(all[i - 1]) || isBlock(c) && !s.endsWith("\n"))) s += "\n";
+    const line = plain(c);
+    // the <br> that draws an empty block
+    s += isBlock(c) && i < all.length - 1 ? line.replace(/\n$/, "") : line;
+  });
+  return s;
+}
+
+/** Where the caret is in `el`'s text as `plain` reads it, null when it is elsewhere. */
+function plainCaret(el: HTMLElement): string | null {
+  const sel = getSelection()!;
+  if (!sel.rangeCount || !el.contains(sel.focusNode)) return null;
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.setEnd(sel.focusNode!, sel.focusOffset);
+  return plain(r.cloneContents());
+}
+
+/** Draws notes or a lane's title again as one text where an edit put lines or blocks in it that are not the app's: a
+ * title's lines, as of a pasted text, go on one. */
+function redrawText(el: HTMLElement, kind: "notes" | "title") {
+  const stray = [...el.children].some((c) => c.nodeName !== "BR");
+  if (!stray && !(kind === "title" ? /[\r\n]/ : /\r/).test(el.textContent)) return;
+  const line = (s: string) => kind === "title" ? s.replace(/\n+/g, " ") : s;
+  const before = plainCaret(el);
+  el.textContent = line(plain(el));
+  const text = el.firstChild;
+  if (before !== null && text instanceof Text) getSelection()!.collapse(text, Math.min(line(before).length, text.length));
 }
 
 /**
@@ -84,16 +119,9 @@ function plain(n: Node): string {
  */
 function redrawFront(el: HTMLElement) {
   if (isDrawn(el)) return;
-  const sel = getSelection()!;
-  let at: number | null = null;
-  if (sel.rangeCount && el.contains(sel.focusNode)) {
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    r.setEnd(sel.focusNode!, sel.focusOffset);
-    at = unseeded(el, plain(r.cloneContents())).length;
-  }
+  const before = plainCaret(el), at = before === null ? null : unseeded(el, before).length;
   fillFront(el, unseeded(el, plain(el)));
-  if (at !== null) sel.collapse(...frontPoint(el, at));
+  if (at !== null) getSelection()!.collapse(...frontPoint(el, at));
 }
 
 /**
@@ -120,7 +148,7 @@ export class DomField implements Field {
   el: HTMLElement;
   /** A card's front, whose first line is its title; its notes; or a lane's title, which Return ends. */
   kind: "front" | "notes" | "title";
-  /** Redraws a front once an input method is done with it. */
+  /** Draws the text again as the app does, once an input method is done with it. */
   composed: () => void;
   composing: () => void;
   /** Keeps a front's caret off the newline that only draws an empty last line, past the text's end, where Firefox's ↓ and
@@ -132,7 +160,7 @@ export class DomField implements Field {
   constructor(el: HTMLElement, kind: "front" | "notes" | "title") {
     this.el = el;
     this.kind = kind;
-    this.composed = () => redrawFront(el);
+    this.composed = () => kind === "front" ? redrawFront(el) : redrawText(el, kind);
     this.composing = () => composeInTitle(el);
     this.clamp = () => {
       const sel = getSelection()!;
@@ -151,12 +179,12 @@ export class DomField implements Field {
     el.contentEditable = "plaintext-only";
     el.oninput = (ev) => {
       // An input method's text is redrawn once it is done with it.
-      if (this.kind === "front" && !(ev as InputEvent).isComposing) redrawFront(el);
+      if (!(ev as InputEvent).isComposing) this.composed();
       on.input();
     };
+    el.addEventListener("compositionend", this.composed);
     if (this.kind === "front") {
       el.addEventListener("compositionstart", this.composing);
-      el.addEventListener("compositionend", this.composed);
       document.addEventListener("selectionchange", this.clamp);
     }
     // Focus that leaves the window, for the emoji picker, another app or a notification, comes back to the editor.
