@@ -70,12 +70,12 @@
   "rest": 0.158
  },
  "pinch-max-mid-band": {
-  "curve": 0.083,
+  "curve": 0.034,
   "path": 0,
   "rest": 0
  },
  "pinch-min-mid-band": {
-  "curve": 0.004,
+  "curve": 0.002,
   "path": 0,
   "rest": 0
  },
@@ -90,7 +90,7 @@
   "rest": 0
  },
  "pinch-past-min": {
-  "curve": 0.005,
+  "curve": 0.002,
   "path": 0,
   "rest": 0
  }
