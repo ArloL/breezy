@@ -14,10 +14,14 @@ final class BreezyUITests: XCTestCase {
     let url = tmp.appendingPathComponent(UUID().uuidString + ".breezy")
     let store = tmp.appendingPathComponent(UUID().uuidString)
     try! json.write(to: url, atomically: true, encoding: .utf8)
+    // a self-test starts once launch() is done, or it can end and quit first, and launch() fails
+    let go = tmp.appendingPathComponent(UUID().uuidString + ".go")
     app = XCUIApplication()
-    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-BreezyBoard", url.path, "-BreezyStore", store.path] + arguments
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-BreezyBoard", url.path, "-BreezyStore", store.path,
+                           "-BreezySelfTestGo", go.path] + arguments
     app.launch()
     XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+    FileManager.default.createFile(atPath: go.path, contents: nil)
     return (url, store.appendingPathComponent("Spaces/local.json"))
   }
 
