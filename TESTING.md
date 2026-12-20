@@ -8,16 +8,16 @@ Bugs used to reach the owner first, by hand, some long after they were made. Her
 
 | Goal | Measured by | Gap |
 |---|---|---|
-| 1a first use from the invite | — | everything: install, join and open are run by the scenarios' harness, not as she would |
+| 1a first use from the invite | the case "the invite link followed on a phone joins the space and opens the board…", by touch and keys, on Android's browsers | putting it on the Home Screen; whether a question stops her |
 | 1b touch: drag, pan, pinch | the touch cases on the hub's phone, Chrome and Firefox on the Android emulator, and the iPhone; `lost-release` (L1); the trackpad at the board's edge against AppKit's NSScrollView, the owner's strokes replayed into both, `web/test/appkit-edge.test.ts` (L1), built by `scripts/reference-batch.ts` | whether a gesture surprises her; WheelPan matches AppKit on 29 of the 35 strokes' 140 measures, and holds a resting finger's stretch on none: each other gap is held where it is by `web/test/appkit-edge-known.json` |
 | 1c writing: the keyboard never covers the line | the sight check after every step (B1), on the hub's iPhones, as the Home Screen app and in a Safari tab, and Android, each held to its phone by `scenarios/phone-contract.e2e.ts`, and on the emulator and the iPhone; Android keyboards' platform rows (L5, L6) | her keyboard through DevTools in the cases, not Android's own |
 | 1d finding my new card ≤ 10 s | — | everything |
-| 1e updates never interrupt an edit | `web/test/update.test.ts`, `web/test/owner.test.ts` (L1) | no case on a device |
+| 1e updates never interrupt an edit | `web/test/update.test.ts`, `web/test/owner.test.ts` (L1); a version deployed during an edit, with the real service worker, `scenarios/platform/update.test.ts` (L5) | no case on a phone; the page is told it was hidden, and for how long |
 | 2a drag, p95 frame ≤ 16.7 ms on Android | `scripts/bench.sh`, on the Mac | Android |
 | 2b key to glyph ≤ 50 ms on Android | `scripts/feel.ts`, in desktop Chromium | Android |
 | 2c launch ≤ 1.5 s | `scripts/launch.ts` nightly: a warm launch of a 500-card board in Chromium at a phone's size with its CPU slowed 4×, at most 1.5 s and no worse than the reference build; `uncached-heights` (L7) | the iPhone's and Android's own launch |
 | 2d no measure worse than its baseline | `scripts/gate.ts` nightly | plants show it for launch, a recolour on the other screen and the Mac's zoom alone (L7) |
-| 3a both offline edits shown ≤ 10 s after | the offline case on real devices; the fuzzer's partitions | the Mac offline; the 10 s |
+| 3a both offline edits shown ≤ 10 s after | the offline cases on real devices, one of which has both editing offline; the fuzzer's partitions | the Mac offline, and the iPhone |
 | 3b both edits to a card survive | the fuzzer's merge probes; `merge-local` (L1, L4) | |
 | 3c fuzzer seeds and scenarios pass | Main | |
 | 4a my card shows ≤ 5 s after her launch | the case "a card made while the other device was away shows on it within 5 s of its launch", on the browsers and Android; `late-pull` (L6) | an hour away, for which its app closed for a moment stands in |
