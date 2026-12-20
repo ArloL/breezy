@@ -308,9 +308,9 @@ jobs:
       run: |
         rows='E7 on|E8 on|F3 on'
         mise exec -- node --test --test-force-exit --test-name-pattern="$rows" scenarios/platform/android.e2e.ts 2>&1 | tee build/rows-clean.txt || clean=1
-        for plant in again:"$rows"; do
+        for plant in again:"$rows" third:"$rows"; do
           name=${plant%%:*}
-          [ "$name" = again ] || git apply "probe-plants/$name.patch"
+          case $name in again|third) ;; *) git apply "probe-plants/$name.patch" ;; esac # "probe-plants/$name.patch"
           echo "=== planted $name"
           mise exec -- node --test --test-force-exit --test-name-pattern="${plant#*:}" scenarios/platform/android.e2e.ts 2>&1 | tee "build/rows-$name.txt" || true
           git checkout -- web
