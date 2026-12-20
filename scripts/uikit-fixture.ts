@@ -18,11 +18,11 @@ import type { FrameTrack, Recording } from "../web/flight.ts";
 
 const repo = new URL("..", import.meta.url).pathname, PORT = 58573, APP = "local.breezy.reference.ios";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const round = (t: FrameTrack): FrameTrack => ({ ...t, rows: t.rows.map((r) => r.map((v) => (v == null ? v : Math.round(v * 1e4) / 1e4))) });
+export const round = (t: FrameTrack): FrameTrack => ({ ...t, rows: t.rows.map((r) => r.map((v) => (v == null ? v : Math.round(v * 1e4) / 1e4))) });
 
 /** The longest the frames drawn at `ts`, ms from the first touch, left between two during stroke `s` and its first 600 ms
  * after: the Simulator on a busy Mac held some up for 300 to 650 ms. */
-function stall(ts: number[], s: TouchStroke): number {
+export function stall(ts: number[], s: TouchStroke): number {
   const end = s.frames.reduce((n, [ms]) => n + ms, 600), during = ts.filter((t) => t >= -20 && t <= end);
   return Math.max(...during.slice(1).map((t, i) => t - during[i]!));
 }

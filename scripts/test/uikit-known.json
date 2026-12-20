@@ -61,5 +61,41 @@
   "curve": [
    "pinch-pan"
   ]
+ },
+ "android-native": {
+  "path": [
+   "edge-hold",
+   "edge-release",
+   "flick-caught",
+   "flick-diagonal",
+   "flick-slow",
+   "pan-diagonal",
+   "pan-straight",
+   "pan-turn"
+  ],
+  "continuity": [
+   "flick-caught",
+   "flick-fast"
+  ],
+  "rest": [
+   "flick-caught",
+   "flick-diagonal",
+   "flick-slow",
+   "pan-diagonal",
+   "pan-straight",
+   "pan-turn",
+   "pinch-corner",
+   "pinch-finger-left",
+   "pinch-pan"
+  ],
+  "coverage": [
+   "pinch-corner"
+  ],
+  "flicker": [
+   "pinch-corner"
+  ],
+  "curve": [
+   "pinch-pan"
+  ]
  }
 }

@@ -84,7 +84,7 @@ If spike 2 or 3 fails on iOS, the iPhone keeps the camera mode, and native stays
 
 **Android**
 - Android keeps the camera mode. Chrome's own scrolling can't be scored against itself, and a true reference (an Android app's own scroll view) is a project of its own. The partner's ease (quality goal 1) ranks above feel.
-- Android is revisited only with that reference, or if the partner asks.
+- Android is revisited only with that reference, or if the partner asks. It has since been held to UIKit: see the Android verdict.
 
 **Tests**
 - The fakes model the camera mode only:
@@ -182,3 +182,39 @@ Of the score:
 - **The camera's short coast** is Freeform's, chosen on purpose.
 - **Native's scroll reads a frame late:** a page learns where the board is 17 ms after the screen shows it, and 33 in a coast, by a screen recording. The score allows for the 17.
 - **UIKit's own repeats** part by up to 110 pt in a fast flick, so a difference under twice that goes unseen there.
+
+## Android verdict
+
+**The camera stays the default on Android** (2026-12-20, #381). Native panning there is Android's own feel, not UIKit's: nearer UIKit in flicks and in straight and slow pans, further off in diagonal and turning pans and held at the edge. Changing the default is the owner's call.
+
+The iPhone's 19 strokes, played by a synthetic touchscreen into Chrome 145 on the Android emulator, 1 to 6 even recordings of each in native panning (`scripts/uikit-android.ts`). Strokes found to part from UIKit (`scripts/test/uikit-known.json`), the camera's as on the iPhone:
+
+| | Camera | Native |
+|---|---|---|
+| 11 pans, flicks and edges | 11 | 9 |
+| 8 pinches | 3 | 3 |
+
+**The camera pans as on the iPhone:** in all 11 pans, flicks and edges it rests within 13 pt of where it does there. One pinch was recorded, the same too; the rest are the same code.
+
+Where native panning parts from UIKit, medians:
+
+| | UIKit | Camera | Native on Android |
+|---|---|---|---|
+| A fast flick travels | 1324 pt, 2.8 s | 348 pt, 0.43 s | 1322 pt, 1.25 s |
+| A slow flick travels | 427 pt, 2.25 s | 138 pt, 0.45 s | 205 pt, 0.64 s |
+| A diagonal pan rests off UIKit's by | | 18 pt | 56 pt |
+| A pan that turns rests off UIKit's by | | 22 pt | 28 pt |
+| A straight pan rests off UIKit's by | | 21 pt | 12 pt |
+| Pulled past the edge | stretches | stretches | stops dead |
+
+**Chrome's own ways, not Breezy's bugs:**
+- **The coast** stops sooner: Chrome's is a port of Android's `Scroller`.
+- **A pan sticks to one axis** at first, as Firefox's does on the Mac, so a diagonal or turning one loses the rest.
+- **The edge** has no rubber band: the board stood still and unstretched in screen recordings.
+
+**The pinches** part where the iPhone's native panning does, in the same three: in the board's corner, with a finger left, and panning as well.
+
+Of the measuring:
+- **One pixel a point,** on a screen of 375 × 841, as the emulator draws in software: a phone's full screen took it 180 to 300 ms a frame. A phone's density was not scored, nor was a phone tried.
+- **The touch slop** is 8 points at that density and at a phone's (420 dpi): a 48 pt drag panned 38.0 pt at the one and 38.5 to 38.9 at the other.
+- **Few repeats** of two pinches: `pinch-past-max` and `pinch-max-mid-band` were even once each.

@@ -21,7 +21,7 @@
 - **Still open:**
   - Firefox on the Mac with a trackpad: decided 2026-12-19, the camera stays (#382); the spec's Mac verdict has the numbers.
   - The iPhone: scored against UIKit on 2026-12-20 (#379), native much the nearer; the spec's iPhone verdict has the numbers. The default waits for the owner.
-  - Android keeps the camera.
+  - Android keeps the camera: scored against UIKit on 2026-12-20 (#381), native nearer in flicks, further in diagonals and at the edge; the spec's Android verdict has the numbers.
 
 **The plan as written, on 2026-11-10**
 - PR #271 (the bounded board and trackpad rubber band) had merged. The measuring kit (the reference app in `Reference/`, the replay helper and scripts, the fixture and test in `web/test/appkit-edge*`, the owner's strokes in `scripts/reference-strokes/`), the specs and this plan were to go in their own PR off main, then the tuned band and spring (cc352c2), then this plan on a new branch off main after both.

@@ -8,7 +8,7 @@
 // the gate's Android job.
 // Stop it with MISE_ENV=android mise exec -- adb emu kill.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { arch } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -20,7 +20,10 @@ const sdk = process.env.ANDROID_HOME!;
 const avds = process.env.ANDROID_AVD_HOME!;
 // mise puts it on PATH only once it is installed
 process.env.PATH = `${join(sdk, "platform-tools")}:${process.env.PATH}`;
-const avd = `breezy-${API}`;
+/** "375x841": a phone with a pixel a point and that many, nothing on it but Chrome, for strokes scored by the frame
+ * (scripts/uikit-android.ts). The emulator draws in software: the Pixel's own screen takes it 100 ms and more a frame. */
+const lcd = process.env.ANDROID_LCD?.split("x");
+const avd = `breezy-${API}${lcd ? `-${lcd.join("x")}` : ""}`;
 /** The emulator booted and set up, Chrome's and Firefox's first runs behind it. */
 const SNAPSHOT = "breezy-ready";
 const fromSnapshot = existsSync(join(avds, `${avd}.avd`, "snapshots", SNAPSHOT));
@@ -55,6 +58,10 @@ if (!existsSync(join(avds, `${avd}.ini`))) {
   // avdmanager writes elsewhere when the directory is missing
   mkdirSync(avds, { recursive: true });
   run("avdmanager", ["create", "avd", "--name", avd, "--package", image, "--device", "pixel_8a"], { input: "no\n" });
+  if (lcd) {
+    const ini = join(avds, `${avd}.avd`, "config.ini"), kept = readFileSync(ini, "utf8").split("\n").filter((l) => l && !/^(hw\.lcd|skin)\./.test(l));
+    writeFileSync(ini, [...kept, `hw.lcd.width=${lcd[0]}`, `hw.lcd.height=${lcd[1]}`, "hw.lcd.density=160", `skin.name=${lcd.join("x")}`, "skin.path=_no_skin", ""].join("\n"));
+  }
 }
 // the emulator alone, as the adb commands below name no device; this run connects TCP again
 succeeds(() => adb("disconnect", EMULATOR_TCP))();
@@ -172,6 +179,8 @@ async function firstRun(name: string, pkg: string, launch: () => unknown, done: 
 // which Playwright's --disable-fre does not skip
 await firstRun("Chrome", "com.android.chrome", () => adb("shell", "am", "start", "-n", "com.android.chrome/com.google.android.apps.chrome.Main"),
   /com\.android\.chrome:id\/(url_bar|search_box_text)/, ["Use without an account", "Stay signed out", "No thanks", "Got it"]);
+
+if (lcd) process.exit(0);
 
 // Firefox, the release a person has: Mozilla's archive keeps each, where the Play Store is off
 const fenix = /versionName=(\S+)/.exec(adb("shell", "dumpsys", "package", FENIX))?.[1];
