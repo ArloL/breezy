@@ -282,31 +282,33 @@ export async function dropStaleCompanions(udid: string, { state = "/tmp/idb/stat
   return stale;
 }
 
-/** Where the Home Screen shows icon `label`, in screen points, or null; SpringBoard's own icons are what its
- * accessibility lists while it is in front. */
-export async function homeIcon(udid: string, label = HOME_ICON): Promise<Point | null> {
+/** An element of the iPhone's accessibility, its frame in screen points. */
+export type Element = { AXLabel?: string; type?: string; frame: { x: number; y: number; width: number; height: number } };
+
+/** What the app in front lists to the iPhone's accessibility, the keyboard's keys among them. */
+export async function elements(udid: string): Promise<Element[]> {
   // again, a moment later, when idb answers nothing: on CI's runner its command failed once in a run of 38 cases. Not
   // synchronous: idb took 0.5 to 16 s there, and the harness serves the pages meanwhile
-  let out = "";
   for (let tries = 1; ; tries++) {
     await dropStaleCompanions(udid);
     try {
-      out = (await execFileAsync("uvx", ["--quiet", "--python", "3.11", "--from", "fb-idb", "idb", "ui", "describe-all", "--udid", udid, "--json"],
-        { encoding: "utf8", timeout: 120_000 })).stdout;
-      break;
+      return JSON.parse((await execFileAsync("uvx", ["--quiet", "--python", "3.11", "--from", "fb-idb", "idb", "ui", "describe-all", "--udid", udid, "--json"],
+        { encoding: "utf8", timeout: 120_000 })).stdout) as Element[];
     } catch (e) {
-      if (tries === 3) throw new Error(`idb found no Home Screen: ${(e as { stderr?: string }).stderr?.trim().split("\n").at(-1) ?? (e as Error).message}`);
+      if (tries === 3) throw new Error(`idb read nothing on the iPhone: ${(e as { stderr?: string }).stderr?.trim().split("\n").at(-1) || (e as Error).message}`);
       await sleep(2000);
     }
   }
-  return labelled(out, label, ["Button"]);
 }
 
-/** The middle of what idb's `describe-all` output `out` lists as one of `types` labelled `label`, in screen points. */
-function labelled(out: string, label: string, types: string[]): Point | null {
-  const e = (JSON.parse(out) as { AXLabel?: string; type?: string; frame: { x: number; y: number; width: number; height: number } }[])
-    .find((x) => types.includes(x.type ?? "") && x.AXLabel === label);
-  return e ? { x: e.frame.x + e.frame.width / 2, y: e.frame.y + e.frame.height / 2 } : null;
+/** The middle of `e`, in screen points. */
+export const middle = ({ frame: f }: Element): Point => ({ x: f.x + f.width / 2, y: f.y + f.height / 2 });
+
+/** Where the Home Screen shows icon `label`, in screen points, or null; SpringBoard's own icons are what its
+ * accessibility lists while it is in front. */
+export async function homeIcon(udid: string, label = HOME_ICON): Promise<Point | null> {
+  const e = (await elements(udid)).find((x) => x.type === "Button" && x.AXLabel === label);
+  return e ? middle(e) : null;
 }
 
 /** Clears what the app on the Home Screen keeps, its storage, caches and service worker, while it does not run: cleared
