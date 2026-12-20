@@ -1,0 +1,50 @@
+/Users/runner/.local/share/mise/installs/github-facebook-idb/1.7.8/idb_companion
+not from Homebrew
+{"build_date":"Nov 1 2026","build_time":"15:33:23"}
+idb_companion
+idb-repl
+Resources
+sim-video
+2026-12-20 06:39:12.662+0000 IDB Companion Built at Nov 1 2026 15:33:23
+2026-12-20 06:39:12.678+0000 IDB Companion architecture arm64
+2026-12-20 06:39:12.679+0000 Invoked with args=[/Users/runner/.local/share/mise/installs/github-facebook-idb/1.7.8/idb_companion, --list, 1]
+2026-12-20 06:39:12.682+0000 Listing
+2026-12-20 06:39:12.682+0000 Providing targets across Simulator and Device sets.
+2026-12-20 06:39:12.684+0000 CoreSimulator: Already loaded, skipping
+2026-12-20 06:39:12.685+0000 CoreSimulator: SimDevice has correct path of /Library/Developer
+2026-12-20 06:39:12.685+0000 Loaded All Private Frameworks [CoreSimulator]
+2026-12-20 06:39:13.441+0000 MobileDevice: Loading from /System/Library/PrivateFrameworks/MobileDevice.framework
+2026-12-20 06:39:13.458+0000 MobileDevice: Successfully loaded
+2026-12-20 06:39:13.459+0000 Loaded All Private Frameworks [MobileDevice]
+2026-12-20 06:39:13.491+0000 MobileDevice: Loading from /System/Library/PrivateFrameworks/MobileDevice.framework
+2026-12-20 06:39:13.524+0000 MobileDevice: Successfully loaded
+2026-12-20 06:39:13.524+0000 Loaded All Private Frameworks [MobileDevice]
+2026-12-20 06:39:19.698+0000 No devices appeared within 5.0s of creating the device set
+{"name":"Apple Vision Pro","type":"Simulator","model":"Apple Vision Pro","os_version":"visionOS 27.0","state":"Shutdown","udid":"CA15349B-3DB5-46DF-8A2C-58BE7C7E4EFD"}
+{"name":"iPhone 17","type":"Simulator","model":"iPhone 17","os_version":"iOS 27.0","state":"Shutdown","udid":"67A19394-84B0-410F-B0E3-A58B4380B622"}
+2026-12-20 06:39:19.827+0000 Reported 41 targets to stdout
+
+real	0m7.236s
+user	0m0.173s
+sys	0m0.187s
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+✔ a card made with a double tap and typed into on a phone shows its text on the other device (chromium → ios-safari) (93523.365ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 96099.26675
+06:40:01.014  +37850  sim-hid             started
+06:40:11.014  +47850  sim-hid             Installed 8 packages in 23ms
+06:40:11.087  +47923  sim-hid             python started
+06:40:12.297  +49133  sim-hid             idb imported
+06:40:12.298  +49134  sim-hid             State file is invalid or empty, creating empty companion info
+06:40:12.299  +49135  sim-hid             Created a fresh companion info of [], writing to file
+06:40:12.299  +49135  sim-hid             No running companion for 25151B05-3253-46AC-9981-BA6636793297, spawning one
+06:40:12.305  +49141  sim-hid             Launched process
+
+exit 0 after 110 s, load { 37.54 195.20 194.76 }, 2026-12-20T06:40:56Z
