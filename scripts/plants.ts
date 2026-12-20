@@ -56,6 +56,18 @@ export const PLANTS: Plant[] = [
   { plant: "focus-away", class: "B2", level: "L5", command: test("scenarios/platform/replay.test.ts"), expect: /✖ firefox-mac\/A1-picker\.json in firefox/ },
   // the measure in turns with the same build unplanted, as the nightly measures it with a reference build
   { plant: "uncached-heights", class: "B6", level: "L7", command: ["node", "scripts/launch.ts"], expect: /to a drawn board .* WORSE/ },
+  // a recolour shown on the other screen once pushed, not ahead of it: 83 to 174 ms when it was mended (1978e26)
+  {
+    plant: "edit-after-push", class: "B6", level: "L7", where: "feel",
+    command: ["node", "scripts/feel-gate.ts", "--only", "colour", "--turns", "5", "--on", "recolour shows on b"],
+    expect: /recolour shows on b .* WORSE/,
+  },
+  // the cards laid out at each move of the view, of which a zoom step makes more than one (328f000), and so drawn sharp on
+  // each step
+  {
+    plant: "layout-each-move", class: "B6", level: "L7", where: "bench",
+    command: ["scripts/bench-turns.sh", "3", "stress: zoom.cpu_ms"], expect: /stress: zoom\.cpu_ms .* WORSE/,
+  },
   // the Mac's SelfTest strokes, kept from the clean build and the planted one: the rules over what each drew
   { plant: "cross-fade", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ nothing cross-fades as the cards change/ },
   { plant: "editor-shift", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ a card's pixels hold as its editor opens/ },

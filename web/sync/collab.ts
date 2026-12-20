@@ -6,6 +6,7 @@ import type { Board } from "../types.ts";
 import { liveFields, startPositions } from "./overlay.ts";
 import type { Caret, LiveItems } from "./overlay.ts";
 import type { GestureHolds } from "./gesture-holds.ts";
+import { planted } from "./plant.ts";
 import type { Group } from "./spaces.ts";
 
 /** A board's model as a session sees it: `start` is the board when the gesture under way began. */
@@ -110,7 +111,7 @@ class Session {
       const now = group.engine.pushesNow();
       group.engine.sync();
       const ids = new Set([...before.cards, ...before.lanes, ...model.board.cards, ...model.board.lanes].map((x) => x.id));
-      if (live && now) live.sendEdit(id, liveFields(before, model.board, ids, id));
+      if (live && now && !planted("edit-after-push")) live.sendEdit(id, liveFields(before, model.board, ids, id));
       return;
     }
     this.unfinished = false;
