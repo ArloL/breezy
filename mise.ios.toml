@@ -5,4 +5,4 @@ DEVELOPER_DIR = false
 # idb's companion, which touches the iPhone, as its release has it: `brew install` runs a check in macOS's sandbox first,
 # which a busy runner did not answer in its 10 s
 [tools]
-"github:facebook/idb" = { version = "1.7.8", asset_pattern = "idb-companion.macos-arm64.tar.gz" }
+"github:facebook/idb" = { version = "1.8.0", asset_pattern = "idb-companion.macos-arm64.tar.gz" }
