@@ -20,7 +20,7 @@
 - **The spike** was on `spike/native-pan`, deleted on 2026-12-02 at `8e5c150d3cdd8374f8850cc11b5f24a02173d5a5` once native mode had merged. While GitHub still holds the commit, `git push origin 8e5c150d3cdd8374f8850cc11b5f24a02173d5a5:refs/heads/spike/native-pan` brings it back.
 - **Still open:**
   - Firefox on the Mac with a trackpad: decided 2026-12-19, the camera stays (#382); the spec's Mac verdict has the numbers.
-  - The iPhone: decided after the UIKit twin's plan, not written yet.
+  - The iPhone: scored against UIKit on 2026-12-20 (#379), native much the nearer; the spec's iPhone verdict has the numbers. The default waits for the owner.
   - Android keeps the camera.
 
 **The plan as written, on 2026-11-10**

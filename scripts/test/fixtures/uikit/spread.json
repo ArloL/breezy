@@ -1,0 +1,97 @@
+{
+ "edge-flick": {
+  "curve": 0,
+  "path": 36.7,
+  "rest": 0
+ },
+ "edge-hold": {
+  "curve": 0,
+  "path": 8.6,
+  "rest": 0
+ },
+ "edge-release": {
+  "curve": 0,
+  "path": 8.2,
+  "rest": 0
+ },
+ "flick-caught": {
+  "curve": 0,
+  "path": 44.3,
+  "rest": 23.333
+ },
+ "flick-diagonal": {
+  "curve": 0,
+  "path": 48.1,
+  "rest": 48.086
+ },
+ "flick-fast": {
+  "curve": 0,
+  "path": 110,
+  "rest": 110
+ },
+ "flick-slow": {
+  "curve": 0,
+  "path": 15.7,
+  "rest": 15.667
+ },
+ "pan-diagonal": {
+  "curve": 0,
+  "path": 13.8,
+  "rest": 6.872
+ },
+ "pan-slow": {
+  "curve": 0,
+  "path": 2.6,
+  "rest": 0
+ },
+ "pan-straight": {
+  "curve": 0,
+  "path": 7,
+  "rest": 4.667
+ },
+ "pan-turn": {
+  "curve": 0,
+  "path": 9.4,
+  "rest": 4
+ },
+ "pinch-corner": {
+  "curve": 0.018,
+  "path": 0,
+  "rest": 2.372
+ },
+ "pinch-finger-left": {
+  "curve": 0.042,
+  "path": 0,
+  "rest": 0
+ },
+ "pinch-in-limits": {
+  "curve": 0.072,
+  "path": 0,
+  "rest": 0.158
+ },
+ "pinch-max-mid-band": {
+  "curve": 0.134,
+  "path": 0,
+  "rest": 0
+ },
+ "pinch-min-mid-band": {
+  "curve": 0.022,
+  "path": 0,
+  "rest": 0
+ },
+ "pinch-pan": {
+  "curve": 0.031,
+  "path": 0,
+  "rest": 1.801
+ },
+ "pinch-past-max": {
+  "curve": 0.115,
+  "path": 0,
+  "rest": 0
+ },
+ "pinch-past-min": {
+  "curve": 0.022,
+  "path": 0,
+  "rest": 0
+ }
+}

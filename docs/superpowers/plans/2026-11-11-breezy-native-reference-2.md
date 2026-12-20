@@ -10,11 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md`. Phase 1: `docs/superpowers/specs/2026-11-10-breezy-native-reference-design.md`.
 
-## Status (2026-12-02): Steps 1 and 2 finished, Step 3 not begun
+## Status (2026-12-02): Steps 1 and 2 finished, Step 3 begun (2026-12-20)
 
 - **Step 1, the Mac's pinch, has merged:** Tasks 1 and 2 in #280 and #281, Tasks 3 and 4 in #282, Task 7 in #283, Tasks 5 and 6 in #284, #302 to #306, Tasks 8 and 9 in #307 (the strokes again in #330), `mac-bounded-board`'s fix in #308 to #310, and Task 10 in #311 (90499db), the last on 2026-11-26.
 - **Step 2, the web app,** is `docs/superpowers/plans/2026-11-26-breezy-native-reference-2-web.md`, finished.
-- **Step 3, the iPhone and Android,** has no plan yet: no UIKit twin is built.
+- **Step 3, the iPhone:** the UIKit twin is `ReferenceIOS/` (#439), and Safari is scored against it by `scripts/uikit-fixture.ts` and `scripts/uikit-score.ts` (#379). Its strokes are synthetic, not the owner's: no real finger's were recorded. The iPhone's plants (#380) and Android (#381) are not begun.
 - **The ledger** this work kept in `.superpowers/sdd/` is gone; this section and the PRs say where it stands.
 
 Main differs from the plan in these ways; the tasks below are as written:

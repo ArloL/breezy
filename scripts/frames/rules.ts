@@ -5,7 +5,7 @@ import { column } from "./track.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
 export interface Finding {
-  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "fades" | "editor" | "chrome";
+  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome";
   /** The first and last frame's `t`, in ms. */
   from: number;
   to: number;
@@ -88,19 +88,20 @@ function heldAt(t: FrameTrack, i: number, cols: Record<string, Col>): [number, n
   return [num(px[i]), num(py[i])];
 }
 
-/** While a gesture is in contact, the world point under its centre when it began stays under it, within `tol` view pt. */
+/** While a gesture is in contact, the world point under its centre when it began stays under it, within `tol` view pt.
+ * The end of two fingers' pinch is not judged: a finger left, or where the last lifted, is not its centre. */
 export function follow(t: FrameTrack, tol = 0.5): Finding[] {
   const cols = Object.fromEntries(["f1x", "f1y", "f2x", "f2y", "px", "py", "zoom", "camX", "camY", "gesture", "t"].map((f) => [f, column(t, f)]));
-  let anchor: [number, number] | null = null;
+  let anchor: [number, number] | null = null, two = false;
   const off: number[] = [];
   const bad = t.rows.map((_, i) => {
     const g = num(cols.gesture[i]), z = num(cols.zoom[i]);
     const [hx, hy] = heldAt(t, i, cols);
     const world: [number, number] = [num(cols.camX[i]) + hx / z, num(cols.camY[i]) + hy / z];
-    if (g === 1) anchor = world;
+    if (g === 1) (anchor = world), (two = cols.f2x[i] !== null);
     if (g === 0) anchor = null;
     off[i] = anchor ? Math.hypot(world[0] - anchor[0], world[1] - anchor[1]) * z : 0;
-    return anchor !== null && off[i] > tol;
+    return anchor !== null && off[i] > tol && !(g === 3 && two);
   });
   return runs(cols.t, bad, "follow", (a, b) => `the board slipped up to ${Math.max(...off.slice(a, b + 1)).toFixed(1)} pt from under the gesture`);
 }
@@ -238,6 +239,7 @@ export function scrollers(t: FrameTrack): Finding[] {
  * phase alone: AppKit's fingers resting before a pinch, scrolls in phase MayBegin then Cancelled with no delta, which no
  * browser hands a page, put AppKit's pinch 42 to 167 ms behind the page's and 0.27 to 0.66 of zoom apart (#385). */
 function startOf(t: FrameTrack): number {
+  if (t.touched !== undefined) return t.touched;
   const [g, w, dx, dy, m, f] = ["gesture", "wheelPhase", "wheelDX", "wheelDY", "magnify", "f1x"].map((k) => maybe(t, k)), ts = column(t, "t");
   const i = t.rows.findIndex((_, i) => num(g[i]) !== 0 || num(dx[i]) !== 0 || num(dy[i]) !== 0 || num(m[i]) !== 0 || f[i] !== null);
   return num(ts[Math.max(0, i)]);
@@ -343,6 +345,21 @@ export function path(t: FrameTrack, ref: FrameTrack, tol = 20, from: "delta" | "
     bad.push(gaps.at(-1)! > tol);
   }
   return runs(times, bad, "path", (i, j) => `the view travelled up to ${Math.max(...gaps.slice(i, j + 1)).toFixed(1)} pt otherwise than the reference's, past ${tol}`);
+}
+
+/** How far, in view pt, two tracks of one stroke of touches came to rest apart: the world point where the reference's
+ * fingers lifted, which a zoom that differs alone leaves in place. */
+export function restApart(t: FrameTrack, ref: FrameTrack): number {
+  const last = (x: FrameTrack, f: string) => num(column(x, f).at(-1)), z = last(ref, "zoom");
+  const at = (x: FrameTrack, axis: "X" | "Y") => last(x, `cam${axis}`) + last(ref, axis === "X" ? "px" : "py") / last(x, "zoom");
+  return Math.hypot(at(t, "X") - at(ref, "X"), at(t, "Y") - at(ref, "Y")) * z;
+}
+
+/** A stroke of touches leaves the board where the reference's did, within `tol` view pt: `path` leaves one that zooms
+ * alone, and a finger left after a pinch, panning nothing, went unseen. */
+export function rest(t: FrameTrack, ref: FrameTrack, tol: number): Finding[] {
+  const d = restApart(t, ref), end = num(column(t, "t").at(-1));
+  return d > tol ? [{ rule: "rest", from: end, to: end, say: `the board came to rest ${d.toFixed(1)} pt from the reference's, past ${tol}` }] : [];
 }
 
 /** Nothing on the Mac's board animates as its cards change, which AppKit's implicit actions on the cards' host layer did,

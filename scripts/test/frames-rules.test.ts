@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { FIELDS, MAC_FIELDS, WEB_FIELDS, column, frames } from "../frames/track.ts";
-import { chrome, continuity, coverage, curve, edgePops, flicker, follow, path, pops, scrollers } from "../frames/rules.ts";
+import { chrome, continuity, coverage, curve, edgePops, flicker, follow, path, pops, rest, scrollers } from "../frames/rules.ts";
 import { check, REPLAYED, track as read } from "../frames/check.ts";
 import { pathTolerance } from "../frames/sets.ts";
 import type { FrameTrack, Recording } from "../../web/flight.ts";
@@ -347,4 +347,26 @@ test("path from the posted time takes a held start as late, not as a pan ahead o
   assert.match(path(held, ref, 0, "posted")[0]!.say, /up to 12\.0 pt/);
   // a track that does not say when it was posted counts from its first delta
   assert.deepEqual(path({ fields: held.fields, rows: held.rows }, ref, 20, "posted"), path(held, ref, 20));
+});
+
+test("follow leaves the end of a two-finger pinch, whose finger left is not its centre", () => {
+  const rows: Row[] = pinch(range(1, 1.5, 8), (i) => (i < 7 ? { f1x: 500, f1y: 400, f2x: 700, f2y: 400 } : { f1x: 500, f1y: 400, px: 500 }));
+  assert.deepEqual(follow(track(rows)), []);
+  // one that slips while both are down is still found
+  assert.equal(follow(track(rows.map((r, i) => (i === 4 ? { ...r, camX: r.camX! + 20 } : r)))).length, 1);
+});
+
+test("rest finds a finger left after a pinch that pans nothing, and leaves a zoom that differs about the same point", () => {
+  const down = { f1x: 500, f1y: 400, f2x: 700, f2y: 400 }, left = (px: number): Row => ({ f1x: 600, f1y: 400 + px, py: 400 + px });
+  // a pinch to `z` about 600,400, then one finger down 80 pt, which pans the board by `pan`
+  const stroke = (z: number, pan: number) => track([...pinch(range(1, z, 8), () => down), ...range(0, 80, 8).map((y) => ({ zoom: z, camX: 1000 - 600 / z, camY: 800 - (400 + (y * pan) / 80) / z, ...left(y) })),
+    { zoom: z, camX: 1000 - 600 / z, camY: 800 - (400 + pan) / z, py: 480 }]);
+  assert.deepEqual(rest(stroke(1.6, 80), stroke(1.5, 80), 2), []);
+  assert.match(rest(stroke(1.5, 0), stroke(1.5, 80), 2)[0]!.say, /rest 80\.0 pt/);
+});
+
+test("a stroke of touches counts from its first touch, not from the frame that first shows it", () => {
+  const pan = (late: number) => ({ ...track(range(0, 20, 21).map((i) => ({ t: i * 16 + late, f1x: 600, f1y: 400, camX: 400 - i * 10 }))), touched: 0 });
+  assert.match(path(pan(16), pan(0), 5)[0]!.say, /up to 10\.0 pt/);
+  assert.deepEqual(path({ ...pan(16), touched: 16 }, pan(0), 5), []);
 });
