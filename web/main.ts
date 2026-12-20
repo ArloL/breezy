@@ -220,14 +220,14 @@ addEventListener("wheel", (e) => {
   if (document.body.dataset.screen === "boards") return;
   // A native board scrolls itself, and Breezy keeps the zoom. A wheel during the app's own move, as find's glide, stops
   // it and scrolls the board itself: the glide's last write, reaching the browser after it had begun the wheel's scroll,
-  // cancelled that scroll.
+  // cancelled that scroll. At once: Chromium at times never began a smooth scroll asked for right after that write.
   if (pan === "native" && !e.ctrlKey && !e.metaKey) {
     if (!app.view.camera.moving) return;
     e.preventDefault();
     const by = wheelAction(e).pan!;
     if (native?.springing) return app.view.camera.panBy(by);
     app.view.camera.stop();
-    return board.scrollBy({ left: -by.x, top: -by.y, behavior: "smooth" });
+    return board.scrollBy({ left: -by.x, top: -by.y, behavior: "instant" });
   }
   e.preventDefault();
   // should Safari also send the pinch as ⌃-wheel, it would zoom twice
