@@ -1,4 +1,4 @@
-udid 109ABBE9-C426-4091-8868-BE2E04DAF86A
-load { 160.92 255.48 179.53 }
-at 2026-12-20T08:59:40Z
-run https://github.com/ArloL/breezy/actions/runs/50603421424
+udid 645C7558-CB4F-462E-9A87-063330343DFF
+load { 660.67 363.95 171.52 }
+at 2026-12-20T09:35:39Z
+run https://github.com/ArloL/breezy/actions/runs/50606535452
