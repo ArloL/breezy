@@ -1,0 +1,27 @@
+092aa0c Run the native panning cases on the iPhone every night
+10:55  up 21 mins, 1 user, load averages: 32.47 77.28 108.22
+▶ native panning in Safari on the iOS Simulator
+  ✔ a pinch zooms the native board without moving the point between the fingers (33973.180541ms)
+  ✔ a second finger on a native pan zooms (5686.676083ms)
+  ✔ a pinch past 200 % stretches, and springs back around the fingers, laid out once it rests (6530.777583ms)
+  ℹ stretched to 2.5442, 27 frames back, 2 layouts
+  ✔ a pinch past 25 % stretches, and springs back around the fingers, laid out once it rests (6630.750917ms)
+  ℹ stretched to 0.2852, 2 frames back, 2 layouts
+  ✔ a finger that comes as the zoom springs back pans the board (5934.716125ms)
+  ✔ the finger left from a pinch on a native pan pans the board on its own (5847.471958ms)
+  ✔ the finger left from a pinch held still pans the board (7335.987042ms)
+  ✔ a hold on the board drags a marquee, and the board does not pan (6288.386417ms)
+  ✔ a held card drags, and the board does not pan (5586.16925ms)
+  ✔ a double tap and a drag zooms (6901.755666ms)
+  ✔ the spacebar's caret, run to the line's start, leaves the board where it was (28138.657958ms)
+✔ native panning in Safari on the iOS Simulator (132651.959417ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 136894.927583
+
+exit 0 after 142 s, load { 31.43 58.59 95.85 }, 2026-12-20T10:57:42Z
