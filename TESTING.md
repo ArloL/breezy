@@ -20,9 +20,9 @@ Bugs used to reach the owner first, by hand, some long after they were made. Her
 | 3a both offline edits shown ≤ 10 s after | the offline case on real devices; the fuzzer's partitions | the Mac offline; the 10 s |
 | 3b both edits to a card survive | the fuzzer's merge probes; `merge-local` (L1, L4) | |
 | 3c fuzzer seeds and scenarios pass | Main | |
-| 4a my card shows ≤ 5 s after her launch | the case "a card made while the other device was away shows on it within 5 s of its launch", on the browsers and Android | an hour away, as offline stands in for it; no plant shows it fails |
+| 4a my card shows ≤ 5 s after her launch | the case "a card made while the other device was away shows on it within 5 s of its launch", on the browsers and Android; `late-pull` (L6) | an hour away, for which its app closed for a moment stands in |
 | 4b boards open and edit offline | the offline case on real devices; `no-snapshot` (L6) | the iPhone cannot go offline here |
-| 4c sync.php or the relay down | the case "a card dragged into a lane while the servers are down…" on real devices, the iPhone among them, which stops both; the fuzzer's faults: captive portals, relay restarts | the Mac acting in it, as the case drags by touch; no plant shows it fails |
+| 4c sync.php or the relay down | the case "a card dragged into a lane while the servers are down…" on real devices, the iPhone among them, which stops both; the fuzzer's faults: captive portals, relay restarts; `outage-unsaid` (L6) | the Mac acting in it, as the case drags by touch |
 
 ## Bug classes
 
@@ -101,8 +101,8 @@ Every run keeps what each device's app recorded (`web/flight.ts`, and in the sam
 | B1 | — | plant: tall-fake-cards | plant: reveal-current | — | — | claimed | — | — |
 | B2 | plant: ime-keys | — | — | — | plant: focus-away | claimed | — | — |
 | B3 | plant: lost-release | plant: stale-hover | claimed | — | — | claimed | claimed | — |
-| B4 | plant: merge-local | — | claimed | plant: pushed-skip, merge-local, order-all | — | claimed | — | — |
-| B5 | plant: half-deploy | — | — | claimed | — | plant: no-snapshot | claimed | — |
+| B4 | plant: merge-local | — | claimed | plant: pushed-skip, merge-local, order-all | — | plant: outage-unsaid | — | — |
+| B5 | plant: half-deploy | — | — | claimed | — | plant: no-snapshot, late-pull | claimed | — |
 | B6 | plant: zoom-slow | — | — | — | — | plant: native-scroll-scale, native-no-settle | plant: uncached-heights, edit-after-push, layout-each-move | — |
 | B7 | — | — | — | — | — | — | — | plant: half-uploaded |
 | B8 | plant: creeping-hold | — | — | — | plant: css-grid | plant: overlay-last, still-pinch | plant: cross-fade, editor-shift | — |

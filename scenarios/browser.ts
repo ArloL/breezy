@@ -862,10 +862,15 @@ export class BrowserDevice extends Device {
   }
 
   /** Once the board shows the cards and lanes it showed before, which it reads from storage after it opens. */
-  override async relaunch() {
+  override async relaunch(meanwhile?: () => Promise<void>) {
     const ids = (s: Scene) => [...s.cards, ...s.lanes].map((i) => i.id);
     const had = ids(await this.scene());
     this.seenBefore.push(...await this.page.evaluate(() => (window as { pageEvents?: PageEvents }).pageEvents ?? []));
+    if (meanwhile) {
+      this.note("closes");
+      await this.page.goto("about:blank");
+      await meanwhile();
+    }
     this.note("launches again");
     await this.page.goto(`http://localhost:${WEB}/`);
     await openBoard(this.page);
@@ -1389,7 +1394,12 @@ export class RealWorld {
       await step("join", () => joinSpace(page, link.slice(link.indexOf("#join=")), `d${i}`));
       if (i === maker) await step("createBoard", () => createBoard(page));
       await step("openBoard", () => openBoard(page));
-      if (PLANT) await step("plant", () => page.evaluate((p: string) => void (globalThis.__breezyPlant = p), PLANT));
+      // a launch is a page of its own
+      if (PLANT) await step("plant", async () => {
+        const plant = (p: string) => void (globalThis.__breezyPlant = p);
+        await page.addInitScript(plant, PLANT);
+        await page.evaluate(plant, PLANT);
+      });
     }
   }
 
