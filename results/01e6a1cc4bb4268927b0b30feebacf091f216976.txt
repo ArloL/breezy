@@ -1,0 +1,17 @@
+Enter the password for user 'root': Setting up machine to allow Automation Mode without requiring user authentication... succeeded.
+[33mmise[0m [33mWARN[0m  missing: [34mnode[0m@26.13.1
+Test Case '-[BreezyUITests.BreezyUITests testProbeWheel]' started.
+PROBE window (0.0, 31.0, 1024.0, 674.0) near (99.44410507025049, 111.62429233144633, 75.06414172266432, 15.020072053523108)
+PROBE mods 0 by 0.0,-40.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 0 by 0.0,40.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 0 by 0.0,-400.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 0 by 0.0,400.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 0 by -40.0,0.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 0 by 40.0,0.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 2 by 0.0,-40.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 2 by 0.0,40.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+PROBE mods 16 by 0.0,40.0: moved 0.0,0.0 width 75.06414172266432->75.06414172266432
+Test Case '-[BreezyUITests.BreezyUITests testProbeWheel]' passed (26.784 seconds).
+** TEST SUCCEEDED **
+
+exit 0 after 193 s, load { 58.12 98.77 127.01 }, 2026-12-20T09:07:15Z
