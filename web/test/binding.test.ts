@@ -91,6 +91,29 @@ test("typing on in a card changed elsewhere goes on in the merge's copy, shown b
   assert.ok(store.board(id).cards.some((c) => c.id === "a" && c.text === "x theirs, mine too"), "diverted no longer");
 });
 
+test("typing on in a copy another device changed or deleted meanwhile keeps every text", () => {
+  for (const deleted of [true, false]) {
+    const { store, id, model, binding } = opened([card("a", 0)]);
+    model.begin();
+    model.update((b) => (b.cards[0].text = "x mine"));
+    binding.flush();
+    store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.current, text: "x theirs" } }]);
+    binding.pull();
+    model.update((b) => (b.cards[0].text = "x mine, typed on"));
+    binding.flush();
+    settle(store, 3);
+    const copy = binding.diverted.get("a")!;
+    const theirs = deleted ? { format: 1, kind: "card", deleted: true } : { ...store.state.records[copy].current, text: "x mine, theirs" };
+    store.merge([{ id: copy, version: 4, record: theirs }]);
+    binding.pull();
+    model.update((b) => (b.cards[0].text = "x mine, typed on and on"));
+    model.end("Edit Card");
+    binding.flush();
+    const texts = store.board(id).cards.map((c) => c.text).sort();
+    assert.deepEqual(texts, deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]);
+  }
+});
+
 test("restacking a merge is shown but not written", () => {
   const { store, id, model, binding } = opened([card("a", 0)]);
   binding.restack = (b: Board) => b.cards.forEach((c) => (c.y += 24));

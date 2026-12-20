@@ -107,19 +107,21 @@ export class Binding {
     this.model.applyRemote(b);
   }
 
-  /** Diverts each card whose text or notes changed here over a store that changed them too since; → those with no
-   * copy yet. */
+  /** Diverts each card whose text or notes changed here over a store that changed them too since, in the card or in
+   * the copy it goes to; → those with no copy yet. */
   divert(): Set<string> {
     const fresh = new Set<string>();
     const seen = new Map(this.seen.cards.map((c) => [c.id, c]));
     let stored: Map<string, Card> | undefined;
     for (const c of this.model.board.cards) {
       const was = seen.get(c.id);
-      if (!was || this.diverted.has(c.id) || !textChanged(was, c)) continue;
+      if (!was || !textChanged(was, c)) continue;
+      // a copy, once diverted to, can itself be changed or deleted elsewhere
+      const target = this.diverted.get(c.id) ?? c.id;
       stored ??= new Map(this.store.board(this.id).cards.map((s) => [s.id, s]));
-      const now = stored.get(c.id);
+      const now = stored.get(target);
       if (now && !clashes(was, c, now)) continue;
-      const copy = this.store.copies.get(c.id);
+      const copy = this.store.copies.get(target);
       const kept = copy && stored.get(copy);
       if (copy && kept && !textChanged(was, kept)) this.diverted.set(c.id, copy);
       else {
