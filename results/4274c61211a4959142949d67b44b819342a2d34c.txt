@@ -1,0 +1,8 @@
+BreezyUITests/PlatformRows.swift:221: error: -[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit] : XCTAssertTrue failed: threw error "Error Domain=NSCocoaErrorDomain Code=260 "The file “local.json” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/Users/run
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' failed (13.157 seconds).
+2026-12-20 13:25:06.112050+0000 BreezyUITests-Runner[21074:62622] [sandbox] No sandbox extension entry in cache when one was expected for item 1 flavor: public.file-url (error: -9)
+BreezyUITests/PlatformRows.swift:55: error: -[BreezyUITests.BreezyUITests testThePasteboardIsPutBackWhole] : XCTAssertEqual failed: ("1") is not equal to ("2")
+Test Case '-[BreezyUITests.BreezyUITests testThePasteboardIsPutBackWhole]' failed (0.289 seconds).
+** TEST FAILED **
+
+exit 0 after 74 s, load { 124.88 229.92 180.27 }, 2026-12-20T13:25:17Z
