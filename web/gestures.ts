@@ -7,6 +7,8 @@ export const PINCH_SLOP = 8;
 export const DOUBLE_MS = 300;
 export const DOUBLE_SLOP = 32;
 const VELOCITY_MS = 80;
+/** The time between two samples of a finger, at 60 Hz. */
+const SAMPLE_MS = 17;
 
 const ZERO = Object.freeze({ x: 0, y: 0 });
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -59,6 +61,15 @@ interface One {
   track: Sample[];
 }
 
+/** The spread a pinch zooms from: where its fingers, `down` apart as they came down, passed PINCH_SLOP; null until they have.
+ * That is their first sample past it, `p`, unless it came late after `q`, as a busy page gets a whole pinch in one: then
+ * no more than a sample's travel past. */
+export function zoomsFrom(down: number, q: { d: number; t: number }, p: { d: number; t: number }): number | null {
+  const gone = p.d - down, most = PINCH_SLOP + (Math.abs(p.d - q.d) / (p.t - q.t)) * SAMPLE_MS;
+  if (Math.abs(gone) < PINCH_SLOP) return null;
+  return Math.abs(gone) <= most ? p.d : down + Math.sign(gone) * most;
+}
+
 /**
  * Calls `tick` once a hold's time `at` has come, on `now`'s clock. A timer late by more than a frame or two found the page
  * busy, and Chrome may hand over the moves it held back meanwhile only after it: a finger that moved in time would lift
@@ -77,7 +88,7 @@ export class Gestures {
   h: GestureHandler;
   points: Map<number, Point>;
   one: One | null;
-  two: { d: number; last: number; zooms: boolean; track: Sample[] } | null;
+  two: { d: number; zooms: boolean; track: (Sample & { d: number })[] } | null;
   lastTap: Sample | null;
 
   constructor(h: GestureHandler) {
@@ -103,7 +114,7 @@ export class Gestures {
       const [a, b] = this.points.values();
       const c = mid(a, b);
       const d = Math.max(dist(a, b), 1);
-      this.two = { d, last: d, zooms: false, track: [{ ...c, t }] };
+      this.two = { d, zooms: false, track: [{ ...c, t, d }] };
       this.h.pinchStart(c);
     }
   }
@@ -128,6 +139,14 @@ export class Gestures {
     this.h.holdCancel();
   }
 
+  /** Lets a pinch zoom once a whole frame has its fingers far enough: whether it does from now. */
+  zoomStart() {
+    const two = this.two!, [q, p] = two.track.slice(-2);
+    const from = two.zooms || !p ? null : zoomsFrom(two.d, q!, p);
+    if (from !== null) Object.assign(two, { d: from, zooms: true });
+    return from !== null;
+  }
+
   move(id: number, x: number, y: number, t: number) {
     if (!this.points.has(id)) return;
     const p = { x, y };
@@ -137,11 +156,12 @@ export class Gestures {
       const [a, b] = this.points.values();
       const c = mid(a, b);
       // a frame's moves come one finger at a time, with the frame's time: its last has every finger where it went
-      if (this.two.track.at(-1)?.t === t) this.two.track.pop();
-      else if (!this.two.zooms && Math.abs(this.two.last - this.two.d) >= PINCH_SLOP) Object.assign(this.two, { d: this.two.last, zooms: true });
-      this.two.track.push({ ...c, t });
+      const { track } = this.two, whole = track.length > 1 && track.at(-1)!.t === t;
+      if (whole) track.pop();
+      else this.zoomStart();
       const d = Math.max(dist(a, b), 1);
-      this.two.last = d;
+      track.push({ ...c, t, d });
+      if (whole) this.zoomStart();
       this.h.pinch(c, this.two.zooms ? d / this.two.d : 1);
       return;
     }
@@ -171,7 +191,9 @@ export class Gestures {
     this.points.delete(id);
     if (this.two) {
       if (this.points.size < 2) {
-        this.h.pinchEnd(velocity(this.two.track, t));
+        const { two } = this, c = two.track.at(-1)!;
+        if (this.zoomStart() && c.d !== two.d) this.h.pinch({ x: c.x, y: c.y }, c.d / two.d);
+        this.h.pinchEnd(velocity(two.track, t));
         this.two = null;
       }
       return;
