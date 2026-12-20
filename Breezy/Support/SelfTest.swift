@@ -455,7 +455,7 @@ extension SelfTest {
         // at rest again, the board lets go of what the zoom showed
         bounded("zoomed back in")
         if c.bounds != corner { finish(name, "the board is \(c.bounds) after zooming back, was \(corner)") }
-        pull(d, name: name, down: true, edgeShows: edgeShows, shot: shot) {
+        pull(d, name: name, down: true, held: 1.5, edgeShows: edgeShows, shot: shot) {
           bounded("after the pull down")
           pull(d, name: name, down: false, edgeShows: edgeShows, shot: shot) {
             bounded("after the pull right")
@@ -539,8 +539,8 @@ extension SelfTest {
   }
 
   /// A trackpad's two fingers pull the view down, or right, past the board's top or left edge: AppKit stretches it,
-  /// and the edge shows, plain; let go, it springs back and the board stays as it was.
-  private static func pull(_ d: Driver, name: String, down: Bool, as label: String? = nil, edgeShows: @escaping () -> Bool,
+  /// and the edge shows, plain, for as long as they hold it; let go, it springs back and the board stays as it was.
+  private static func pull(_ d: Driver, name: String, down: Bool, as label: String? = nil, held: Double = 0.1, edgeShows: @escaping () -> Bool,
                            shot: @escaping (String) -> Void, then: @escaping () -> Void) {
     let sv = d.wc.scrollView, c = d.canvas
     let way = label ?? (down ? "down" : "right"), before = c.bounds
@@ -548,7 +548,9 @@ extension SelfTest {
       let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: down ? delta : 0, wheel2: down ? 0 : delta, wheel3: 0)!
       e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
       e.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
-      sv.scrollWheel(with: NSEvent(cgEvent: e)!)
+      let n = NSEvent(cgEvent: e)!
+      MainActor.assumeIsolated { sv.frames?.observe(n) }
+      sv.scrollWheel(with: n)
     }
     // what the recording holds from the pull on, for a failure to show: the frames' view and board tops and phases,
     // the board's rests, and the scrollers
@@ -567,8 +569,9 @@ extension SelfTest {
       scroll(.changed, 30)
       steps -= 1
       guard steps == 0 else { return d.later(0.016, step) }
-      d.later(0.1) {
+      d.later(held) {
         let s = c.showing
+        if c.bounds != before { finish(name, "held \(way) past the edge for \(held) s, the board took in the stretch: \(c.bounds), was \(before)") }
         if down ? s.minY >= c.bounds.minY : s.minX >= c.bounds.minX { finish(name, "the pull \(way) did not stretch past the edge: \(s) on \(c.bounds)") }
         if !edgeShows() { finish(name, "pulled \(way) past the edge, no edge shows") }
         shot("pulled-" + way.replacingOccurrences(of: " ", with: "-"))

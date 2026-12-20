@@ -22,6 +22,8 @@ import BreezyKit
   private var stillFrames = 0
   private var wheel = (dx: 0.0, dy: 0.0, phase: 0.0, momentum: 0.0)
   private var magnify = 0.0, gesture = 0.0
+  /// Whether fingers on the trackpad scroll the view, resting there too.
+  var fingersScroll: Bool { [1, 2, 4].contains(wheel.phase) }
   /// A row for a move no input made is due at the run loop's next turn.
   private var changeDue = false
   /// Where the last event was, in the window, while its gesture goes on.
