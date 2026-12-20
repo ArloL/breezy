@@ -16,6 +16,7 @@ function opened(cards: Card[]) {
   const model = new Model(store.board(id));
   const binding = new Binding(store, model, id, () => {});
   model.onChange = () => binding.changed();
+  model.onCancel = () => binding.cancelling();
   return { store, id, model, binding };
 }
 
@@ -111,6 +112,30 @@ test("typing on in a copy another device changed or deleted meanwhile keeps ever
     binding.flush();
     const texts = store.board(id).cards.map((c) => c.text).sort();
     assert.deepEqual(texts, deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]);
+  }
+});
+
+test("keys typed into a card another device took meanwhile go to a copy, whether the edit ends or is cancelled", () => {
+  // this device came back to its open card after its hold lapsed; the other device opened the card and holds it,
+  // and its hold, once refused here, cancels the edit
+  for (const typedOn of [false, true]) {
+    for (const cancelled of [false, true]) {
+      const { store, id, model, binding } = opened([card("a", 0)]);
+      binding.taken = () => new Set(["a"]);
+      model.begin();
+      model.update((b) => (b.cards[0].text = "x mine"));
+      binding.flush();
+      const typed = typedOn ? "x mine, typed on" : "x mine";
+      if (typedOn) model.update((b) => (b.cards[0].text = typed));
+      if (cancelled) model.cancel();
+      else model.end("Edit Card");
+      binding.flush();
+      const shown = (b: Board) => b.cards.map((c) => [c.id === "a" ? "a" : "copy", c.text, c.x, c.y]).sort();
+      const expected = [["a", "x", 0, 0], ["copy", typed, 24, 24]];
+      const what = `${typedOn ? "typed on" : "first keys"}, ${cancelled ? "cancelled" : "ended"}`;
+      assert.deepEqual(shown(store.board(id)), expected, what);
+      assert.deepEqual(shown(model.board), expected, what);
+    }
   }
 });
 

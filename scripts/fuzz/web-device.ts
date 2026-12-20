@@ -256,6 +256,7 @@ class WebDevice {
       binding.changed();
       session.edited();
     };
+    model.onCancel = () => binding.cancelling();
     this.open = { id, app, model, binding, session, mouse: new Mouse(app), gestures: new Gestures(app.input) };
     this.updateLive();
     g.engine.sync();

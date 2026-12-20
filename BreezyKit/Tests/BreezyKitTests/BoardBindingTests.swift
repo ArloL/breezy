@@ -101,6 +101,24 @@ import Testing
   #expect(texts == (deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]))
 }
 
+@MainActor @Test(arguments: [false, true], [false, true])
+func keysTypedIntoACardAnotherDeviceTookMeanwhileGoToACopyWhetherTheEditEndsOrIsCancelled(typedOn: Bool, cancelled: Bool) async throws {
+  // as web/test/binding.test.ts has it
+  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
+  binding.taken = { ["a"] }
+  model.begin()
+  model.update { $0.setText("a", "x mine") }
+  binding.flush()
+  let typed = typedOn ? "x mine, typed on" : "x mine"
+  if typedOn { model.update { $0.setText("a", typed) } }
+  if cancelled { model.cancel() } else { model.end("Edit Card") }
+  binding.flush()
+  let shown = { (b: Board) in b.cards.map { "\($0.id == "a" ? "a" : "copy") \($0.text) \(Int($0.x)) \(Int($0.y))" }.sorted() }
+  let expected = ["a x 0 0", "copy \(typed) 24 24"]
+  #expect(shown(store.board(id)) == expected)
+  try await eventually { shown(model.board) == expected }
+}
+
 @MainActor @Test func editsFlushOnceAfterAPauseAndAgainAfterTheNextPause() {
   let store = Store()
   let id = store.createBoard(title: "B", contents: board([card("a", 0, 0)]))
