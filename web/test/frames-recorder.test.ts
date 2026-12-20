@@ -139,6 +139,23 @@ test("the first two touches are the fingers, the pinch's centre between them", (
   assert.equal(col("f1x")[1], null);
 });
 
+test("a native pan's touches are its fingers, those lifted gone", () => {
+  const { r, tick, col } = setup();
+  const at = (identifier: number, clientX: number, clientY: number) => ({ identifier, clientX, clientY });
+  r.fingers([at(1, 100, 300)]);
+  tick();
+  r.fingers([at(1, 100, 280), at(2, 200, 300)]);
+  tick();
+  r.fingers([at(2, 210, 300)]);
+  tick();
+  r.fingers([]);
+  tick();
+  assert.deepEqual(col("f1x"), [100, 100, 210, null]);
+  assert.deepEqual(col("f1y"), [300, 280, 300, null]);
+  assert.deepEqual(col("f2x"), [null, 200, null, null]);
+  assert.deepEqual(col("px"), [100, 150, 210, 210]);
+});
+
 test("a hidden page keeps no loop, and wakes on input", () => {
   const { r, tick, queue, setHidden, rows } = setup();
   setHidden(true);

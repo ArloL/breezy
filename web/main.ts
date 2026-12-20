@@ -151,11 +151,16 @@ const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
 /** A mouse press that began on the board, not in an editor, though its double-click may have opened one under it. */
 let boardClick = false;
-// what the frames keep of the pointers: every finger, and where a mouse is
+// what the frames keep of the pointers: every finger, and where a mouse is; on a native board the fingers come as touches
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
-board.addEventListener("pointerdown", (e) => app.frames.pointer(e.pointerId, e.clientX, e.clientY, touch(e)), { capture: true, passive: true });
-addEventListener("pointermove", (e) => app.frames.pointer(e.pointerId, e.clientX, e.clientY, touch(e)), { capture: true, passive: true });
-for (const ended of ["pointerup", "pointercancel"]) addEventListener(ended, (e) => app.frames.pointer((e as PointerEvent).pointerId, null, null, touch(e as PointerEvent)), { capture: true, passive: true });
+const framed = (e: PointerEvent, x: number | null, y: number | null) => pan === "native" && touch(e) || app.frames.pointer(e.pointerId, x, y, touch(e));
+board.addEventListener("pointerdown", (e) => framed(e, e.clientX, e.clientY), { capture: true, passive: true });
+addEventListener("pointermove", (e) => framed(e, e.clientX, e.clientY), { capture: true, passive: true });
+for (const ended of ["pointerup", "pointercancel"]) addEventListener(ended, (e) => framed(e as PointerEvent, null, null), { capture: true, passive: true });
+if (pan === "native") for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(type, (e) => {
+  // a pinch lifts the touched content out of the board, to its overlay
+  if ((e.target as Element).closest?.("#board, .native-overlay")) app.frames.fingers((e as TouchEvent).touches);
+}, { capture: true, passive: true });
 board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;
