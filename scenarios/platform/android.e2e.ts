@@ -323,9 +323,7 @@ test("E8 on android: a double tap on the board zooms nothing", { skip }, () => e
   await sleep(80);
   await tap(at);
   await sleep(800);
-  const now = await calm();
-  console.log(`E8 a double tap at ${JSON.stringify(at)}, ${pan}: ${JSON.stringify(was)} → ${JSON.stringify(now)}`);
-  assert.deepEqual(now, was, pan);
+  assert.deepEqual(await calm(), was, pan);
 }));
 
 test("E8 on android: a long press on the board or a card selects nothing and brings no menu", { skip }, () => eachPan(async (pan) => {
@@ -447,8 +445,7 @@ test("E7 on android: Back during an edit puts the keyboard away, and a second le
     assert.deepEqual([keyboardShown(), await page.evaluate(() => !!document.querySelector(".card.editing")), page.url()], [false, true, url], "after one Back");
     key(4);
     await sleep(2000);
-    const left = await page.evaluate(() => [location.href, !!document.querySelector(".card.editing")]).catch((e) => String(e));
-    console.log(`E7 a second Back leaves ${JSON.stringify(left)}, pages ${context.pages().map((p) => p.url())}`);
+    assert.equal(page.url(), `http://localhost:${WEB}/?demo`, "after a second Back");
     await launch();
     await board();
     await kept(was, "zxc");
