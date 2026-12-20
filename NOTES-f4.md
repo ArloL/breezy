@@ -13,4 +13,11 @@ Find, don't fix. Probes are in the session's scratchpad, not here; each is a sho
 
 - Told by the system (`online`, NWPathMonitor): both show both within 0.25 s on the hub, after 0–600 s away.
 - Not told: +0 to 35 s, by the relay's back-off of up to 30 s, whose welcome retries the sync.
-- **Bug B, lost text:** device 1 has a card open and is cut off for over 10 s, its hold lapses, device 2 edits that card, device 1 comes back and types on: device 2's text is gone everywhere. Tests: `web/test/binding.test.ts` and `BoardBindingTests.swift`, "typing on in a card…".
+- **Bug B, lost text:** device 1 has a card open and is cut off for over 10 s, its hold lapses, device 2 edits that card, device 1 comes back and types on: device 2's text is gone everywhere: the merge put device 2's text in the card and device 1's in a copy, but device 1's editor is still on the card and its next keys write its whole text over it. Shown on the hub (web→web) and in headless Chromium → Firefox (`setOffline`; Firefox's own `setOffline` leaves its sockets up, so it cannot be the one cut off). Deleted instead of edited, the keys typed after the return are lost with the card. Tests: `web/test/binding.test.ts` and `BoardBindingTests.swift`, "typing on in a card…" (both), failing on both cores.
+- Device 2 still in the card when device 1 returns: device 1's hold is refused and its edit cancelled mid-word (by design for a refused hold); what it typed away survives as a copy card, keys pressed after go to the board.
+
+## 3. Sleep mid-edit
+
+- Hub: the device frozen (no timers, no deliveries) 20 s to 3 h, its connections killed without a close after 30 s, thawed with and without the wake events (`retry`, `show`). Web and Mac cores: editor kept, the other's card in 1 s, all typed text on the other in 1–6 s.
+- Left out: a real page frozen or discarded by the browser (iOS kills the Home Screen app's page, bfcache), `performance.now()` not counting sleep (`steadyClock`, unit-tested in `steady.test.ts`), WebKit dropping IndexedDB connections (`idb.ts` reopens), and the Mac app's `didWakeNotification` and NWPathMonitor, read only: both call `retryAll(changed: true)`.
+- Bug B is what sleep most likely meets: an editor left open on the Mac (F1: another app keeps the edit) or in a desktop browser whose page is not hidden by the lid.
