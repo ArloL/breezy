@@ -798,6 +798,34 @@ export const cases: Case[] = [
     },
   },
   {
+    // quality goal 3a: both edit a board offline, and both show both changes 10 s after both are online
+    name: "cards made on both devices while both were offline show on both within 10 s of their being online",
+    input: "touch",
+    offline: true,
+    watches: ["chromium", "webkit", "firefox", "android", "firefox-android"],
+    async run(s) {
+      const [a, b] = s.devices as [Device, Device];
+      await laneAndCard(s);
+      for (const d of [a, b]) {
+        await d.offline(true);
+        // an open page's socket to the relay outlives a browser told it is offline
+        await d.relaunch();
+      }
+      const made: string[] = [];
+      for (const [d, y] of [[a, 0.3], [b, 0.6]] as const) {
+        const size = await d.size(), at = await d.world({ x: size.w / 2, y: size.h * y });
+        made.push(await d.addCard(at.x, at.y));
+      }
+      const has = async (d: Device) => (await d.scene()).cards.map((c) => c.id).filter((id) => made.includes(id)).length;
+      assert.deepEqual([await has(a), await has(b)], [1, 1], "each has its own card alone while offline");
+      for (const d of [a, b]) await d.offline(false);
+      const online = Date.now();
+      const both = await eventually(a, 10_000, async () => await has(a) === 2 && await has(b) === 2);
+      const ms = Date.now() - online;
+      assert.ok(both && ms <= 10_000, `${await has(a)} and ${await has(b)} of the 2 cards show ${ms} ms after both came online; the first says "${await a.syncStatus()}", the other "${await b.syncStatus()}"`);
+    },
+  },
+  {
     // quality goal 1a: from the invite link to my board as she would, by touch and keys alone, well inside 3 minutes
     name: "the invite link followed on a phone joins the space and opens the board, with the other device's card on it",
     input: "touch",
