@@ -17,7 +17,7 @@ import { readSight } from "../web/sight.ts";
 import { Device, readFlight, type Box, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type SceneItem, type Sight } from "./device.ts";
 import { bootedIphone, bootedIphoneAsync, clearHomeApp, hidLog, HOME_ICON, homeIcon, IosDevice, iosState, launchUntilAsked, openUntilAsked, SimHid, simctlAsync, simctlFailures, simctlLog } from "./ios.ts";
 import { MacDevice } from "./mac.ts";
-import { adb, adbBytes, environment, flightLines, logcatLines, RECORDS, sampleRunner, Steps, timeline, type Line, type Step } from "./record.ts";
+import { adb, adbBytes, environment, flightLines, logcatLines, makeAgain, RECORDS, sampleRunner, Steps, timeline, type Line, type Step } from "./record.ts";
 import { watchSight } from "./sight.ts";
 import { Agent, AGENT_SCRIPT, fromIphone, type AgentPage } from "./agent.ts";
 import { dismissal } from "./prompts.ts";
@@ -338,6 +338,8 @@ export class Touchscreen {
   private top = 0;
   /** Each frame sent, on this machine's clock: when it was sent, when the console answered, and its fingers. */
   readonly sent: { at: number; ok: number; what: string }[] = [];
+  /** When a gesture was made again, and why, on this machine's clock. */
+  readonly again: [at: number, what: string][] = [];
 
   constructor(serial: string, console: EmulatorConsole, px: Point, dpr: number) {
     this.serial = serial;
@@ -375,6 +377,11 @@ export class Touchscreen {
       t.dismiss();
     }
     throw new Error(`the page sees no touches: something of Chrome's covers it; ${t.texts()}`);
+  }
+
+  /** Whether no finger is down. */
+  get idle() {
+    return this.ids.size === 0;
   }
 
   /** The screen as a PNG. */
@@ -611,6 +618,7 @@ export class BrowserDevice extends Device {
     const sent = this.touchscreen?.sent ?? [];
     const lines: Line[] = [
       ...sent.map(({ at, ok, what }): Line => [at, who, `sent ${what}${ok - at > 20 ? ` (console answered in ${ok - at} ms)` : ""}`]),
+      ...(this.touchscreen?.again ?? []).map(([at, what]): Line => [at, who, what]),
       ...seen.map(([type, x, y, t, handled]): Line => [t - skew, who, `page ${type}${x || y ? ` ${x},${y}` : ""}${handled - t > 20 ? ` (handled ${Math.round(handled - t)} ms later)` : ""}`]),
     ];
     let summary = `page clock ${Math.round(skew)} ms ahead`;
@@ -643,12 +651,20 @@ export class BrowserDevice extends Device {
     return this.page.evaluate(() => ((window as { pageEvents?: PageEvents }).pageEvents ?? []).filter(([type]) => type === "up" || type === "cancel").length);
   }
 
-  /** Until the page has seen `n` touches lift: one that something of Android's or Chrome's took instead fails here, not
-   * as whatever the case looks at next. */
-  private async lifted(n: number, at: Point[]) {
+  /** Whether the page sees `n` touches lift, within 3 s. */
+  private async lifted(n: number) {
     for (const end = Date.now() + 3000; (await this.lifts()) < n; await sleep(20)) {
-      if (Date.now() > end) throw new Error(`the page did not see a finger lift at ${at.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ")} in 3 s; ${this.touchscreen!.texts()}`);
+      if (Date.now() > end) return false;
     }
+    return true;
+  }
+
+  /** The emulator's log since `at`, on this machine's clock, and `at` on the log's, which is the page's. */
+  private async logSince(at: number): Promise<[log: string, since: number]> {
+    const t = Date.now();
+    const page = await this.page.evaluate(() => performance.timeOrigin + performance.now());
+    const since = at + page - (t + Date.now()) / 2;
+    return [await this.touchscreen!.logcat(since), since];
   }
 
   /**
@@ -656,19 +672,7 @@ export class BrowserDevice extends Device {
    * with a round trip to the page between frames; in WebKit and Firefox, timed in the page.
    */
   override async gesture(frames: Frame[]) {
-    if (this.touchscreen) {
-      const before = await this.lifts();
-      // the page's points, where Chrome has panned it under the screen as the keyboard came over an editor
-      const pan = await this.page.evaluate(() => ({ x: visualViewport!.offsetLeft, y: visualViewport!.offsetTop }));
-      const lifting: Point[] = [];
-      for (const [ms, phase, moves] of frames) {
-        if (ms) await this.wait(ms);
-        await this.touchscreen.send(moves.map(([finger, p]) => [finger, phase, { x: p.x - pan.x, y: p.y - pan.y }]));
-        if (phase === "up" || phase === "cancel") lifting.push(...moves.map(([, p]) => p));
-      }
-      if (lifting.length) await this.lifted(before + lifting.length, lifting);
-      return;
-    }
+    if (this.touchscreen) return this.touched(frames);
     if (this.devtools) {
       // each touch stamped with when its frame means it, as a phone stamps a finger as it lands: on the runner the iOS
       // Simulator loaded, DevTools took a double tap's touches 780 ms apart, past the app's 300 ms
@@ -687,6 +691,31 @@ export class BrowserDevice extends Device {
     await this.page.evaluate(touchFrames, frames.map(([ms, phase, moves]): [number, [string, number, number, number][]] => [ms, moves.map(([finger, p]) => [TOUCH_TYPES[phase], p.x, p.y, finger])]));
   }
 
+  /**
+   * `frames` on the emulator's touchscreen. A touch the page does not see lift, as something of Android's or Chrome's took
+   * it, fails here, not as whatever the case looks at next; but a gesture Android kept a touch of from Chrome, as a busy
+   * phone does to a person too, is made again as a person would, whole, 3 s later, past a double tap's time, so that no
+   * tap of the first try counts with those of the next.
+   */
+  private async touched(frames: Frame[]) {
+    const touchscreen = this.touchscreen!;
+    for (let again = 0; ; again++) {
+      const before = await this.lifts(), at = Date.now(), from = touchscreen.idle;
+      // the page's points, where Chrome has panned it under the screen as the keyboard came over an editor
+      const pan = await this.page.evaluate(() => ({ x: visualViewport!.offsetLeft, y: visualViewport!.offsetTop }));
+      const lifting: Point[] = [];
+      for (const [ms, phase, moves] of frames) {
+        if (ms) await this.wait(ms);
+        await touchscreen.send(moves.map(([finger, p]) => [finger, phase, { x: p.x - pan.x, y: p.y - pan.y }]));
+        if (phase === "up" || phase === "cancel") lifting.push(...moves.map(([, p]) => p));
+      }
+      if (!lifting.length || await this.lifted(before + lifting.length)) return;
+      const [log, since] = await this.logSince(at).catch((): [string, number] => ["", 0]);
+      const points = lifting.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ");
+      if (!makeAgain(log, since, from && touchscreen.idle, again)) throw new Error(`the page did not see a finger lift at ${points} in 3 s; ${touchscreen.texts()}`);
+      touchscreen.again.push([Date.now(), `made again: Android refused Chrome a touch of the gesture at ${points}, and the page did not see it`]);
+    }
+  }
 
   override async fingers(phase: PointerPhase, moves: [number, Point][]) {
     if (this.touchscreen) return this.gesture([[0, phase, moves]]);
