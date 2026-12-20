@@ -398,11 +398,7 @@ jobs:
         path: ~/Library/Caches/ms-playwright
     - name: Install Chromium
       run: npx playwright-core install chromium
-    # what touches the iPhone: idb's companion, and uv for scripts/sim-hid.py's fb-idb
-    - name: Install idb
-      env:
-        HOMEBREW_NO_AUTO_UPDATE: '1'
-      run: brew install facebook/fb/idb-companion
+    # what touches the iPhone: idb's companion, from mise.ios.toml, and uv for scripts/sim-hid.py's fb-idb
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - name: Boot an iPhone
       timeout-minutes: 15

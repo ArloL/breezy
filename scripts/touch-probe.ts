@@ -366,7 +366,7 @@ async function bootFacts() {
   const lines = ["## What runs here", "",
     `- macOS ${run("sw_vers", ["-productVersion"])} (${run("sw_vers", ["-buildVersion"])}), ${run("xcodebuild", ["-version"])}`,
     `- CoreSimulator ${run("defaults", ["read", "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Info.plist", "CFBundleVersion"])}`,
-    `- ${run("brew", ["list", "--versions", "idb-companion"])}`,
+    `- ${run("idb_companion", ["--version"])}`,
     `- runtimes: ${run("xcrun", ["simctl", "list", "runtimes"])}`, "",
     "## The iPhone's text of its shared cache, after its boot", "",
     "| At | Load | data/var/db/uuidtext/dsc | Log lines of the last 20 s | Did not compose |", "|---|---|---|---|---|"];
