@@ -1,4 +1,4 @@
-// What a card's text keeps and how it is drawn (docs/platform-expectations.md, C1, C5 and C7), in headless Chromium,
+// What a card's text keeps and how it is drawn (docs/platform-expectations.md, C1, C4, C5 and C7), in headless Chromium,
 // Firefox and WebKit on macOS.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -49,6 +49,33 @@ for (const engine of ENGINES) {
       }
       assert.equal((await editor(page)).text, "Plan \nbody ");
     }
+  }));
+
+  test(`C4 each line of a card, and a lane's title, goes the way its first letter reads, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await only(page, "שלום עולם!\nabc שלום!\nשלום abc!");
+    const lines = await page.evaluate(() => {
+      const box = document.querySelector(".card.editing .front")!.getBoundingClientRect(), out: { letter: number; mark: number; left: number; right: number }[] = [];
+      const walk = document.createTreeWalker(document.querySelector(".card.editing .front")!, NodeFilter.SHOW_TEXT), drawn: { c: string; r: DOMRect }[] = [];
+      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) for (let i = 0; i < n.length; i++) {
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + 1);
+        drawn.push({ c: n.data[i]!, r: r.getBoundingClientRect() });
+      }
+      for (const line of [0, 1, 2]) {
+        const from = line ? drawn.findIndex((d, i) => drawn.slice(0, i).filter((e) => e.c === "\n").length === line) : 0, to = drawn.findIndex((d, i) => i > from && d.c === "!");
+        const r = drawn.slice(from, to + 1).map((d) => d.r);
+        out.push({ letter: r.at(-2)!.x, mark: r.at(-1)!.x, left: Math.min(...r.map((b) => b.left)) - box.left, right: box.right - Math.max(...r.map((b) => b.right)) });
+      }
+      return out;
+    });
+    // the exclamation mark ends the line: left of the letter before it, or right
+    const [rtl, ltr, mixed] = lines as [typeof lines[0], typeof lines[0], typeof lines[0]];
+    for (const line of [rtl, mixed]) assert.ok(line!.mark < line!.letter && Math.abs(line!.right - 16) < 2, `${JSON.stringify(line)} is not set from the right`);
+    assert.ok(ltr!.mark > ltr!.letter && Math.abs(ltr!.left - 16) < 2, `${JSON.stringify(ltr)} is not set from the left`);
+    // the notes and a lane's title, by the way the browser reads them
+    for (const el of [".card.editing .notes", ".lane .title"]) assert.equal(await page.evaluate((el) => getComputedStyle(document.querySelector(el)!).unicodeBidi, el), "plaintext", el);
+    assert.equal(await ends(page), "שלום עולם!\nabc שלום!\nשלום abc!");
   }));
 
   test(`C7 titles are bolder than the text below in Japanese, Chinese and Korean, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
