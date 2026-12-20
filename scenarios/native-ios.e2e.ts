@@ -145,6 +145,8 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
         await page.open(`http://localhost:${PORT}/?pan=native&demo&opened=${++opened}`);
         for (const end = Date.now() + 30_000; agent.current === was; await sleep(100)) if (Date.now() > end) throw new Error("the new page never asked");
         await page.waitForSelector(".native-content .cards > [data-id]", { timeout: 20_000 });
+        // a plant of scripts/plants.ts, shown here by hand
+        if (process.env.BREEZY_PLANT) await page.evaluate((p: string) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
         break;
       } catch (e) {
         if (tries === 3) throw e;

@@ -1,4 +1,5 @@
 import { TOUCH_ZOOM_BAND, bandZoom, unbandZoom } from "../camera.ts";
+import { planted } from "../sync/plant.ts";
 import { isEcho } from "./geometry.ts";
 import { coastFromLift, followVelocity, pinchKind, stopsBrowserPan } from "./touch.ts";
 import type { App } from "../app.ts";
@@ -157,7 +158,7 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       view.camera.flick(v);
     }
     // a pinch held still has ended already, and its finger left would pan nothing
-    if ((pinch || pinched) && e.touches.length === 1) {
+    if ((pinch || (pinched && !planted("still-pinch"))) && e.touches.length === 1) {
       end(e.type);
       followLeft(e);
     } else if (pinch && e.touches.length < 2) end(e.type);

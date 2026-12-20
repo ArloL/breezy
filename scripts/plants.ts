@@ -71,6 +71,12 @@ export const PLANTS: Plant[] = [
   // the Mac's SelfTest strokes, kept from the clean build and the planted one: the rules over what each drew
   { plant: "cross-fade", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ nothing cross-fades as the cards change/ },
   { plant: "editor-shift", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ a card's pixels hold as its editor opens/ },
+  // the iPhone's reports: a grid repainted at each step of a pinch (1dd075e), cards over the bars in one (11a483a), the
+  // finger left from one that had ended held still (0a4ebe9), and a hold that crept (156f154)
+  { plant: "css-grid", class: "B8", level: "L5", command: test("scenarios/platform/grid.test.ts"), expect: /AssertionError.*: at a zoom of/ },
+  { plant: "overlay-last", class: "B8", level: "L6", command: test("--test-name-pattern=under the top bar", "scenarios/native.e2e.ts"), expect: /the cards paint over the top bar/ },
+  { plant: "still-pinch", class: "B8", level: "L6", command: test("--test-name-pattern=left from a touch pinch", "scenarios/native.e2e.ts"), expect: /the board's move under the finger left: 0 / },
+  { plant: "creeping-hold", class: "B8", level: "L1", command: test("web/test/native-touch.test.ts"), expect: /✖ stopsBrowserPan/ },
   // not a past bug: past every level when planted on 2026-11-26 (#334), as no case looked at the board a pan lets go of
   { plant: "native-no-settle", class: "B6", level: "L6", command: test("--test-name-pattern=lets the board go", "scenarios/native.e2e.ts"), expect: /the board's width at rest/ },
   { plant: "half-uploaded", class: "B7", level: "L8", command: ["node", "scripts/deploy-check.ts"], expect: /app\.js is not as built/ },
