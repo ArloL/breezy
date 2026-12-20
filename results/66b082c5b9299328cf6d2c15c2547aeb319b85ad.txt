@@ -1,0 +1,8 @@
+Enter the password for user 'root': Test Case '-[BreezyUITests.BreezyUITests testLooksAndNames]' passed (15.140 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' passed (10.012 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor]' passed (17.540 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' passed (22.123 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor]' passed (26.982 seconds).
+** TEST SUCCEEDED **
+
+exit 0 after 188 s, load { 39.75 143.43 136.45 }, 2026-12-20T10:51:16Z
