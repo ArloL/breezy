@@ -1,0 +1,33 @@
+== 1
+  ✔ the spacebar's caret, run to the line's start, leaves the board where it was (39092.973917ms)
+✔ native panning in Safari on the iOS Simulator (47950.76875ms)
+== 2
+  ✔ the spacebar's caret, run to the line's start, leaves the board where it was (21798.189ms)
+✔ native panning in Safari on the iOS Simulator (25164.207917ms)
+== 3
+  ✔ the spacebar's caret, run to the line's start, leaves the board where it was (21388.799791ms)
+✔ native panning in Safari on the iOS Simulator (24856.137417ms)
+  ✔ a pinch zooms the native board without moving the point between the fingers (15820.842084ms)
+  ✔ a second finger on a native pan zooms (3501.76075ms)
+  ✔ a pinch past 200 % stretches, and springs back around the fingers, laid out once it rests (6004.992959ms)
+  ℹ stretched to 2.5442, 30 frames back, 2 layouts
+  ✔ a pinch past 25 % stretches, and springs back around the fingers, laid out once it rests (5823.973083ms)
+  ℹ stretched to 0.2047, 28 frames back, 2 layouts
+  ✔ a finger that comes as the zoom springs back pans the board (6940.833292ms)
+  ✔ the finger left from a pinch on a native pan pans the board on its own (4433.431084ms)
+  ✔ the finger left from a pinch held still pans the board (6025.096583ms)
+  ✔ a hold on the board drags a marquee, and the board does not pan (5370.820333ms)
+  ✔ a held card drags, and the board does not pan (5158.346042ms)
+  ✔ a double tap and a drag zooms (4567.724125ms)
+  ✔ the spacebar's caret, run to the line's start, leaves the board where it was (11800.221167ms)
+✔ native panning in Safari on the iOS Simulator (78260.05ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 78976.59825
+
+exit 0 after 183 s, load { 26.17 38.85 84.17 }, 2026-12-20T09:14:27Z
