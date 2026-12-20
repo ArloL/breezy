@@ -81,6 +81,8 @@ public final class Store {
   public var onChange: ((_ boards: Set<String>, _ remote: Bool) -> Void)?
   /// After any change, for saving.
   public var onDirty: (() -> Void)?
+  /// The copy a merge last made of each record, to which an open card's typing goes on (`BoardBinding`).
+  public private(set) var copies: [String: String] = [:]
 
   public init(state: SpaceState = SpaceState()) { self.state = state }
 
@@ -225,7 +227,11 @@ public final class Store {
       if let old, old.pending {
         let m = Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
-        if let copy = m.copy { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
+        if let copy = m.copy {
+          let copyID = newID()
+          state.records[copyID] = StoredRecord(base: nil, version: 0, current: copy)
+          copies[item.id] = copyID
+        }
       }
       boards.formUnion([old?.current.board, current.board, item.record.board].compactMap { $0 })
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }

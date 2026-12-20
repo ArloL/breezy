@@ -68,9 +68,12 @@ export class Store {
   onChange: (boards: Set<string>, remote: boolean) => void;
   /** After any change, for saving. */
   onDirty: () => void;
+  /** The copy a merge last made of each record, to which an open card's typing goes on (`Binding`). */
+  copies: Map<string, string>;
 
   constructor(state = emptyState()) {
     this.state = state;
+    this.copies = new Map();
     this.onChange = () => {};
     this.onDirty = () => {};
   }
@@ -233,7 +236,11 @@ export class Store {
       if (old && !equalRecords(old.current, old.base)) {
         const m = mergeRecord(old.base, old.current, record);
         current = m.record;
-        if (m.copy) this.state.records[newID()] = { base: null, version: 0, current: m.copy };
+        if (m.copy) {
+          const copy = newID();
+          this.state.records[copy] = { base: null, version: 0, current: m.copy };
+          this.copies.set(id, copy);
+        }
       }
       for (const b of [old?.current.board, current.board, record.board]) if (b) boards.add(b);
       if (record.kind === "board" || record.kind === "space") boards.add(id);
