@@ -1,0 +1,19 @@
+Test Case '-[BreezyUITests.BreezyUITests testLooksAndNames]' passed (19.052 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' passed (7.196 seconds).
+BreezyUITests/PlatformRows.swift:46: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:49: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("|Plan the offsite
+BreezyUITests/PlatformRows.swift:52: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:54: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:55: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:57: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:62: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:70: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("lan the offsite
+BreezyUITests/PlatformRows.swift:79: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("Book lan the offsite
+BreezyUITests/PlatformRows.swift:88: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("lan the offsite") is not equal to ("the offsite")
+Test Case '-[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor]' failed (32.363 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' passed (19.861 seconds).
+BreezyUITests/PlatformRows.swift:110: error: -[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor] : XCTAssertEqual failed: ("Plan 1️") is not equal to ("Plan ") - ⌫ after 1️⃣
+Test Case '-[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor]' failed (37.718 seconds).
+** TEST FAILED **
+
+exit 0 after 166 s, load { 31.74 34.44 71.04 }, 2026-12-20T09:58:31Z
