@@ -1,0 +1,16 @@
+== no-force-exit
+ended after 29 s
+▶ native panning in Safari on the iOS Simulator
+  ✔ a double tap and a drag zooms (19630.925708ms)
+✔ native panning in Safari on the iOS Simulator (24252.810708ms)
+ℹ tests 1
+ℹ duration_ms 28376.096541
+== linked-worktree
+ended after 27 s
+▶ native panning in Safari on the iOS Simulator
+  ✔ a double tap and a drag zooms (21670.999792ms)
+✔ native panning in Safari on the iOS Simulator (25412.082125ms)
+ℹ tests 1
+ℹ duration_ms 26121.111458
+
+exit 0 after 57 s, load { 21.72 49.19 88.93 }, 2026-12-20T10:59:02Z
