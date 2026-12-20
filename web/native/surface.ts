@@ -48,6 +48,8 @@ export class NativeSurface implements Surface {
   /** The grid's canvas, which draws it while a pinch scales the content. */
   grid: Grid;
   content: HTMLElement;
+  /** The grid's pattern, behind the cards. */
+  dots: HTMLElement;
   world: HTMLElement;
   shown: Shown | null = null;
   /** Where the app last put the scroll position: a scroll event there is its own echo, not a pan. */
@@ -74,7 +76,8 @@ export class NativeSurface implements Surface {
     this.content = document.createElement("div");
     this.content.className = "native-content";
     board.insertBefore(this.content, this.world);
-    this.content.append(this.world);
+    this.dots = Object.assign(document.createElement("div"), { className: "native-dots" });
+    this.content.append(this.dots, this.world);
     board.classList.add("native");
     const signal = this.off.signal;
     board.addEventListener("scroll", () => this.scrolled(), { passive: true, signal });
@@ -264,9 +267,11 @@ export class NativeSurface implements Surface {
     const board = this.view.board(), w = this.board.clientWidth, h = this.board.clientHeight, s = this.shown;
     if (s && s.zoom === zoom && s.w === w && s.h === h && same(s.board, board)) return s;
     const l = layoutOf(board, zoom, { w, h });
-    Object.assign(this.content.style, {
-      width: px(l.width),
-      height: px(l.height),
+    Object.assign(this.content.style, { width: px(l.width), height: px(l.height) });
+    Object.assign(this.dots.style, {
+      width: px(l.width / l.gridScale),
+      height: px(l.height / l.gridScale),
+      transform: `scale(${l.gridScale})`,
       backgroundSize: `${px(l.gridSize)} ${px(l.gridSize)}`,
       backgroundPosition: `${px(l.gridOffset[0])} ${px(l.gridOffset[1])}`,
     });

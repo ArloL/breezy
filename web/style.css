@@ -338,13 +338,15 @@ body[data-screen="board"] #boards { display: none; }
    where `none` does not */
 @media (pointer: fine) { #board.native { overscroll-behavior: contain; } }
 #board.native .grid { visibility: hidden; position: fixed; }
-#board.native .native-content { position: relative; transform-origin: 0 0; background-color: var(--paper); background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px); }
+#board.native .native-content { position: relative; transform-origin: 0 0; background-color: var(--paper); }
+.native-dots { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px); }
 /* others' cursors are placed on screen, not in what scrolls */
 #board.native .presence { position: fixed; }
 /* a pinch scales the content as drawn, over the grid's canvas: iOS paints a scaled content only near the window */
 #board.native.pinching { background-color: var(--paper); overflow: hidden; }
 #board.native.pinching .grid { visibility: visible; }
-#board.native.pinching .native-content, .native-overlay .native-content { background-image: none; background-color: transparent; }
+#board.native.pinching .native-content, .native-overlay .native-content { background-color: transparent; }
+#board.native.pinching .native-dots, .native-overlay .native-dots { visibility: hidden; }
 /* where the content goes from a pan iOS will not let go of, which stops it */
 .native-overlay { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 .native-overlay .native-content { position: absolute; left: 0; top: 0; }

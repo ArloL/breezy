@@ -110,7 +110,7 @@ Tried by the owner on 2026-11-10 in Firefox on the Mac and Firefox for iOS (WebK
 
 **Each risk, settled**
 
-1. **The grid.** It moves with the scroll as a CSS pattern in the scrolled content. During a pinch it is the canvas again: iOS paints only near the window, and a scaled content showed grey where it had not painted.
+1. **The grid.** It moves with the scroll as a CSS pattern in the scrolled content. Its tile is whole points, scaled to the zoom: Safari rounds any other, which adds up over the board. During a pinch it is the canvas again: iOS paints only near the window, and a scaled content showed grey where it had not painted.
 2. **Zoom on top of native scrolling.** On the Mac, ⌘-scroll and the trackpad pinch zoom in Breezy as before; a plain wheel goes to the browser. On iOS, a pinch:
    - **Fresh,** both fingers down before the board moves: the browser's pan is stopped (`preventDefault` on `touchmove`), and the drawn content is scaled with a CSS transform around the board point first under the fingers, its scrolling stopped (`overflow: hidden`). It lays out once, when the fingers lift. Laid out on every step, it jumped and showed grey.
    - **Begun on a pan iOS has already taken:** iOS goes on panning whatever the page does, `overflow: hidden` included. Moving the content into an overlay that doesn't scroll stops the pan; the pinch runs there, and the content goes back when it ends. The pinch's touch listeners must be on the document, as the touches' targets leave the board.
