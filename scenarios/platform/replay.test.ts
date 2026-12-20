@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { endsWithin } from "../exit.ts";
 import { replaySteps, setCaret } from "./replay.ts";
 import { rowOf, type Target } from "./rows.ts";
 import type { EditorState, Step, Trace } from "../../web/record.ts";
@@ -20,6 +21,7 @@ const engines = { chromium, firefox, webkit };
 let site: ReturnType<typeof serveStatic>;
 const browsers = new Map<string, Browser>();
 
+endsWithin();
 before(async () => {
   const out = join(root, "build", "web-replay");
   buildSite(out);

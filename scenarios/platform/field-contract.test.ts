@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { endsWithin } from "../exit.ts";
 import { FIELD_CASES, type FieldHarness } from "../contracts/field.ts";
 
 const root = new URL("../..", import.meta.url).pathname;
@@ -13,6 +14,7 @@ const engines = { chromium, firefox, webkit };
 const browsers = new Map<string, Browser>();
 let site: ReturnType<typeof serveStatic>;
 
+endsWithin();
 before(async () => {
   const out = join(root, "build", "web-contract");
   buildSite(out);
