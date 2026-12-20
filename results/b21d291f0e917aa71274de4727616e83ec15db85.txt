@@ -1,0 +1,13 @@
+Created project at /Users/runner/work/breezy/breezy/Breezy.xcodeproj
+== main's CardLayer
+** BUILD SUCCEEDED **
+FAIL drop-on-top: cards over it, 48 ms: c,e; 76 ms: c,e; 101 ms: c,e; 124 ms: c,e; 148 ms: c,e; 256 ms: c
+FAIL drop-on-top: cards over it, 37 ms: c,e; 54 ms: c,e; 71 ms: c,e; 91 ms: c,e; 118 ms: c,e; 142 ms: c,e; 164 ms: c,e; 182 ms: c,e; 202 ms: c,e; 240 ms: c; 265 ms: c; 289 ms: c; 313 ms: c; 341 ms: c; 367 ms: c; 397 ms: c; 420 ms: c; 447 ms: c; 483 ms: c; 503 ms: c
+FAIL drop-on-top: cards over it, 53 ms: c,e; 74 ms: c,e; 103 ms: c; 169 ms: c; 189 ms: c; 241 ms: c; 338 ms: c
+== fixed
+** BUILD SUCCEEDED **
+PASS drop-on-top
+PASS drop-on-top
+PASS drop-on-top
+
+exit 0 after 392 s, load { 81.81 211.49 152.85 }, 2026-12-20T15:44:33Z
