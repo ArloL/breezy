@@ -33,9 +33,10 @@ const SMOKE = ["double-tap-7", "lift-mid-band-17", "pinch-corner-1", "pinch-in-p
 interface Stroke { start: number[]; window?: number[]; context?: { name?: string }; raw?: [string, string][] }
 
 /** The page's camera for `s`'s start, in a view the reference's size: as far from the board's centre as the reference's
- * was from its board's, or from the top left for a pinch at the corner, at its zoom. */
+ * was from its board's, or from the top left for a pinch at the corner or a stroke at an edge, whose boards are one size,
+ * at its zoom. */
 export function startCam(s: Pick<Stroke, "start" | "context">) {
-  const [z, x, y] = s.start, corner = s.context?.name === "pinch-corner";
+  const [z, x, y] = s.start, corner = /^(pinch-corner|edge-)/.test(s.context?.name ?? "");
   const refAt = (view: number) => (corner ? 0 : REFERENCE_BOARD / 2 - view / z / 2);
   const dx = x - refAt(REFERENCE_VIEW.w), dy = y - refAt(REFERENCE_VIEW.h);
   const wx = (corner ? -MARGIN : -REFERENCE_VIEW.w / z / 2) + dx, wy = (corner ? -MARGIN : -REFERENCE_VIEW.h / z / 2) + dy;

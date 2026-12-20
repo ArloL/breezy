@@ -244,6 +244,13 @@ export class Camera {
     });
   }
 
+  /** Back to `to` from velocity `v` on each axis past the board's edge; the other coasts from `free`, resting after `over` ms. */
+  bounce(to: Point, v: Point, free: Point, over: number) {
+    const t0 = this.now();
+    const axis = (k: "x" | "y"): Axis => (to[k] === this.cam[k] ? { coast: { from: this.cam[k], v: free[k], t0, over } } : { rebound: { from: this.cam[k], v: v[k], to: to[k], t0 } });
+    this.run({ x: axis("x"), y: axis("y") });
+  }
+
   /** The zoom to show when a gesture asks for `zoom`: past a limit, it stretches with UIKit's rubber band. */
   stretchZoom(zoom: number) {
     const limit = zoom > MAX_ZOOM ? MAX_ZOOM : zoom < MIN_ZOOM ? MIN_ZOOM : 0;

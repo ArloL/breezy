@@ -189,3 +189,27 @@ test("a pinch's steps of no delta and its end are no double tap", () => {
 test("a double tap zooms from 100 % to 150 % and from anywhere else to 100 %, as AppKit's", () => {
   assert.deepEqual([1, 1.002, 1.5, 0.6, 3].map(doubleTapZoom), [1.5, 1.5, 1, 1, 1]);
 });
+
+const CORNER = { x0: -1e5, x1: 0, y0: -1e5, y1: 0 }, from = (x: number, y: number) => ({ stage: { w: 1495, h: 932 }, from: { x, y, zoom: 1 }, restsAt: { x: 0, y: 0 } });
+
+test("a board stretched past one edge stops at the corner's other, as AppKit's, but for a large pull along it", () => {
+  // the owner's edge-corner-1 to -4: pushing left from the left edge and up, 2 to 3 pt an event, AppKit's y stopped dead
+  const pull = (dx: number, dy: number, n: number) => Array.from({ length: n }, (_, i): [number, number, number] => [i * 8, -dx, -dy]);
+  const last = (events: [number, number, number][]) => replay({ name: "corner", ...from(0, -20), events }, CORNER).track.findLast(([t]) => t <= events.at(-1)![0])!;
+  const [, x, y] = last(pull(3, 2, 60));
+  assert.ok(x > 5, `x stretched ${x}`);
+  assert.equal(y, 0);
+  assert.equal(last(pull(12, 11, 20))[2], 0, "further along the stretched axis");
+  assert.ok(last(pull(5, 14, 20))[2]! > 1, "a large pull along the other");
+});
+
+test("a flick into one edge coasts on along it as it bounces, by that axis's own speed, as AppKit's", () => {
+  // the owner's edge-flick-3 and -5: AppKit went another 71 and 64 pt down the edge, where WheelPan stopped at the lift
+  const finger = Array.from({ length: 10 }, (_, i): [number, number, number] => [i * 8, -40, -6]);
+  const momentum = Array.from({ length: 60 }, (_, i): [number, number, number] => [80 + i * 8, -Math.max(1, 80 - i), 0]);
+  const track = replay({ name: "flick", ...from(-100, -500), events: [...finger, ...momentum] }, CORNER).track;
+  const lifted = track.findLast(([t]) => t <= 80)![2]!, rest = track.at(-1)!;
+  // AppKit's coast from 0.75 pt/ms, a quarter of that times the 571 ms it takes: 107 pt, but for its slow end
+  assert.ok(Math.abs(rest[2]! - lifted - 100) < 12, `${(rest[2]! - lifted).toFixed(0)} pt`);
+  assert.equal(rest[1], 0, "back at the edge it bounced off");
+});
