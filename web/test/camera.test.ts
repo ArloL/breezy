@@ -32,6 +32,21 @@ function setup(cam: Cam = { x: 0, y: 0, zoom: 1 }) {
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const near = (a: number, b: number, e: number) => assert.ok(Math.abs(a - b) <= e, `${a} ≉ ${b} (±${e})`);
 
+test("a frame from before a coast began, as a busy page gets, draws it where it began", () => {
+  for (const begin of [(c: Camera) => c.coast({ x: 0.8, y: -0.57 }), (c: Camera) => {
+    // a flick while a zoom springs back
+    c.set({ x: 0, y: 0, zoom: MAX_ZOOM * 1.2 });
+    c.reboundZoom({ x: 0, y: 0 }, TOUCH_ZOOM_BAND);
+    c.flick({ x: 0.8, y: -0.57 });
+  }]) {
+    let frame: ((t: number) => void) | undefined;
+    const c = new Camera(() => {}, { now: () => 490, raf: (f) => ((frame = f), 1), caf: () => {} });
+    begin(c);
+    frame!(0);
+    assert.deepEqual([c.cam.x, c.cam.y].map((v) => Math.round(v) || 0), [0, 0]);
+  }
+});
+
 test("a coast moves by UIKit's deceleration and stops by itself", () => {
   const { c, tick } = setup();
   c.coast({ x: 1, y: -0.5 });
