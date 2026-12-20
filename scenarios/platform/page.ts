@@ -83,7 +83,6 @@ export function demo() {
   before(async () => {
     buildSite(dir);
     site = serveStatic(dir, 0);
-    for (const engine of ENGINES) browsers.set(engine, await types[engine].launch());
   });
   after(async () => {
     for (const b of browsers.values()) await b.close();
@@ -91,8 +90,13 @@ export function demo() {
     site.closeAllConnections();
     rmSync(dir, { recursive: true, force: true });
   });
+  // launched by its first test, so that one test alone starts one browser
+  const browser = async (engine: Engine) => {
+    if (!browsers.has(engine)) browsers.set(engine, await types[engine].launch());
+    return browsers.get(engine)!;
+  };
   return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => {
-    const context = await browsers.get(engine)!.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", ...options });
+    const context = await (await browser(engine)).newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", ...options });
     try {
       const page = await context.newPage(), thrown: string[] = [];
       page.setDefaultTimeout(10_000);

@@ -69,9 +69,9 @@
 
 <div id="sheet" hidden>
   <form class="sheet-card">
-    <p class="sheet-title"></p>
+    <p class="sheet-title" id="sheet-title"></p>
     <p class="sheet-message"></p>
-    <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input type="text" aria-labelledby="sheet-title" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="sheet-choices" hidden></div>
     <div class="sheet-buttons">
       <button type="button" data-sheet="cancel">Cancel</button>
@@ -103,7 +103,7 @@
 <div id="find" hidden>
   <label class="field">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-    <input type="search" placeholder="Find" enterkeyhint="search" autocomplete="off" autocorrect="off">
+    <input type="search" placeholder="Find" aria-label="Find" enterkeyhint="search" autocomplete="off" autocorrect="off">
     <span class="count"></span>
     <button data-act="clear-find" class="clear" aria-label="Clear" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 9 6 6m0-6-6 6"/></svg></button>
   </label>

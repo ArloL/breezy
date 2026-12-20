@@ -58,15 +58,15 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | E9 | A trackpad's two-finger double tap zooms the board, as AppKit's smart zoom | 1 | 1 | – | Chrome hands the page one ⌃-wheel of no delta, and the board zooms from 100 % to 150 %, or else to 100 %, about the finger; Firefox and Safari tell the page nothing and zoomed the whole page instead, up to 4.9 times, and now do nothing, as what the pointer hits fills the window (`click.test.ts`): recorded double taps posted to Playwright's browsers on the M1, 2026-12-20, in both panning modes |
 | F1 | Edit survives focus leaving briefly | 1 | 1 | 1 | green on firefox-mac: another app or a picker keeps the edit; another tab, a minimized window or a phone app sent away (the page hidden) ends it, keeping its text; android by hand only: the emulator's Chrome is never hidden when the app goes away |
 | F2 | Keyboard changes, rotation, split screen | – | – | 1 | green on android (turning the phone) |
-| F3 | Text survives the app being killed mid-edit | 1 | 1 | 1 | untested |
+| F3 | Text survives the app being killed mid-edit | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS, the browser killed half a second after the last key and started again on its profile (`scenarios/platform/killed.test.ts`); a system that cuts the power, mac and android untested |
 | F4 | Sleep, wake and network changes mid-edit | 3 | 1, 3 | 1 | untested |
 | G1 | Grammarly and LanguageTool | 3 | 1, 3 | – | untested |
 | G2 | Page translation | – | 1 | 1 | untested |
 | G3 | Storage persists | – | 1 | 1 | untested |
-| G4 | Browser zoom and OS text size | – | 1 | 1 | untested |
+| G4 | Browser zoom and OS text size | – | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS as a page sees a zoom of 80, 125, 200 and 300 %: a card holds its text and every button is on screen (`scenarios/platform/looks.test.ts`); a browser's own zoom, one of text alone, and android's text size untested |
 | G5 | Fractional scaling, screens of other scaling | 3 | 1 | – | untested |
-| G6 | Dark mode, contrast, reduced motion | 1 | 1 | 1 | untested |
-| G7 | Screen readers, Voice Control, Full Keyboard Access | 1 | 1 | 1, 3 | untested |
+| G6 | Dark mode, contrast, reduced motion | 1 | 1 | 1 | green in the same headless browsers and test: dark and light colours with titles at 7:1 or more and the body at 4.3:1, under WCAG's 4.5 on a pink, blue, green or grey card in light and a yellow one in dark, and nothing moving where less motion is asked for, though a turned card fades; more contrast is not answered, and mac and android untested |
+| G7 | Screen readers, Voice Control, Full Keyboard Access | 1 | 1 | 1, 3 | every button and field has a name in the same headless browsers and test, which Find's field and the one asking for a name had not, fixed; the cards are plain text to a screen reader, out of a keyboard's reach, and their editor has no name; VoiceOver, TalkBack, Voice Control, Full Keyboard Access and mac untested |
 
 ## Running
 
