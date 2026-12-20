@@ -177,7 +177,8 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
       [50, "up", [[0, { x: m.x - 100, y: m.y }], [1, { x: m.x + 100, y: m.y }]]]]);
     await d.still("the pinch to settle");
     const after = (await d.scene()).camera;
-    near(after.zoom, Math.min(2, before.zoom * 2), 0.05, "the zoom, the fingers' spread doubled");
+    // from 100 pt apart to 200, zooming from the first or the second step of 10, as the touches are handed over
+    near(after.zoom, Math.min(2, before.zoom * 1.74), 0.1 * before.zoom, "the zoom");
     assert.ok(dist(toScreen(after, anchor), m) <= 4, `the board point between the fingers is ${dist(toScreen(after, anchor), m).toFixed(1)} pt from them`);
   }));
 

@@ -462,7 +462,8 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         for (let t0 = performance.now(); nativeShown(mid).zoom >= held - 0.001 && performance.now() - t0 < 5000;) await nativeFrames(1);
         const before = nativeShown(mid);
         nativeFingers("touchstart", [[400, 300], [600, 300]]);
-        nativeFingers("touchmove", [[400, 300], [600, 300]]);
+        // far enough apart to zoom, from there
+        nativeFingers("touchmove", [[395, 300], [605, 300]]);
         const after = nativeShown(mid);
         nativeFingers("touchmove", [[390, 300], [610, 300]]);
         const wider = nativeShown(mid).zoom;

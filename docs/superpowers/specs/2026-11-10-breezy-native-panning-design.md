@@ -175,7 +175,8 @@ Where the web parts from UIKit, medians, the most noticeable first:
 | A pinch that takes 400 ms ends at | 1.472 | 1.583 | 1.583 |
 
 **Since then** (#471, the same strokes recorded again):
-- **A zoom past a limit** stretches by UIKit's own rule and springs back as it does: to 3.15 and 0.159 in both modes, still within 20 ms of UIKit.
+- **A zoom past a limit** stretches by UIKit's own rule and springs back as it does: to 3.05 and 0.160 at most, still within 20 ms of UIKit.
+- **A pinch zooms** from where its fingers have gone 8 pt, as UIKit's. Every pinch but one now shows UIKit's zooms a frame later, within 0.02. The one that pans as well ends 0.13 off, as UIKit drops a few more frames of it.
 
 Of the score:
 - **The camera's short coast** is Freeform's, chosen on purpose.
