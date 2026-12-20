@@ -32,6 +32,7 @@ function newlineForBreak(el: HTMLElement) {
  */
 export function fillFront(el: HTMLElement, text: string) {
   const nl = text.indexOf("\n");
+  seeded.delete(el);
   const head = document.createElement("span");
   head.className = "headline";
   head.textContent = nl < 0 ? text : text.slice(0, nl);
@@ -49,18 +50,29 @@ export function frontPoint(el: HTMLElement, at: number): [Node, number] {
   return [rest, Math.min(at - n, rest.length)];
 }
 
+/** Editors with composing's zero-width space in their title; any other is the person's own, as Thai and Khmer break lines
+ * with it. */
+const seeded = new WeakSet<HTMLElement>();
+
+/** `s`, of `el`'s text from its start, without composing's zero-width space, which what is composed goes before. */
+function unseeded(el: HTMLElement, s: string) {
+  if (!seeded.has(el)) return s;
+  const at = s.split("\n", 1)[0].lastIndexOf("\u200b");
+  return at < 0 ? s : s.slice(0, at) + s.slice(at + 1);
+}
+
 function isDrawn(el: HTMLElement) {
+  if (seeded.has(el)) return false;
   const [head, rest, ...more] = el.childNodes;
   if (!(head instanceof HTMLSpanElement) || head.className !== "headline" || more.length) return false;
   const [title, ...split] = head.childNodes;
-  // composing's zero-width space, once it is done
-  return !split.length && (!title || title instanceof Text && !/[\n\u200b]/.test(title.data))
+  return !split.length && (!title || title instanceof Text && !title.data.includes("\n"))
     && (!rest || rest instanceof Text && rest.data.startsWith("\n"));
 }
 
 /** The text of `n` as drawn, a <br> as the newline it draws. */
 function plain(n: Node): string {
-  if (n instanceof Text) return n.data.replace(/\u200b/g, "");
+  if (n instanceof Text) return n.data;
   if (n.nodeName === "BR") return "\n";
   return [...n.childNodes].map(plain).join("");
 }
@@ -78,9 +90,9 @@ function redrawFront(el: HTMLElement) {
     const r = document.createRange();
     r.selectNodeContents(el);
     r.setEnd(sel.focusNode!, sel.focusOffset);
-    at = plain(r.cloneContents()).length;
+    at = unseeded(el, plain(r.cloneContents())).length;
   }
-  fillFront(el, plain(el));
+  fillFront(el, unseeded(el, plain(el)));
   if (at !== null) sel.collapse(...frontPoint(el, at));
 }
 
@@ -99,6 +111,7 @@ function composeInTitle(el: HTMLElement) {
   // the caret in the first line
   if (r.toString()) return;
   head.textContent = "\u200b";
+  seeded.add(el);
   sel.collapse(head.firstChild, 0);
 }
 
@@ -166,7 +179,7 @@ export class DomField implements Field {
     if (this.kind === "title") return this.el.textContent;
     if (this.kind === "notes") newlineForBreak(this.el);
     // An empty last line is drawn from two newlines; the last one is not part of the text.
-    const raw = this.el.innerText.replace(/​/g, "");
+    const raw = unseeded(this.el, this.el.innerText);
     return raw.endsWith("\n") ? raw.slice(0, -1) : raw;
   }
 
@@ -176,7 +189,7 @@ export class DomField implements Field {
     const r = document.createRange();
     r.selectNodeContents(this.el);
     r.setEnd(sel.focusNode!, sel.focusOffset);
-    return r.toString().replace(/​/g, "").length;
+    return unseeded(this.el, r.toString()).length;
   }
 
   detach() {
