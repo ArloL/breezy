@@ -19,10 +19,10 @@ interface Sample extends Point {
 }
 
 function velocity(track: Sample[], t: number): Point {
-  const recent = track.filter((s) => t - s.t <= VELOCITY_MS);
-  if (recent.length < 2) return { ...ZERO };
-  const a = recent[0];
-  const b = recent[recent.length - 1];
+  const i = track.findIndex((s) => t - s.t <= VELOCITY_MS), n = track.length;
+  if (i < 0 || i === n - 1) return { ...ZERO };
+  // by the last three at least: of two, as a busy page gets, the first can be ahead of the finger, and the speed backwards
+  const a = track[Math.max(0, Math.min(i, n - 3))]!, b = track[n - 1]!;
   const dt = b.t - a.t;
   return dt > 0 ? { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt } : { ...ZERO };
 }

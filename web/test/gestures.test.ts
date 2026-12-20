@@ -209,6 +209,28 @@ test("velocity is measured over the last 80 ms and is zero after a pause", () =>
   assert.deepEqual(s.log.at(-1)![2], P(0, 0));
 });
 
+test("a swipe of which a busy page got two moves, the last ahead of where the finger lifted, goes on the way it went", () => {
+  const { g, log } = setup();
+  // as Firefox for Android gave them: Android guesses where a finger is by a frame's time
+  g.down(1, 142, 393, 0);
+  g.move(1, 158, 381, 32);
+  g.move(1, 282, 294, 167);
+  g.up(1, 274, 299, 175);
+  const [, , v] = log.at(-1) as [string, Point, Point];
+  // sent every 17 ms, the same swipe lifts at 0.69, -0.49
+  assert.ok(Math.abs(v.x - 0.69) < 0.2 && Math.abs(v.y + 0.49) < 0.2, JSON.stringify(v));
+});
+
+test("a finger that rests, stirs by a point and lifts has next to no speed", () => {
+  const { g, log } = setup();
+  g.down(1, 0, 0, 0);
+  for (let i = 1; i <= 10; i++) g.move(1, i * 10, 0, i * 16);
+  g.move(1, 101, 0, 900);
+  g.up(1, 101, 0, 908);
+  const [, , v] = log.at(-1) as [string, Point, Point];
+  assert.ok(Math.abs(v.x) < 0.01, JSON.stringify(v));
+});
+
 test("a frame's moves arrive one finger at a time with its timestamp: only its last midpoint counts toward velocity", () => {
   const { g, log } = setup();
   g.down(1, 100, 0, 0);
