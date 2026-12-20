@@ -56,14 +56,24 @@ jobs:
       contents: write
     outputs:
       new_version: ${{ steps.output.outputs.new_version }}
+      newest: ${{ steps.newest.outputs.newest }}
       build_timestamp: ${{ steps.output.outputs.build_timestamp }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: true
+    # a commit main has moved past is tested, but neither released nor deployed, which the newer one's run does: GitHub
+    # refuses its tag when a workflow has changed since, and its deploy could end after the newer one's
+    - name: See whether this is main's newest commit
+      id: newest
+      if: ${{ github.ref == 'refs/heads/main' }}
+      run: |
+        head=$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)
+        echo "newest=$([ "${head}" = "${GITHUB_SHA}" ] && echo true || echo false)" >> "${GITHUB_OUTPUT}"
+        [ "${head}" = "${GITHUB_SHA}" ] || echo "::notice::main has moved on to ${head}, whose run releases and deploys"
     - name: Bump version and push tag
       id: tag
-      if: ${{ github.ref == 'refs/heads/main' }}
+      if: ${{ steps.newest.outputs.newest == 'true' }}
       uses: ArloL/calver-tag-action@a4cd20749478a9aa4da39f7155dfaa22202b2bc3 # v2611.0.109
     - id: output
       env:
@@ -434,7 +444,7 @@ jobs:
     needs:
     - version
     - macos
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ needs.version.outputs.newest == 'true' }}
     runs-on: ubuntu-latest
     environment: update-signing
     timeout-minutes: 5
@@ -467,7 +477,7 @@ jobs:
     - version
     - macos
     - appcast
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ needs.version.outputs.newest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -504,8 +514,9 @@ jobs:
   deploy:
     # the site alone: the Mac app releases on its own, and a push whose Mac side fails leaves it on the last release
     needs:
+    - version
     - web
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ needs.version.outputs.newest == 'true' }}
     runs-on: ubuntu-slim
     environment:
       name: production
@@ -514,10 +525,10 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # one deployment at a time, and never cut short
+    # one deployment at a time, never cut short, and each one waiting kept: by default the next to wait cancels it
     concurrency:
       group: deploy
-      cancel-in-progress: false
+      queue: max
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -539,8 +550,9 @@ jobs:
   # relay older than the apps still serves them, so it may go after the site
   relay:
     needs:
+    - version
     - web
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ needs.version.outputs.newest == 'true' }}
     runs-on: ubuntu-slim
     environment: production
     timeout-minutes: 10
@@ -550,7 +562,7 @@ jobs:
       MISE_ENV: linux
     concurrency:
       group: relay
-      cancel-in-progress: false
+      queue: max
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
