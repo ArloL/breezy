@@ -95,7 +95,7 @@ body {
   font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.08em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; min-width: 1em; border-radius: 3px;
 }
-.lane.renaming .title { text-transform: none; letter-spacing: 0; color: var(--ink); text-overflow: clip; }
+.lane.renaming .title { white-space: pre; text-transform: none; letter-spacing: 0; color: var(--ink); text-overflow: clip; }
 .lane.found .title { box-shadow: 0 0 0 3px var(--accent); }
 .lane .grip {
   position: absolute; right: 4px; bottom: 4px; width: 12px; height: 12px;

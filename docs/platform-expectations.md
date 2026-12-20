@@ -21,10 +21,10 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | A13 | Writing Tools, Proofread | 3 | 3 | 3 | untested |
 | A14 | Inline suggestions, Win+V (Windows) | – | – | – | untested |
 | A15 | Input methods on Wayland (Linux) | – | – | – | untested |
-| B1 | Rich paste arrives as plain text | 1 | 1 | 1 | untested |
-| B2 | Pasted CRLF leaves no stray carriage returns | 1 | 1 | 1 | untested |
-| B3 | Pasting or inserting an image or file does no harm | 1 | 1 | 1 | untested |
-| B4 | Paste from context menu, long-press menu, keyboard clipboard | 1 | 1 | 1 | untested |
+| B1 | Rich paste arrives as plain text | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS, each with its own clipboard (`scenarios/platform/paste.test.ts`); another program's rich text on the system's clipboard, mac and android untested |
+| B2 | Pasted CRLF leaves no stray carriage returns | 1 | 1 | 1 | green in the same headless browsers and test: Firefox kept the carriage returns in a card, and lines pasted into a lane's title ran together in WebKit and stayed in it in Chromium, fixed; the system's clipboard, mac and android untested |
+| B3 | Pasting or inserting an image or file does no harm | 1 | 1 | 1 | green in the same headless browsers and test, for an image and for one copied with its page: nothing goes in and the edit goes on; a file copied, an image a keyboard inserts, mac and android untested |
+| B4 | Paste from context menu, long-press menu, keyboard clipboard | 1 | 1 | 1 | lines a keyboard inserts by itself, as Android's do from their clipboard, ran together in headless Chromium and WebKit, fixed (`scenarios/platform/paste.test.ts`); a paste from any menu or a real keyboard's clipboard, mac and android untested |
 | B5 | Middle-click paste (Linux) | – | – | – | untested |
 | B6 | Drag text in, out and within a card; drop files and links | 1 | 1 | 3 | untested |
 | C1 | Multi-code-point emoji are one character; caret offsets agree | 1 | 1 | 1 | green on android (Backspace after a skin-toned emoji); ← and Backspace in title and body green in headless Chromium and WebKit on macOS, families, keycaps and flags of tags among them, and in headless Firefox for skin tones, flags and ❤️: the others it takes back piece by piece in any editable text (`scenarios/platform/text.test.ts`); stock Firefox and mac untested |
