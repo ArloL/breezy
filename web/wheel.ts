@@ -1,5 +1,6 @@
 import { planted } from "./sync/plant.ts";
 import { APPKIT_REBOUND, TOUCH_ZOOM_BAND, TRACKPAD_BAND, TRACKPAD_ZOOM_BAND, bandZoom, banded, clampZoom, inside, unbandZoom, unbanded } from "./camera.ts";
+import { onMac } from "./keys.ts";
 import { appkitCoastMs } from "./physics.ts";
 import type { Camera, Limits } from "./camera.ts";
 import type { Area } from "./view.ts";
@@ -12,14 +13,18 @@ const PAGE = 800;
 export const ZOOM_PER_PT = 0.01;
 const MAX_ZOOM_DELTA = 25;
 
+export type Wheel = Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey"> & { shiftKey?: boolean };
+
 /** What a wheel event does: a pinch (⌃, as browsers send it) or ⌘-scroll zooms about the pointer; any other scroll pans.
- * A mouse's notch, a step in lines or pages or as large as one zoom step takes, zooms without a stretch. */
-export function wheelAction({ deltaX, deltaY, deltaMode, ctrlKey, metaKey }: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey">) {
+ * A mouse's notch, a step in lines or pages or as large as one zoom step takes, zooms without a stretch. A ⇧-wheel pans
+ * sideways: macOS and Chrome turn its deltas themselves, Firefox elsewhere scrolls sideways with them unturned. */
+export function wheelAction({ deltaX, deltaY, deltaMode, ctrlKey, metaKey, shiftKey }: Wheel, mac = onMac(navigator.userAgent)) {
   const unit = [1, LINE, PAGE][deltaMode] ?? 1;
   if (ctrlKey || metaKey) {
     const d = Math.max(-MAX_ZOOM_DELTA, Math.min(MAX_ZOOM_DELTA, deltaY * unit));
     return { zoom: Math.exp(-d * ZOOM_PER_PT), notch: deltaMode !== 0 || Math.abs(deltaY * unit) >= MAX_ZOOM_DELTA };
   }
+  if (shiftKey && !deltaX && !mac) return { pan: { x: -deltaY * unit, y: 0 } };
   return { pan: { x: -deltaX * unit, y: -deltaY * unit } };
 }
 
@@ -64,7 +69,7 @@ const KEEP = 1500;
 /** A wheel event on a camera board, as the page takes it: a ⌃-wheel zooms about the pointer, any other pans; one function
  * for the page and for Node's replays of the owner's strokes (web/test/helpers/stroke-replay.ts). */
 export function wheelOnCamera(view: { wheelZoom(c: Point, factor: number, notch: boolean): void; wheelPan(by: Point): void },
-  e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey" | "clientX" | "clientY">) {
+  e: Wheel & Pick<WheelEvent, "clientX" | "clientY">) {
   const a = wheelAction(e);
   if (a.zoom) view.wheelZoom({ x: e.clientX, y: e.clientY }, planted("zoom-slow") ? 1 + (a.zoom - 1) * 0.9 : a.zoom, a.notch!);
   else view.wheelPan(a.pan!);

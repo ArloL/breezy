@@ -3,7 +3,7 @@
 // only by a CSS transform until it ends, so no loop of the app's own runs every frame
 // (docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md).
 import { Flight, recordingOff } from "./flight.ts";
-import { wheelAction } from "./wheel.ts";
+import { wheelAction, type Wheel } from "./wheel.ts";
 import type { Cam, Rect } from "./types.ts";
 
 /** What the page shows, as drawn: the camera with a native pinch's transform composed in, the view's size, the board's
@@ -168,7 +168,7 @@ export class WheelFrames {
     this.pinching = pinching;
   }
 
-  take(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey" | "clientX" | "clientY">) {
+  take(e: Wheel & Pick<WheelEvent, "clientX" | "clientY">) {
     const a = wheelAction(e), kind = a.zoom ? "pinch" : "pan";
     if (kind === "pinch" && this.pinching()) return;
     // where the wheel is, which a pinch zooms about: no mouse move tells it when a trackpad's cursor did not move

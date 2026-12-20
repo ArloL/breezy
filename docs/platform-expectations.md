@@ -26,7 +26,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | B3 | Pasting or inserting an image or file does no harm | 1 | 1 | 1 | green in the same headless browsers and test, for an image and for one copied with its page: nothing goes in and the edit goes on; a file copied, an image a keyboard inserts, mac and android untested |
 | B4 | Paste from context menu, long-press menu, keyboard clipboard | 1 | 1 | 1 | lines a keyboard inserts by itself, as Android's do from their clipboard, ran together in headless Chromium and WebKit, fixed (`scenarios/platform/paste.test.ts`); a paste from any menu or a real keyboard's clipboard, mac and android untested |
 | B5 | Middle-click paste (Linux) | – | – | – | untested |
-| B6 | Drag text in, out and within a card; drop files and links | 1 | 1 | 3 | untested |
+| B6 | Drag text in, out and within a card; drop files and links | 1 | 1 | 3 | green in headless Chromium, Firefox and WebKit on macOS within a card and out onto the board (`scenarios/platform/drag.test.ts`): Chromium lost the first word of a line dragged elsewhere in its card, fixed; a file or link dropped on the page, which the browser opened in its place or in a tab, is refused, by a real drop in headless Chromium and by events made in the page in all three; drags from and to another program, mac and android untested |
 | C1 | Multi-code-point emoji are one character; caret offsets agree | 1 | 1 | 1 | green on android (Backspace after a skin-toned emoji); ← and Backspace in title and body green in headless Chromium and WebKit on macOS, families, keycaps and flags of tags among them, and in headless Firefox for skin tones, flags and ❤️: the others it takes back piece by piece in any editable text (`scenarios/platform/text.test.ts`); stock Firefox and mac untested |
 | C2 | Precomposed and decomposed accents match in Find | 1 | 1 | 1 | green on the web, by a unit test of its search (`web/test/rules.test.ts`): é typed as one character and as two did not match, fixed; the Mac app finds through the system's find bar, untested |
 | C3 | Locale-aware case folding in Find | unit | unit | unit | green on the web, by a unit test (`web/test/rules.test.ts`): ß, a final Σ and Turkish i, as Foundation's find has them, fixed; the Mac app finds through the system's find bar, untested |
@@ -48,7 +48,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | D12 | Hardware keyboard on a phone | – | – | 1 | untested |
 | D13 | Tab | 1 | 1 | 1 | Tab green in the same headless browsers and test, over and back with no tab typed; ⇧Tab leaves the card and ends its edit; mac and android untested |
 | E1 | Trackpad pinch | 3 | 1 | 1 | untested |
-| E2 | ⇧-wheel pans sideways; line-unit wheels | 1 | 1 | – | untested |
+| E2 | ⇧-wheel pans sideways; line-unit wheels | 1 | 1 | – | ⇧-wheel green in headless Firefox as it is off the Mac, which panned up and down, fixed, and sideways and upright wheels in headless Chromium, Firefox and WebKit (`scenarios/platform/wheel.test.ts`); wheels counting lines by `web/test/wheel.test.ts`; a mouse of its own, whose ⇧-wheel macOS turns, and mac untested |
 | E3 | Middle-drag autoscroll (Windows) | – | – | – | untested |
 | E4 | Pen and stylus | – | – | 1 | untested |
 | E5 | Touch, mouse and keyboard mixed (Windows, Linux) | – | – | – | untested |

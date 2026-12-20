@@ -271,6 +271,14 @@ document.addEventListener("paste", (e) => {
   e.preventDefault();
   app.paste(clip);
 });
+// A file or a link dropped on the page: Firefox and Safari open it in the board's place, Chrome in a tab. An editor and a
+// field take dropped text.
+for (const type of ["dragover", "drop"] as const) document.addEventListener(type, (e) => {
+  const files = e.dataTransfer?.types.includes("Files");
+  if (!files && (e.target as Element).closest?.("input, textarea, [contenteditable=plaintext-only]")) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+});
 // what a held drag is over has moved, the board scrolled under it, as after a wheel's pan above
 if (pan === "native") board.addEventListener("scroll", () => app.input.drag && app.input.dragMove(app.input.drag.last), { passive: true });
 // iOS can hide the page mid-gesture, as when swiping home, without a pointercancel.
