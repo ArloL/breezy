@@ -148,4 +148,32 @@ Tried by the owner on 2026-11-10 in Firefox on the Mac and Firefox for iOS (WebK
 - **Native is no smoother** on these captures.
 - **Not compared:** pans that run into the board's edge. Look again if #334's strokes put native ahead there.
 
-The iPhone's default waits for its own score (#379).
+## iPhone verdict
+
+**Native panning is much nearer UIKit on the iPhone, and is the recommended default there** (2026-12-20, #379). The default is still the camera: changing it is the owner's call.
+
+19 synthetic strokes, 5 repeats each, into UIKit's scroll view and into Safari on an iPhone 13 mini Simulator on iOS 27 (`scripts/uikit-score.ts`). No real finger's strokes were recorded, and neither the Home Screen app nor an iPhone was tried. Strokes found to part from UIKit (`scripts/test/uikit-known.json`):
+
+| | Camera | Native |
+|---|---|---|
+| 11 pans, flicks and edges | 11 | **3** |
+| 8 pinches | 5 | 5 |
+
+Where the web parts from UIKit, medians, the most noticeable first:
+
+| | UIKit | Camera | Native |
+|---|---|---|---|
+| A fast flick travels | 1324 pt, 2.8 s | **346 pt, 0.45 s** | 1259 pt, 2.7 s |
+| A slow flick travels | 427 pt | **138 pt** | 422 pt |
+| The finger left after a pinch | pans on | **pans nothing**, 131 pt short | pans on, 6 pt off |
+| A pinch past the maximum stretches to | 3.05 | 2.48 | 2.48 |
+| A pinch past the minimum stretches to | 0.163 | 0.201 | 0.201 |
+| A zoom past a limit is back | first | 250 to 280 ms later | 240 to 260 ms later |
+| A pinch out in the board's corner | springs back to the edge | the board grows | the board grows, but only once the fingers lift: until then up to 160 pt past it show |
+| A flick into the edge is still at | 868 ms | 426 ms | 818 ms |
+| A pan starts | after 10 pt, and drops what the finger moved before, 10 to 21 pt | after 8 pt, with a jump of 8 to 15 pt in one frame; rests 10 to 22 pt further | as UIKit |
+| A pinch that takes 400 ms ends at | 1.472 | 1.583 | 1.583 |
+
+- **The camera's short coast** is Freeform's, chosen on purpose.
+- **Native's scroll reads a frame late:** a page learns where the board is 17 ms after the screen shows it, and 33 in a coast, by a screen recording. The score allows for the 17.
+- **UIKit's own repeats** part by up to 110 pt in a fast flick, so a difference under twice that goes unseen there.

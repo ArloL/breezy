@@ -1,0 +1,71 @@
+{
+ "reference": {
+  "follow": [
+   "pinch-corner"
+  ]
+ },
+ "8dd4285-camera": {
+  "rest": [
+   "edge-flick",
+   "flick-caught",
+   "flick-diagonal",
+   "flick-fast",
+   "flick-slow",
+   "pan-diagonal",
+   "pan-slow",
+   "pan-straight",
+   "pan-turn",
+   "pinch-corner",
+   "pinch-finger-left",
+   "pinch-pan"
+  ],
+  "continuity": [
+   "edge-hold",
+   "edge-release",
+   "flick-caught",
+   "flick-fast",
+   "flick-slow",
+   "pan-slow",
+   "pan-straight"
+  ],
+  "path": [
+   "edge-release",
+   "flick-caught",
+   "flick-diagonal",
+   "flick-fast",
+   "flick-slow",
+   "pan-straight",
+   "pan-turn"
+  ],
+  "curve": [
+   "pinch-finger-left",
+   "pinch-max-mid-band",
+   "pinch-pan",
+   "pinch-past-max"
+  ]
+ },
+ "8dd4285-native": {
+  "coverage": [
+   "edge-flick",
+   "pinch-corner"
+  ],
+  "continuity": [
+   "flick-caught",
+   "flick-diagonal"
+  ],
+  "flicker": [
+   "pinch-corner"
+  ],
+  "rest": [
+   "pinch-corner",
+   "pinch-finger-left",
+   "pinch-pan"
+  ],
+  "curve": [
+   "pinch-finger-left",
+   "pinch-max-mid-band",
+   "pinch-pan",
+   "pinch-past-max"
+  ]
+ }
+}
