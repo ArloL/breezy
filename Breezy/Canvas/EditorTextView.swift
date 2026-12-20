@@ -23,6 +23,16 @@ final class EditorTextView: NSTextView {
     frame = f
   }
 
+  /// Pasted or dropped lines end in \n: Swift takes \r\n for one character that is not it, so a title would run on.
+  override func readSelection(from pb: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+    // AppKit still asks for a string by its old name
+    guard [.string, NSPasteboard.PasteboardType("NSStringPboardType")].contains(type),
+      let s = pb.string(forType: .string), s.utf8.contains(13)
+    else { return super.readSelection(from: pb, type: type) }
+    insertText(s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n"), replacementRange: selectedRange())
+    return true
+  }
+
   override func keyDown(with event: NSEvent) {
     let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
     if event.keyCode == 53 || (event.keyCode == 36 && mods == .command) {

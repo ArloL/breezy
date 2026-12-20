@@ -56,6 +56,7 @@ extension CanvasView {
       Typo.styleFront(tv.textStorage!)
       tv.typingAttributes = c.text.contains("\n") ? Typo.bodyAttrs : Typo.titleAttrs
     }
+    tv.setAccessibilityLabel(back ? "Notes" : "Card")
     tv.delegate = self
     tv.onFinish = { [weak self] in
       guard let self else { return }
@@ -200,6 +201,7 @@ extension CanvasView {
     f.isBordered = false
     f.drawsBackground = false
     f.focusRingType = .none
+    f.setAccessibilityLabel("Lane title")
     f.delegate = self
     v.renaming = true
     v.addSubview(f)
