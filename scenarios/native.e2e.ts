@@ -431,7 +431,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         nativeSpreadOut();
         const held = nativeShown({ x: 600, y: 420 });
         nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
-        await nativeFrames(2);
+        // at once: the spring takes 215 ms, and a busy runner's next frame once came 448 ms later
         nativeFingers("touchstart", [[600, 500]]);
         const zooms: number[] = [];
         for (let i = 1; i <= 8; i++) {
@@ -457,13 +457,18 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
     test("a touch pinch begun in the spring back takes the stretch up where it stands", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
       await settled(page);
       const got = await page.evaluate(async () => {
-        nativeSpreadOut();
-        const held = nativeShown({ x: 600, y: 420 }).zoom;
-        nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
         const mid = { x: 500, y: 300 };
-        // until it springs: two frames on a busy runner once moved it 6e-6
-        for (let t0 = performance.now(); nativeShown(mid).zoom >= held - 0.001 && performance.now() - t0 < 5000;) await nativeFrames(1);
-        const before = nativeShown(mid);
+        let held = 0, before = nativeShown(mid);
+        // until a frame shows it on its way, the pinch made again where a busy runner drew none
+        for (let t0 = performance.now(); !(before.zoom > 2.01 && before.zoom < held - 0.001) && performance.now() - t0 < 5000;) {
+          if (before.zoom <= 2.01) {
+            nativeSpreadOut();
+            held = nativeShown(mid).zoom;
+            nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
+          }
+          await nativeFrames(1);
+          before = nativeShown(mid);
+        }
         nativeFingers("touchstart", [[400, 300], [600, 300]]);
         // far enough apart to zoom, from there
         nativeFingers("touchmove", [[395, 300], [605, 300]]);
