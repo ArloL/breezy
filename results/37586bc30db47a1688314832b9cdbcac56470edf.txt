@@ -1,0 +1,12 @@
+Test Case '-[BreezyUITests.BreezyUITests testLooksAndNames]' passed (14.427 seconds).
+BreezyUITests/PlatformRows.swift:194: error: -[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit] : XCTAssertTrue failed: threw error "Error Domain=NSCocoaErrorDomain Code=260 "The file “local.json” couldn’t be opened because there is no suc
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' failed (5.783 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor]' passed (13.257 seconds).
+BreezyUITests/PlatformRows.swift:159: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertEqual failed: ("Plan the offsite
+BreezyUITests/PlatformRows.swift:162: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertTrue failed - Plan the offsite
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' failed (16.157 seconds).
+BreezyUITests/PlatformRows.swift:127: error: -[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor] : XCTAssertEqual failed: ("2196") is not equal to ("0") - pixels of the copied text's colour
+Test Case '-[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor]' failed (24.509 seconds).
+** TEST FAILED **
+
+exit 0 after 108 s, load { 18.26 100.93 120.46 }, 2026-12-20T10:53:16Z
