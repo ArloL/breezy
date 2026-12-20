@@ -24,7 +24,7 @@ jobs:
     # a connection whose own port is a server's keeps that server from starting
     - name: Keep the servers' ports free
       run: scripts/reserve-ports.sh
-    - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
     # the deploy check builds the site, with tsc
     - name: Install the web toolchain and the relay
       run: |

@@ -35,7 +35,7 @@ jobs:
         persist-credentials: false
     - name: Turn Spotlight off
       run: sudo mdutil -a -i off || echo "::warning::Spotlight stays on"
-    - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
     - name: Install the toolchain
       run: npm ci
     # as the nightly does: CoreSimulator's own cache folders keep the iPhone's log from composing
