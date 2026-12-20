@@ -2,6 +2,7 @@
 // has open, keep the trace, and hand it back for the row's check.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { Row, Target } from "./rows.ts";
 import type { Trace } from "../../web/record.ts";
@@ -14,6 +15,14 @@ export function broadcastArgs(op: string, extras: Record<string, string | number
   const args = ["shell", "am", "broadcast", "-a", "de.k5d.breezy.ime.OP", "--es", "op", quote(op)];
   for (const [k, v] of Object.entries(extras)) args.push(typeof v === "number" ? "--ei" : "--es", k, typeof v === "number" ? String(v) : quote(v));
   return args;
+}
+
+/** Until `list` names the input method `ime`: Android's input method service hears of an install after `adb install`
+ * returns, and until then refuses to enable it. */
+export async function imeListed(list: () => string, ime: string, ms = 30_000) {
+  for (const end = Date.now() + ms; !list().split("\n").some((l) => l.trim() === ime); await sleep(Math.min(100, ms))) {
+    if (Date.now() > end) throw new Error(`Android did not list the input method ${ime} in ${ms} ms of its install`);
+  }
 }
 
 /** Records `drive` acting on the editor `page` has open, keeps the trace, and returns it. */
