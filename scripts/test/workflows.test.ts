@@ -3,6 +3,7 @@
 // of its three browsers red, `node … | tee | sed` ending in sed's 0 (docs/escapes.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,4 +40,26 @@ test("no workflow installs from a Homebrew tap: mise pins the tool and runs no c
   const texts = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
   assert.deepEqual(tapped(texts), []);
   assert.deepEqual(tapped({ tap: "run: brew install facebook/fb/idb-companion", core: "run: command -v php || brew install php" }), ["tap"]);
+});
+
+/** The jobs of `s` that share a concurrency group whose next to wait cancels the one waiting. */
+export function replaced(s: string): string[] {
+  return [...s.matchAll(/^( *)concurrency:\n((?:\1 +.*\n)+)/gm)].map((m) => m[2]!)
+    .filter((b) => !/cancel-in-progress: true|queue: max/.test(b)).map((b) => /group: (.+)/.exec(b)?.[1] ?? b);
+}
+
+test("a deploy waiting its turn is not cancelled by the next", () => {
+  assert.deepEqual(replaced(readFileSync(join(dir, "main.yaml"), "utf8")), []);
+  const group = "    concurrency:\n      group: deploy\n";
+  assert.deepEqual(replaced(`${group}      cancel-in-progress: false\n    steps:\n`), ["deploy"]);
+  assert.deepEqual(replaced(`${group}      queue: max\n    steps:\n`), []);
+});
+
+test("a release older than the live site's is not deployed, a hand-built or repeated one is", () => {
+  const older = (version: string, live: string | null) => execFileSync("python3", ["-B", "-c",
+    "import json, sys; sys.path.insert(0, 'scripts'); import deploy; print(json.dumps(deploy.older(*json.loads(sys.argv[1]))))", JSON.stringify([version, live])],
+    { cwd: join(dir, "../.."), encoding: "utf8", timeout: 10_000 }).trim();
+  assert.equal(older("2612.0.99", "2612.0.156"), "true");
+  for (const [v, live] of [["2612.0.156", "2612.0.156"], ["2701.0.1", "2612.0.156"], ["local-c60e6af", "2612.0.156"], ["2612.0.1", null]] as const)
+    assert.equal(older(v, live), "false", `${v} over ${live}`);
 });

@@ -5,7 +5,8 @@ Needs BREEZY_WEB_USER, BREEZY_WEB_PASSWORD, BREEZY_DATABASE_USER and BREEZY_DATA
 locally from mise.local.toml (mise exec -- scripts/deploy.py SITE), in CI from the production
 environment. Only files whose hash differs from the live version.json go up; the files that
 announce a new version go last, so the service worker never sees a version whose files are not
-there yet. Every command times out, and a file that fails is retried on a new connection.
+there yet. Every command times out, and a file that fails is retried on a new connection. A site older
+than the live one is left alone, as two pushes' deploys may come in either order.
 
 The deploy account is an additional FTP user on netcup's Plesk: FTPS only, no SSH or SFTP. SSH is
 only for the plan's main system user, hosting129385. PHP's open_basedir is httpdocs, so config.php
@@ -18,6 +19,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -104,12 +106,19 @@ class Uploader:
                 time.sleep(2 * attempt)
 
 
-def live_files():
+def live_site():
+    """The live version.json, or {} when there is none to read."""
     try:
         with urllib.request.urlopen(f"{SITE_URL}/version.json?t={int(time.time())}", timeout=20) as r:
-            return json.load(r).get("files", {})
+            return json.load(r)
     except (OSError, ValueError):
         return {}
+
+
+def older(version, live):
+    """Whether release `version`, as 2612.0.156, came before `live`; a site built by hand, as local-c60e6af, never did."""
+    a, b = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v or "") for v in (version, live))
+    return bool(a and b) and tuple(map(int, a.groups())) < tuple(map(int, b.groups()))
 
 
 def config_php():
@@ -165,7 +174,11 @@ def verify(version, files):
 def main():
     site = Path(sys.argv[1])
     version = json.loads((site / "version.json").read_text())
-    live = live_files()
+    site_now = live_site()
+    if older(version["version"], site_now.get("version")):
+        print(f"::notice::{SITE_URL} has {site_now['version']} already, newer than {version['version']}: not deployed")
+        return
+    live = site_now.get("files", {})
     changed = [f for f, h in sorted(version["files"].items()) if live.get(f) != h and f not in LAST]
     started = time.time()
     up = Uploader()
