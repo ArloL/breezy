@@ -24,8 +24,8 @@ import type { FrameTrack, Recording } from "../web/flight.ts";
 
 // the pinches' captures only: synthetic input did not reproduce Firefox's real-input captures of the owner's pans,
 // which came to rest 0.5 to 92 pt from them, the same to the decimal with smooth scrolling off (2026-11-26), so level 3
-// is not calibrated for pans; STROKES_FROM=zoom-band-3c61c2d-native,pans-2ba8656-native plays them too, on the wide board
-const BUILDS = (process.env.STROKES_FROM ?? "zoom-band-3c61c2d-native").split(",");
+// is not calibrated for pans; STROKES_FROM=hold-d0d8b46-native,pans-2ba8656-native plays them too, on the wide board
+const BUILDS = (process.env.STROKES_FROM ?? "hold-d0d8b46-native").split(",");
 const VIEW = { width: 1495, height: 932 };
 /** How much longer than the capture's the browser may take to take a stroke's input before its zoom reads late. */
 const SLOW = 1.1;
