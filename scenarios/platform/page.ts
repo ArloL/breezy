@@ -47,7 +47,8 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
   throw new Error(`no ${text} in ${id}`);
 }, [text, id]);
 
-/** Once the camera has stood still for 100 ms: opening an edit at the sample's 75 % zooms to 100 %. */
+/** Once the camera has stood still for 100 ms: opening an edit at the sample's 75 % zooms to 100 %, at once here, as
+ * the pages ask for less motion, which took the spring's second off each test. */
 export const still = (page: Page) => page.waitForFunction(() => {
   const w = window as unknown as { cam?: string; since?: number }, now = document.querySelector<HTMLElement>(".world")!.style.transform;
   if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
@@ -96,7 +97,7 @@ export function demo() {
     return browsers.get(engine)!;
   };
   return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => {
-    const context = await (await browser(engine)).newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", ...options });
+    const context = await (await browser(engine)).newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", reducedMotion: "reduce", ...options });
     try {
       const page = await context.newPage(), thrown: string[] = [];
       page.setDefaultTimeout(10_000);
