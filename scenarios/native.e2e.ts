@@ -30,6 +30,7 @@ declare global {
   var nativeFind: (q: string) => void;
   var nativeFound: () => number;
   var atWheel: { cam: Cam; found: number } | undefined;
+  var afterWheel: Cam;
   var nativeFingers: (type: "touchstart" | "touchmove" | "touchend", at: [number, number][], lifted?: [number, number][]) => void;
   var nativeShown: (mid: { x: number; y: number }) => { zoom: number; x: number; y: number };
   var nativeFrames: (n: number) => Promise<void>;
@@ -119,6 +120,15 @@ async function settled(page: Page): Promise<Cam> {
   throw new Error("the camera did not stand still in 5 s");
 }
 
+/** The wheel turned by `dx`, `dy`, and the camera at rest after it: the browser may begin its scroll past the 200 ms that
+ * `settled` takes for rest, 2.5 s after on a busy Mac. */
+async function wheeled(page: Page, dx: number, dy: number): Promise<Cam> {
+  const from = await page.evaluate(() => nativeCamera());
+  await page.mouse.wheel(dx, dy);
+  await page.waitForFunction(({ x, y }) => nativeCamera().x !== x || nativeCamera().y !== y, from, { timeout: 10_000 });
+  return settled(page);
+}
+
 const foundX = (page: Page) => page.evaluate(() => nativeFound());
 
 /** Finds `q` from the page, and the camera as drawn on every frame until it has stood still for 10, within 5 s. */
@@ -180,9 +190,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
     };
 
     test("a wheel pans the native board", { timeout: MS }, (t) => kept(t, async () => {
-      const from = await settled(page);
-      await page.mouse.wheel(0, 300);
-      const to = await settled(page);
+      const from = await settled(page), to = await wheeled(page, 0, 300);
       near(to.y, from.y - 300, 2, "y");
       near(to.x, from.x, 0.5, "x");
     }));
@@ -200,9 +208,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
       }
       // over the board, clear of the keyboard bar the edit shows
       await page.mouse.move(600, 420);
-      const from = await settled(page);
-      await page.mouse.wheel(0, 300);
-      const to = await settled(page);
+      const from = await settled(page), to = await wheeled(page, 0, 300);
       near(to.y, from.y - 300, 2, "y");
       assert.ok(await page.evaluate(() => !!(document.activeElement as HTMLElement | null)?.isContentEditable), "the edit ended");
     }));
@@ -284,6 +290,8 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         await page.evaluate(() => new Promise<void>((done, fail) => {
           const from = nativeCamera(), t0 = performance.now();
           addEventListener("wheel", () => void (globalThis.atWheel = { cam: nativeCamera(), found: nativeFound() }), { capture: true, once: true });
+          // after the app's own listener: the wheel's scroll is taken by then, as Chromium could lose one it was to begin
+          addEventListener("wheel", () => void (globalThis.afterWheel = nativeCamera()), { once: true });
           nativeFind("plan");
           const frame = () => {
             if (Math.abs(nativeCamera().x - from.x) > 1) done();
@@ -300,6 +308,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
           continue;
         }
         assert.ok(left > 20, `not judged in ${tries} tries: the glide had ${left} pt left when the wheel came`);
+        near((await page.evaluate(() => globalThis.afterWheel)).y, at.cam.y - 300, 2, "y as the wheel was heard");
         near(end.x, at.cam.x, 1, "x");
         near(end.y, at.cam.y - 300, 2, "y");
         return;
@@ -312,8 +321,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         page.evaluate(({ type, at }) => (type === "touchend" ? nativeFingers(type, [], at) : nativeFingers(type, at)), { type, at });
       await settled(page);
       await touch("touchstart", [[600, 420]]);
-      await page.mouse.wheel(0, 200);
-      await settled(page);
+      await wheeled(page, 0, 200);
       const from = (await notes(page)).length;
       await touch("touchstart", [[500, 420], [700, 420]]);
       await touch("touchmove", [[480, 420], [720, 420]]);
@@ -449,14 +457,12 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
       const laid = () => page.evaluate(() => document.querySelector<HTMLElement>(".native-content")!.offsetWidth / nativeCamera().zoom);
       const board = await laid();
       // at the board's right edge, zoomed out about the window's left: the board takes in what shows past the edge
-      await page.mouse.wheel(5000, 0);
-      await settled(page);
+      await wheeled(page, 5000, 0);
       await page.mouse.move(20, 420);
       while ((await page.evaluate(() => nativeCamera())).zoom > 0.5) await zoomBy(page, 50);
       const out = await settled(page), grown = await laid();
       assert.ok(grown > board + 300, `the board took in ${grown - board} pt`);
-      await page.mouse.wheel(-5000, 0);
-      const back = await settled(page);
+      const back = await wheeled(page, -5000, 0);
       assert.ok(back.x > out.x + 200, `the pan went from ${out.x} to ${back.x}`);
       for (const end = Date.now() + 3000; Date.now() < end && (await laid()) > board + 5;) await sleep(50);
       near(await laid(), board, 5, "the board's width at rest");
