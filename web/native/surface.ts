@@ -202,7 +202,8 @@ export class NativeSurface implements Surface {
     if (!this.overlay) {
       this.overlay = Object.assign(document.createElement("div"), { className: "native-overlay" });
       // beside the board, under the bars after it, as the board's content is
-      this.board.after(this.overlay);
+      if (planted("overlay-last")) document.body.append(this.overlay);
+      else this.board.after(this.overlay);
     }
     this.content.replaceWith(this.home);
     this.overlay.append(this.content);

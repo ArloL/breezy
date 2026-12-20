@@ -382,6 +382,46 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
       assert.equal((await settled(page)).zoom, 2);
     }));
 
+    test("the finger left from a touch pinch held still pans the board", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
+      await settled(page);
+      const { from, to } = await page.evaluate(async () => {
+        nativeFingers("touchstart", [[500, 420], [700, 420]]);
+        nativeFingers("touchmove", [[480, 420], [720, 420]]);
+        // past the 400 ms that end a pinch held still
+        await new Promise((r) => setTimeout(r, 700));
+        nativeFingers("touchend", [[480, 420]], [[720, 420]]);
+        const from = nativeCamera();
+        nativeFingers("touchmove", [[480, 470]]);
+        nativeFingers("touchmove", [[480, 520]]);
+        const to = nativeCamera();
+        nativeFingers("touchend", [], [[480, 520]]);
+        return { from, to };
+      });
+      const ends = (await notes(page)).filter((e) => e[2] === "native pinch end").map((e) => (e[3] as { how: string }).how);
+      assert.deepEqual(ends, ["still"]);
+      near(to.y - from.y, 100, 2, "the board's move under the finger left");
+      near(to.x, from.x, 2, "the camera's x");
+    }));
+
+    test("the cards stay under the top bar in a touch pinch on a pan the browser had taken", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
+      await settled(page);
+      await page.evaluate(() => nativeFingers("touchstart", [[600, 420], [700, 420]]));
+      await wheeled(page, 0, 200);
+      const got = await page.evaluate(() => {
+        nativeFingers("touchmove", [[580, 420], [720, 420]]);
+        // told by a hit test, which goes by what is painted on top, once the overlay takes hits too
+        const overlay = document.querySelector<HTMLElement>(".native-overlay");
+        overlay?.style.setProperty("pointer-events", "auto");
+        const on = [...document.querySelectorAll("#top button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0)
+          .map((r) => !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("#top"));
+        overlay?.style.removeProperty("pointer-events");
+        nativeFingers("touchend", [], [[580, 420], [720, 420]]);
+        return { overlaid: !!overlay, on };
+      });
+      assert.ok(got.overlaid, "the pinch took no overlay");
+      assert.ok(got.on.length > 0 && got.on.every(Boolean), `the cards paint over the top bar: ${got.on}`);
+    }));
+
     test("a finger that comes as the zoom springs back pans the board under it, and its flick coasts", { timeout: MS, skip: kind === "firefox" && "no touch events" }, (t) => kept(t, async () => {
       await settled(page);
       const got = await page.evaluate(async () => {

@@ -1,3 +1,5 @@
+import { GRID } from "./rules.ts";
+import { planted } from "./sync/plant.ts";
 import type { Grid } from "./grid.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Rect } from "./types.ts";
@@ -40,6 +42,16 @@ export class CameraSurface implements Surface {
   }
 
   drawGrid({ x, y, zoom }: Cam, b: Rect) {
+    if (planted("css-grid")) {
+      const t = GRID * zoom;
+      this.grid.canvas.style.visibility = "hidden";
+      Object.assign(this.world.parentElement!.style, {
+        backgroundImage: zoom < 0.4 ? "none" : "radial-gradient(circle, var(--dot) 0.9px, transparent 1.1px)",
+        backgroundSize: `${t}px ${t}px`,
+        backgroundPosition: `${x}px ${y}px`,
+      });
+      return;
+    }
     this.grid.draw({ x, y, zoom }, { x: b.x * zoom + x, y: b.y * zoom + y, w: b.w * zoom, h: b.h * zoom });
   }
 
