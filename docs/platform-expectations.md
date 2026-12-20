@@ -53,7 +53,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | E4 | Pen and stylus | – | – | 1 | untested |
 | E5 | Touch, mouse and keyboard mixed (Windows, Linux) | – | – | – | untested |
 | E6 | Context menu | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS as far as the page decides it: prevented on the board, left to the browser in an editor (`click.test.ts`); the menu itself, mac and android untested |
-| E7 | Back gesture, overscroll, pull-to-refresh | – | – | 1 | untested |
+| E7 | Back gesture, overscroll, pull-to-refresh | – | 1 | 1 | firefox-mac: with native panning a push or a flick into the board's left edge went back a page, fixed; it stretches and stays, the owner's strokes posted to Playwright's Firefox on the M1, 2026-12-20; android untested |
 | E8 | No double-tap zoom, magnifier or callout on the board | – | – | 1 | untested |
 | F1 | Edit survives focus leaving briefly | 1 | 1 | 1 | green on firefox-mac: another app or a picker keeps the edit; another tab, a minimized window or a phone app sent away (the page hidden) ends it, keeping its text; android by hand only: the emulator's Chrome is never hidden when the app goes away |
 | F2 | Keyboard changes, rotation, split screen | – | – | 1 | green on android (turning the phone) |
