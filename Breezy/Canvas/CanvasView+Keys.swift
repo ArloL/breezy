@@ -10,7 +10,7 @@ extension CanvasView {
       return
     }
     guard mods.subtracting(.shift).isEmpty else { return super.keyDown(with: event) }
-    let chars = event.charactersIgnoringModifiers ?? ""
+    let chars = CanvasCore.latin(event.charactersIgnoringModifiers ?? "", code: event.keyCode)
     if chars == "l" || chars == "L" {
       let m = convert(window!.mouseLocationOutsideOfEventStream, from: nil)
       return addLane(at: m)

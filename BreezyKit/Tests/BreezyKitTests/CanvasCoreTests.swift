@@ -253,6 +253,15 @@ import Testing
   #expect(!c.key(code: 0, chars: "a"))
 }
 
+/// D8: Russian's д is on L's key and Arabic's ٣ on 3's; ł and é are Latin letters of their own.
+@MainActor @Test func theBoardsKeysWorkByTheirPlaceOnALayoutOfAnotherScript() {
+  #expect(CanvasCore.latin("д", code: 37) == "l")
+  #expect(CanvasCore.latin("Д", code: 37) == "l")
+  #expect(CanvasCore.latin("٣", code: 20) == "3")
+  #expect(CanvasCore.latin("я", code: 6) == "я")
+  for c in ["l", "ł", "é", "\u{f700}", ""] { #expect(CanvasCore.latin(c, code: 37) == c) }
+}
+
 @MainActor @Test func cutIsOneUndoStepAndLeavesLanes() {
   let c = canvas(board([card("a", 400, 40), card("b", 700, 40)], [lane("l", 0, 0, 288)]))
   c.selection = ["a", "b", "l"]
