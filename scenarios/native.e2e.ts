@@ -121,12 +121,19 @@ async function settled(page: Page): Promise<Cam> {
 }
 
 /** The wheel turned by `dx`, `dy`, and the camera at rest after it: the browser may begin its scroll past the 200 ms that
- * `settled` takes for rest, 2.5 s after on a busy Mac. */
+ * `settled` takes for rest, 2.5 s after on a busy Mac. Turned again where nothing moved for longer: WebKit drops a turn
+ * it gets right after one the page took for a zoom. */
 async function wheeled(page: Page, dx: number, dy: number): Promise<Cam> {
   const from = await page.evaluate(() => nativeCamera());
-  await page.mouse.wheel(dx, dy);
-  await page.waitForFunction(({ x, y }) => nativeCamera().x !== x || nativeCamera().y !== y, from, { timeout: 10_000 });
-  return settled(page);
+  for (let tries = 1; ; tries++) {
+    await page.mouse.wheel(dx, dy);
+    try {
+      await page.waitForFunction(({ x, y }) => nativeCamera().x !== x || nativeCamera().y !== y, from, { timeout: 4000 });
+      return settled(page);
+    } catch (e) {
+      if (tries === 3) throw e;
+    }
+  }
 }
 
 const foundX = (page: Page) => page.evaluate(() => nativeFound());
