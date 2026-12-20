@@ -52,6 +52,23 @@ test("typing on in a card whose text another device changed meanwhile keeps both
   }
 });
 
+test("typing on in a card another device deleted meanwhile keeps the typed text", () => {
+  // row F4, as above; a card both held and deleted at once keeps its changed text in a copy, as mergeRecord has it
+  for (const typedAway of [true, false]) {
+    const { store, id, model, binding } = opened([card("a", 0)]);
+    model.begin();
+    if (typedAway) model.update((b) => (b.cards[0].text = "x mine"));
+    binding.flush();
+    store.merge([{ id: "a", version: 2, record: { format: 1, kind: "card", deleted: true } }]);
+    binding.pull();
+    model.update((b) => (b.cards[0].text = "x mine, typed on"));
+    model.end("Edit Card");
+    binding.flush();
+    const texts = store.board(id).cards.map((c) => c.text);
+    assert.ok(texts.includes("x mine, typed on"), `${typedAway ? "" : "nothing "}typed while away: ${JSON.stringify(texts)}`);
+  }
+});
+
 test("restacking a merge is shown but not written", () => {
   const { store, id, model, binding } = opened([card("a", 0)]);
   binding.restack = (b: Board) => b.cards.forEach((c) => (c.y += 24));

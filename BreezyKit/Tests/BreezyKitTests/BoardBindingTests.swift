@@ -40,6 +40,21 @@ import Testing
   #expect(texts.contains("x theirs"), "\(texts)")
 }
 
+@MainActor @Test(arguments: [true, false]) func typingOnInACardAnotherDeviceDeletedMeanwhileKeepsTheTypedText(typedAway: Bool) {
+  // row F4, as web/test/binding.test.ts has it
+  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
+  model.begin()
+  if typedAway { model.update { $0.setText("a", "x mine") } }
+  binding.flush()
+  store.merge([Incoming(id: "a", version: 2, record: .marker("card"))])
+  binding.pull()
+  model.update { $0.setText("a", "x mine, typed on") }
+  model.end("Edit Card")
+  binding.flush()
+  let texts = store.board(id).cards.map(\.text)
+  #expect(texts.contains("x mine, typed on"), "\(texts)")
+}
+
 @MainActor @Test func editsFlushOnceAfterAPauseAndAgainAfterTheNextPause() {
   let store = Store()
   let id = store.createBoard(title: "B", contents: board([card("a", 0, 0)]))
