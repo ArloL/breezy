@@ -30,3 +30,13 @@ test("a pipe is found in a step, and pipefail in the workflow's defaults or over
   assert.deepEqual(unpiped({ bare: step, safe: safe + step, or: "jobs:\n  a:\n    steps:\n    - run: a || b\n" }), ["bare"]);
   assert.deepEqual(unpiped({ own: safe + step + "      shell: bash {0}\n" }), ["own"]);
 });
+
+/** The workflow files of `texts` that install from a Homebrew tap, whose formulae nobody here pins. */
+export const tapped = (texts: Record<string, string>) =>
+  Object.entries(texts).filter(([, s]) => /\bbrew install\b.*\s[\w-]+\/[\w-]+\/[\w@.-]+/.test(s)).map(([f]) => f);
+
+test("no workflow installs from a Homebrew tap: mise pins the tool and runs no check that a busy runner fails", () => {
+  const texts = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
+  assert.deepEqual(tapped(texts), []);
+  assert.deepEqual(tapped({ tap: "run: brew install facebook/fb/idb-companion", core: "run: command -v php || brew install php" }), ["tap"]);
+});
