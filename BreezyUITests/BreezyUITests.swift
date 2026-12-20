@@ -42,6 +42,22 @@ final class BreezyUITests: XCTestCase {
     XCTAssertTrue(lane.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY)))
   }
 
+  /// The app's own check of a card let go over others, read from its layers frame by frame, which no screenshot is quick
+  /// enough for.
+  func testACardLetGoStaysOverTheOthersUntilItRests() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1,
+     "lanes": [{"id": "l", "x": 0, "y": 0, "w": 288, "h": 720, "title": "To do"}, {"id": "m", "x": 336, "y": 0, "w": 288, "h": 720, "title": "Doing"}],
+     "cards": [{"id": "a", "x": 24, "y": 72, "w": 240, "text": "Let go", "color": 1},
+               {"id": "b", "x": 24, "y": 144, "w": 240, "text": "Below", "color": 2},
+               {"id": "c", "x": 24, "y": 216, "w": 240, "text": "Further below", "color": 3},
+               {"id": "e", "x": 360, "y": 72, "w": 240, "text": "Beside\n\n\n\n", "color": 4}]}
+    """#, ["-BreezySelfTest", "drop-on-top", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS drop-on-top")
+  }
+
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
   func testCreateTypeAndUndoACard() {
