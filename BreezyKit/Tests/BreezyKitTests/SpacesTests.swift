@@ -338,6 +338,43 @@ final class Servers {
   try await eventually { g.store.pending.isEmpty }
 }
 
+@MainActor @Test func withinTenSecondsOfTheServerAnsweringAgainAfterMinutesAChangeMadeMeanwhileIsPushed() async throws {
+  // row F4, as web/test/spaces.test.ts has it
+  var ms = 1_000_000.0, down = false
+  let servers = Servers(), relay = FakeRelay()
+  let spaces = try Spaces(
+    directory: tempDirectory(), me: Person(device: newID(), name: "Ana"),
+    transport: { state, _ in
+      let t = FakeTransport(servers.server(state.space!))
+      if down { t.failure = .unreachable }
+      return t
+    },
+    socket: { relay.connect($0) }, uptime: { ms })
+  let g = spaces.newSpace(server: testServer, name: "Work")
+  servers.server(g.space!).relay = "wss://relay.example/"
+  await g.engine.sync()
+  g.live!.connect()
+  relay.run()
+  await g.engine.sync()
+  // the app's poll, every 5 s
+  func poll() async {
+    ms += 5000
+    await g.engine.sync()
+  }
+  down = true
+  _ = g.store.createBoard(title: "Plans")
+  await g.engine.sync()
+  for _ in 0..<40 { await poll() }
+  #expect(g.engine.status.state == .unreachable)
+  down = false
+  var took = 0
+  while !g.store.pending.isEmpty, took < 120 {
+    await poll()
+    took += 5
+  }
+  #expect(took <= 10, "pushed \(took) s after the server answered again")
+}
+
 @MainActor @Test func aPushIsAnnouncedAndAnnouncedPushesArePulledAtOnce() async throws {
   let servers = Servers(), relay = FakeRelay()
   let a = try liveSpaces(servers, relay), b = try liveSpaces(servers, relay)

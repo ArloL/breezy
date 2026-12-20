@@ -372,6 +372,40 @@ test("while live is connected, a change made during a back-off is pushed by the 
   assert.equal(g.engine.status.state, "synced");
 });
 
+test("within 10 s of the server answering again after minutes, a change made meanwhile is pushed, the relay never having gone", async () => {
+  // row F4: sync.php alone hung on 2026-12-20 (#506); the back-off had grown to 60 s, and nothing but time ended it
+  const srv = servers(), relay = new FakeRelay();
+  let now = 1_000_000, down = false;
+  const transport = (s: StoreState) => {
+    const t = srv.transport(s);
+    if (down) t.failure = "unreachable";
+    return t;
+  };
+  const spaces = await Spaces.open(new MemoryStorage(), { transport, socket: () => relay.connect(), now: () => now });
+  const g = spaces.newSpace(SERVER, "Work");
+  srv.server(g.space).relay = "wss://relay.example/";
+  await g.engine.sync();
+  await settleLive(g);
+  g.live!.connect();
+  await relay.run();
+  await g.engine.running;
+  /** The app's poll, every 5 s. */
+  const poll = async () => {
+    now += 5000;
+    spaces.syncAll({ polling: true });
+    await g.engine.running;
+  };
+  down = true;
+  g.store.createBoard("Plans");
+  await g.engine.sync();
+  for (let s = 0; s < 200; s += 5) await poll();
+  assert.equal(g.engine.status.state, "unreachable");
+  down = false;
+  let took = 0;
+  for (; g.store.pending().length && took < 120; took += 5) await poll();
+  assert.ok(took <= 10, `pushed ${took} s after the server answered again`);
+});
+
 test("a push is announced, and an announced push is pulled at once", async () => {
   const srv = servers(), relay = new FakeRelay();
   const a = await liveSpaces(srv, relay), b = await liveSpaces(srv, relay);
