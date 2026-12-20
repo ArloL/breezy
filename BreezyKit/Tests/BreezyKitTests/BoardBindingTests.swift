@@ -77,6 +77,30 @@ import Testing
   #expect(store.board(id).card("a")?.text == "x theirs, mine too", "diverted no longer")
 }
 
+@MainActor @Test(arguments: [false, true]) func typingOnInACopyAnotherDeviceChangedOrDeletedMeanwhileKeepsEveryText(deleted: Bool) throws {
+  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
+  model.begin()
+  model.update { $0.setText("a", "x mine") }
+  binding.flush()
+  store.merge([Incoming(id: "a", version: 2, record: Records.card(card("a", 0, 0, "x theirs"), board: id, order: store.orders(of: id)["a"] ?? "m"))])
+  binding.pull()
+  model.update { $0.setText("a", "x mine, typed on") }
+  binding.flush()
+  settle(store, version: 3)
+  let copy = try #require(binding.diverted["a"])
+  let stored = try #require(store.board(id).card(copy))
+  var edited = stored
+  edited.text = "x mine, theirs"
+  let theirs = deleted ? Record.marker("card") : Records.card(edited, board: id, order: store.orders(of: id)[copy] ?? "m")
+  store.merge([Incoming(id: copy, version: 4, record: theirs)])
+  binding.pull()
+  model.update { $0.setText("a", "x mine, typed on and on") }
+  model.end("Edit Card")
+  binding.flush()
+  let texts = store.board(id).cards.map(\.text).sorted()
+  #expect(texts == (deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]))
+}
+
 @MainActor @Test func editsFlushOnceAfterAPauseAndAgainAfterTheNextPause() {
   let store = Store()
   let id = store.createBoard(title: "B", contents: board([card("a", 0, 0)]))

@@ -96,18 +96,20 @@ public final class BoardBinding {
     model.applyRemote(b)
   }
 
-  /// Diverts each card whose text or notes changed here over a store that changed them too since; → those with no
-  /// copy yet.
+  /// Diverts each card whose text or notes changed here over a store that changed them too since, in the card or in
+  /// the copy it goes to; → those with no copy yet.
   private func divert() -> Set<String> {
     var fresh = Set<String>()
     let seenCards = Dictionary(seen.cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var stored: [String: Card]?
     for c in model.board.cards {
-      guard let was = seenCards[c.id], diverted[c.id] == nil, textChanged(was, c) else { continue }
+      guard let was = seenCards[c.id], textChanged(was, c) else { continue }
+      // a copy, once diverted to, can itself be changed or deleted elsewhere
+      let target = diverted[c.id] ?? c.id
       let now = stored ?? Dictionary(store.board(id).cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       stored = now
-      if let theirs = now[c.id], !clashes(was, c, theirs) { continue }
-      if let copy = store.copies[c.id], let kept = now[copy], !textChanged(was, kept) {
+      if let theirs = now[target], !clashes(was, c, theirs) { continue }
+      if let copy = store.copies[target], let kept = now[copy], !textChanged(was, kept) {
         diverted[c.id] = copy
       } else {
         diverted[c.id] = newID()
