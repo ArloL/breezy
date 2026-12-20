@@ -1,0 +1,12 @@
+BreezyUITests/PlatformRows.swift:199: error: -[BreezyUITests.BreezyUITests testLooksAndNames] : XCTAssertLessThan failed: ("0.9563917517662048") is not less than ("0.3")
+Test Case '-[BreezyUITests.BreezyUITests testLooksAndNames]' failed (14.994 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' passed (6.424 seconds).
+BreezyUITests/PlatformRows.swift:84: error: -[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor] : XCTAssertEqual failed: ("the offsite
+Test Case '-[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor]' failed (13.850 seconds).
+BreezyUITests/PlatformRows.swift:172: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertLessThan failed: ("-505.0000000000002") is not less than ("-510.0000000000002")
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' failed (25.480 seconds).
+BreezyUITests/PlatformRows.swift:144: error: -[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor] : XCTAssertFalse failed - the board has no menu
+Test Case '-[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor]' failed (14.047 seconds).
+** TEST FAILED **
+
+exit 0 after 134 s, load { 25.89 42.32 91.33 }, 2026-12-20T09:52:55Z
