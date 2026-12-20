@@ -15,7 +15,8 @@ Find, don't fix. Probes are in the session's scratchpad, not here; each is a sho
 ## 2. The network drops or changes
 
 - Told by the system (`online`, NWPathMonitor): both show both within 0.25 s on the hub, after 0–600 s away.
-- Not told: +0 to 35 s, by the relay's back-off of up to 30 s, whose welcome retries the sync.
+- Not told (a phone moving from WLAN to mobile data keeps `onLine` true): a handover with no gap +2–3 s; an upstream dead 20–600 s +4 to 35 s on web and Mac cores, by the relay's back-off of up to 30 s, whose welcome retries the sync. Over the 10 s of goal 3a from about 100 s away; no test of its own, as Bug A's family.
+- Headless Chromium cut off (`setOffline`) mid-edit: "Offline — 1 change waiting" after 12 s, 0.5 s when not editing.
 - **Bug B, lost text:** device 1 has a card open and is cut off for over 10 s, its hold lapses, device 2 edits that card, device 1 comes back and types on: device 2's text is gone everywhere: the merge put device 2's text in the card and device 1's in a copy, but device 1's editor is still on the card and its next keys write its whole text over it. Shown on the hub (web→web) and in headless Chromium → Firefox (`setOffline`; Firefox's own `setOffline` leaves its sockets up, so it cannot be the one cut off). Deleted instead of edited, the keys typed after the return are lost with the card. Tests: `web/test/binding.test.ts` and `BoardBindingTests.swift`, "typing on in a card…" (both), failing on both cores.
 - Device 2 still in the card when device 1 returns: device 1's hold is refused and its edit cancelled mid-word (by design for a refused hold); what it typed away survives as a copy card, keys pressed after go to the board.
 
@@ -23,4 +24,17 @@ Find, don't fix. Probes are in the session's scratchpad, not here; each is a sho
 
 - Hub: the device frozen (no timers, no deliveries) 20 s to 3 h, its connections killed without a close after 30 s, thawed with and without the wake events (`retry`, `show`). Web and Mac cores: editor kept, the other's card in 1 s, all typed text on the other in 1–6 s.
 - Left out: a real page frozen or discarded by the browser (iOS kills the Home Screen app's page, bfcache), `performance.now()` not counting sleep (`steadyClock`, unit-tested in `steady.test.ts`), WebKit dropping IndexedDB connections (`idb.ts` reopens), and the Mac app's `didWakeNotification` and NWPathMonitor, read only: both call `retryAll(changed: true)`.
+- Headless Chromium frozen (`Page.setWebLifecycleState`) and offline 180 s mid-edit, the other making a card meanwhile: on waking, editor kept, the typed text and the other's card on both within 1 s.
 - Bug B is what sleep most likely meets: an editor left open on the Mac (F1: another app keeps the edit) or in a desktop browser whose page is not hidden by the lid.
+
+## Who meets what, in a normal week
+
+- A: only when sync.php fails and the relay does not, as on 2026-12-20; every platform alike. Niche.
+- B: the Mac app keeps an edit open across sleep and while another app is in front; the owner closes the lid with a card open, edits that card on the iPhone, comes back and types on: the iPhone's words are gone, silently. The phones end an edit when the page hides, so they meet it only cut off in the foreground. Rare, but silent loss.
+- C: a hang and a second device touching the new card before the maker retries. Niche; a duplicate, nothing lost.
+
+## Not checked
+
+- Firefox and WebKit as the device cut off: Playwright's `setOffline` leaves their WebSockets up.
+- The Mac app itself (XCUITest takes over the screen): its core on the hub, its `Library.swift` read only. Its editing is not in BreezyKit, so Bug B is shown there at the binding.
+- Real phones, real sleep, iOS suspending the Home Screen app.
