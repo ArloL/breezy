@@ -1,7 +1,7 @@
 // Clicks on a card's text (docs/platform-expectations.md, D6 and E6), in headless Chromium, Firefox and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demo, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
+import { demo, doubleClick, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
 
 const open = demo();
 
@@ -9,14 +9,14 @@ for (const engine of ENGINES) {
   // on the words themselves: the cases on real devices double-click a card's middle, which is below its title
   for (const on of ["offsite", "dates"]) test(`D6 a double-click on ${on} in a card opens the card with its caret at the end, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const at = await middleOf(page, on);
-    await page.mouse.dblclick(at.x, at.y);
+    await doubleClick(page, at);
     await page.keyboard.type("!");
     assert.deepEqual(await editor(page), { text: `${TEXT}!`, at: TEXT.length + 1, kind: "front", editing: true });
   }));
 
   test(`D6 in a card being edited a double-click selects the word and a triple-click the line, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     const word = await middleOf(page, "dates");
-    await page.mouse.dblclick(word.x, word.y);
+    await doubleClick(page, word);
     assert.equal(await selected(page), "dates");
     await page.keyboard.type("days");
     assert.equal((await editor(page)).text, TEXT.replace("dates", "days"));
@@ -59,3 +59,17 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT);
   }));
 }
+
+test("a double-click whose presses came too far apart is made again", () => open("chromium", "?demo", async (page) => {
+  const at = await middleOf(page, "offsite");
+  let tries = 0;
+  await doubleClick(page, at, async (again) => {
+    tries++;
+    if (again) return page.mouse.dblclick(at.x, at.y);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(600);
+    await page.mouse.click(at.x, at.y);
+  });
+  assert.equal(tries, 2);
+  assert.equal((await editor(page)).editing, true);
+}));

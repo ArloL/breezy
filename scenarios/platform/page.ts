@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { DOUBLE_MS } from "../../web/mouse.ts";
 import type { EditorState } from "../../web/record.ts";
 
 const types = { chromium, firefox, webkit };
@@ -52,6 +53,27 @@ export const still = (page: Page) => page.waitForFunction(() => {
   if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
   return performance.now() - w.since! >= 100;
 });
+
+/** Double-clicks at `at`. Presses the page gets more than the app's DOUBLE_MS apart, as a loaded runner's first in Firefox
+ * may come, are two clicks, and are made again; `press` makes them. */
+export async function doubleClick(page: Page, at: { x: number; y: number }, press = (_again: number) => page.mouse.dblclick(at.x, at.y)) {
+  const gaps: number[] = [];
+  for (let again = 0; again < 3; again++) {
+    await page.evaluate(() => {
+      const seen: number[] = (window as unknown as { presses: number[] }).presses = [];
+      const down = (e: PointerEvent) => seen.push(e.timeStamp) === 2 && removeEventListener("pointerdown", down, { capture: true });
+      addEventListener("pointerdown", down, { capture: true });
+    });
+    await press(again);
+    const [first, second] = await page.evaluate(() => (window as unknown as { presses: number[] }).presses);
+    if (first === undefined || second === undefined) throw new Error("the page did not see both presses of a double-click");
+    gaps.push(Math.round(second - first));
+    if (second - first <= DOUBLE_MS) return;
+    // so that its first press is none of the last try's
+    await page.waitForTimeout(DOUBLE_MS + 100);
+  }
+  throw new Error(`no double-click: its presses came ${gaps.join(", ")} ms apart`);
+}
 
 /** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
  * `body` with it, and fails on any error the page threw. */
