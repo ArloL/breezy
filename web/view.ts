@@ -444,7 +444,7 @@ export class View {
     if (e.key === key) return;
     e.key = key;
     const el = e.el;
-    el.className = flags;
+    el.className = r.h > Number.parseFloat(el.style.height) ? `${flags} grew` : flags;
     el.style.setProperty("--who", mark);
     el.dataset.who = who?.name ?? "";
     this.place(e, c.x + f.x, c.y + f.y, s.held.has(c.id) || s.taken.has(c.id), s.lifted.has(c.id) ? 1.05 : 1);
