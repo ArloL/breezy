@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, editor, ENGINES, ends, still } from "./page.ts";
+import { CARD, demo, editor, ENGINES, ends, ink, linesGoTheirWay, still } from "./page.ts";
 
 const open = demo();
 
@@ -53,26 +53,7 @@ for (const engine of ENGINES) {
 
   test(`C4 each line of a card, and a lane's title, goes the way its first letter reads, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await only(page, "שלום עולם!\nabc שלום!\nשלום abc!");
-    const lines = await page.evaluate(() => {
-      const box = document.querySelector(".card.editing .front")!.getBoundingClientRect(), out: { letter: number; mark: number; left: number; right: number }[] = [];
-      const walk = document.createTreeWalker(document.querySelector(".card.editing .front")!, NodeFilter.SHOW_TEXT), drawn: { c: string; r: DOMRect }[] = [];
-      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) for (let i = 0; i < n.length; i++) {
-        const r = document.createRange();
-        r.setStart(n, i);
-        r.setEnd(n, i + 1);
-        drawn.push({ c: n.data[i]!, r: r.getBoundingClientRect() });
-      }
-      for (const line of [0, 1, 2]) {
-        const from = line ? drawn.findIndex((d, i) => drawn.slice(0, i).filter((e) => e.c === "\n").length === line) : 0, to = drawn.findIndex((d, i) => i > from && d.c === "!");
-        const r = drawn.slice(from, to + 1).map((d) => d.r);
-        out.push({ letter: r.at(-2)!.x, mark: r.at(-1)!.x, left: Math.min(...r.map((b) => b.left)) - box.left, right: box.right - Math.max(...r.map((b) => b.right)) });
-      }
-      return out;
-    });
-    // the exclamation mark ends the line: left of the letter before it, or right
-    const [rtl, ltr, mixed] = lines as [typeof lines[0], typeof lines[0], typeof lines[0]];
-    for (const line of [rtl, mixed]) assert.ok(line!.mark < line!.letter && Math.abs(line!.right - 16) < 2, `${JSON.stringify(line)} is not set from the right`);
-    assert.ok(ltr!.mark > ltr!.letter && Math.abs(ltr!.left - 16) < 2, `${JSON.stringify(ltr)} is not set from the left`);
+    await linesGoTheirWay(page);
     // the notes and a lane's title, by the way the browser reads them
     for (const el of [".card.editing .notes", ".lane .title"]) assert.equal(await page.evaluate((el) => getComputedStyle(document.querySelector(el)!).unicodeBidi, el), "plaintext", el);
     assert.equal(await ends(page), "שלום עולם!\nabc שלום!\nשלום abc!");
@@ -87,27 +68,6 @@ for (const engine of ENGINES) {
       assert.ok(regular! > 0 && bold! > regular! * 1.04, `${title}: ${bold} of ink in the title, ${regular} below`);
     }
   }));
-}
-
-/** How dark each of the first two lines of the card being edited is drawn, in one colour. */
-async function ink(page: Page): Promise<number[]> {
-  await page.addStyleTag({ content: ".front, .headline { color: #000 !important; caret-color: transparent !important; }" });
-  const box = (await page.locator(".card.editing .front").boundingBox())!;
-  const png = await page.screenshot({ clip: { x: box.x, y: box.y + 12, width: box.width - 34, height: 48 } });
-  return page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }), to = canvas.getContext("2d")!;
-    to.drawImage(image, 0, 0);
-    const of = (y: number) => {
-      const px = to.getImageData(0, y, image.width, image.height / 2).data, paper = px[0]! + px[1]! + px[2]!;
-      let dark = 0;
-      for (let i = 0; i < px.length; i += 4) dark += Math.max(0, paper - px[i]! - px[i + 1]! - px[i + 2]!);
-      return dark;
-    };
-    return [of(0), of(image.height / 2)];
-  }, png.toString("base64"));
 }
 
 test("C5 a title composed in an empty card keeps none of the zero-width space it was composed before, in chromium", () => open("chromium", "?demo=edit", async (page) => {

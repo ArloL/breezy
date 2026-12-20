@@ -1,0 +1,94 @@
+{
+  "row": "B3",
+  "variant": "picture",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 995,
+      "type": "beforeinput",
+      "inputType": "insertFromPaste",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1002,
+      "type": "input",
+      "inputType": "insertFromPaste",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": null
+    },
+    {
+      "t": 1013,
+      "type": "selection",
+      "range": [
+        37,
+        37
+      ]
+    },
+    {
+      "t": 2751,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 2752,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "!",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 2753,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "!",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        37,
+        37,
+        "!"
+      ]
+    },
+    {
+      "t": 2753,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 2768,
+      "type": "selection",
+      "range": [
+        38,
+        38
+      ]
+    }
+  ],
+  "after": {
+    "text": "Plan the offsite\nVenue, dates, budget!",
+    "at": 38,
+    "kind": "front",
+    "editing": true
+  }
+}

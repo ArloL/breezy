@@ -1,0 +1,85 @@
+{
+  "row": "D6",
+  "variant": "hold",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 1647,
+      "type": "selection",
+      "range": [
+        37,
+        37
+      ]
+    },
+    {
+      "t": 4857,
+      "type": "selection",
+      "range": [
+        31,
+        37
+      ]
+    },
+    {
+      "t": 8382,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 8383,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "q",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 8383,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "q",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        31,
+        37,
+        "q"
+      ]
+    },
+    {
+      "t": 8384,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 8394,
+      "type": "selection",
+      "range": [
+        32,
+        32
+      ]
+    }
+  ],
+  "after": {
+    "text": "Plan the offsite\nVenue, dates, q",
+    "at": 32,
+    "kind": "front",
+    "editing": true
+  }
+}

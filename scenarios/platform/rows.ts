@@ -15,10 +15,20 @@ export interface MacNative {
 
 /** Android's own input: tools/breezy-ime's calls into the editor that a real touch opened, and adb. */
 export interface AndroidNative {
-  ime(op: string, extras?: Record<string, string | number>): void;
+  ime(op: string, extras?: Record<string, string | number>): string;
   adb(...args: string[]): string;
   /** The editor's text as the page has it, for offsets a keyboard counts in it. */
   text(): Promise<string>;
+  /** The editor's markup, for what its text does not show. */
+  html(): Promise<string>;
+  /** A finger held on `word` in the editor until the phone selects it. */
+  hold(word: string): Promise<void>;
+  /** Taps the place of Paste in the menu the phone shows over a selection. */
+  paste(): Promise<void>;
+  /** Runs `body` with the keyboard the phone came with, shown. */
+  ownKeyboard(body: () => Promise<void>): Promise<void>;
+  /** Taps what the phone or its keyboard shows as `label`. */
+  tap(label: string): Promise<void>;
   /** Whether the page is wider than tall, as on a phone turned on its side. */
   landscape(): Promise<boolean>;
   wait(ms: number): Promise<void>;
@@ -78,9 +88,25 @@ const composing = async (n: AndroidNative, ...steps: string[]) => {
   }
 };
 
+/** Keys of a hardware keyboard, each with what is held with it, by Android's key codes. */
+const hardware = async (n: AndroidNative, ...presses: number[][]) => {
+  for (const codes of presses) {
+    n.adb("shell", "input", codes.length > 1 ? "keycombination" : "keyevent", ...codes.map(String));
+    await n.wait(300);
+  }
+};
+const CTRL = 113, LEFT = 21, RIGHT = 22, HOME = 122, END = 123, BACKSPACE = 67, DELETE = 112, X = 52, Y = 53, Z = 54;
+
 const call = async (n: AndroidNative, op: string, extras: Record<string, string | number> = {}) => {
   n.ime(op, extras);
   await n.wait(300);
+};
+
+/** Pastes as the menu does, and waits for it to land: Chrome reads the clipboard in its own time. */
+const paste = async (n: AndroidNative) => {
+  const before = await n.text();
+  await call(n, "paste");
+  for (let i = 0; i < 25 && await n.text() === before; i++) await n.wait(200);
 };
 
 /** Why `after` is not `before` with its last word replaced by `word`, the caret after it, still editing; or null. */
@@ -243,6 +269,126 @@ export const rows: Row[] = [
     },
     open: [],
     expect: (b, a) => inserted(b, a, ""),
+  },
+  {
+    id: "B1", variant: "paste", title: "Rich text from another app pastes as plain text",
+    native: {
+      android: async (n) => {
+        await call(n, "copyRich", { text: '<font color="#00ff00"><big>Big <b>green</b></big></font>' });
+        await paste(n);
+        const html = await n.html();
+        if (/<(?!\/?span\b)|style=/.test(html)) throw new Error(`pasted as ${html}`);
+      },
+    },
+    open: [],
+    expect: (b, a) => inserted(b, a, "Big green"),
+  },
+  {
+    id: "B2", variant: "paste", title: "Lines copied with carriage returns paste as lines",
+    native: {
+      android: async (n) => {
+        await call(n, "copy", { text: "a\r\nb\r\n\r\nc\rd" });
+        await paste(n);
+      },
+    },
+    open: [],
+    expect: (b, a) => inserted(b, a, "a\nb\n\nc\nd"),
+  },
+  {
+    id: "B3", variant: "picture", title: "A copied picture, and a keyboard's own, put nothing in, and the edit goes on",
+    native: {
+      android: async (n) => {
+        await call(n, "copyPicture");
+        await call(n, "paste");
+        await n.wait(1000);
+        await call(n, "picture");
+        const html = await n.html();
+        if (/<(?!\/?span\b)/.test(html)) throw new Error(`put in as ${html.slice(0, 300)}`);
+        await call(n, "commit", { text: "!" });
+      },
+    },
+    open: [],
+    expect: (b, a) => inserted(b, a, "!"),
+  },
+  {
+    // as Gboard's clipboard puts in what it kept
+    id: "B4", variant: "clipboard", title: "Lines a keyboard puts in by itself go in as lines",
+    native: { android: (n) => call(n, "commit", { text: "one\ntwo\n\nthree" }) },
+    open: [],
+    expect: (b, a) => inserted(b, a, "one\ntwo\n\nthree"),
+  },
+  {
+    id: "B4", variant: "chip", title: "Lines Gboard offers from its clipboard replace a word selected, as lines",
+    native: {
+      android: async (n) => {
+        await call(n, "copy", { text: "one\ntwo" });
+        await n.ownKeyboard(async () => {
+          // beside no selection Gboard offers words instead
+          await n.hold("budget");
+          await n.tap("Paste item");
+          await n.wait(500);
+        });
+      },
+    },
+    open: [],
+    expect: (b, a) => replacedLastWord(b, a, "one\ntwo"),
+  },
+  {
+    id: "B4", variant: "menu", title: "Paste in the menu a long press brings replaces the word pressed",
+    native: {
+      android: async (n) => {
+        await call(n, "copy", { text: "hotels" });
+        await n.ownKeyboard(async () => {
+          await n.hold("budget");
+          await n.paste();
+          await n.wait(500);
+        });
+      },
+    },
+    open: [],
+    expect: (b, a) => replacedLastWord(b, a, "hotels"),
+  },
+  {
+    id: "D1", variant: "hardware", title: "A hardware keyboard's keys move by word, line and document",
+    native: { android: (n) => hardware(n, [CTRL, LEFT], [X], [HOME], [Y], [CTRL, HOME], [CTRL, RIGHT], [Z], [END], [X], [CTRL, END], [Y]) },
+    open: [],
+    expect: (_, a) => a.editing && a.text === "Planz the offsitex\nyVenue, dates, xbudgety" ? null : `got ${show(a)}`,
+  },
+  {
+    id: "D3", variant: "hardware", title: "A hardware keyboard's keys delete a word, a character ahead and a word ahead",
+    native: { android: (n) => hardware(n, [CTRL, BACKSPACE], [CTRL, HOME], [DELETE], [CTRL, DELETE]) },
+    open: [],
+    expect: (_, a) => a.editing && a.at === 0 && a.text === " the offsite\nVenue, dates, " ? null : `got ${show(a)}`,
+  },
+  {
+    id: "D6", variant: "hold", title: "A long press selects the word under it, and typing replaces it",
+    native: {
+      android: async (n) => {
+        await n.ownKeyboard(async () => {
+          await n.hold("budget");
+          await n.tap("q");
+          await n.wait(500);
+        });
+      },
+    },
+    open: [],
+    expect: (b, a) => replacedLastWord(b, a, "q"),
+  },
+  {
+    // as keyboards send Enter and ⌫, the page getting 229 and no name for what is composed
+    id: "D11", variant: "keys", title: "A keyboard's keys without names only edit the text",
+    native: {
+      android: async (n) => {
+        await composing(n, "n", "nm");
+        await call(n, "finish");
+        await call(n, "delete", { before: 1 });
+        await call(n, "commit", { text: "\n" });
+        await composing(n, "m");
+        await call(n, "finish");
+      },
+    },
+    open: [],
+    expect: (b, a) => inserted(b, a, "n\nm"),
   },
   {
     // as dragging on Gboard's space bar moves the caret

@@ -2,6 +2,7 @@
 // browser's own keys, mouse and clipboard answer. They are Playwright's, as the browser takes them: no operating
 // system's keyboard, input method, picker or menu is in them.
 import { after, before } from "node:test";
+import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,6 +77,51 @@ export async function doubleClick(page: Page, at: { x: number; y: number }, pres
     await page.waitForTimeout(DOUBLE_MS + 100);
   }
   throw new Error(`no double-click: its presses came ${gaps.join(", ")} ms apart`);
+}
+
+/** Three lines of the card being edited, of which the second alone begins left to right, each ending in an exclamation
+ * mark: that is drawn left of the letter before it, or right, and the line set from that side. */
+export async function linesGoTheirWay(page: Page) {
+  const lines = await page.evaluate(() => {
+    const box = document.querySelector(".card.editing .front")!.getBoundingClientRect(), out: { letter: number; mark: number; left: number; right: number }[] = [];
+    const walk = document.createTreeWalker(document.querySelector(".card.editing .front")!, NodeFilter.SHOW_TEXT), drawn: { c: string; r: DOMRect }[] = [];
+    for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) for (let i = 0; i < n.length; i++) {
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + 1);
+      drawn.push({ c: n.data[i]!, r: r.getBoundingClientRect() });
+    }
+    for (const line of [0, 1, 2]) {
+      const from = line ? drawn.findIndex((d, i) => drawn.slice(0, i).filter((e) => e.c === "\n").length === line) : 0, to = drawn.findIndex((d, i) => i > from && d.c === "!");
+      const r = drawn.slice(from, to + 1).map((d) => d.r);
+      out.push({ letter: r.at(-2)!.x, mark: r.at(-1)!.x, left: Math.min(...r.map((b) => b.left)) - box.left, right: box.right - Math.max(...r.map((b) => b.right)) });
+    }
+    return out;
+  });
+  const [rtl, ltr, mixed] = lines as [typeof lines[0], typeof lines[0], typeof lines[0]];
+  for (const line of [rtl, mixed]) assert.ok(line!.mark < line!.letter && Math.abs(line!.right - 16) < 2, `${JSON.stringify(line)} is not set from the right`);
+  assert.ok(ltr!.mark > ltr!.letter && Math.abs(ltr!.left - 16) < 2, `${JSON.stringify(ltr)} is not set from the left`);
+}
+
+/** How dark each of the first two lines of the card being edited is drawn, in one colour. */
+export async function ink(page: Page): Promise<number[]> {
+  await page.addStyleTag({ content: ".front, .headline { color: #000 !important; caret-color: transparent !important; }" });
+  const box = (await page.locator(".card.editing .front").boundingBox())!;
+  const png = await page.screenshot({ clip: { x: box.x, y: box.y + 12, width: box.width - 34, height: 48 } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }), to = canvas.getContext("2d")!;
+    to.drawImage(image, 0, 0);
+    const of = (y: number) => {
+      const px = to.getImageData(0, y, image.width, image.height / 2).data, paper = px[0]! + px[1]! + px[2]!;
+      let dark = 0;
+      for (let i = 0; i < px.length; i += 4) dark += Math.max(0, paper - px[i]! - px[i + 1]! - px[i + 2]!);
+      return dark;
+    };
+    return [of(0), of(image.height / 2)];
+  }, png.toString("base64"));
 }
 
 /** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
