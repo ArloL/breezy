@@ -75,6 +75,17 @@ export class FrameRecorder {
     if (touch) this.wake();
   }
 
+  /** Every finger on the glass, as a touch event lists them: the browser cancels the pointer of a finger it pans by, and
+   * the frames of a native pan held none. */
+  fingers(touches: Iterable<{ identifier: number; clientX: number; clientY: number }>) {
+    this.touches.clear();
+    for (const t of touches) {
+      this.touches.set(t.identifier, [t.clientX, t.clientY]);
+      this.pointerAt = [t.clientX, t.clientY];
+    }
+    this.wake();
+  }
+
   /** A wheel event's deltas as the browser gives them, and its phases as WheelPan guesses them, in NSEvent's codes. */
   wheel(deltaX: number, deltaY: number, phase: number, momentum: number) {
     // AppKit's scrollingDelta is the browser's delta the other way round
