@@ -1,0 +1,13 @@
+Created project at /Users/runner/work/breezy/breezy/Breezy.xcodeproj
+== main's CardLayer
+** BUILD SUCCEEDED **
+FAIL drop-on-top: with less motion a card let go does not slide
+FAIL drop-on-top: with less motion a card let go does not slide
+FAIL drop-on-top: with less motion a card let go does not slide
+== fixed
+** BUILD SUCCEEDED **
+FAIL drop-on-top: with less motion a card let go does not slide
+FAIL drop-on-top: with less motion a card let go does not slide
+FAIL drop-on-top: with less motion a card let go does not slide
+
+exit 0 after 364 s, load { 113.70 229.84 161.02 }, 2026-12-20T15:08:23Z
