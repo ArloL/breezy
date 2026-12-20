@@ -69,6 +69,24 @@ for (const engine of ENGINES) {
     }));
   }
 
+  test(`D3 ⌫ and ⌦ take one empty last line of a card and of notes at a time, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    const state = async () => { const { text, at } = await editor(page); return [text, at]; };
+    for (const side of ["front", "notes"]) {
+      if (side === "notes") await press(page, "Tab");
+      for (const key of ["Backspace", "Delete"]) {
+        await press(page, "Meta+a");
+        await page.keyboard.type("a");
+        await press(page, "Enter", "Enter", "Enter");
+        if (key === "Delete") await press(page, "Meta+ArrowUp", "Meta+ArrowRight");
+        for (const text of ["a\n\n\n", "a\n\n", "a\n", "a"]) {
+          assert.deepEqual(await state(), [text, key === "Delete" ? 1 : text.length], `${side}, ${key}`);
+          await press(page, key);
+        }
+        assert.deepEqual(await state(), key === "Delete" ? ["a", 1] : ["", 0], `${side}, ${key}, at the end`);
+      }
+    }
+  }));
+
   test(`D13 Tab turns a card being edited over and back, and types no tab, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await press(page, "Tab");
     assert.equal((await editor(page)).kind, "notes");
