@@ -126,6 +126,8 @@ export class Library {
       this.session?.edited();
     };
     signal.addEventListener("abort", () => (app.model.onChange = change));
+    app.model.onCancel = () => this.binding?.cancelling();
+    signal.addEventListener("abort", () => (app.model.onCancel = () => {}));
     app.view.shown = () => (this.live && this.id ? overlaid(app.model.board, this.live.overlay(this.id)) : app.model.board);
     spaces.onRefused = (g, ids) => g === this.group && this.app.refused(ids);
     this.restack = (b: Board) => R.gravity(b, (id) => {

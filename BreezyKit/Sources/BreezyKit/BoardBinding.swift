@@ -48,6 +48,7 @@ public final class BoardBinding {
       self?.changed()
       self?.afterEdit?()
     }
+    model.onCancel = { [weak self] in self?.cancelling() }
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // after the gesture's undo step is registered, so that the step holds only local changes
@@ -72,7 +73,7 @@ public final class BoardBinding {
   @discardableResult public func flush() -> Bool {
     guard model.board != seen else { return false }
     let held = taken()
-    let fresh = divert()
+    let fresh = divert(held)
     let changes = Records.changes(from: view(seen, skip: fresh), to: view(model.board), board: id, orders: store.orders(of: id))
       .filter { !held.contains($0.key) }
     seen = model.board
@@ -96,9 +97,18 @@ public final class BoardBinding {
     model.applyRemote(b)
   }
 
+  /// Before the model puts a cancelled gesture back: what was typed is written, and stays in the copies, while the cards
+  /// diverted from go back as they began.
+  private func cancelling() {
+    flush()
+    guard let start = model.gestureStartBoard, !diverted.isEmpty else { return }
+    seen.cards = seen.cards.map { c in diverted[c.id] != nil ? start.card(c.id) ?? c : c }
+  }
+
   /// Diverts each card whose text or notes changed here over a store that changed them too since, in the card or in
-  /// the copy it goes to; → those with no copy yet.
-  private func divert() -> Set<String> {
+  /// the copy it goes to, or that someone else holds, `held`; → those with no copy yet. The copies show once the gesture
+  /// ends.
+  private func divert(_ held: Set<String>) -> Set<String> {
     var fresh = Set<String>()
     let seenCards = Dictionary(seen.cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var stored: [String: Card]?
@@ -108,7 +118,8 @@ public final class BoardBinding {
       let target = diverted[c.id] ?? c.id
       let now = stored ?? Dictionary(store.board(id).cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       stored = now
-      if let theirs = now[target], !clashes(was, c, theirs) { continue }
+      if let theirs = now[target], !clashes(was, c, theirs), !held.contains(target) { continue }
+      waiting = true
       if let copy = store.copies[target], let kept = now[copy], !textChanged(was, kept) {
         diverted[c.id] = copy
       } else {

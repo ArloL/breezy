@@ -15,6 +15,8 @@ public final class BoardModel {
   public var onEdit: (() -> Void)?
   /// Called when a gesture ends or is cancelled.
   public var onGestureEnd: (() -> Void)?
+  /// Before a cancelled gesture is put back, the board still as it went.
+  public var onCancel: (() -> Void)?
   private var gestureStart: Board?
   private var pending = false
 
@@ -60,6 +62,7 @@ public final class BoardModel {
   /// Ends the gesture, putting the board back as it began, without an undo step.
   public func cancel() {
     guard let start = gestureStart else { return }
+    onCancel?()
     let before = board
     board = start
     cancelGesture()

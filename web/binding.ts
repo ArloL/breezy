@@ -82,8 +82,8 @@ export class Binding {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.throttled = false;
-    const fresh = this.divert();
     const held = this.taken();
+    const fresh = this.divert(held);
     const c = changes(this.view(this.seen, fresh), this.view(this.model.board), this.id, this.store.orders(this.id));
     for (const id of held) delete c[id];
     this.seen = structuredClone(this.model.board);
@@ -107,9 +107,18 @@ export class Binding {
     this.model.applyRemote(b);
   }
 
+  /** Before the model puts a cancelled gesture back (`Model.onCancel`): what was typed is written, and stays in the
+   * copies, while the cards diverted from go back as they began. */
+  cancelling() {
+    this.flush();
+    const start = new Map(this.model.start!.cards.map((c) => [c.id, c]));
+    this.seen.cards = this.seen.cards.map((c) => (this.diverted.has(c.id) ? structuredClone(start.get(c.id) ?? c) : c));
+  }
+
   /** Diverts each card whose text or notes changed here over a store that changed them too since, in the card or in
-   * the copy it goes to; → those with no copy yet. */
-  divert(): Set<string> {
+   * the copy it goes to, or that someone else holds, `held`; → those with no copy yet. The copies show once the gesture
+   * ends. */
+  divert(held: ReadonlySet<string>): Set<string> {
     const fresh = new Set<string>();
     const seen = new Map(this.seen.cards.map((c) => [c.id, c]));
     let stored: Map<string, Card> | undefined;
@@ -120,7 +129,8 @@ export class Binding {
       const target = this.diverted.get(c.id) ?? c.id;
       stored ??= new Map(this.store.board(this.id).cards.map((s) => [s.id, s]));
       const now = stored.get(target);
-      if (now && !clashes(was, c, now)) continue;
+      if (now && !clashes(was, c, now) && !held.has(target)) continue;
+      this.waiting = true;
       const copy = this.store.copies.get(target);
       const kept = copy && stored.get(copy);
       if (copy && kept && !textChanged(was, kept)) this.diverted.set(c.id, copy);
