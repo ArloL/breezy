@@ -12,3 +12,12 @@ export function exitsAfter(close: () => Promise<unknown> = async () => {}) {
     }, 10_000).unref();
   });
 }
+
+/** Ends this test file after `ms`, failing: what hangs outside a test's own deadline, as a browser launched or closed,
+ * would hold node --test to its job's end. */
+export function endsWithin(ms = 300_000) {
+  setTimeout(() => {
+    console.error(`${process.argv[1]}: still running after ${ms / 1000} s`);
+    process.exit(1);
+  }, ms).unref();
+}

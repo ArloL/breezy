@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type BrowserContext } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { endsWithin } from "../exit.ts";
 import { doubleClick } from "./page.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "breezy-killed-")), site = join(dir, "site");
@@ -17,6 +18,7 @@ buildSite(site);
 const server = serveStatic(site, 0);
 await once(server, "listening");
 const url = `http://localhost:${(server.address() as AddressInfo).port}/`;
+endsWithin();
 test.after(() => {
   server.close();
   server.closeAllConnections();

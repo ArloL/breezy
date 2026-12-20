@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { endsWithin } from "../exit.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 import type { EditorState } from "../../web/record.ts";
 
@@ -79,6 +80,7 @@ export async function doubleClick(page: Page, at: { x: number; y: number }, pres
 /** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
  * `body` with it, and fails on any error the page threw. */
 export function demo() {
+  endsWithin();
   const browsers = new Map<Engine, Browser>(), dir = mkdtempSync(join(tmpdir(), "breezy-page-"));
   let site: ReturnType<typeof serveStatic>;
   before(async () => {
@@ -106,7 +108,9 @@ export function demo() {
       await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
       await still(page);
-      await body(page);
+      // Playwright bounds no promise a page is asked for, and one case once held CI's job to its end
+      const late = new Promise<never>((_, no) => void setTimeout(() => no(new Error("still running after 60 s")), 60_000).unref());
+      await Promise.race([body(page), late]);
       if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
     } finally {
       await context.close();
