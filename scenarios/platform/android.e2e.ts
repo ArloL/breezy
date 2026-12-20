@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { _android, type AndroidDevice, type BrowserContext, type Page } from "playwright-core";
 import { buildSite, EMULATOR_TCP, EmulatorConsole, launchAndroidChrome, serveStatic, Touchscreen, WEB } from "../browser.ts";
-import { broadcastArgs, runRow } from "./harness.ts";
+import { broadcastArgs, imeListed, runRow } from "./harness.ts";
 import { sleep } from "./oskeys.ts";
 import { rows, type AndroidNative } from "./rows.ts";
 import { exitsAfter } from "../exit.ts";
@@ -56,6 +56,7 @@ before(async () => {
       process.exit(code);
     });
   }
+  await imeListed(() => adb("shell", "ime", "list", "-a", "-s"), IME);
   adb("shell", "ime", "enable", IME);
   adb("shell", "ime", "set", IME);
   const dir = join(root, "build", "web-platform");
