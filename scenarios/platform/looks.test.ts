@@ -68,23 +68,33 @@ for (const engine of ENGINES) {
 
   test(`G6 nothing moves by itself where less motion is asked for, in ${engine}`, async () => {
     // what goes somewhere or grows by steps; a fade may
-    const moving = (reducedMotion: "reduce" | "no-preference") => new Promise<string[]>((done, failed) => open(engine, "?demo", async (page) => {
-      const at = await middleOf(page, "Plan the offsite"), seen: string[] = [];
-      // every place the cards, the lanes and the menus were drawn in over 0.4 s: two, before and
-      // after, where nothing moves
+    const moving = (reducedMotion: "reduce" | "no-preference") => new Promise<{ seen: string[]; how: string }>((done, failed) => open(engine, "?demo", async (page) => {
+      const at = await middleOf(page, "Plan the offsite"), seen: string[] = [], how: string[] = [];
+      // every place the cards, the lanes and the menus were drawn in over 24 frames, 0.4 s at 60 Hz: two, before and
+      // after, where nothing moves. Frames, not time, as a busy runner's WebKit now and then draws none for a while (#479).
       const watch = async (what: string, act: () => Promise<void>) => {
-        await page.evaluate(() => {
-          const w = window as unknown as { drawn?: Set<string> }, drawn = w.drawn = new Set<string>();
+        const was = await page.evaluate(() => {
+          const w = window as unknown as { drawn?: Set<string>; frames: number }, drawn = w.drawn = new Set<string>();
+          w.frames = 0;
           const look = () => {
             if (w.drawn !== drawn) return;
             drawn.add([...document.querySelectorAll(".card, .lane, .menu")].map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((n) => Math.round(Number(n)))).join());
+            w.frames++;
             requestAnimationFrame(look);
           };
           look();
+          return document.querySelector<HTMLElement>(".world")!.style.transform;
         });
+        const t0 = Date.now();
         await act();
-        await page.waitForTimeout(400);
-        if (await page.evaluate(() => (window as unknown as { drawn: Set<string> }).drawn.size) > 2) seen.push(what);
+        const from = await page.evaluate(() => (window as unknown as { frames: number }).frames);
+        await page.waitForFunction((from) => (window as unknown as { frames: number }).frames >= from + 24, from, { polling: 50 });
+        const { places, frames, now } = await page.evaluate(() => {
+          const w = window as unknown as { drawn: Set<string>; frames: number };
+          return { places: w.drawn.size, frames: w.frames, now: document.querySelector<HTMLElement>(".world")!.style.transform };
+        });
+        how.push(`${what}: ${places} places in ${frames} frames over ${Date.now() - t0} ms, the board from ${was} to ${now}`);
+        if (places > 2) seen.push(what);
       };
       await page.mouse.move(at.x, at.y);
       await watch("turning a card", () => page.keyboard.press("Space"));
@@ -92,10 +102,11 @@ for (const engine of ENGINES) {
       await page.waitForTimeout(300);
       await watch("a menu", () => page.click('[data-act="add"]'));
       await watch("zooming", () => page.keyboard.press("Shift+Digit0"));
-      done(seen);
+      done({ seen, how: how.join("; ") });
     }, { reducedMotion }).catch(failed));
-    assert.deepEqual(await moving("no-preference"), ["turning a card", "a menu", "zooming"], "they move otherwise");
-    assert.deepEqual(await moving("reduce"), []);
+    const normal = await moving("no-preference"), reduced = await moving("reduce");
+    assert.deepEqual(normal.seen, ["turning a card", "a menu", "zooming"], `they move otherwise: ${normal.how}`);
+    assert.deepEqual(reduced.seen, [], reduced.how);
   });
 
   // a browser's zoom, as the page sees it: more pixels to the point and fewer points to the window; less motion, as a card
