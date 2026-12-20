@@ -102,3 +102,28 @@ test("AltGr+L types ł into a card off the Mac, not That Looked Off", () => {
 test("⌥⌘L held down sends once, not at the keyboard's repeat rate", () => {
   assert.equal(key("¬", { metaKey: true, altKey: true, code: "KeyL", repeat: true }), null);
 });
+
+test("D8 on a layout of another script the keys work by their place", () => {
+  const off = { mac: false }, ctrl = { ctrlKey: true };
+  // Russian, Greek, Hebrew and Arabic, as Windows and Linux hand them to the page
+  assert.equal(key("\u044f", { ...ctrl, code: "KeyZ" }, off), "undo");
+  assert.equal(key("\u042f", { ...ctrl, code: "KeyZ", shiftKey: true }, off), "redo");
+  assert.equal(key("\u03c6", { ...ctrl, code: "KeyF" }, { ...off, typing: "card" }), "find");
+  assert.equal(key("\u05e9", { ...ctrl, code: "KeyA" }, off), "select-all");
+  assert.equal(key("\u0660", { ...ctrl, code: "Digit0" }, off), "zoom-reset");
+  assert.equal(key("\u0434", { ctrlKey: true, altKey: true, code: "KeyL" }, off), "looked-off");
+  assert.equal(key("\u0434", { code: "KeyL" }), "new-lane");
+  assert.equal(key("\u0663", { code: "Digit3" }), "colour-3");
+  // typed into a card they are its text
+  for (const k of ["\u0434", "\u044f", "\u0663"]) assert.equal(key(k, { code: "KeyL" }, { typing: "card" }), null, k);
+});
+
+test("D8 on a Latin layout they work by what they type", () => {
+  // Dvorak's ; is on Z's key, and its z on /'s; German's z is on Y's
+  assert.equal(key(";", { metaKey: true, code: "KeyZ" }), null);
+  assert.equal(key("z", { metaKey: true, code: "Slash" }), "undo");
+  assert.equal(key("y", { metaKey: true, code: "KeyZ" }), null);
+  // Polish's ł and French's é are Latin letters
+  assert.equal(key("\u0142", { code: "KeyL" }), null);
+  assert.equal(key("\u00e9", { code: "Digit2" }), null);
+});

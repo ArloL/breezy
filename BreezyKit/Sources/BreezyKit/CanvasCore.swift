@@ -295,6 +295,14 @@ public struct Drag {
 
   // MARK: keys
 
+  /// What the board's keys L and 1 to 5 type on a Latin layout, where the layout's own letter or digit is another script's,
+  /// by their place; else `chars`.
+  public static func latin(_ chars: String, code: UInt16) -> String {
+    // past Latin's letters, and short of the private ones AppKit names its arrows and function keys by
+    guard let c = chars.unicodeScalars.first?.value, (0x370..<0x1E00).contains(c) else { return chars }
+    return [37: "l", 18: "1", 19: "2", 20: "3", 21: "4", 23: "5"][code] ?? chars
+  }
+
   /// A key on the board, by AppKit's key code or by character; false when the board does not take it.
   @discardableResult public func key(code: UInt16, chars: String) -> Bool {
     switch (code, chars) {

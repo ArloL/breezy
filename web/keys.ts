@@ -39,7 +39,14 @@ export interface KeyMouse {
 /** Whether a browser of user agent `ua` takes ⌘ rather than Ctrl for the board's commands. */
 export const onMac = (ua: string) => /Mac|iPhone|iPad/.test(ua);
 
-const ANYWHERE =new Set<Command>(["find", "find-next", "find-previous", "zoom-in", "zoom-out", "zoom-reset"]);
+/** What key `e` types on a Latin layout where its own types another script's letter or digit, by its place, as menus take
+ * shortcuts there: я on Z's key is z. Else what it types, é and ł too. */
+function latin(e: KeyEvent) {
+  if (!/^[\p{L}\p{Nd}]$/u.test(e.key) || /^[\p{Script=Latin}0-9]$/u.test(e.key)) return e.key;
+  return /^(?:Key|Digit)(.)$/.exec(e.code)?.[1] ?? e.key;
+}
+
+const ANYWHERE = new Set<Command>(["find", "find-next", "find-previous", "zoom-in", "zoom-out", "zoom-reset"]);
 
 /**
  * The command for key event `e`, as the Mac app's keys and menus have them, or null to leave the key alone. `typing` is
@@ -49,7 +56,8 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
   if (composingKey(e)) return null;
   const mod = mac ? e.metaKey : e.ctrlKey;
   const other = mac ? e.ctrlKey : e.metaKey;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const key = latin(e);
+  const k = key.length === 1 ? key.toLowerCase() : key;
   // ⌥⌘L, as the Mac app's Help ▸ That Looked Off, wherever the keyboard is: by its place, as ⌥L types ¬; elsewhere an
   // l too, as Windows hands AltGr to the page as Ctrl and Alt, and AltGr+L types ł; and once, not as the key repeats
   if (mod && e.altKey && !other && !e.shiftKey && e.code === "KeyL" && (mac || k === "l")) return e.repeat ? null : "looked-off";
