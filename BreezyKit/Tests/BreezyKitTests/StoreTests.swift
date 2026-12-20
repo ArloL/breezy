@@ -74,6 +74,21 @@ func settle(_ s: Store, version: Int = 1) {
   #expect(s.board(id).cards.map(\.text).sorted() == ["mine", "theirs"])
 }
 
+@Test func aCardWhosePushsAnswerWasLostThenChangedByAnotherDeviceIsMergedAgainstWhatWasSent() {
+  // row F4, as web/test/store.test.ts has it
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([]))
+  settle(s)
+  s.apply(["c": .fields(["format": .number(1), "kind": .string("card"), "board": .string(id), "text": .string("card"), "color": .number(1), "order": .string("l")])])
+  let sent = s.pending
+  s.sending(Dictionary(uniqueKeysWithValues: sent.map { ($0.id, $0.record) }))
+  s.apply(["c": .fields(["text": .string("card typed on")])])
+  var theirs = sent[0].record
+  theirs["order"] = .string("d")
+  s.merge([Incoming(id: "c", version: 3, record: theirs)])
+  #expect(s.board(id).cards.map(\.text) == ["card typed on"])
+}
+
 @Test func editsToADeletedRecordAreDropped() {
   let s = Store()
   let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0)]))

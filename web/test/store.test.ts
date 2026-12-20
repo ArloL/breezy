@@ -56,6 +56,20 @@ test("a text conflict adds a copy card", () => {
   assert.deepEqual(s.board(id).cards.map((c) => c.text).sort(), ["mine", "theirs"]);
 });
 
+test("a card whose push's answer was lost, then changed by another device, is merged against what was sent, not copied", () => {
+  // row F4, headless WebKit and Chromium with sync.php hung 100–200 s (#506): the server took the new card as it came back
+  // and another device rewrote its order before this one heard; the text typed since came back as a second card
+  const s = new Store();
+  const id = s.createBoard("Plans", { cards: [], lanes: [] });
+  settle(s);
+  s.apply({ c: { fields: { format: 1, kind: "card", board: id, text: "card", color: 1, order: "l" } } });
+  const sent = s.pending();
+  s.sending(new Map(sent.map((p) => [p.id, p.record])));
+  s.apply({ c: { fields: { text: "card typed on" } } });
+  s.merge([{ id: "c", version: 3, record: { ...sent[0].record, order: "d" } }]);
+  assert.deepEqual(s.board(id).cards.map((c) => c.text), ["card typed on"]);
+});
+
 test("edits to a deleted record are dropped", () => {
   const s = new Store();
   const id = s.createBoard("Plans", { cards: [card("c")], lanes: [] });
