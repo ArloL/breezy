@@ -1,0 +1,17 @@
+diff --git a/web/sync/saver.ts b/web/sync/saver.ts
+index 9cb51f90..62277788 100644
+--- a/web/sync/saver.ts
++++ b/web/sync/saver.ts
+@@ -28,10 +28,10 @@ export class Saver {
+     this.dirty = true;
+     if (this.queued) return;
+     this.queued = true;
+-    queueMicrotask(() => {
++    setTimeout(() => {
+       this.queued = false;
+       this.flush();
+-    });
++    }, 5000);
+   }
+ 
+   flush(): Promise<void> {

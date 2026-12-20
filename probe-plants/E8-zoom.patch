@@ -1,0 +1,48 @@
+diff --git a/web/index.html b/web/index.html
+index aba6a09e..de846ce1 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -2,7 +2,7 @@
+ <html lang="en">
+ <head>
+ <meta charset="utf-8">
+-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
++<meta name="viewport" content="width=1200">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="Breezy">
+diff --git a/web/main.ts b/web/main.ts
+index 003c78a8..4f3d3a71 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -182,7 +182,7 @@ board.addEventListener("pointerdown", (e) => {
+ board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preventDefault());
+ // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
+ // Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
+-board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
++board.addEventListener("touchstart", (e) => editor(e), { passive: false });
+ addEventListener("pointermove", (e) => {
+   app.library?.pointerAt({ x: e.clientX, y: e.clientY });
+   if (e.pointerType === "mouse") return mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+diff --git a/web/style.css b/web/style.css
+index e6d60b39..7ebda0d2 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -68,7 +68,7 @@ body {
+ }
+ 
+ #board {
+-  position: absolute; inset: 0; overflow: hidden; touch-action: none;
++  position: absolute; inset: 0; overflow: hidden; touch-action: auto;
+   background-color: var(--paper);
+ }
+ #board .grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; color: var(--dot); }
+@@ -337,7 +337,7 @@ body[data-screen="board"] #boards { display: none; }
+ 
+ /* ?pan=native: the board scrolls itself, the grid a pattern in what scrolls; past its edge, a rubber band shows a shade
+    darker */
+-#board.native { overflow: scroll; touch-action: pan-x pan-y; scrollbar-width: none; overscroll-behavior: auto; background-color: color-mix(in srgb, var(--paper) 85%, var(--ink, #888)); }
++#board.native { overflow: scroll; touch-action: auto; scrollbar-width: none; overscroll-behavior: auto; background-color: color-mix(in srgb, var(--paper) 85%, var(--ink, #888)); }
+ #board.native::-webkit-scrollbar { display: none; }
+ /* a trackpad's push into the board's left edge was Firefox's back swipe, which left the board; contained, it stretches,
+    where `none` does not */

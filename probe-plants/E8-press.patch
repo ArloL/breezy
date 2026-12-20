@@ -1,0 +1,42 @@
+diff --git a/web/main.ts b/web/main.ts
+index 003c78a8..81367214 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -182,7 +182,7 @@ board.addEventListener("pointerdown", (e) => {
+ board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preventDefault());
+ // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
+ // Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
+-board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
++board.addEventListener("touchstart", (e) => editor(e), { passive: false });
+ addEventListener("pointermove", (e) => {
+   app.library?.pointerAt({ x: e.clientX, y: e.clientY });
+   if (e.pointerType === "mouse") return mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+@@ -199,7 +199,7 @@ addEventListener("pointerout", (e) => {
+   mouse.leave();
+   app.library?.pointerAt(null);
+ });
+-board.addEventListener("contextmenu", (e) => editor(e) || e.preventDefault());
++
+ // a tap between the keyboard bar's buttons would take focus from the editor, which ends the edit
+ document.getElementById("keys")!.addEventListener("mousedown", (e) => e.preventDefault());
+ 
+diff --git a/web/style.css b/web/style.css
+index e6d60b39..e2b84344 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -63,12 +63,12 @@ body {
+   position: fixed; inset: 0;
+   font: 16px/24px -apple-system, system-ui, sans-serif; color: var(--ink);
+   -webkit-text-size-adjust: 100%;
+-  -webkit-user-select: none; user-select: none;
+-  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
++  -webkit-user-select: text; user-select: text;
++  -webkit-touch-callout: default; -webkit-tap-highlight-color: transparent;
+ }
+ 
+ #board {
+-  position: absolute; inset: 0; overflow: hidden; touch-action: none;
++  position: absolute; inset: 0; overflow: hidden; touch-action: auto;
+   background-color: var(--paper);
+ }
+ #board .grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; color: var(--dot); }

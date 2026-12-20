@@ -1,0 +1,38 @@
+diff --git a/web/main.ts b/web/main.ts
+index 003c78a8..4f3d3a71 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -182,7 +182,7 @@ board.addEventListener("pointerdown", (e) => {
+ board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preventDefault());
+ // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
+ // Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
+-board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
++board.addEventListener("touchstart", (e) => editor(e), { passive: false });
+ addEventListener("pointermove", (e) => {
+   app.library?.pointerAt({ x: e.clientX, y: e.clientY });
+   if (e.pointerType === "mouse") return mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+diff --git a/web/style.css b/web/style.css
+index e6d60b39..9e78226c 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -58,9 +58,9 @@
+ 
+ [hidden] { display: none !important; }
+ 
+-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--paper); }
++html, body { margin: 0; height: 100%; overflow: auto; overscroll-behavior: auto; background: var(--paper); }
+ body {
+-  position: fixed; inset: 0;
++  position: static;
+   font: 16px/24px -apple-system, system-ui, sans-serif; color: var(--ink);
+   -webkit-text-size-adjust: 100%;
+   -webkit-user-select: none; user-select: none;
+@@ -68,7 +68,7 @@ body {
+ }
+ 
+ #board {
+-  position: absolute; inset: 0; overflow: hidden; touch-action: none;
++  position: absolute; inset: 0; overflow: hidden; touch-action: auto;
+   background-color: var(--paper);
+ }
+ #board .grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; color: var(--dot); }

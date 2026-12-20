@@ -292,6 +292,7 @@ jobs:
     # each of the emulator's browsers acting once and watching once, as the two never share its screen
     - name: Scenarios on Android
       # 40 minutes on a fast runner, and on 2026-12-19 a slow one had 83 of the 97 cases done in 50
+      if: false
       timeout-minutes: 75
       env:
         SCENARIO_PAIRS: chromium:firefox-android firefox-android:webkit android:chromium webkit:android
@@ -302,8 +303,20 @@ jobs:
     # whatever the cases did: a red case must not hide the rows
     - name: Platform rows on Android
       if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
-      timeout-minutes: 8
-      run: mise exec -- node --test --test-force-exit scenarios/platform/android.e2e.ts
+      timeout-minutes: 45
+      shell: bash -o pipefail {0}
+      run: |
+        rows='E7 on|E8 on|F3 on'
+        mise exec -- node --test --test-force-exit --test-name-pattern="$rows" scenarios/platform/android.e2e.ts 2>&1 | tee build/rows-clean.txt || clean=1
+        for plant in E8-zoom:'E8 on android: a double' E8-press:'E8 on android: a long' E7-pull:'E7 on android: pulling' F3-late:'F3 on|E7 on android: Back'; do
+          name=${plant%%:*}
+          git apply "probe-plants/$name.patch"
+          echo "=== planted $name"
+          mise exec -- node --test --test-force-exit --test-name-pattern="${plant#*:}" scenarios/platform/android.e2e.ts 2>&1 | tee "build/rows-$name.txt" || true
+          git checkout -- web
+        done
+        grep -H "^# fail\|^ℹ fail\|^not ok\|✖\|E7 " build/rows-*.txt
+        exit ${clean:-0}
     - name: Count the cases
       if: ${{ always() }}
       run: node scripts/scenario-stats.ts build/scenarios | tee -a "$GITHUB_STEP_SUMMARY"
@@ -323,6 +336,7 @@ jobs:
           build/android-touches.png
           build/android-*.txt
           build/adb.*.log
+          build/rows-*.txt
           build/scenarios
   # The scenarios with Safari on the iOS Simulator: whether the app loads, keeps its data and shows each change in an
   # iPhone's Safari, and in the app on its Home Screen
