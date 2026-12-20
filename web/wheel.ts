@@ -55,6 +55,8 @@ const EVENT_MS = 8.3;
 // A coast's start is read over longer: of 25 to 100 ms, 75 to 85 came nearest the speed AppKit's coasts began at on the
 // owner's flicks, 13 % off, where AppKit's own replays of them began up to 20 % off.
 const COAST_MS = 80;
+// WebKit's copy of AppKit's scroller lets a stretched board stretch on its other axis too only for an event this large
+const LOCK_BREAK = 10;
 // what a stream keeps for the flight recorder: about 12 s of a trackpad's events
 const KEEP = 1500;
 
@@ -215,7 +217,7 @@ export class WheelPan {
     // no cap past the edge: one stopped a slow drag dead at a third of the window, and momentum, which would wind the
     // band up, goes to the spring instead
     const l = this.limits!;
-    this.raw = { ...this.raw, x: this.raw.x + by.x, y: this.raw.y + by.y };
+    this.raw = this.pulled(this.raw, by, l);
     const gap = t - this.last;
     const to = banded(this.raw, l, s, TRACKPAD_BAND), dt = Math.max(8, gap);
     const v = { x: (to.x - cam.x) / dt, y: (to.y - cam.y) / dt, zoom: 0 };
@@ -231,8 +233,7 @@ export class WheelPan {
       this.handed = true;
       this.rose = false;
       this.stream?.bounced.push(Math.round(t - this.t0));
-      if (stretched) this.camera.rebound(back, f);
-      else this.coastOn(this.coastSpeed(this.oneAxisFrom), t);
+      this.coastOn(this.coastSpeed(this.oneAxisFrom), t, stretched ? { to: back, v: f } : undefined);
       return;
     }
     const momentum = this.run >= MOMENTUM_RUN && this.runFrom >= MOMENTUM_FROM && mag < this.runFrom;
@@ -242,6 +243,19 @@ export class WheelPan {
       this.stream?.bounced.push(Math.round(t - this.t0));
       this.camera.rebound(back, stopped ? { x: 0, y: 0 } : v, APPKIT_REBOUND);
     }
+  }
+
+  /** Where `by` takes `raw`: a board stretched past one edge stops at the other axis's, as AppKit's does, but for an event
+   * of LOCK_BREAK pt or more that goes further along that axis. */
+  pulled(raw: Cam, by: Point, l: Limits): Cam {
+    const to = { ...raw, x: raw.x + by.x, y: raw.y + by.y };
+    const past = (k: "x" | "y") => raw[k] < l[`${k}0`] || raw[k] > l[`${k}1`];
+    const stop = (k: "x" | "y", other: "x" | "y") => {
+      if (!past(k) && past(other) && (Math.abs(by[k]) < LOCK_BREAK || Math.abs(by[k]) < Math.abs(by[other]))) to[k] = Math.max(l[`${k}0`], Math.min(l[`${k}1`], to[k]));
+    };
+    stop("x", "y");
+    stop("y", "x");
+    return to;
   }
 
   /** Whether the last three events, at `t`, went no faster together than the momentum's slowest: a browser held up hands
@@ -254,13 +268,18 @@ export class WheelPan {
   }
 
   /** Coasts on from the finger's speed `f` as AppKit does from the lift, to where its coast ends and when: the events that
-   * told the lift, at `t`, have gone part of the way. */
-  coastOn(f: Point, t: number) {
-    const over = appkitCoastMs(Math.hypot(f.x, f.y)), left = Math.max(8, over - (t - this.oneAxisFrom)), cam = this.camera.cam;
-    const to = (k: "x" | "y") => ((this.handedAt[k] + (f[k] * over) / 4 - cam[k]) * 4) / left;
-    const v = { x: to("x"), y: to("y") };
+   * told the lift, at `t`, have gone part of the way. An axis past the edge springs `back` instead, at once, and the other
+   * coasts by its own speed alone. */
+  coastOn(f: Point, t: number, back?: { to: Point; v: Point }) {
+    const cam = this.camera.cam, stretched = (k: "x" | "y") => back && back.to[k] !== cam[k];
+    if (back) f = { x: stretched("x") ? 0 : f.x, y: stretched("y") ? 0 : f.y };
+    const over = appkitCoastMs(Math.hypot(f.x, f.y)), left = Math.max(8, over - (t - this.oneAxisFrom));
+    const to = (k: "x" | "y") => (stretched(k) ? 0 : ((this.handedAt[k] + (f[k] * over) / 4 - cam[k]) * 4) / left);
+    let v = { x: to("x"), y: to("y") };
     // never back against the finger, where they went further than AppKit's whole coast
-    this.camera.coast(v.x * f.x + v.y * f.y > 0 ? v : { x: 0, y: 0 }, left);
+    if (v.x * f.x + v.y * f.y <= 0) v = { x: 0, y: 0 };
+    if (back) this.camera.bounce(back.to, back.v, v, left);
+    else this.camera.coast(v, left);
   }
 
   /** The finger's speed in pt/ms over the FINGER_MS before `before`, when momentum took over, or since the stream

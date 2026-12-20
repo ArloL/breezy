@@ -15,6 +15,8 @@ test("startCam places a stroke as Replay.swift does", () => {
   // a pinch at the corner: from the board's top left, 1,194 pt out from its content, at 50 %
   const corner = startCam({ start: [0.5, 30, 40], context: { name: "pinch-corner" } });
   assert.deepEqual(corner, { x: (1194 - 30) * 0.5, y: (1194 - 40) * 0.5, zoom: 0.5 });
+  // as a stroke at an edge, whose reference board is 2,388 pt too
+  assert.deepEqual(startCam({ start: [1, 30, 1436], context: { name: "edge-corner" } }), { x: 1194 - 30, y: 1194 - 1436, zoom: 1 });
 });
 
 test("the offset maps the reference's view onto the page's", () => {
