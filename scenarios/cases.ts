@@ -1210,19 +1210,22 @@ export const cases: Case[] = [
       await laneAndCard(s);
       const before = (await a.scene()).camera;
       const size = await a.size(), m = { x: size.w / 2, y: size.h / 2 };
-      const spread: Frame[] = [];
-      for (let i = 1; i <= 10; i++) spread.push([16, "move", [[1, { x: m.x - 50 - 5 * i, y: m.y }], [2, { x: m.x + 50 + 5 * i, y: m.y }]]]);
+      // past the 8 pt a pinch starts after, and held there, so that however a browser joins moves it zooms from 110 pt;
+      // to 187, as at the 200 % limit a zoom from too early a start would spring back to the same
+      const apart = (d: number): [number, { x: number; y: number }][] => [[1, { x: m.x - d / 2, y: m.y }], [2, { x: m.x + d / 2, y: m.y }]];
+      const spread: Frame[] = [[16, "move", apart(110)]];
+      for (let i = 1; i <= 10; i++) spread.push([i === 1 ? 200 : 16, "move", apart(110 + 7.7 * i)]);
       await a.gesture([
         [0, "down", [[1, { x: m.x - 50, y: m.y }]]],
         [0, "down", [[2, { x: m.x + 50, y: m.y }]]],
         ...spread,
-        [0, "up", [[1, { x: m.x - 100, y: m.y }]]],
-        [0, "up", [[2, { x: m.x + 100, y: m.y }]]],
+        [0, "up", [apart(187)[0]!]],
+        [0, "up", [apart(187)[1]!]],
       ]);
       await a.wait(1500);
       const { camera } = await a.scene();
-      const zoom = Math.min(2, before.zoom * 2);
-      assert.ok(Math.abs(camera.zoom - zoom) < 0.02, `zoom ${camera.zoom}, the fingers' spread doubled from ${before.zoom}`);
+      const zoom = before.zoom * 1.7;
+      assert.ok(Math.abs(camera.zoom - zoom) < 0.02, `zoom ${camera.zoom}, the fingers' spread 1.7 times what it was held at, from ${before.zoom}`);
       // the world point first under the fingers' middle stays there, within a few points: a browser hands the app one
       // finger's move at a time, so the middle wobbles between them and the release may coast a little
       const w0 = (m.x - before.x) / before.zoom, w1 = (m.x - camera.x) / camera.zoom;
