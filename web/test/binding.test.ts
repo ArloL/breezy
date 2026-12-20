@@ -33,6 +33,25 @@ test("a merge during a gesture waits and keeps the typed text", () => {
   assert.deepEqual(model.board.cards.map((c) => c.text), ["x", "new"]);
 });
 
+test("typing on in a card whose text another device changed meanwhile keeps both texts", () => {
+  // row F4: this device was offline or asleep with the card open, so nothing held it, and the other's edit was in
+  // before this one's network came back
+  for (const typedAway of [true, false]) {
+    const { store, id, model, binding } = opened([card("a", 0)]);
+    model.begin();
+    if (typedAway) model.update((b) => (b.cards[0].text = "x mine"));
+    binding.flush();
+    store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.current, text: "x theirs" } }]);
+    binding.pull();
+    model.update((b) => (b.cards[0].text = "x mine, typed on"));
+    model.end("Edit Card");
+    binding.flush();
+    const texts = store.board(id).cards.map((c) => c.text);
+    assert.ok(texts.includes("x mine, typed on"), `mine: ${JSON.stringify(texts)}`);
+    assert.ok(texts.includes("x theirs"), `theirs, ${typedAway ? "" : "nothing "}typed while away: ${JSON.stringify(texts)}`);
+  }
+});
+
 test("restacking a merge is shown but not written", () => {
   const { store, id, model, binding } = opened([card("a", 0)]);
   binding.restack = (b: Board) => b.cards.forEach((c) => (c.y += 24));
