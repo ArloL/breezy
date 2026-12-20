@@ -5,13 +5,11 @@
 // A failing case leaves the page's flight recording and the screen in build/native-ios/.
 import { before, beforeEach, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { promisify } from "node:util";
 import { Agent } from "./agent.ts";
 import { buildSite, freshSafari, serveStatic } from "./browser.ts";
 import { item, readFlight, type Frame, type Scene } from "./device.ts";
-import { bootedIphoneAsync, iosState, iosUnfit, IosDevice, SimHid, simctlAsync } from "./ios.ts";
+import { bootedIphoneAsync, elements, iosState, iosUnfit, IosDevice, middle, SimHid, simctlAsync } from "./ios.ts";
 import { askedFor } from "./unfit.ts";
 import { exitsAfter } from "./exit.ts";
 import type { Cam, Point } from "../web/types.ts";
@@ -322,7 +320,7 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
     await d.doubleTap({ x: c.x + c.w * 0.6, y: c.y + 20 });
     await d.until("an editor to open", async () => (await page.evaluate(editing)).editor, 10_000);
     await d.still("the keyboard to come and the board to stand still");
-    const space = await spaceKey(udid);
+    const space = await spaceKey(udid, d);
     const was = await page.evaluate(editing), cam = (await d.scene()).camera;
     assert.ok(was.caret > 0, `the caret at ${was.caret}, not past the line's start`);
     assert.ok(was.locked, `the board scrolls while a card is edited: ${was.board}`);
@@ -341,13 +339,16 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
 });
 
 /** The middle of the keyboard's space bar on the screen, as its accessibility lists it. */
-async function spaceKey(udid: string): Promise<Point> {
-  const run = promisify(execFile);
-  const { stdout } = await run("uvx", ["--quiet", "--python", "3.11", "--from", "fb-idb", "idb", "ui", "describe-all", "--udid", udid, "--json"], { encoding: "utf8", timeout: 120_000 });
-  const keys = JSON.parse(stdout) as { AXLabel?: string; frame: { x: number; y: number; width: number; height: number } }[];
-  const k = keys.find((x) => /^space$/i.test(x.AXLabel ?? ""));
-  if (!k) throw new Error(`no space bar among ${keys.map((x) => x.AXLabel).filter(Boolean).slice(0, 30).join(", ")}`);
-  return { x: k.frame.x + k.frame.width / 2, y: k.frame.y + k.frame.height / 2 };
+async function spaceKey(udid: string, d: IosDevice): Promise<Point> {
+  for (let told = false; ; told = true) {
+    const keys = await elements(udid), space = keys.find((x) => /^space$/i.test(x.AXLabel ?? "")), next = keys.find((x) => x.AXLabel === "Continue");
+    if (space) return middle(space);
+    if (!next || told) throw new Error(`no space bar among ${keys.map((x) => x.AXLabel).filter(Boolean).slice(0, 30).join(", ")}`);
+    // a fresh iPhone's keyboard first tells, in its keys' place, how to slide between them
+    const p = middle(next);
+    await d.finger!.touches([[0, "down", p.x, p.y], [50, "up", p.x, p.y]]);
+    await sleep(1000);
+  }
 }
 
 exitsAfter(closeAll);
