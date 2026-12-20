@@ -107,7 +107,8 @@ body {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.16));
   transition: width 0.2s var(--ease), height 0.2s var(--ease), filter 0.2s var(--ease);
 }
-.card.held { transition: filter 0.2s var(--ease); }
+/* grown at once, as its text is drawn: easing open, its last line stuck out of it */
+.card.held, .card.grew { transition: filter 0.2s var(--ease); }
 .card.turned, .card.lifted { filter: drop-shadow(0 5px 9px rgb(0 0 0 / 0.24)); }
 .card.lifted { filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.26)); }
 .card.taken::after, .card.seen::after {
