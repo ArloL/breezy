@@ -198,9 +198,20 @@ export class DomField implements Field {
     const now = plain(this.el), kept = now.startsWith(above);
     const last = now.slice(kept ? above.length : above.length - 1);
     if (kept && last) return;
-    const text = above + last, drawn = last ? text : `${text}\n`;
+    this.fill(above + last);
+    this.caretToEnd(above + last);
+  }
+
+  /** Draws `text`, an empty last line from a second newline. */
+  fill(text: string) {
+    const drawn = text.endsWith("\n") && this.kind !== "title" ? `${text}\n` : text;
     if (this.kind === "front") fillFront(this.el, drawn);
     else this.el.textContent = drawn;
+  }
+
+  /** The caret at the end of `text` as `fill` drew it. */
+  caretToEnd(text: string) {
+    if (!text.endsWith("\n")) return caretToEnd(this.el);
     const [node, at] = this.kind === "front" ? frontPoint(this.el, text.length) : [this.el.firstChild, text.length];
     getSelection()!.collapse(node, at);
   }
@@ -208,8 +219,7 @@ export class DomField implements Field {
   /** Focus stays synchronous, so that iOS shows the keyboard. */
   open(text: string, on: FieldEvents) {
     const el = this.el;
-    if (this.kind === "front") fillFront(el, text);
-    else el.textContent = text;
+    this.fill(text);
     el.classList.remove("placeholder");
     el.contentEditable = "plaintext-only";
     el.oninput = (ev) => {
@@ -239,7 +249,7 @@ export class DomField implements Field {
       };
     }
     el.focus({ preventScroll: true });
-    caretToEnd(el);
+    this.caretToEnd(text);
   }
 
   text() {

@@ -78,6 +78,19 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT);
   }));
 
+  test(`D13 the empty last lines of a card and of notes are there after Tab and back, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    for (const side of ["front", "notes"]) {
+      if (side === "notes") await press(page, "Tab");
+      await press(page, "Meta+a");
+      await page.keyboard.type("a");
+      await press(page, "Enter", "Enter", "Enter", "Tab", "Tab");
+      for (const text of ["a\n\n\n", "a\n\n", "a\n", "a"]) {
+        assert.deepEqual([(await editor(page)).text, (await editor(page)).at], [text, text.length], side);
+        await press(page, "Backspace");
+      }
+    }
+  }));
+
   test(`D9 the browser's own shortcuts are left to it, on the board and in an editor, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await page.evaluate(() => {
       const w = window as unknown as { taken: string[] };
