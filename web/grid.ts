@@ -6,12 +6,15 @@ const ALL = { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
 // The CSS dot this replaces: solid to 0.9 pt, gone by 1.1.
 const RADIUS = 1;
 
+/** The zoom below which, as on the Mac, there are no dots. */
+export const DOTS_FROM = 0.4;
+
 /**
  * Where the dots' columns and rows fall, in device pixels: one at each cell's centre, rounded to a whole pixel so every
- * dot draws alike, and one past each edge so a dot half on screen shows. Below a zoom of 0.4, as on the Mac, none.
+ * dot draws alike, and one past each edge so a dot half on screen shows.
  */
 export function dotLines({ x, y, zoom }: Cam, dpr: number, width: number, height: number) {
-  if (zoom < 0.4) return { xs: [] as number[], ys: [] as number[] };
+  if (zoom < DOTS_FROM) return { xs: [] as number[], ys: [] as number[] };
   const line = (o: number, size: number) => {
     const out: number[] = [];
     for (let k = Math.floor((-o / zoom - GRID / 2) / GRID); ; k++) {

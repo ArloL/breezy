@@ -1,10 +1,16 @@
+import { DOTS_FROM } from "../grid.ts";
+import { GRID } from "../rules.ts";
 import type { Cam, Point, Rect } from "../types.ts";
 
 export interface Layout {
   width: number;
   height: number;
   world: string;
+  /** The pattern's tile, a dot at its centre; 0 draws none. Whole points: Safari rounds it to a pixel and a 64th of a
+   * point, which adds up over the board. */
   gridSize: number;
+  /** Takes the tile to the grid's cell at the zoom. */
+  gridScale: number;
   gridOffset: [number, number];
 }
 
@@ -13,13 +19,14 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 export const px = (n: number) => `${+n.toFixed(3)}px`;
 
 export function layoutOf(board: Rect, zoom: number, client: { w: number; h: number }): Layout {
-  const gridSize = 25 * zoom, ox = -board.x * zoom, oy = -board.y * zoom;
+  const cell = GRID * zoom, gridSize = zoom < DOTS_FROM ? 0 : Math.round(cell), gridScale = gridSize ? cell / gridSize : 1, ox = -board.x * zoom, oy = -board.y * zoom;
   return {
     width: Math.max(board.w * zoom, client.w + 1),
     height: Math.max(board.h * zoom, client.h + 1),
     world: `translate(${px(ox)}, ${px(oy)}) scale(${zoom})`,
     gridSize,
-    gridOffset: [mod(ox, gridSize) - gridSize / 2, mod(oy, gridSize) - gridSize / 2],
+    gridScale,
+    gridOffset: [mod(ox, cell) / gridScale, mod(oy, cell) / gridScale],
   };
 }
 
