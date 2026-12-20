@@ -145,8 +145,10 @@ export function continuity(t: FrameTrack, { gapMs = 34 } = {}): Finding[] {
     const zin = Math.abs(Math.log(1 + num(c.magnify[i]))) * 1.5;
     const [hx, hy] = heldAt(t, i, c);
     const fingers = c.f1x[i] !== null && c.f1x[i - 1] !== null ? Math.hypot(...heldAt(t, i, c).map((v, k) => v - heldAt(t, i - 1, c)[k]) as [number, number]) : 0;
-    // a scroll's delta moves the view in its frame or the next, as AppKit applies it
-    const panIn = Math.max(Math.hypot(num(c.wheelDX[i]), num(c.wheelDY[i])), Math.hypot(num(c.wheelDX[i - 1]), num(c.wheelDY[i - 1]))) + fingers;
+    // a scroll's delta moves the view in its frame or the next, as AppKit applies it; and two rows of one display frame,
+    // as Firefox calls back when it catches up, move it by both their deltas at once
+    const scrolls = [Math.hypot(num(c.wheelDX[i]), num(c.wheelDY[i])), Math.hypot(num(c.wheelDX[i - 1]), num(c.wheelDY[i - 1]))] as const;
+    const panIn = (dt < 4 ? scrolls[0] + scrolls[1] : Math.max(...scrolls)) + fingers;
     // once nothing touches, AppKit's settle zooms about a point of its own, anywhere in the view
     const touching = num(c.gesture[i]) === 1 || num(c.gesture[i]) === 2 || CONTACT_PHASES.has(num(c.wheelPhase[i])) || c.f1x[i] !== null;
     // the zoom under way, as AppKit steps it every other frame while the camera moves on every frame

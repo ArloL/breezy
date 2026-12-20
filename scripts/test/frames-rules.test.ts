@@ -115,6 +115,13 @@ test("continuity lets a scroll move the view a frame after it came, as AppKit ap
   assert.deepEqual(continuity(track(rows)), []);
 });
 
+test("continuity takes two rows of one display frame as one, the view moved by both their deltas", () => {
+  // Firefox's pinch-pan-13, native: two callbacks within 0.7 ms, a delta of 3 pt each, the view moved by both in the second
+  const at = (gap: number) => [[0, 0, 400], [8, 3, 400], [8 + gap, 3, 394], [33, 0, 394]].map(([t, dx, x]) => ({ t, wheelDX: dx, wheelPhase: 4, camX: x }));
+  assert.deepEqual(continuity(track(at(0.7) as Row[])), []);
+  assert.equal(continuity(track(at(8) as Row[])).length, 1);
+});
+
 test("continuity lets AppKit pull the view back from past the board once the fingers lift, faster the further past", () => {
   // the reference's pinch-corner-1: 626 pt past the board's left at 0.228, still a frame, then 19.7, 24.5, 27.3 pt a frame
   const z = 0.228, at = (x: number) => ({ zoom: z, camX: x, boardX: 0, boardY: -5000, boardW: 40032, boardH: 40032 });

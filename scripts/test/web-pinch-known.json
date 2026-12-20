@@ -1,17 +1,14 @@
 {
- "zoom-band-71381ec-camera": {
+ "hold-d0d8b46-camera": {
   "curve": [
-   "pinch-pan-15",
    "pinch-pan-16"
   ],
   "path": [
    "pinch-pan-13"
   ]
  },
- "zoom-band-3c61c2d-native": {
+ "hold-d0d8b46-native": {
   "curve": [
-   "pinch-in-past-max-5",
-   "pinch-pan-15",
    "pinch-pan-16"
   ],
   "path": [
