@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { chromium, firefox, webkit, type BrowserContext } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
+import { inTime } from "./held.ts";
 import { doubleClick } from "./page.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "breezy-killed-")), site = join(dir, "site");
@@ -35,7 +36,7 @@ async function board(context: BrowserContext) {
   return page;
 }
 
-for (const type of [chromium, firefox, webkit]) test(`F3 what was typed is there after the browser was killed, in ${type.name()}`, { timeout: 60_000 }, async () => {
+for (const type of [chromium, firefox, webkit]) test(`F3 what was typed is there after the browser was killed, in ${type.name()}`, () => inTime(async () => {
   const profile = join(dir, type.name());
   const first = await type.launchPersistentContext(profile, { viewport: { width: 1200, height: 800 } });
   try {
@@ -61,4 +62,4 @@ for (const type of [chromium, firefox, webkit]) test(`F3 what was typed is there
   } finally {
     await again.close();
   }
-});
+}));

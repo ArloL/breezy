@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
+import { inTime } from "./held.ts";
 import { FIELD_CASES, type FieldHarness } from "../contracts/field.ts";
 
 const root = new URL("../..", import.meta.url).pathname;
@@ -65,13 +66,13 @@ function dom(page: Page): FieldHarness {
 
 for (const engine of Object.keys(engines)) {
   for (const c of FIELD_CASES) {
-    test(`${engine}'s field: ${c.name}`, async () => {
+    test(`${engine}'s field: ${c.name}`, () => inTime(async () => {
       const page = await browsers.get(engine)!.newPage();
       try {
         await c.run(dom(page));
       } finally {
         await page.close();
       }
-    });
+    }));
   }
 }

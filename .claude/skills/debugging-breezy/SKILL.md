@@ -17,6 +17,7 @@ The tooling fails like the app does. A tap's 317 ms was idb's companion overrunn
 - **The recordings:**
   - a run's `build/scenarios/<when> <case>/`: `timeline.txt`, `case.json`, and `<who> flight.json` per device;
   - a failing hub case's `build/hub/<test>/`, on CI the failed run's `hub` artifact;
+  - a platform case "still running after 60 s": the desktop job's `held` artifact, a folder per case: `runner.txt` (load, what is busiest), `processes.txt` and `system.log` (WebKit's, the other browsers' and WindowServer's lines) since it began; read it before the case's code, as browsers have stood still there by themselves (#479);
   - a nightly's artifacts: `gh run download`, a failing case's `<who> video` among them when the night filmed;
   - "no booted iPhone" on a night: the job's step "Keep what CoreSimulator says of an iPhone going down" says when and who asked; its artifact holds `CoreSimulatorService.log` and `iPhone down/`;
   - a feel turn's wait that timed out: the `feel` artifact's `feel-failure/` (the reference's `feel-ref-failure/`), each page's `flight.json`, `state.json` (focus, each card's classes and editor), `screen.png` and `network.json` (each request Chrome failed, with its error, where the flight says "unreachable"); one the page did not give up itself is also a line of `feel.txt`, whether or not a wait timed out;

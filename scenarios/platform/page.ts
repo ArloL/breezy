@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type LaunchOptions, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
+import { inTime } from "./held.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 import type { EditorState } from "../../web/record.ts";
 
@@ -98,7 +99,7 @@ export function demo(launch: LaunchOptions = {}) {
     if (!browsers.has(engine)) browsers.set(engine, await types[engine].launch(launch));
     return browsers.get(engine)!;
   };
-  return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => {
+  return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => inTime(async () => {
     const context = await (await browser(engine)).newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block", reducedMotion: "reduce", ...options });
     try {
       const page = await context.newPage(), thrown: string[] = [];
@@ -108,12 +109,10 @@ export function demo(launch: LaunchOptions = {}) {
       await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
       await still(page);
-      // Playwright bounds no promise a page is asked for, and one case once held CI's job to its end
-      const late = new Promise<never>((_, no) => void setTimeout(() => no(new Error("still running after 60 s")), 60_000).unref());
-      await Promise.race([body(page), late]);
+      await body(page);
       if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
     } finally {
       await context.close();
     }
-  };
+  });
 }
