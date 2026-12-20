@@ -52,6 +52,16 @@ export const PLANTS: Plant[] = [
     plant: "no-snapshot", class: "B5", level: "L6", env: { SCENARIO_PAIRS: "chromium:chromium" },
     command: test("--test-name-pattern=launched without network", "scenarios/browsers.e2e.ts"), expect: /launched without network/,
   },
+  // not past bugs: what quality goals 4a and 4c are for, a launch that shows what came meanwhile late, and an outage the
+  // app does not own up to
+  {
+    plant: "late-pull", class: "B5", level: "L6", env: { SCENARIO_PAIRS: "chromium:chromium" },
+    command: test("--test-name-pattern=within 5 s of its launch", "scenarios/browsers.e2e.ts"), expect: /the card shows (not at all 5 s|\d+ ms) after the launch/,
+  },
+  {
+    plant: "outage-unsaid", class: "B4", level: "L6", env: { SCENARIO_PAIRS: "chromium:chromium" },
+    command: test("--test-name-pattern=while the servers are down", "scenarios/browsers.e2e.ts"), expect: /the app says "Synced[^"]*" 30 s into the outage/,
+  },
   // Firefox on the Mac's emoji picker and another app taking focus, as recorded, replayed into each browser
   { plant: "focus-away", class: "B2", level: "L5", command: test("scenarios/platform/replay.test.ts"), expect: /✖ firefox-mac\/A1-picker\.json in firefox/ },
   // the measure in turns with the same build unplanted, as the nightly measures it with a reference build

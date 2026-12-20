@@ -167,8 +167,9 @@ export abstract class Device {
     throw new Error(`${this.kind} devices cannot write their clipboard`);
   }
 
-  /** Starts the app again, as a phone does after the system ended it, and opens the board it showed. */
-  async relaunch(): Promise<void> {
+  /** Starts the app again, as a phone does after the system ended it, and opens the board it showed; `meanwhile` runs
+   * while it is closed. */
+  async relaunch(_meanwhile?: () => Promise<void>): Promise<void> {
     throw new Error(`${this.kind} devices cannot launch again`);
   }
 

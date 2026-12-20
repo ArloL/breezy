@@ -458,7 +458,7 @@ export class SyncEngine {
       this.failures++;
       const backoff = Math.min(60, 5 * 2 ** (this.failures - 1)) * 1000;
       this.retryAt = this.clock() + backoff;
-      this.update(error?.kind === "offline" ? "offline" : "unreachable");
+      this.update(planted("outage-unsaid") ? "synced" : error?.kind === "offline" ? "offline" : "unreachable");
       this.say("failed", { kind: typeof error?.kind === "string" ? error.kind : "error", failures: this.failures, backoff, waiting: this.status.waiting });
     }
   }
@@ -524,6 +524,7 @@ export class SyncEngine {
 
   /** Pulls to the end; false if the space changed meanwhile. */
   async pullAll(transport: Transport, keys: SpaceKeys, same: () => boolean): Promise<boolean> {
+    if (planted("late-pull") && this.lastCycle === -Infinity) await new Promise((r) => setTimeout(r, 8000));
     for (;;) {
       const taken = await this.takePage(await transport.pull(this.store.state.cursor), keys, same);
       if (taken === "stop") return false;

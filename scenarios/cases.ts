@@ -37,7 +37,7 @@ export interface Case {
   clipboard?: boolean;
   /** Whether the case stops sync.php and the relay, which the hub's world cannot. */
   outage?: boolean;
-  /** Whether the first device must go offline and launch again, which the hub's fakes cannot. */
+  /** Whether the first device must go offline or launch again, which the hub's fakes cannot. */
   offline?: boolean;
   /** Why the iPhone in the iOS Simulator cannot act in it, if it cannot. */
   notOnIphone?: string;
@@ -837,13 +837,13 @@ export const cases: Case[] = [
     async run(s) {
       const [a, b] = s.devices as [Device, Device];
       await laneAndCard(s);
-      // away, as a phone put down: offline, so that nothing reaches it until it launches again
-      await a.offline(true);
       const size = await b.size(), at = await b.world({ x: size.w / 2, y: size.h / 2 });
-      const id = await b.addCard(at.x, at.y);
-      await a.offline(false);
-      const launched = Date.now();
-      await a.relaunch();
+      let id = "", launched = 0;
+      // away, its app closed: an open one offline takes the card as it comes back online, before it launches
+      await a.relaunch(async () => {
+        id = await b.addCard(at.x, at.y);
+        launched = Date.now();
+      });
       const shown = await eventually(a, 5000, async () => (await a.scene()).cards.some((c) => c.id === id));
       const ms = Date.now() - launched;
       assert.ok(shown && ms <= 5000, `the card shows ${shown ? `${ms} ms` : "not at all 5 s"} after the launch; the first says "${await a.syncStatus()}", the other "${await b.syncStatus()}"`);
