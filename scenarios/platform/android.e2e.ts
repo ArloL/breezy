@@ -306,13 +306,19 @@ async function eachPan(body: (pan: string) => Promise<void>) {
   try {
     for (const pan of ["camera", "native"]) await body(pan);
   } finally {
-    await page.goto(`http://localhost:${WEB}/?demo&pan=camera`);
+    // after a failure a reload or Back can still be under way, which a goto then fails on
+    for (let i = 0; i < 3; i++) {
+      await sleep(1500);
+      if (await page.goto(`http://localhost:${WEB}/?demo&pan=camera`).then(() => true, () => false)) break;
+    }
   }
 }
 
 test("E8 on android: a double tap on the board zooms nothing", { skip }, () => eachPan(async (pan) => {
   await sample(pan);
-  const was = await calm(), at = await bare();
+  const was = await calm(), scale = was[0] as number, spot = await bare();
+  // the touchscreen's points are the page's at its own size
+  const at = { x: spot.x * scale, y: spot.y * scale };
   await tap(at);
   await sleep(80);
   await tap(at);
@@ -329,42 +335,55 @@ test("E8 on android: a long press on the board or a card selects nothing and bri
   }
 }));
 
-/** Swipes from each side of the screen inwards, where the phone takes a swipe as Back. */
-async function fromEdges(w: number, h: number) {
-  await pull({ x: 1, y: h / 2 }, { x: w * 0.6, y: h / 2 });
-  await sleep(1000);
-  await pull({ x: w - 1, y: h / 2 }, { x: w * 0.4, y: h / 2 });
-  await sleep(1000);
-}
+/** A note on the page that a reload or leaving it takes away. */
+const stay = () => page.evaluate(() => void ((window as { here?: boolean }).here = true));
+/** Whether the page is the one `stay` marked, and where it is. */
+const here = () => page.evaluate(() => ["here" in window, location.search]);
 
-test("E7 on android: pulling the board down or in from the screen's sides leaves it where it is", { skip }, async () => {
+test("E7 on android: pulling the board down reloads nothing", { skip }, async () => {
   await page.goto(`http://localhost:${WEB}/?demo`);
-  await page.waitForSelector(".card");
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  console.log(`E7 navigation_mode ${adb("shell", "settings", "get", "secure", "navigation_mode").trim()}, ${w}×${h}`);
-  const stay = () => page.evaluate(() => void ((window as { here?: boolean }).here = true));
   const down = () => pull({ x: w / 2, y: 90 }, { x: w / 2, y: h - 120 });
-  // a page with nothing in a pull's way, so that a pull or swipe Chrome or the phone takes for none fails here
+  // a page with nothing in a pull's way, so that a pull Chrome takes for none fails here
   await page.setContent('<body style="height: 3000px">');
   await stay();
   let pulls = 0;
   do await down();
   while (!await page.waitForFunction(() => !("here" in window), null, { timeout: 4000 }).catch(() => null) && ++pulls < 4);
   assert.ok(pulls < 4, "no pull reloads a bare page");
-  await page.setContent('<body style="height: 3000px">');
-  await page.evaluate(() => history.pushState(null, "", "#bare"));
-  await fromEdges(w, h);
-  const back = await page.evaluate(() => location.hash);
-  console.log(`E7 a swipe in from the screen's sides on a bare page leaves ${JSON.stringify(back)}`);
   await eachPan(async (pan) => {
-    await page.goto(`http://localhost:${WEB}/?demo&pan=${pan}`);
-    await page.waitForSelector(".card");
+    await sample(pan);
     await stay();
     for (let i = 0; i <= pulls + 1; i++) await down();
     await sleep(2000);
-    assert.deepEqual(await page.evaluate(() => ["here" in window, location.search]), [true, `?demo&pan=${pan}`], `pulled down, ${pan}`);
-    await fromEdges(w, h);
-    assert.deepEqual(await page.evaluate(() => ["here" in window, location.search]), [true, `?demo&pan=${pan}`], `swiped in from the sides, ${pan}`);
+    assert.deepEqual(await here(), [true, `?demo&pan=${pan}`], pan);
+  });
+});
+
+test("E7 on android: swiping in from the screen's sides goes back from a bare page, and not from the board", { skip }, async () => {
+  await page.goto(`http://localhost:${WEB}/?demo`);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  // gestures, as Android has by default; 0 is three buttons
+  assert.equal(adb("shell", "settings", "get", "secure", "navigation_mode").trim(), "2");
+  const swipes = { left: () => pull({ x: 1, y: h / 2 }, { x: w * 0.7, y: h / 2 }), right: () => pull({ x: w - 1, y: h / 2 }, { x: w * 0.3, y: h / 2 }) };
+  for (const [side, swipe] of Object.entries(swipes)) {
+    await page.setContent('<body style="height: 3000px">');
+    await page.evaluate(() => history.pushState(null, "", "#bare"));
+    await swipe();
+    await sleep(1500);
+    assert.equal(await page.evaluate(() => location.hash), "", `a swipe from the ${side} on a bare page`);
+  }
+  await eachPan(async (pan) => {
+    // three times, as the board panned to its edge is where a swipe goes past it
+    for (const [side, swipe] of Object.entries(swipes)) {
+      await sample(pan);
+      await stay();
+      for (let i = 1; i <= 3; i++) {
+        await swipe();
+        await sleep(1500);
+        assert.deepEqual(await here(), [true, `?demo&pan=${pan}`], `swipe ${i} from the ${side}, ${pan}`);
+      }
+    }
   });
 });
 
@@ -375,8 +394,9 @@ async function board() {
   await page.waitForSelector(".card");
 }
 
-/** A board kept in this Chrome, its first card edited with the phone's own keyboard and "qwe" typed on its keys. */
-async function typedOnBoard() {
+/** A board kept in this Chrome, its first card edited with the phone's own keyboard and `keys` typed on it; what the
+ * card read before. */
+async function typedOnBoard(...keys: string[]) {
   await board();
   adb("shell", "ime", "set", keyboard);
   // a board made from the sample has ids of its own
@@ -390,17 +410,22 @@ async function typedOnBoard() {
   await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
   await sleep(1500);
   assert.ok(keyboardShown(), "a double tap brings the keyboard");
-  await tapShown("q", "w", "e");
+  const was = await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!);
+  await tapShown(...keys);
   await sleep(500);
-  assert.match(await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!), /budget ?qwe$/, "typed");
+  assert.match(await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!), new RegExp(`budget.* ?${keys.join("")}$`), "typed");
+  return was.slice(was.indexOf("budget"));
 }
-/** The kept board's text. */
-const kept = () => page.evaluate(() => document.querySelector(".cards")!.textContent!);
+/** That the kept board has `typed` after the text `was`, a space between them or not. */
+async function kept(was: string, typed: string) {
+  const text = await page.evaluate(() => document.querySelector(".cards")!.textContent!);
+  assert.match(text, new RegExp(`${was.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?${typed}`));
+}
 
-test("E7 on android: Back during an edit puts the keyboard away, and again keeps the text", { skip }, async () => {
+test("E7 on android: Back during an edit puts the keyboard away, and a second leaves the board with the text kept", { skip }, async () => {
   try {
     await page.goto(`http://localhost:${WEB}/?demo`);
-    await typedOnBoard();
+    const was = await typedOnBoard("z", "x", "c");
     const url = page.url();
     key(4);
     await sleep(1500);
@@ -409,11 +434,9 @@ test("E7 on android: Back during an edit puts the keyboard away, and again keeps
     await sleep(2000);
     const left = await page.evaluate(() => [location.href, !!document.querySelector(".card.editing")]).catch((e) => String(e));
     console.log(`E7 a second Back leaves ${JSON.stringify(left)}, pages ${context.pages().map((p) => p.url())}`);
-    if (page.isClosed() || page.url() !== url) {
-      await launch();
-      await board();
-    }
-    assert.match(await kept(), /Venue, dates, budget ?qwe/);
+    await launch();
+    await board();
+    await kept(was, "zxc");
   } finally {
     adb("shell", "ime", "set", IME);
   }
@@ -421,12 +444,12 @@ test("E7 on android: Back during an edit puts the keyboard away, and again keeps
 
 test("F3 on android: what was typed is there after Chrome was killed", { skip }, async () => {
   try {
-    await typedOnBoard();
+    const was = await typedOnBoard("q", "w", "e");
     adb("shell", "am", "force-stop", "com.android.chrome");
     await sleep(1000);
     await launch();
     await board();
-    assert.match(await kept(), /Venue, dates, budget ?qwe/);
+    await kept(was, "qwe");
   } finally {
     adb("shell", "ime", "set", IME);
   }
