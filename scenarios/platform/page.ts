@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
+import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type LaunchOptions, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
@@ -79,7 +79,7 @@ export async function doubleClick(page: Page, at: { x: number; y: number }, pres
 
 /** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
  * `body` with it, and fails on any error the page threw. */
-export function demo() {
+export function demo(launch: LaunchOptions = {}) {
   endsWithin();
   const browsers = new Map<Engine, Browser>(), dir = mkdtempSync(join(tmpdir(), "breezy-page-"));
   let site: ReturnType<typeof serveStatic>;
@@ -95,7 +95,7 @@ export function demo() {
   });
   // launched by its first test, so that one test alone starts one browser
   const browser = async (engine: Engine) => {
-    if (!browsers.has(engine)) browsers.set(engine, await types[engine].launch());
+    if (!browsers.has(engine)) browsers.set(engine, await types[engine].launch(launch));
     return browsers.get(engine)!;
   };
   return async (engine: Engine, query: string, body: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) => {

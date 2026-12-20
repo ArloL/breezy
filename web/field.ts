@@ -100,6 +100,19 @@ function plainCaret(el: HTMLElement): string | null {
   return plain(r.cloneContents());
 }
 
+/** What is before the last line of `el` when an edit is to replace all of that line, else null: Firefox drops the
+ * newline before a line so emptied, and puts the caret and what is typed next on the line above. */
+function beforeLastLine(el: HTMLElement, edit: StaticRange | undefined): string | null {
+  if (!edit || !el.contains(edit.startContainer) || edit.collapsed) return null;
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.setEnd(edit.endContainer, edit.endOffset);
+  if (plain(r.cloneContents()) !== plain(el)) return null;
+  r.setEnd(edit.startContainer, edit.startOffset);
+  const before = plain(r.cloneContents());
+  return before.endsWith("\n") ? before : null;
+}
+
 /** Draws notes or a lane's title again as one text where an edit put lines or blocks in it that are not the app's: a
  * title's lines, as of a pasted text, go on one. */
 function redrawText(el: HTMLElement, kind: "notes" | "title") {
@@ -151,6 +164,11 @@ export class DomField implements Field {
   /** Draws the text again as the app does, once an input method is done with it. */
   composed: () => void;
   composing: () => void;
+  /** `beforeLastLine` of the edit under way. */
+  above: string | null = null;
+  editing = (ev: InputEvent) => {
+    if (!ev.isComposing || this.above === null) this.above = beforeLastLine(this.el, ev.getTargetRanges()[0]);
+  };
   /** Keeps a front's caret off the newline that only draws an empty last line, past the text's end, where Firefox's ↓ and
    * ⌘↓ put it a line below the last. */
   clamp: () => void;
@@ -160,7 +178,12 @@ export class DomField implements Field {
   constructor(el: HTMLElement, kind: "front" | "notes" | "title") {
     this.el = el;
     this.kind = kind;
-    this.composed = () => kind === "front" ? redrawFront(el) : redrawText(el, kind);
+    this.composed = () => {
+      if (this.above !== null) this.keepLastLine(this.above);
+      this.above = null;
+      if (kind === "front") redrawFront(el);
+      else redrawText(el, kind);
+    };
     this.composing = () => composeInTitle(el);
     this.clamp = () => {
       const sel = getSelection()!;
@@ -168,6 +191,18 @@ export class DomField implements Field {
       const end = at === null ? 0 : this.text().length;
       if (at !== null && at > end) sel.collapse(...frontPoint(el, end));
     };
+  }
+
+  /** Puts the last line back on its own below `above` where the browser joined the two, the caret at its end. */
+  keepLastLine(above: string) {
+    const now = plain(this.el), kept = now.startsWith(above);
+    const last = now.slice(kept ? above.length : above.length - 1);
+    if (kept && last) return;
+    const text = above + last, drawn = last ? text : `${text}\n`;
+    if (this.kind === "front") fillFront(this.el, drawn);
+    else this.el.textContent = drawn;
+    const [node, at] = this.kind === "front" ? frontPoint(this.el, text.length) : [this.el.firstChild, text.length];
+    getSelection()!.collapse(node, at);
   }
 
   /** Focus stays synchronous, so that iOS shows the keyboard. */
@@ -182,6 +217,7 @@ export class DomField implements Field {
       if (!(ev as InputEvent).isComposing) this.composed();
       on.input();
     };
+    el.addEventListener("beforeinput", this.editing);
     el.addEventListener("compositionend", this.composed);
     if (this.kind === "front") {
       el.addEventListener("compositionstart", this.composing);
@@ -222,6 +258,7 @@ export class DomField implements Field {
 
   detach() {
     this.el.onblur = this.el.oninput = this.el.onkeydown = null;
+    this.el.removeEventListener("beforeinput", this.editing);
     this.el.removeEventListener("compositionstart", this.composing);
     this.el.removeEventListener("compositionend", this.composed);
     document.removeEventListener("selectionchange", this.clamp);

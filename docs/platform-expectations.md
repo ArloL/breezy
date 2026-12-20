@@ -34,19 +34,19 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | C5 | Typed zero-width characters survive | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS (`scenarios/platform/text.test.ts`): the app dropped each zero-width space as its own, which it puts in an empty title for an input method, fixed; mac and android untested |
 | C6 | Emoji render, not boxes or letters (Windows, Linux) | – | – | – | untested |
 | C7 | Titles bold in CJK | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS, with its Japanese, Chinese and Korean fonts, by the ink of a title against the same words in the body (`scenarios/platform/text.test.ts`); mac and android's fonts untested |
-| D1 | Word, line, document movement keys | 1 | 1 | 1 | untested |
+| D1 | Word, line, document movement keys | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS, with Playwright's keys (`scenarios/platform/keys.test.ts`); a hardware keyboard, mac and android untested |
 | D2 | Emacs keys | 1 | 1 | – | untested |
-| D3 | Word, line and forward delete | 1 | 1 | 1 | untested |
+| D3 | Word, line and forward delete | 1 | 1 | 1 | green in the same headless browsers and test: in Firefox a last line deleted, cut or typed over took its newline with it, and what was typed next went on the line above, fixed; mac and android untested |
 | D4 | Ctrl+Y redo (Windows) | – | – | – | untested |
 | D5 | Every undo path shares one history | 1 | 1 | 3 | untested |
 | D6 | Double/triple-click, long-press select | 1 | 1 | 1 | double- and triple-click green in headless Chromium, Firefox and WebKit on macOS, a closed card's double-click too, which WebKit opened and ended at once on the title, fixed (`click.test.ts`); Safari and stock Firefox themselves, mac and android's long press untested |
 | D7 | Spacebar trackpad | – | – | 1, 3 | green on android (caret moved by the keyboard) |
 | D8 | Shortcuts on non-Latin layouts | 1 | 1 | 1 | green as a rule, by unit tests on both cores (`web/test/keys.test.ts`, `BreezyKit/Tests/BreezyKitTests/CanvasCoreTests.swift`): on Russian, Greek, Hebrew and Arabic layouts no shortcut or letter key worked where the page gets the layout's own letter, fixed; what each browser sends for ⌘ on such a layout, and the Mac app on one, untested |
-| D9 | Shortcuts don't take browser ones | – | 1 | – | untested |
-| D10 | Firefox type-ahead find vs board keys | – | 1 | – | untested |
+| D9 | Shortcuts don't take browser ones | – | 1 | – | green in the same headless browsers and test for macOS's shortcuts, as events made in the page, none of which the app prevents; Windows' and Linux's, and what each browser does with them, untested |
+| D10 | Firefox type-ahead find vs board keys | – | 1 | – | green in headless Firefox on macOS with its search for text as one types turned on (`scenarios/platform/keys.test.ts`) |
 | D11 | Soft keyboards' `Unidentified` keys | – | – | 1 | untested |
 | D12 | Hardware keyboard on a phone | – | – | 1 | untested |
-| D13 | Tab | 1 | 1 | 1 | untested |
+| D13 | Tab | 1 | 1 | 1 | Tab green in the same headless browsers and test, over and back with no tab typed; ⇧Tab leaves the card and ends its edit; mac and android untested |
 | E1 | Trackpad pinch | 3 | 1 | 1 | untested |
 | E2 | ⇧-wheel pans sideways; line-unit wheels | 1 | 1 | – | untested |
 | E3 | Middle-drag autoscroll (Windows) | – | – | – | untested |
