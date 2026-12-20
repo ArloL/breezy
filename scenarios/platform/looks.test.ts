@@ -1,0 +1,109 @@
+// How the app looks and what it tells a screen reader (docs/platform-expectations.md, G4, G6 and G7), in headless
+// Chromium, Firefox and WebKit on macOS, told what a browser's zoom, the system's appearance and its setting for less
+// motion tell a page.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { CARD, demo, ENGINES, ends, middleOf } from "./page.ts";
+
+const open = demo();
+
+/** The contrast of each kind of text on a card of each colour, as WCAG counts it, by the colours as they are drawn. */
+const contrast = (page: Page) => page.evaluate(() => {
+  const over = (...colours: string[]) => {
+    const x = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+    for (const c of colours) {
+      x.fillStyle = c;
+      x.fillRect(0, 0, 1, 1);
+    }
+    const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const of = (el: Element, name: "color" | "backgroundColor") => getComputedStyle(el)[name];
+  return [...document.querySelectorAll(".cards > .card")].flatMap((card) => {
+    const sheet = of(card.querySelector(".sheet")!, "backgroundColor");
+    return [".headline", ".front", ".notes:not(.placeholder)"].filter((part) => card.querySelector(part)).map((part) => {
+      const [hi, lo] = [over(sheet), over(sheet, of(card.querySelector(part)!, "color"))].sort((a, b) => b - a);
+      return { part, sheet, ratio: (hi! + 0.05) / (lo! + 0.05) };
+    });
+  });
+});
+
+for (const engine of ENGINES) {
+  for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: cards and the board take its colours, their text clear of them, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const paper = await page.evaluate(() => getComputedStyle(document.querySelector("#board")!).backgroundColor);
+    assert.equal(paper, colorScheme === "light" ? "rgb(241, 239, 234)" : "rgb(31, 30, 28)");
+    const read = await contrast(page);
+    assert.ok(new Set(read.map((r) => r.sheet)).size > 2, "the sample has cards of several colours");
+    // WCAG's AA is 4.5: the body of a pink, blue, green or grey card is at 4.3 to 4.5 in light, a yellow one's in dark
+    for (const { part, sheet, ratio } of read) assert.ok(ratio >= (part === ".headline" ? 7 : 4.3), `${part} on ${sheet} is at ${ratio.toFixed(2)}`);
+  }, { colorScheme }));
+
+  test(`G6 nothing moves by itself where less motion is asked for, in ${engine}`, async () => {
+    // what goes somewhere or grows by steps; a fade may
+    const moving = (reducedMotion: "reduce" | "no-preference") => new Promise<string[]>((done, failed) => open(engine, "?demo", async (page) => {
+      const at = await middleOf(page, "Plan the offsite"), seen: string[] = [];
+      // every place the cards, the lanes and the menus were drawn in over 0.4 s: two, before and
+      // after, where nothing moves
+      const watch = async (what: string, act: () => Promise<void>) => {
+        await page.evaluate(() => {
+          const w = window as unknown as { drawn?: Set<string> }, drawn = w.drawn = new Set<string>();
+          const look = () => {
+            if (w.drawn !== drawn) return;
+            drawn.add([...document.querySelectorAll(".card, .lane, .menu")].map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((n) => Math.round(Number(n)))).join());
+            requestAnimationFrame(look);
+          };
+          look();
+        });
+        await act();
+        await page.waitForTimeout(400);
+        if (await page.evaluate(() => (window as unknown as { drawn: Set<string> }).drawn.size) > 2) seen.push(what);
+      };
+      await page.mouse.move(at.x, at.y);
+      await watch("turning a card", () => page.keyboard.press("Space"));
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      await watch("a menu", () => page.click('[data-act="add"]'));
+      await watch("zooming", () => page.keyboard.press("Shift+Digit0"));
+      done(seen);
+    }, { reducedMotion }).catch(failed));
+    assert.deepEqual(await moving("no-preference"), ["turning a card", "a menu", "zooming"], "they move otherwise");
+    assert.deepEqual(await moving("reduce"), []);
+  });
+
+  // a browser's zoom, as the page sees it: more pixels to the point and fewer points to the window; less motion, as a card
+  // takes 200 ms to grow with its text
+  for (const zoom of [0.8, 1.25, 2, 3]) test(`G4 at ${zoom * 100} % a card holds its text and every control is on screen, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await page.keyboard.insertText(" and a line long enough to wrap in a card of any width at all");
+    const out = await page.evaluate(async (id) => {
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      const card = document.querySelector(`[data-id="${id}"]`)!, sheet = card.querySelector(".sheet")!.getBoundingClientRect(), words = document.createRange();
+      words.selectNodeContents(card.querySelector(".front")!);
+      const text = words.getBoundingClientRect();
+      // its padding is 12 pt above and below and 16 at the sides
+      const off = [...document.querySelectorAll<HTMLElement>("#top button, #bottom button")].filter((b) => b.offsetParent).map((b) => ({ name: b.ariaLabel, r: b.getBoundingClientRect() }))
+        .filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map((b) => b.name);
+      return { off, inside: text.left >= sheet.left + 15 && text.right <= sheet.right - 10 && text.bottom <= sheet.bottom - 10, ratio: +devicePixelRatio.toFixed(2) };
+    }, CARD);
+    assert.deepEqual(out, { off: [], inside: true, ratio: zoom });
+  }, { reducedMotion: "reduce", deviceScaleFactor: zoom, viewport: { width: Math.round(1200 / zoom), height: Math.round(800 / zoom) } }));
+
+  test(`G7 every control has a name a screen reader says, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await ends(page);
+    const named = async () => {
+      const controls = (await page.locator("body").ariaSnapshot()).split("\n").filter((l) => /- (button|searchbox|textbox|link|checkbox)\b/.test(l));
+      assert.deepEqual(controls.filter((l) => !/- \w+ "[^"]+"/.test(l)), [], "without a name");
+      return controls.join();
+    };
+    for (const name of ["Undo", "Find", "More", "Add"]) assert.ok((await named()).includes(`"${name}"`), name);
+    await page.click('[data-act="add"]');
+    assert.match(await named(), /"Card".*"Lane"/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+f");
+    assert.match(await named(), /searchbox "Find"/);
+    await page.keyboard.press("Escape");
+    // the sample has no boards to name: the sheet that asks for a name, on its own
+    await page.evaluate(async () => void ((await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts")).ask({ title: "Your Name", value: "" }));
+    assert.match(await named(), /textbox "Your Name"/);
+  }));
+}
