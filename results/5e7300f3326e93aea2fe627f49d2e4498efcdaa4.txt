@@ -1,0 +1,10 @@
+Test Case '-[BreezyUITests.BreezyUITests testLooksAndNames]' passed (9.040 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' passed (4.870 seconds).
+Test Case '-[BreezyUITests.BreezyUITests testTheMacsKeysInAnEditor]' passed (12.765 seconds).
+BreezyUITests/PlatformRows.swift:162: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertTrue failed - Plan the offsite
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' failed (15.875 seconds).
+BreezyUITests/PlatformRows.swift:106: error: -[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor] : XCTAssertEqual failed: ("[3585, 3586]") is not equal to ("[3585, 8203, 3586]")
+Test Case '-[BreezyUITests.BreezyUITests testTheSystemsPasteboardInAnEditor]' failed (29.969 seconds).
+** TEST FAILED **
+
+exit 0 after 99 s, load { 41.33 81.19 110.12 }, 2026-12-20T10:55:08Z
