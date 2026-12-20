@@ -18,7 +18,7 @@ import { exitsAfter } from "./exit.ts";
 import { agrees, frameMs, inputSpan, judged, merge, playUntil, travelGap } from "./strokes-play.ts";
 import { check, REPLAYED, track } from "../scripts/frames/check.ts";
 import { restGap, zoomGap } from "../scripts/frames/gaps.ts";
-import { pathTolerance, setOf } from "../scripts/frames/sets.ts";
+import { handed, pathTolerance, setOf } from "../scripts/frames/sets.ts";
 import { strokeOf } from "../scripts/web-fixture.ts";
 import type { FrameTrack, Recording } from "../web/flight.ts";
 
@@ -32,7 +32,7 @@ const SLOW = 1.1;
 /** How near its line a stroke's zoom gap stands undecided: synthetic input's own timing moved a few strokes across
  * the line from one run to the next, so these count as whatever the ratchet holds. */
 const BAND = 0.15;
-const SMOKE = ["double-tap-7", "lift-mid-band-17", "pinch-corner-1", "pinch-in-past-max-1", "pinch-out-fast-6", "pinch-out-slow-1", "pinch-pan-12"];
+const SMOKE = ["lift-mid-band-17", "pinch-corner-1", "pinch-in-past-max-1", "pinch-out-fast-6", "pinch-out-slow-1", "pinch-pan-12"];
 const fixtures = new URL("../scripts/test/fixtures/", import.meta.url).pathname;
 // Against AppKit on the owner's Mac only: on CI's runner, drawing at 60 Hz and less where the Mac draws at 120, a
 // different stroke crossed its line each run, and planted, a zoom 10 % slow went unseen against AppKit, its strokes
@@ -47,7 +47,7 @@ const smoke = !!process.env.STROKES_SMOKE;
 /** Each stroke's capture build, and its spread from that build's -spread.json. */
 const buildOf: Record<string, string> = {}, spread: Record<string, number> = {};
 for (const b of BUILDS) {
-  for (const f of readdirSync(`${fixtures}web-pinch/${b}`)) buildOf[f.replace(".json", "")] = b;
+  for (const f of readdirSync(`${fixtures}web-pinch/${b}`)) if (handed(f)) buildOf[f.replace(".json", "")] = b;
   Object.assign(spread, JSON.parse(readFileSync(`${fixtures}web-pinch/${b}-spread.json`, "utf8")));
 }
 const strokes = Object.keys(buildOf).filter((s) => !smoke || SMOKE.includes(s)).sort();

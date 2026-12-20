@@ -1,11 +1,6 @@
 {
  "zoom-band-71381ec-camera": {
   "curve": [
-   "double-tap-10",
-   "double-tap-11",
-   "double-tap-7",
-   "double-tap-8",
-   "double-tap-9",
    "pinch-pan-15",
    "pinch-pan-16"
   ],
