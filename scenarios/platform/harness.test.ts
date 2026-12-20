@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { broadcastArgs, imeListed } from "./harness.ts";
 import { inTime } from "./held.ts";
@@ -20,17 +22,27 @@ test("an input method is waited for until Android lists it, and no longer than t
   await assert.rejects(imeListed(() => "", "de.k5d.breezy.ime/.Ime", 20), /did not list the input method de\.k5d\.breezy\.ime\/\.Ime in 20 ms/);
 });
 
+/** Puts `line` in the Mac's log from a process named as a browser's: on a quiet Mac no real one logs for seconds. */
+function logAsBrowser(line: string) {
+  const dir = mkdtempSync(join(tmpdir(), "breezy-log-")), logger = join(dir, "chrom-logger");
+  copyFileSync("/usr/bin/logger", logger);
+  // macOS kills a copy that still has Apple's signature
+  execFileSync("codesign", ["--force", "--sign", "-", logger], { stdio: "pipe" });
+  execFileSync(logger, [line]);
+  rmSync(dir, { recursive: true });
+}
+
 test("a case that never ends fails at its deadline, what the machine did meanwhile kept", async () => {
   assert.equal(await inTime(async () => 3, 1000), 3);
   await assert.rejects(inTime(() => Promise.reject(new Error("the case's own")), 1000), /the case's own/);
   let dir = "";
-  await assert.rejects(inTime(() => new Promise(() => {}), 2500), (e: Error) => {
+  await assert.rejects(inTime(() => (process.platform === "darwin" && logAsBrowser("drawn by the case"), new Promise(() => {})), 2500), (e: Error) => {
     dir = /^still running after 2\.5 s; what the machine did meanwhile is in (.*)$/.exec(e.message)?.[1] ?? "";
     return dir !== "";
   });
   const kept = (file: string) => readFileSync(join(dir, file), "utf8");
   assert.match(kept("runner.txt"), /runner {2}load [\d.]+ of \d+ CPUs/);
   assert.match(kept("processes.txt"), /\bnode\b/);
-  if (process.platform === "darwin") assert.match(kept("system.log"), /^Timestamp .*\n\d{4}-/);
+  if (process.platform === "darwin") assert.match(kept("system.log"), /^\d{4}-.* chrom-logger\[.*drawn by the case$/m);
   rmSync(dir, { recursive: true });
 });
