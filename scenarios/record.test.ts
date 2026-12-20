@@ -32,12 +32,13 @@ test("the emulator's log keeps when a process starts, dies or is killed: a panic
   ]);
 });
 
-test("the emulator's log keeps a touch Android did not hand on to Chrome's page, which no page event tells of", () => {
+test("the emulator's log keeps each touch Chrome asked Android for, and one it did not get, which no page event tells of", () => {
   const log = [
     "1797722315.498  616  1655 D InputManagerService: transferTouchGesture: transferEntireGesture=true",
     "1797722315.498  616  1655 D InputDispatcher: Touch transfer failed because from window is not being touched.",
   ].join("\n");
   assert.deepEqual(logcatLines(log, "d0 android logcat"), [
+    [1797722315498, "d0 android logcat", "D InputManagerService: transferTouchGesture: transferEntireGesture=true"],
     [1797722315498, "d0 android logcat", "D InputDispatcher: Touch transfer failed because from window is not being touched."],
   ]);
 });
@@ -46,13 +47,33 @@ test("a gesture the page missed is made again only where Android refused Chrome 
   const refused = "1797722315.498  616  1655 D InputDispatcher: Touch transfer failed because from window is not being touched.";
   const handed = "1797722315.498  616  1655 D InputManagerService: transferTouchGesture: transferEntireGesture=true";
   const since = 1797722315_200;
-  assert.equal(makeAgain(refused, since, true, 0), true);
-  assert.equal(makeAgain(refused, since, true, 1), true);
-  assert.equal(makeAgain(refused, since, true, 2), false, "a third time");
-  assert.equal(makeAgain(handed, since, true, 0), false, "no refusal: something else took the touch");
-  assert.equal(makeAgain("", since, true, 0), false, "no log");
-  assert.equal(makeAgain(refused, since + 1000, true, 0), false, "a refusal before the gesture");
-  assert.equal(makeAgain(refused, since, false, 0), false, "a finger still down, or down before it");
+  assert.match(makeAgain(refused, since, undefined, true, 0)!, /refused/);
+  assert.match(makeAgain(refused, since, undefined, true, 1)!, /refused/);
+  assert.equal(makeAgain(refused, since, undefined, true, 2), null, "a third time");
+  assert.equal(makeAgain(handed, since, undefined, true, 0), null, "no refusal: something else took the touch");
+  assert.equal(makeAgain("", since, undefined, true, 0), null, "no log");
+  assert.equal(makeAgain(refused, since + 1000, undefined, true, 0), null, "a refusal before the gesture");
+  assert.equal(makeAgain(refused, since, undefined, false, 0), null, "a finger still down, or down before it");
+});
+
+test("a double tap the page saw one tap of is made again where Chrome asked for the first only once the second was down", () => {
+  // of run 50603692473: down at .102 and .204, up at .144 and .245
+  const since = 1797756729_102, lifted = 1797756729_144;
+  const asked = (at: string) => `         ${at}   618  2336 D InputManagerService: transferTouchGesture: transferEntireGesture=true`;
+  const late = [
+    asked("1797756729.223"),
+    "         1797756729.224   618  2336 I input_cancel: [1b1f571 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity,reason=transferring touch from this window to another window]",
+    "         1797756729.233  5444  5444 I view_enqueue_input_event: [Motion - Cancel,com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity]",
+  ].join("\n");
+  // logged only when the windows a finger comes down on are not those of the touch before
+  const touched = (at: string) => `         ${at}   618   726 I input_interaction: Interaction with: [1b1f571 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity,PointerEventDispatcher0,[Gesture Monitor] swipe-up,[Gesture Monitor] edge-swipe], on displayId 0`;
+  assert.match(makeAgain(late, since, lifted, true, 0)!, /late/);
+  assert.match(makeAgain(`${touched("1797756729.103")}\n${late}`, since, lifted, true, 1)!, /late/, "the first tap on another window than the touch before it");
+  assert.equal(makeAgain(late, since, lifted, true, 2), null, "a third time");
+  assert.equal(makeAgain(late, since, lifted, false, 0), null, "a finger still down, or down before it");
+  assert.equal(makeAgain(late, since, undefined, true, 0), null, "a gesture of one touch");
+  assert.equal(makeAgain(`${asked("1797756729.106")}\n${late}`, since, lifted, true, 0), null, "each tap asked for in time: something else took it");
+  assert.equal(makeAgain(`${touched("1797756729.205")}\n${late}`, since, lifted, true, 0), null, "the first tap on another window than the second");
 });
 
 test("the busiest processes by name, added up, as a load says nothing of whose it is", () => {

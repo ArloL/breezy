@@ -163,6 +163,9 @@ export function timeline(lines: Line[], start: number): string {
     .join("\n");
 }
 
+/** Whether a logcat line says Chrome's main thread asked Android for a touch, to have its page's compositor get it. */
+const asking = (tag: string, text: string) => tag === "InputManagerService" && text.startsWith("transferTouchGesture");
+
 /** Whether a logcat line says Android kept a touch from Chrome, which asked for it once the finger was up, its main
  * thread busy: right after another touch, Chrome drops it. */
 const refusal = (tag: string, text: string) => tag === "InputDispatcher" && text.startsWith("Touch transfer failed");
@@ -171,19 +174,27 @@ const refusal = (tag: string, text: string) => tag === "InputDispatcher" && text
 const AGAIN = 2;
 
 /**
- * Whether to make a gesture again whose touches the page did not all see: only one that Android kept from Chrome, as
- * `log`, its `logcat -v threadtime -v epoch`, says at or after `since`, on the log's clock; only a `whole` one, from no
- * finger down to none; and not after `again` times.
+ * Why to make a gesture again whose touches the page did not all see, or null to fail it. Chrome was too late for one,
+ * as `log`, its `logcat -v threadtime -v epoch` with the events, says at or after `since`, on the log's clock: Android
+ * refused it, or, where `lifted` is when the first of several lifted, Chrome asked for that one only after, and got the
+ * next in its place. Only a `whole` gesture, from no finger down to none, and not after `again` times.
  */
-export function makeAgain(log: string, since: number, whole: boolean, again: number): boolean {
-  return whole && again < AGAIN && log.split("\n").some((l) => {
+export function makeAgain(log: string, since: number, lifted: number | undefined, whole: boolean, again: number): string | null {
+  if (!whole || again >= AGAIN) return null;
+  const said = log.split("\n").flatMap((l) => {
     const m = /^\s*(\d+\.\d+)\s+\d+\s+\d+\s+[VDIWEF]\s+(.*?)\s*: (.*)$/.exec(l);
-    return m !== null && Number(m[1]) * 1000 >= since && refusal(m[2]!, m[3]!);
+    return m && Number(m[1]) * 1000 >= since ? [{ at: Number(m[1]) * 1000, tag: m[2]!, text: m[3]! }] : [];
   });
+  if (said.some((l) => refusal(l.tag, l.text))) return "Android refused Chrome a touch";
+  const asked = said.find((l) => asking(l.tag, l.text))?.at;
+  if (lifted === undefined || asked === undefined || asked < lifted) return null;
+  // logged where a finger comes down on other windows than the one before: the first touch was not on Chrome's
+  if (said.some((l) => l.tag === "input_interaction" && l.at >= lifted && l.at <= asked)) return null;
+  return "Chrome asked Android for the first touch too late, and got the next in its place";
 }
 
 /** The lines of a `logcat -v threadtime -v epoch` log to see among the case's own: errors, what the browsers, the
- * keyboard, the window manager and the frame scheduler say, a touch Android did not hand on to Chrome's page, and when a
+ * keyboard, the window manager and the frame scheduler say, each touch Chrome asked Android for and any refused, and when a
  * process starts, dies or is killed; a line repeated at once counted, not repeated. */
 export function logcatLines(log: string, source: string): Line[] {
   const lines: Line[] = [];
@@ -193,7 +204,7 @@ export function logcatLines(log: string, source: string): Line[] {
     if (!m) continue;
     const [, at, level, tag, text] = m as unknown as [string, string, string, string, string];
     const ours = /^(chromium|cr_\w+|Gecko\w*|GeckoConsole|ImeTracker|InputMethodManagerService|WindowManager|ActivityManager|ActivityTaskManager|Choreographer|ANRManager|DEBUG|libc|am_proc_start|am_proc_died|am_kill|am_crash|am_low_memory)$/.test(tag);
-    if (!(level === "E" || level === "F" || refusal(tag, text) || ours && level !== "V" && level !== "D")) continue;
+    if (!(level === "E" || level === "F" || asking(tag, text) || refusal(tag, text) || ours && level !== "V" && level !== "D")) continue;
     const what = `${level} ${tag}: ${text}`;
     if (what === last) {
       lines.at(-1)![2] = `${what} (×${++times})`;
