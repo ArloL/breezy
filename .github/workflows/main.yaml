@@ -107,6 +107,17 @@ jobs:
           -destination platform=macOS \
           -derivedDataPath build \
           test
+    # an app gone in the middle of a test says why only here
+    - name: Keep what the Mac has of the app's end
+      if: ${{ failure() }}
+      timeout-minutes: 4
+      run: scripts/mac-crash.sh build/mac-crash
+    - if: ${{ failure() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: mac-crash
+        path: build/mac-crash
     # Off main there is no tag, so the project's own placeholder version stays.
     # CFBundleVersion only takes dotted integers, which the CalVer tag already is.
     - name: Build
