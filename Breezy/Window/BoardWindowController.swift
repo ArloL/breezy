@@ -163,10 +163,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   /// The board takes in what shows when the view has come to rest: not while a gesture or a spring moves it, which
   /// rests it again when it ends. AppKit does not end every gesture it starts, so one that has held the view still
-  /// for a second rests too.
+  /// for a second rests too; but fingers may hold it stretched past the board's edge, and once the board had taken the
+  /// stretch in, it no longer sprang back.
   private func rest(anyway: Bool = false) {
     guard !scrollView.animating else { return }
-    if scrollView.live && !anyway { return restLater(1, anyway: true) }
+    let stretched = scrollView.frames?.fingersScroll == true && !canvas.bounds.insetBy(dx: -0.5, dy: -0.5).contains(canvas.showing)
+    if scrollView.live && (!anyway || stretched) { return restLater(1, anyway: true) }
     canvas.rest()
   }
 

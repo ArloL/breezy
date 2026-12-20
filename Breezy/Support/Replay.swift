@@ -14,19 +14,22 @@ import BreezyKit
     let context: [String: String]?
   }
 
-  /// The reference app's --zoom window and its view, inside its scrollers, and its board's side.
+  /// The reference app's window and its view, inside its scrollers, and its board's side with --zoom and --edge.
   static let stage = NSSize(width: 1512, height: 949)
-  static let referenceView = NSSize(width: 1495, height: 932), referenceBoard = 40032.0
+  static let referenceView = NSSize(width: 1495, height: 932), referenceBoard = 40032.0, edgeBoard = 2388.0
 
   /// Puts the view where the stroke began: at its zoom, as far from the board's centre as the reference's was from its
-  /// board's, or from its top left for a stroke at the corner.
+  /// board's, or from its top left for a stroke at the corner or an edge, or bottom left for `edge-corner`.
   static func start(_ s: Stroke, _ wc: BoardWindowController) {
     let view = wc.scrollView.contentView.frame.size, b = wc.canvas.steadyBoard
-    let z = s.start[0], corner = s.context?["name"] == "pinch-corner"
-    let refAt = { (side: Double, view: Double) in corner ? 0 : side / 2 - view / z / 2 }
+    let z = s.start[0], name = s.context?["name"] ?? ""
+    let centred = name != "pinch-corner" && !name.hasPrefix("edge-")
+    let refAt = { (side: Double, view: Double) in centred ? side / 2 - view / z / 2 : 0 }
     let dx = s.start[1] - refAt(referenceBoard, referenceView.width), dy = s.start[2] - refAt(referenceBoard, referenceView.height)
+    var at = centred ? NSPoint(x: b.midX - view.width / z / 2 + dx, y: b.midY - view.height / z / 2 + dy) : NSPoint(x: b.minX + dx, y: b.minY + dy)
+    if name == "edge-corner" { at.y = b.maxY - view.height / z - (edgeBoard - referenceView.height / z - s.start[2]) }
     // at rest there: a zoom set and scrolled after grew the board and let it go before the stroke, which read as flicker
-    wc.place(origin: corner ? NSPoint(x: b.minX + dx, y: b.minY + dy) : NSPoint(x: b.midX - view.width / z / 2 + dx, y: b.midY - view.height / z / 2 + dy), zoom: z)
+    wc.place(origin: at, zoom: z)
   }
 
   /// Hands `s`'s events to the window, each to the recording as well, which they skip, and notes when each was handed

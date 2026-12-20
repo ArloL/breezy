@@ -171,8 +171,8 @@ export function continuity(t: FrameTrack, { gapMs = 34 } = {}): Finding[] {
     const ended = (num(c.wheelPhase[h]) === 8 && CONTACT_PHASES.has(num(c.wheelPhase[h - 1]))) || (c.f1x[h] === null && c.f1x[h - 1] !== null && num(c.gesture[h - 1]) === 0);
     if (!ended) continue;
     const before = (speed(h - 2) + speed(h - 1) + speed(h)) / 3, after = (speed(h + 1) + speed(h + 2) + speed(h + 3)) / 3;
-    // past the board its band slows the pan, and the coast back over the board goes at the finger's own speed
-    if (before < EPS_PAN / FRAME || past[h - 2] > 0) continue;
+    // past the board its band slows the pan: one that enters it or leaves it as the fingers let go changes speed by that
+    if (before < EPS_PAN / FRAME || [-2, -1, 0, 1, 2, 3].some((k) => past[h + k]! > 0)) continue;
     if (after < before / 2 || after > before * 2)
       out.push({ rule: "continuity", from: num(c.t[h - 2]), to: num(c.t[h + 3]), say: `the pan's speed went from ${(before * FRAME).toFixed(1)} to ${(after * FRAME).toFixed(1)} pt a frame as it was let go` });
   }
