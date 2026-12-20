@@ -11,7 +11,7 @@ import { _android, type AndroidDevice, type BrowserContext, type Page } from "pl
 import { buildSite, EMULATOR_TCP, EmulatorConsole, launchAndroidChrome, serveStatic, Touchscreen, WEB } from "../browser.ts";
 import { broadcastArgs, imeListed, runRow } from "./harness.ts";
 import { sleep } from "./oskeys.ts";
-import { CARD, ink, linesGoTheirWay, middleOf, still } from "./page.ts";
+import { CARD, doubleClick, ink, linesGoTheirWay, middleOf, still } from "./page.ts";
 import { rows, type AndroidNative } from "./rows.ts";
 import { exitsAfter } from "../exit.ts";
 import { askedFor } from "../unfit.ts";
@@ -37,6 +37,18 @@ function restoreDevice() {
     if (keyboard) adb("shell", "ime", "set", keyboard);
     for (const [i, value] of settings.entries()) adb("shell", "settings", "put", ...SETTINGS[i]!, value);
   } catch {}
+}
+
+/** Chrome started afresh, with one page. */
+async function launch() {
+  context = await launchAndroidChrome(device, { hasTouch: true });
+  page = await context.newPage();
+  for (const p of context.pages()) if (p !== page) await p.close();
+  // Playwright has every page think it is focused. This does not end that here: document.hasFocus() stayed true with no
+  // view of Chrome's focused, so no row sees focus leave the page
+  await (await context.newCDPSession(page)).send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  // calibrates on a page of its own, so before the app's
+  touchscreen = await Touchscreen.of(EMULATOR_TCP, emulatorConsole, page);
 }
 
 before(async () => {
@@ -69,19 +81,12 @@ before(async () => {
   const devices = await _android.devices();
   device = devices.find((d) => d.serial() === EMULATOR_TCP)!;
   for (const d of devices) if (d !== device) await d.close();
-  context = await launchAndroidChrome(device, { hasTouch: true });
-  page = await context.newPage();
-  for (const p of context.pages()) if (p !== page) await p.close();
+  const emulator = /^(emulator-\d+)\tdevice$/m.exec(execFileSync("adb", ["devices"], { encoding: "utf8", timeout: 30_000 }))![1]!;
+  emulatorConsole = await EmulatorConsole.open(emulator);
+  await launch();
   // Chrome keeps its profile from run to run, and with it a service worker's copy of an older build
   const cdp = await context.newCDPSession(page);
   await cdp.send("Storage.clearDataForOrigin", { origin: `http://localhost:${WEB}`, storageTypes: "all" });
-  // Playwright has every page think it is focused. This does not end that here: document.hasFocus() stayed true with no
-  // view of Chrome's focused, so no row sees focus leave the page
-  await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false });
-  const emulator = /^(emulator-\d+)\tdevice$/m.exec(execFileSync("adb", ["devices"], { encoding: "utf8", timeout: 30_000 }))![1]!;
-  emulatorConsole = await EmulatorConsole.open(emulator);
-  // calibrates on a page of its own, so before the app's
-  touchscreen = await Touchscreen.of(EMULATOR_TCP, emulatorConsole, page);
 });
 
 after(async () => {
@@ -116,6 +121,7 @@ function ime(op: string, extras: Record<string, string | number> = {}) {
   return said;
 }
 const key = (...codes: number[]) => adb("shell", "input", codes.length > 1 ? "keycombination" : "keyevent", ...codes.map(String));
+const keyboardShown = () => /mInputShown=(\w+)/.exec(adb("shell", "dumpsys", "input_method"))?.[1] === "true";
 /** Runs `body` with the keyboard the phone came with, shown. */
 async function ownKeyboard(body: () => Promise<void>) {
   adb("shell", "ime", "set", keyboard);
@@ -188,8 +194,27 @@ async function tap(at: { x: number; y: number }, ms = 60) {
   await touchscreen.send([[0, "up", at]]);
 }
 
+/** A finger from `from` to `to` in 20 steps, where it rests: Chrome reloads a bare page pulled so, and not one flicked. */
+async function pull(from: { x: number; y: number }, to: { x: number; y: number }) {
+  await touchscreen.send([[0, "down", from]]);
+  for (let i = 1; i <= 20; i++) {
+    await touchscreen.send([[0, "move", { x: from.x + (to.x - from.x) * i / 20, y: from.y + (to.y - from.y) * i / 20 }]]);
+    await sleep(10);
+  }
+  await sleep(600);
+  await touchscreen.send([[0, "up", to]]);
+}
+
 /** The text of the sample's first card as the board has it. */
 const front = () => page.evaluate((id) => document.querySelector(`[data-id="${id}"] .front`)!.textContent!, CARD);
+
+/** A place on the board with nothing on it. */
+const bare = () => page.evaluate(() => {
+  for (let y = innerHeight - 120; y > 80; y -= 20) for (let x = 40; x < innerWidth - 40; x += 20) {
+    if ([[0, 0], [20, 20], [-20, -20]].every(([dx, dy]) => document.elementFromPoint(x + dx!, y + dy!)?.closest("#board") && !document.elementFromPoint(x + dx!, y + dy!)?.closest(".card, .lane, .menu"))) return { x, y };
+  }
+  throw new Error("no bare board on screen");
+});
 
 for (const row of rows) {
   const drive = row.native.android;
@@ -266,6 +291,145 @@ test("D13 on android: Tab turns the card over, and types nothing", { skip }, asy
   key(61);
   await page.waitForFunction(() => document.activeElement!.matches(".card.editing .notes"), null, { timeout: 5000 });
   assert.deepEqual([await notes(), await front()], [before, "Plan the offsite\nVenue, dates, budget"]);
+});
+
+/** The sample in a panning mode, each context menu the page is asked for noted with whether it refused it. */
+async function sample(pan: string) {
+  await page.goto(`http://localhost:${WEB}/?demo&pan=${pan}`);
+  await page.waitForSelector(".card");
+  await page.evaluate(() => addEventListener("contextmenu", (e) => ((window as { menu?: boolean[] }).menu ??= []).push(e.defaultPrevented)));
+}
+/** The page's zoom, what is selected, and whether every menu asked for was refused. */
+const calm = () => page.evaluate(() => [visualViewport!.scale, getSelection()!.toString(), ((window as { menu?: boolean[] }).menu ?? []).every(Boolean)]);
+/** The camera's panning, which ?pan= keeps for the next page, back once `body` ran in each. */
+async function eachPan(body: (pan: string) => Promise<void>) {
+  try {
+    for (const pan of ["camera", "native"]) await body(pan);
+  } finally {
+    await page.goto(`http://localhost:${WEB}/?demo&pan=camera`);
+  }
+}
+
+test("E8 on android: a double tap on the board zooms nothing", { skip }, () => eachPan(async (pan) => {
+  await sample(pan);
+  const was = await calm(), at = await bare();
+  await tap(at);
+  await sleep(80);
+  await tap(at);
+  await sleep(800);
+  assert.deepEqual(await calm(), was, pan);
+}));
+
+test("E8 on android: a long press on the board or a card selects nothing and brings no menu", { skip }, () => eachPan(async (pan) => {
+  for (const [what, at] of [["the board", bare], ["a card", () => middleOf(page, "Plan the offsite")]] as const) {
+    await sample(pan);
+    await tap(await at(), 1200);
+    await sleep(800);
+    assert.deepEqual([await calm(), phonesMenu()], [[1, "", true], null], `${what}, ${pan}`);
+  }
+}));
+
+/** Swipes from each side of the screen inwards, where the phone takes a swipe as Back. */
+async function fromEdges(w: number, h: number) {
+  await pull({ x: 1, y: h / 2 }, { x: w * 0.6, y: h / 2 });
+  await sleep(1000);
+  await pull({ x: w - 1, y: h / 2 }, { x: w * 0.4, y: h / 2 });
+  await sleep(1000);
+}
+
+test("E7 on android: pulling the board down or in from the screen's sides leaves it where it is", { skip }, async () => {
+  await page.goto(`http://localhost:${WEB}/?demo`);
+  await page.waitForSelector(".card");
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  console.log(`E7 navigation_mode ${adb("shell", "settings", "get", "secure", "navigation_mode").trim()}, ${w}×${h}`);
+  const stay = () => page.evaluate(() => void ((window as { here?: boolean }).here = true));
+  const down = () => pull({ x: w / 2, y: 90 }, { x: w / 2, y: h - 120 });
+  // a page with nothing in a pull's way, so that a pull or swipe Chrome or the phone takes for none fails here
+  await page.setContent('<body style="height: 3000px">');
+  await stay();
+  let pulls = 0;
+  do await down();
+  while (!await page.waitForFunction(() => !("here" in window), null, { timeout: 4000 }).catch(() => null) && ++pulls < 4);
+  assert.ok(pulls < 4, "no pull reloads a bare page");
+  await page.setContent('<body style="height: 3000px">');
+  await page.evaluate(() => history.pushState(null, "", "#bare"));
+  await fromEdges(w, h);
+  const back = await page.evaluate(() => location.hash);
+  console.log(`E7 a swipe in from the screen's sides on a bare page leaves ${JSON.stringify(back)}`);
+  await eachPan(async (pan) => {
+    await page.goto(`http://localhost:${WEB}/?demo&pan=${pan}`);
+    await page.waitForSelector(".card");
+    await stay();
+    for (let i = 0; i <= pulls + 1; i++) await down();
+    await sleep(2000);
+    assert.deepEqual(await page.evaluate(() => ["here" in window, location.search]), [true, `?demo&pan=${pan}`], `pulled down, ${pan}`);
+    await fromEdges(w, h);
+    assert.deepEqual(await page.evaluate(() => ["here" in window, location.search]), [true, `?demo&pan=${pan}`], `swiped in from the sides, ${pan}`);
+  });
+});
+
+/** The first board this Chrome keeps, opened from the list of boards. */
+async function board() {
+  await page.goto(`http://localhost:${WEB}/`);
+  await page.click(".boards-list .open");
+  await page.waitForSelector(".card");
+}
+
+/** A board kept in this Chrome, its first card edited with the phone's own keyboard and "qwe" typed on its keys. */
+async function typedOnBoard() {
+  await board();
+  adb("shell", "ime", "set", keyboard);
+  // a board made from the sample has ids of its own
+  const id = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card")].find((c) => c.textContent!.includes("Plan the offsite"))!.dataset.id!);
+  const at = await middleOf(page, "Plan the offsite", id);
+  await doubleClick(page, at, async () => {
+    await tap(at, 40);
+    await sleep(80);
+    await tap(at, 40);
+  });
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await sleep(1500);
+  assert.ok(keyboardShown(), "a double tap brings the keyboard");
+  await tapShown("q", "w", "e");
+  await sleep(500);
+  assert.match(await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!), /budget ?qwe$/, "typed");
+}
+/** The kept board's text. */
+const kept = () => page.evaluate(() => document.querySelector(".cards")!.textContent!);
+
+test("E7 on android: Back during an edit puts the keyboard away, and again keeps the text", { skip }, async () => {
+  try {
+    await page.goto(`http://localhost:${WEB}/?demo`);
+    await typedOnBoard();
+    const url = page.url();
+    key(4);
+    await sleep(1500);
+    assert.deepEqual([keyboardShown(), await page.evaluate(() => !!document.querySelector(".card.editing")), page.url()], [false, true, url], "after one Back");
+    key(4);
+    await sleep(2000);
+    const left = await page.evaluate(() => [location.href, !!document.querySelector(".card.editing")]).catch((e) => String(e));
+    console.log(`E7 a second Back leaves ${JSON.stringify(left)}, pages ${context.pages().map((p) => p.url())}`);
+    if (page.isClosed() || page.url() !== url) {
+      await launch();
+      await board();
+    }
+    assert.match(await kept(), /Venue, dates, budget ?qwe/);
+  } finally {
+    adb("shell", "ime", "set", IME);
+  }
+});
+
+test("F3 on android: what was typed is there after Chrome was killed", { skip }, async () => {
+  try {
+    await typedOnBoard();
+    adb("shell", "am", "force-stop", "com.android.chrome");
+    await sleep(1000);
+    await launch();
+    await board();
+    assert.match(await kept(), /Venue, dates, budget ?qwe/);
+  } finally {
+    adb("shell", "ime", "set", IME);
+  }
 });
 
 // last, so that the file's own cleanup runs before its 10 s begin
