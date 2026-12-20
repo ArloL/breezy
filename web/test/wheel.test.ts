@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wheelAction, LINE } from "../wheel.ts";
+import { DoubleTap, doubleTapZoom, wheelAction, LINE } from "../wheel.ts";
 import type { WheelPan } from "../wheel.ts";
 import { readFileSync } from "node:fs";
 import { replay, trace } from "./helpers/replay.ts";
@@ -156,4 +156,36 @@ test("a flick coasts as far when the finger's last event comes with the momentum
   const rests = (last: number) => replay({ name: "flick", stage: { w: 1158, h: 864 }, from: { x: 0, y: 0, zoom: 1 }, restsAt: { x: 0, y: 0 }, events: [...finger, [last, 1, 277], ...momentum] }, { x0: -1e5, x1: 1e5, y0: -1e5, y1: 1e5 }).track.at(-1)![2];
   const apart = rests(100), together = rests(104);
   assert.ok(Math.abs(together / apart - 1) < 0.02, `${together.toFixed(0)} pt with it, ${apart.toFixed(0)} pt after it`);
+});
+
+/** The places double tapped, given each wheel's [ms, deltaY, cancelable], all ⌃-wheels. */
+function doubleTaps(wheels: [number, number, boolean?][]) {
+  let now = 0, id = 0;
+  const waiting = new Map<number, { f: () => void; at: number }>(), tapped: number[] = [], held: boolean[] = [];
+  const tap = new DoubleTap((p) => tapped.push(p.x), { now: () => now, set: (f, ms) => (waiting.set(++id, { f, at: now + ms }), id), clear: (i) => void waiting.delete(i!) });
+  const until = (t: number) => {
+    for (const [i, w] of [...waiting]) if (w.at <= t) waiting.delete(i), w.f();
+    now = t;
+  };
+  for (const [t, deltaY, cancelable = true] of wheels) {
+    until(t);
+    held.push(tap.take({ deltaX: 0, deltaY, ctrlKey: true, cancelable, clientX: t, clientY: 0 }));
+  }
+  until(1e6);
+  return { tapped, held };
+}
+
+test("a two-finger double tap is one ⌃-wheel of no delta, alone", () => {
+  assert.deepEqual(doubleTaps([[100, 0]]), { tapped: [100], held: [true] });
+  assert.deepEqual(doubleTaps([[100, 0], [1400, 0]]).tapped, [100, 1400]);
+});
+
+test("a pinch's steps of no delta and its end are no double tap", () => {
+  assert.deepEqual(doubleTaps([[100, 0], [108, -1.5], [116, -2]]).tapped, [], "its first step");
+  assert.deepEqual(doubleTaps([[100, -1], [116, -2], [124, 0]]), { tapped: [], held: [false, false, false] }, "its last");
+  assert.deepEqual(doubleTaps([[100, -1], [400, 0, false]]).tapped, [], "its end, which cannot be cancelled");
+});
+
+test("a double tap zooms from 100 % to 150 % and from anywhere else to 100 %, as AppKit's", () => {
+  assert.deepEqual([1, 1.002, 1.5, 0.6, 3].map(doubleTapZoom), [1.5, 1.5, 1, 1, 1]);
 });

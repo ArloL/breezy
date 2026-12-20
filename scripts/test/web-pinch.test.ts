@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { check, REPLAYED, track } from "../frames/check.ts";
-import { pathTolerance, setOf } from "../frames/sets.ts";
+import { handed, pathTolerance, setOf } from "../frames/sets.ts";
 
 /** Firefox's own replay error, per stroke: how far its three replays of the stroke parted from one another's zoom, in
  * <build>-spread.json beside the build's fixtures, and never under AppKit's replays' own 0.12; AppKit's otherwise. */
@@ -24,6 +24,7 @@ for (const build of Object.keys(KNOWN))
     const spread: Record<string, number> = JSON.parse(readFileSync(`${dir}web-pinch/${build}-spread.json`, "utf8"));
     for (const f of readdirSync(`${dir}web-pinch/${build}`).sort()) {
       const s = f.replace(".json", "");
+      if (!handed(s)) continue;
       for (const x of check(track(`${dir}web-pinch/${build}/${f}`), track(`${setOf(dir, build)}reference-replay/${f}`), tolerance(build, s, spread), "posted")) {
         if (!(found[x.rule] ??= []).includes(s)) found[x.rule].push(s);
       }

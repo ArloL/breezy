@@ -5,7 +5,7 @@ import { Gestures, HOLD_MS, holdCheck } from "./gestures.ts";
 import { referenceBoard, referenceStart, sampleBoard, stressBoard } from "./sample.ts";
 import { startUpdates } from "./update.ts";
 import { Mouse } from "./mouse.ts";
-import { wheelAction, wheelOnCamera } from "./wheel.ts";
+import { DoubleTap, doubleTapZoom, wheelAction, wheelOnCamera } from "./wheel.ts";
 import { command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, readClip } from "./clip.ts";
 import type { Clip } from "./types.ts";
@@ -216,8 +216,12 @@ addEventListener("wheel", (e) => {
   }
   burst = now;
 }, { capture: true, passive: true });
-addEventListener("wheel", (e) => {
+const doubleTap = new DoubleTap((at) => app.view.zoomAround(at, doubleTapZoom(app.view.cam.zoom), true));
+// on an element: Firefox zooms the page 1.2 times by a double tap that finds nothing to zoom to, unless an element under
+// it listens to wheels it can prevent, and the window is none
+document.documentElement.addEventListener("wheel", (e) => {
   if (document.body.dataset.screen === "boards") return;
+  if (doubleTap.take(e)) return e.preventDefault();
   // A native board scrolls itself, and Breezy keeps the zoom. A wheel during the app's own move, as find's glide, stops
   // it and scrolls the board itself: the glide's last write, reaching the browser after it had begun the wheel's scroll,
   // cancelled that scroll.

@@ -55,6 +55,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | E6 | Context menu | 1 | 1 | 1 | green in headless Chromium, Firefox and WebKit on macOS as far as the page decides it: prevented on the board, left to the browser in an editor (`click.test.ts`); the menu itself, mac and android untested |
 | E7 | Back gesture, overscroll, pull-to-refresh | – | – | 1 | untested |
 | E8 | No double-tap zoom, magnifier or callout on the board | – | – | 1 | untested |
+| E9 | A trackpad's two-finger double tap zooms the board, as AppKit's smart zoom | 1 | 1 | – | Chrome hands the page one ⌃-wheel of no delta, and the board zooms from 100 % to 150 %, or else to 100 %, about the finger; Firefox and Safari tell the page nothing and zoomed the whole page instead, up to 4.9 times, and now do nothing, as what the pointer hits fills the window (`click.test.ts`): recorded double taps posted to Playwright's browsers on the M1, 2026-12-20, in both panning modes |
 | F1 | Edit survives focus leaving briefly | 1 | 1 | 1 | green on firefox-mac: another app or a picker keeps the edit; another tab, a minimized window or a phone app sent away (the page hidden) ends it, keeping its text; android by hand only: the emulator's Chrome is never hidden when the app goes away |
 | F2 | Keyboard changes, rotation, split screen | – | – | 1 | green on android (turning the phone) |
 | F3 | Text survives the app being killed mid-edit | 1 | 1 | 1 | untested |

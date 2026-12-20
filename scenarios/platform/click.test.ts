@@ -28,6 +28,19 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT.replace("dates", "days"));
   }));
 
+  // Safari and Firefox zoom the page to the element a trackpad's two-finger double tap hits, and no test can make one
+  // headless: what they would zoom to
+  for (const pan of ["camera", "native"]) test(`E9 over a card, a lane and the board a double tap finds nothing smaller than the window to zoom to, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+    const card = await middleOf(page, "dates"), lane = (await page.locator('[data-id="l-doing"]').boundingBox())!;
+    for (const p of [card, { x: lane.x + 5, y: lane.y + 100 }, { x: lane.x - 20, y: lane.y + 100 }]) {
+      const hit = await page.evaluate(({ x, y }) => {
+        const e = document.elementFromPoint(x, y)!, r = e.getBoundingClientRect();
+        return { is: e.id || e.className, fills: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight };
+      }, p);
+      assert.equal(hit.fills, true, `hit ${hit.is}`);
+    }
+  }));
+
   test(`E6 a right-click gets the browser's menu in a card being edited, and none on the board, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await page.evaluate(() => {
       const seen: string[] = (window as unknown as { menus: string[] }).menus = [];
@@ -41,7 +54,8 @@ for (const engine of ENGINES) {
     assert.deepEqual(await menus(), ["card menu"]);
     assert.equal((await editor(page)).editing, true);
     for (const p of [other, { x: lane.x + 5, y: lane.y + 100 }, { x: lane.x - 20, y: lane.y + 100 }]) await page.mouse.click(p.x, p.y, { button: "right" });
-    assert.deepEqual(await menus(), ["card none", "lane none", "board none"]);
+    // the board is hit wherever its cards and lanes are (E9)
+    assert.deepEqual(await menus(), ["board none", "board none", "board none"]);
     assert.equal(await ends(page), TEXT);
   }));
 }

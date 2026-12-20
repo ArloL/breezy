@@ -68,6 +68,38 @@ export function wheelOnCamera(view: { wheelZoom(c: Point, factor: number, notch:
   else view.wheelPan(a.pan!);
 }
 
+// the one such step of the owner's 41 recorded pinches came 38 ms after a step and 33 before the next
+const LONE_MS = 50;
+
+/** Tells a trackpad's two-finger double tap, which Chromium hands a page as one cancelable ⌃-wheel of no delta: a
+ * pinch's step can be one too, but others come around it, and its end cannot be cancelled. `tapped` is called once no
+ * other wheel came for `LONE_MS`. */
+export class DoubleTap {
+  private timer: number | undefined;
+  private last = -Infinity;
+  private readonly tapped: (at: Point) => void;
+  private readonly clock: { now: () => number; set: (f: () => void, ms: number) => number; clear: (id: number | undefined) => void };
+
+  constructor(tapped: (at: Point) => void, clock = { now: () => performance.now(), set: (f: () => void, ms: number) => setTimeout(f, ms) as unknown as number, clear: (id: number | undefined) => clearTimeout(id) }) {
+    this.tapped = tapped;
+    this.clock = clock;
+  }
+
+  /** Every wheel, as it comes; whether it may be a double tap, which then zooms nothing itself. */
+  take(e: Pick<WheelEvent, "deltaX" | "deltaY" | "ctrlKey" | "cancelable" | "clientX" | "clientY">): boolean {
+    const t = this.clock.now(), alone = t - this.last > LONE_MS;
+    this.last = t;
+    this.clock.clear(this.timer);
+    if (!alone || !e.ctrlKey || !e.cancelable || e.deltaX || e.deltaY) return false;
+    const at = { x: e.clientX, y: e.clientY };
+    this.timer = this.clock.set(() => this.tapped(at), LONE_MS);
+    return true;
+  }
+}
+
+/** Where a double tap zooms from `zoom`, as AppKit's smart magnify: from 100 % to 150 %, from anywhere else to 100 %. */
+export const doubleTapZoom = (zoom: number) => (Math.abs(zoom - 1) < 0.005 ? 1.5 : 1);
+
 export interface Stream {
   [k: string]: Value;
   /** When its first event came, on the page's clock. */

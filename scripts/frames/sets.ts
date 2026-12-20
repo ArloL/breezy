@@ -11,6 +11,11 @@ export const setOf = (fixtures: string, build: string) => `${fixtures}${build.st
  * free: its replays, from AppKit or the Mac app, end 166 pt from the owner's and within 13 of each other. */
 export const LOCKED = new Set(["pinch-pan-13"]);
 
+/** Whether a browser hands a page `stroke`, or AppKit's curve is not to be asked of the web: a two-finger double tap gives
+ * a page nothing in Firefox and Safari, and in Chrome one ⌃-wheel of no delta, which no capture holds (E9 in
+ * docs/platform-expectations.md). */
+export const handed = (stroke: string) => !stroke.startsWith("double-tap-");
+
 /** A stroke's own path tolerance: twice how far AppKit's replay of it travelled otherwise than the owner's recording, as a
  * flick's coast replays up to 12 % short, and never under REPLAYED.path. */
 export function pathTolerance(set: string, stroke: string): number {

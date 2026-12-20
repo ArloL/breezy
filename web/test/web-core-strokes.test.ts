@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { replayCapture } from "./helpers/stroke-replay.ts";
 import { zoomGap } from "../../scripts/frames/gaps.ts";
 import { check, REPLAYED, track } from "../../scripts/frames/check.ts";
-import { pathTolerance, setOf } from "../../scripts/frames/sets.ts";
+import { handed, pathTolerance, setOf } from "../../scripts/frames/sets.ts";
 import type { FrameTrack } from "../flight.ts";
 
 const fixtures = new URL("../../scripts/test/fixtures/", import.meta.url).pathname;
@@ -33,6 +33,7 @@ for (const build of Object.keys(KNOWN))
     const spread: Record<string, number> = JSON.parse(readFileSync(`${dir}-spread.json`, "utf8"));
     const found: Record<string, string[]> = {};
     for (const f of readdirSync(dir).sort()) {
+      if (!handed(f)) continue;
       const s = f.replace(".json", ""), out = replayCapture(track(`${dir}/${f}`), { wide: build.startsWith("pans-") });
       const set = setOf(fixtures, build);
       for (const x of check(out, track(`${set}reference-replay/${f}`), { ...REPLAYED, curve: Math.max(REPLAYED.curve, spread[s] ?? 0), path: pathTolerance(set, s) }, "posted")) {
