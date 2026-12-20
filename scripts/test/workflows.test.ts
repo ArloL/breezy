@@ -30,3 +30,10 @@ test("a pipe is found in a step, and pipefail in the workflow's defaults or over
   assert.deepEqual(unpiped({ bare: step, safe: safe + step, or: "jobs:\n  a:\n    steps:\n    - run: a || b\n" }), ["bare"]);
   assert.deepEqual(unpiped({ own: safe + step + "      shell: bash {0}\n" }), ["own"]);
 });
+
+test("no workflow installs through Homebrew once an iPhone boots, as its sandbox check fails after 10 s under that load", () => {
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".yaml"))) {
+    const after = readFileSync(join(dir, f), "utf8").split("ios.ts --start").slice(1);
+    assert.ok(after.every((s) => !s.split(/^  [a-z-]+:$/m)[0]!.includes("brew install")), f);
+  }
+});

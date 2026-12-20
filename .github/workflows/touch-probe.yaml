@@ -38,15 +38,16 @@ jobs:
     - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
     - name: Install the toolchain
       run: npm ci
+    # before the iPhone boots: under that load Homebrew's check of its own sandbox ran past its 10 s
+    - name: Install idb
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+      run: brew install facebook/fb/idb-companion
     # as the nightly does: CoreSimulator's own cache folders keep the iPhone's log from composing
     - name: Leave the iPhone its runtime's own shared cache
       run: xcrun simctl runtime dyld_shared_cache remove --all
     - name: Start booting an iPhone
       run: node scripts/ios.ts --start --unpair
-    - name: Install idb
-      env:
-        HOMEBREW_NO_AUTO_UPDATE: '1'
-      run: brew install facebook/fb/idb-companion
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - name: Boot an iPhone
       timeout-minutes: 15

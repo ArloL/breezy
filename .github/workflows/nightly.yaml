@@ -377,6 +377,11 @@ jobs:
       run: |
         npm ci
         npm ci --prefix relay
+    # before the iPhone boots: under that load Homebrew's check of its own sandbox ran past its 10 s
+    - name: Install idb
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+      run: brew install facebook/fb/idb-companion
     # a fresh iPhone keeps the runner busy for minutes, which pass here meanwhile; the Home Screen app's clip is written
     # before this one boot, as the Home Screen reads it while booting and a second boot cost the ios-home jobs 4 minutes
     # the runner keeps CoreSimulator's own builds of the simulators' shared caches, which an obsolete tool left holding
@@ -398,11 +403,7 @@ jobs:
         path: ~/Library/Caches/ms-playwright
     - name: Install Chromium
       run: npx playwright-core install chromium
-    # what touches the iPhone: idb's companion, and uv for scripts/sim-hid.py's fb-idb
-    - name: Install idb
-      env:
-        HOMEBREW_NO_AUTO_UPDATE: '1'
-      run: brew install facebook/fb/idb-companion
+    # what scripts/sim-hid.py's fb-idb runs on
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - name: Boot an iPhone
       timeout-minutes: 15
