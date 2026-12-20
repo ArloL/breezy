@@ -1,0 +1,14 @@
+Enter the password for user 'root': ** TEST BUILD SUCCEEDED **
+before: 15444   00:05 /Users/runner/work/_temp/Installed/Breezy.app/Contents/MacOS/Breezy
+Test Case '-[BreezyUITests.BreezyUITests testTextSurvivesTheAppBeingKilledMidEdit]' passed (16.131 seconds).
+2026-12-20 13:23:46.841368+0000 BreezyUITests-Runner[17051:52667] [sandbox] No sandbox extension entry in cache when one was expected for item 1 flavor: public.file-url (error: -9)
+2026-12-20 13:23:46.847679+0000 BreezyUITests-Runner[17051:52667] [sandbox] No sandbox extension entry in cache when one was expected for item 1 flavor: public.file-url (error: -9)
+Test Case '-[BreezyUITests.BreezyUITests testThePasteboardIsPutBackWhole]' passed (0.215 seconds).
+** TEST SUCCEEDED **
+after: 15444   01:10 /Users/runner/work/_temp/Installed/Breezy.app/Contents/MacOS/Breezy
+/Users/runner/work/_temp/run.sh: line 16: 15488 Terminated: 15          ( for i in $(seq 1 120);
+do
+    ps -Ao pid,comm | grep 'Breezy.app/Contents/MacOS/Breezy$' | sed 's|/.*/\([^/]*\)/Breezy.app.*| \1|' | tr '\n' ';' || true; echo; sleep 0.5;
+done | uniq > "$RUNNER_TEMP/seen.txt" )
+
+exit 0 after 407 s, load { 172.96 271.84 188.59 }, 2026-12-20T13:23:48Z
