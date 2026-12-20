@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { broadcastArgs, imeListed } from "./harness.ts";
+import { inTime } from "./held.ts";
 
 test("a broadcast quotes each extra for the device's shell", () => {
   assert.deepEqual(broadcastArgs("commit", { text: "hello world" }),
@@ -15,4 +18,19 @@ test("an input method is waited for until Android lists it, and no longer than t
   await imeListed(list, "de.k5d.breezy.ime/.Ime", 5000);
   assert.equal(asked, 3);
   await assert.rejects(imeListed(() => "", "de.k5d.breezy.ime/.Ime", 20), /did not list the input method de\.k5d\.breezy\.ime\/\.Ime in 20 ms/);
+});
+
+test("a case that never ends fails at its deadline, what the machine did meanwhile kept", async () => {
+  assert.equal(await inTime(async () => 3, 1000), 3);
+  await assert.rejects(inTime(() => Promise.reject(new Error("the case's own")), 1000), /the case's own/);
+  let dir = "";
+  await assert.rejects(inTime(() => new Promise(() => {}), 2500), (e: Error) => {
+    dir = /^still running after 2\.5 s; what the machine did meanwhile is in (.*)$/.exec(e.message)?.[1] ?? "";
+    return dir !== "";
+  });
+  const kept = (file: string) => readFileSync(join(dir, file), "utf8");
+  assert.match(kept("runner.txt"), /runner {2}load [\d.]+ of \d+ CPUs/);
+  assert.match(kept("processes.txt"), /\bnode\b/);
+  if (process.platform === "darwin") assert.match(kept("system.log"), /^Timestamp .*\n\d{4}-/);
+  rmSync(dir, { recursive: true });
 });

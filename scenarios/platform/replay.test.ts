@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
+import { inTime } from "./held.ts";
 import { replaySteps, setCaret } from "./replay.ts";
 import { rowOf, type Target } from "./rows.ts";
 import type { EditorState, Step, Trace } from "../../web/record.ts";
@@ -36,7 +37,7 @@ after(async () => {
 for (const [file, trace] of traces) {
   const row = rowOf(trace.row, trace.variant);
   for (const engine of Object.keys(engines)) {
-    test(`${file} in ${engine}: ${row.title}`, { todo: row.open.includes(trace.target as Target) }, async () => {
+    test(`${file} in ${engine}: ${row.title}`, { todo: row.open.includes(trace.target as Target) }, () => inTime(async () => {
       const page = await browsers.get(engine)!.newPage({ viewport: { width: 1200, height: 800 } });
       // a plant BREEZY_PLANT names, in the page as in Node (TESTING.md)
       if (process.env.BREEZY_PLANT) await page.addInitScript((p) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
@@ -52,11 +53,11 @@ for (const [file, trace] of traces) {
       } finally {
         await page.close();
       }
-    });
+    }));
   }
 }
 
-test("replay puts an input where the browser's range says, not where the text's diff guesses", async () => {
+test("replay puts an input where the browser's range says, not where the text's diff guesses", () => inTime(async () => {
   const page = await browsers.get("chromium")!.newPage({ viewport: { width: 1200, height: 800 } });
   try {
     await page.goto(`http://localhost:${PORT}/?demo=edit&record`);
@@ -68,4 +69,4 @@ test("replay puts an input where the browser's range says, not where the text's 
   } finally {
     await page.close();
   }
-});
+}));
