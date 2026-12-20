@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPKIT_REBOUND, Camera, MARGIN, MIN_ZOOM, MAX_ZOOM, TOUCH_ZOOM_BAND, bandZoom, banded, boardOf, extent, panLimits, revealing, seenFrom, takeIn, unbandZoom } from "../camera.ts";
+import { readFileSync } from "node:fs";
+import { APPKIT_REBOUND, Camera, MARGIN, MIN_ZOOM, MAX_ZOOM, TOUCH_ZOOM_BAND, bandZoom, banded, boardOf, clampZoom, extent, panLimits, revealing, seenFrom, takeIn, unbandZoom } from "../camera.ts";
 import { projection } from "../physics.ts";
 import type { Cam } from "../types.ts";
+import type { FrameTrack } from "../flight.ts";
 import { fixture } from "./helpers/fixture.ts";
 
 /** A camera on a fake clock: `tick(ms)` advances time and runs one animation frame. */
@@ -27,6 +29,7 @@ function setup(cam: Cam = { x: 0, y: 0, zoom: 1 }) {
   return { c, tick, applied };
 }
 
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const near = (a: number, b: number, e: number) => assert.ok(Math.abs(a - b) <= e, `${a} ≉ ${b} (±${e})`);
 
 test("a coast moves by UIKit's deceleration and stops by itself", () => {
@@ -71,42 +74,61 @@ test("a spring carries the velocity it starts with", () => {
   near(c.cam.x, 0, 0.05);
 });
 
-test("zoom past a limit stretches less than asked, never collapses, and settles back to the limit", () => {
-  const { c, tick } = setup();
-  const z = c.stretchZoom(4);
-  assert.ok(z > MAX_ZOOM && z < 4);
-  assert.ok(c.stretchZoom(1000) < MAX_ZOOM * 1.5);
-  assert.equal(c.stretchZoom(1.5), 1.5);
-  const low = c.stretchZoom(0.05);
-  assert.ok(low < MIN_ZOOM && low > MIN_ZOOM / 1.5);
-  c.set({ x: 0, y: 0, zoom: z });
-  c.settle({ x: 100, y: 100 });
-  tick(16, 200);
-  near(c.cam.zoom, MAX_ZOOM, 1e-4);
-});
-
-test("the touch band stretches as stretchZoom does, is taken up again without a jump, and springs back as settle does", () => {
-  for (const raw of [0.01, 0.1, 0.24, 1, 2.1, 4, 50]) {
+test("the touch band stretches less than asked, never collapses, and is taken up again without a jump", () => {
+  assert.equal(bandZoom(1.5, TOUCH_ZOOM_BAND), 1.5);
+  for (const raw of [0.01, 0.1, 0.24, 2.1, 4, 50]) {
     const shown = bandZoom(raw, TOUCH_ZOOM_BAND);
-    assert.equal(shown, setup().c.stretchZoom(raw));
+    assert.ok(raw > 2 ? shown > MAX_ZOOM && shown < raw && shown < 2 * MAX_ZOOM : shown < MIN_ZOOM && shown > raw && shown > MIN_ZOOM / 2, `${raw} shows ${shown}`);
     near(Math.log(unbandZoom(shown, TOUCH_ZOOM_BAND)), Math.log(raw), 1e-9);
   }
-  const f = { x: 100, y: 200 }, a = setup({ x: 0, y: 0, zoom: 2.6 }), b = setup({ x: 0, y: 0, zoom: 2.6 });
-  a.c.settle(f);
-  b.c.reboundZoom(f, TOUCH_ZOOM_BAND.w);
-  for (let i = 0; i < 80; i++) {
-    a.tick();
-    b.tick();
-    // settle's spring steps 4 ms at a time, 0.0051 from the rebound's curve at most
-    near(Math.log(b.c.cam.zoom), Math.log(a.c.cam.zoom), 6e-3);
-  }
-  assert.equal(b.c.cam.zoom, MAX_ZOOM);
+});
+
+const UIKIT = new URL("../../scripts/test/fixtures/uikit/reference", import.meta.url).pathname;
+for (const stroke of ["pinch-past-max", "pinch-max-mid-band", "pinch-past-min", "pinch-min-mid-band"])
+  test(`the touch band stretches and springs back as UIKit's did in ${stroke}`, () => {
+    const { fields, rows } = JSON.parse(readFileSync(`${UIKIT}/${stroke}.json`, "utf8")) as FrameTrack;
+    const at = (r: (number | null)[], f: string) => r[fields.indexOf(f)]!, apart = (r: (number | null)[]) => Math.hypot(at(r, "f1x") - at(r, "f2x"), at(r, "f1y") - at(r, "f2y"));
+    const up = rows.findLastIndex((r) => at(r, "f2x") !== null) + 1, zooming = rows.slice(0, up).filter((r) => at(r, "gesture") === 2);
+    // what the fingers asked for, by the last frame it showed as asked
+    const within = zooming.findLast((r) => at(r, "zoom") > 0.26 && at(r, "zoom") < 1.95)!, past = zooming.filter((r) => Math.abs(Math.log(at(r, "zoom") / clampZoom(at(r, "zoom")))) > 1e-3);
+    assert.ok(past.length > 3, `${past.length} frames past the limit`);
+    for (const r of past) near(Math.log(bandZoom((at(within, "zoom") * apart(r)) / apart(within), TOUCH_ZOOM_BAND)), Math.log(at(r, "zoom")), 1e-3);
+
+    // its spring back begins up to 23 ms after the frame of the lift; where the fingers' last move showed after that, no
+    // frame has the zoom it began from
+    const after = rows.slice(up), top = after[0]!, zoom = at(top, "zoom");
+    if (after.some((r) => Math.abs(at(r, "zoom") - 1) > Math.abs(zoom - 1) + 1e-3)) return assert.equal(stroke, "pinch-min-mid-band");
+    const off = (late: number) => {
+      const { c, tick } = setup({ x: 0, y: 0, zoom });
+      let t = 0, worst = 0;
+      c.reboundZoom({ x: 0, y: 0 }, TOUCH_ZOOM_BAND);
+      for (const r of after) {
+        const ms = at(r, "t") - at(top, "t") - late;
+        if (ms <= t) continue;
+        tick(ms - t);
+        t = ms;
+        worst = Math.max(worst, Math.abs(c.cam.zoom - at(r, "zoom")) / Math.abs(zoom - clampZoom(zoom)));
+      }
+      assert.ok(t > 215 && !c.moving);
+      return worst;
+    };
+    near(Math.min(...range(0, 24).map(off)), 0, 0.03);
+  });
+
+test("a touch let go past a limit springs back to it, and within it coasts on", () => {
+  const { c, tick } = setup({ x: 0, y: 0, zoom: 3 });
+  c.settle({ x: 100, y: 100 }, { x: 1, y: 0 });
+  tick(16, 20);
+  assert.deepEqual([c.cam.zoom, c.moving], [MAX_ZOOM, false]);
+  near(c.cam.x, 100 - (100 / 3) * 2, 1e-9);
+  c.settle({ x: 100, y: 100 }, { x: 1, y: 0 });
+  assert.ok(c.moving);
 });
 
 test("a pan during a zoom's spring back moves the board with the finger, and its flick coasts on past the zoom's rest", () => {
   const f = { x: 100, y: 200 }, a = setup({ x: 0, y: 0, zoom: 2.6 }), b = setup({ x: 0, y: 0, zoom: 2.6 });
-  for (const { c } of [a, b]) c.reboundZoom(f, TOUCH_ZOOM_BAND.w);
-  for (let i = 1; i <= 8; i++) {
+  for (const { c } of [a, b]) c.reboundZoom(f, TOUCH_ZOOM_BAND);
+  for (let i = 1; i <= 4; i++) {
     b.c.panBy({ x: 16, y: -8 });
     a.tick();
     b.tick();
@@ -124,9 +146,9 @@ test("a pan during a zoom's spring back moves the board with the finger, and its
     assert.ok(x >= last - 1e-9 && x - last <= 16, `moved ${x - last} in frame ${i}`);
     last = x;
   }
-  assert.ok(zoomedFor > 10, `the flick ended the spring back after ${zoomedFor} frames`);
+  assert.ok(zoomedFor > 5, `the flick ended the spring back after ${zoomedFor} frames`);
   assert.equal(b.c.cam.zoom, MAX_ZOOM);
-  near(last, 128 + projection(1), 12);
+  near(last, 64 + projection(1), 12);
 });
 
 test("settling keeps the focus point still while the zoom returns", () => {

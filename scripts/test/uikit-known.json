@@ -4,7 +4,7 @@
    "pinch-corner"
   ]
  },
- "8dd4285-camera": {
+ "zoom-band-camera": {
   "rest": [
    "edge-flick",
    "flick-caught",
@@ -39,12 +39,10 @@
   ],
   "curve": [
    "pinch-finger-left",
-   "pinch-max-mid-band",
-   "pinch-pan",
-   "pinch-past-max"
+   "pinch-pan"
   ]
  },
- "8dd4285-native": {
+ "zoom-band-native": {
   "coverage": [
    "edge-flick",
    "pinch-corner"
@@ -63,9 +61,7 @@
   ],
   "curve": [
    "pinch-finger-left",
-   "pinch-max-mid-band",
-   "pinch-pan",
-   "pinch-past-max"
+   "pinch-pan"
   ]
  }
 }

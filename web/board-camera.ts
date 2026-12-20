@@ -111,7 +111,7 @@ export class BoardCamera {
     const s = this.ports.stage();
     if (!this.zoom.active && !this.camera.moving && this.zoom.unhold()) return;
     if (!this.zoom.active && !this.camera.moving && stretched(this.cam.zoom))
-      return this.camera.reboundZoom(this.zoom.focus ?? { x: (s.left + s.right) / 2, y: (s.top + s.bottom) / 2 }, TRACKPAD_ZOOM_BAND.w);
+      return this.camera.reboundZoom(this.zoom.focus ?? { x: (s.left + s.right) / 2, y: (s.top + s.bottom) / 2 }, TRACKPAD_ZOOM_BAND);
     this.seen = seenFrom(this.cam, this.ports.stage());
     this.ports.rested();
   }

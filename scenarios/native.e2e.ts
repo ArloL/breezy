@@ -351,7 +351,7 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         }
         return { from, held, haptics, path, laid, end: nativeShown(mid), pinching: document.getElementById("board")!.classList.contains("pinching") };
       });
-      assert.ok(got.held.zoom > 2.05 && got.held.zoom < 3, `stretched to ${got.held.zoom}`);
+      assert.ok(got.held.zoom > 2.05 && got.held.zoom < 4, `stretched to ${got.held.zoom}`);
       assert.equal(got.haptics, 1, "haptics as the zoom crossed 200 %");
       near(got.held.x, got.from.x, 1, "x under the fingers, stretched");
       near(got.held.y, got.from.y, 1, "y under the fingers, stretched");

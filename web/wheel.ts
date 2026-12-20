@@ -385,7 +385,7 @@ export class WheelZoom {
     this.end();
     // an animation begun since, as ⌘− or find's glide, keeps its own zoom within the limits
     if (this.camera.moving || this.unhold()) return;
-    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND.w);
+    if (this.focus) this.camera.reboundZoom(this.focus, TRACKPAD_ZOOM_BAND);
   }
 
   /** Springs a zoom still held past 100 % to it; whether it was. */
@@ -393,7 +393,7 @@ export class WheelZoom {
     const h = this.held;
     this.held = null;
     if (h?.zoom !== this.camera.cam.zoom) return false;
-    this.camera.reboundZoom(h.at, TRACKPAD_ZOOM_BAND.w, 1);
+    this.camera.reboundZoom(h.at, TRACKPAD_ZOOM_BAND, 1);
     return true;
   }
 

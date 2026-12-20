@@ -21,17 +21,23 @@ const REBOUND_RATE = 20 / 1.6;
 // AppKit's scroll view springs back critically damped, easing out of the stretch: (x0 + (v + ω·x0)·t)·e^(−ω·t) at 19/s
 // fits the owner's held pushes lifted with no momentum within 1.9 pt, Chromium's curve above within 3.8
 export const APPKIT_REBOUND = 19;
-// How far past a zoom limit the rubber band can reach, in natural-log units: at most about 1.5×.
-const ZOOM_STRETCH = 0.4;
-/** A zoom's band past a limit: the most it stretches, in natural-log units, `rubber`'s stiffness, and the rate of its
- * spring back, 1/s. */
-export interface ZoomBand { reach: number; c: number; w: number }
+/** A zoom's band past a limit, in natural-log units: the most it stretches, what it shows for a pull and the pull it shows
+ * as that, and its spring back, AppKit's at a rate in 1/s or UIKit's in ms. */
+export interface ZoomBand { reach: number; shown: (pull: number) => number; pull: (shown: number) => number; back: { w: number } | { ms: number } }
+/** AppKit's: `rubber` at stiffness `c`, sprung back at `w`. */
+export const trackpadBand = (reach: number, c: number, w: number): ZoomBand => ({ reach, shown: (x) => rubber(x, reach, c), pull: (y) => unrubber(y, reach, c), back: { w } });
 // fits AppKit's replays of the owner's 29 pinches past a limit (scripts/fit-zoom-band.ts): their peaks within 0.0097 in
 // natural-log units on average, 0.034 at worst, and the spring back within 23 ms; AppKit's own springs at once, where
 // a ⌃-wheel stream waits WHEEL_REST to rest
-export const TRACKPAD_ZOOM_BAND: ZoomBand = { reach: 0.26, c: 0.053, w: 24 };
-// a touch pinch in native panning: UIKit's band, as stretchZoom's, and the camera's spring as a rate
-export const TOUCH_ZOOM_BAND: ZoomBand = { reach: ZOOM_STRETCH, c: 0.55, w: Math.sqrt(STIFFNESS) * 1000 };
+export const TRACKPAD_ZOOM_BAND = trackpadBand(0.26, 0.053, 24);
+// UIKit shows 2 − 1/r times a limit for r times it, and the inverse below: 566 frames of 20 pinches, within 0.0003 in log units
+// it springs back by easing the zoom over 215 ms: fitted on 10 of those pinches, within 2 % of the stretch on the other 10
+export const TOUCH_ZOOM_BAND: ZoomBand = {
+  reach: Math.LN2,
+  shown: (x) => Math.sign(x) * Math.log(2 - Math.exp(-Math.abs(x))),
+  pull: (y) => -Math.sign(y) * Math.log(2 - Math.exp(Math.min(Math.abs(y), Math.LN2 * 0.999))),
+  back: { ms: 215 },
+};
 
 /** How far the board reaches past its outermost card or lane, in board points whatever the zoom, as Freeform's does. */
 export const MARGIN = 1194;
@@ -47,13 +53,13 @@ const limitOf = (z: number) => (z > MAX_ZOOM ? MAX_ZOOM : z < MIN_ZOOM ? MIN_ZOO
 /** The zoom shown for `raw`: past a limit, stretched by `band`. */
 export function bandZoom(raw: number, band: ZoomBand): number {
   const l = limitOf(raw);
-  return l ? l * Math.exp(rubber(Math.log(raw / l), band.reach, band.c)) : raw;
+  return l ? l * Math.exp(band.shown(Math.log(raw / l))) : raw;
 }
 
 /** The raw zoom `bandZoom` shows as `shown`: a stretch taken up again does not jump. */
 export function unbandZoom(shown: number, band: ZoomBand): number {
   const l = limitOf(shown);
-  return l ? l * Math.exp(unrubber(Math.log(shown / l), band.reach, band.c)) : shown;
+  return l ? l * Math.exp(band.pull(Math.log(shown / l))) : shown;
 }
 
 /** The camera positions a pan may reach, on each axis. */
@@ -123,6 +129,8 @@ interface Axis {
   spring?: { value: number; v: number; to: number };
   /** `w`: AppKit's critically damped spring at that rate, 1/s; Chromium's curve without. */
   rebound?: { from: number; v: number; to: number; t0: number; w?: number };
+  /** From one zoom to another, eased in and out over `ms`. */
+  ease?: { from: number; to: number; t0: number; ms: number };
 }
 
 type Axes = Partial<Record<AxisKey, Axis>>;
@@ -251,25 +259,10 @@ export class Camera {
     this.run({ x: axis("x"), y: axis("y") });
   }
 
-  /** The zoom to show when a gesture asks for `zoom`: past a limit, it stretches with UIKit's rubber band. */
-  stretchZoom(zoom: number) {
-    const limit = zoom > MAX_ZOOM ? MAX_ZOOM : zoom < MIN_ZOOM ? MIN_ZOOM : 0;
-    if (!limit) return zoom;
-    return limit * Math.exp(rubber(Math.log(zoom / limit), ZOOM_STRETCH));
-  }
-
-  /**
-   * Ends a gesture: a zoom past a limit springs back to it around screen point `focus`; otherwise the pan
-   * coasts on from `v`.
-   */
+  /** Ends a touch: a zoom past a limit springs back to it around screen point `focus`; otherwise the pan coasts on from `v`. */
   settle(focus: Point, v: Point = { x: 0, y: 0 }) {
-    const { x, y, zoom } = this.cam;
-    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
-    if (z === zoom) return this.coast(v);
-    const wx = (focus.x - x) / zoom;
-    const wy = (focus.y - y) / zoom;
-    const target = { x: focus.x - wx * z, y: focus.y - wy * z, zoom: z }, l = this.limits?.(z);
-    this.springTo(l ? inside(target, l) : target, { x: v.x, y: v.y, zoom: 0 });
+    if (clampZoom(this.cam.zoom) === this.cam.zoom) return this.coast(v);
+    this.reboundZoom(focus, TOUCH_ZOOM_BAND);
   }
 
   /** A press catches a coast or a spring where it is; a zoom's spring back runs on, as a stretch is never left behind. */
@@ -277,14 +270,14 @@ export class Camera {
     if (!this.around) this.stop();
   }
 
-  /** Back from past a zoom limit to it, or to zoom `z`, the world point under `focus` kept there, with AppKit's spring at
-   * rate `w`. */
-  reboundZoom(focus: Point, w: number, z = clampZoom(this.cam.zoom)) {
+  /** Back from past a zoom limit to it, or to zoom `z`, the world point under `focus` kept there, as `band` springs back. */
+  reboundZoom(focus: Point, { back }: ZoomBand, z = clampZoom(this.cam.zoom)) {
     const { x, y, zoom } = this.cam;
     if (z === zoom) return;
     const world = { x: (focus.x - x) / zoom, y: (focus.y - y) / zoom };
     const at = { x: focus.x - world.x * z, y: focus.y - world.y * z, zoom: z }, l = this.limits?.(z), to = l ? inside(at, l) : at;
-    this.run({ z: { rebound: { from: Math.log(zoom), v: 0, to: Math.log(z), t0: this.now(), w } } });
+    const t0 = this.now();
+    this.run({ z: "ms" in back ? { ease: { from: zoom, to: z, t0, ms: back.ms } } : { rebound: { from: Math.log(zoom), v: 0, to: Math.log(z), t0, w: back.w } } });
     this.around = { focus, world, shift: { x: to.x - at.x, y: to.y - at.y }, from: Math.log(zoom), to: Math.log(z) };
   }
 
@@ -333,6 +326,10 @@ export class Camera {
           this.put(k, r.to + off);
           busy = true;
         }
+      } else if (a.ease) {
+        const e = a.ease, u = Math.min(1, Math.max(0, t - e.t0) / e.ms);
+        this.put(k, Math.log(e.to + ((e.from - e.to) * (1 + Math.cos(Math.PI * u))) / 2));
+        if (u < 1) busy = true;
       } else if (a.spring) {
         const s = a.spring;
         for (let left = dt; left > 0; left -= STEP) {

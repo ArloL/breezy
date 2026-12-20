@@ -83,7 +83,7 @@ test("a row holds its own frame's step of the camera, though the recorder's call
   frame(2400);
   r.magnify(0, "ended");
   frame(2408.4);
-  camera.reboundZoom({ x: 600, y: 400 }, TRACKPAD_ZOOM_BAND.w);
+  camera.reboundZoom({ x: 600, y: 400 }, TRACKPAD_ZOOM_BAND);
   const drawn: number[] = [];
   for (const t of [2416.8, 2425.2, 2433.6, 2442, 2450.4, 2458.8, 2467.2, 2475.6, 2484, 2492.4, 2500.8, 2509.2, 2517.6, 2526.9, 2528, 2536.4, 2544.8, 2553.2]) {
     frame(t);
