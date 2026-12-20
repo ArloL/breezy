@@ -1,4 +1,4 @@
-// scripts/bench.sh on an app that only writes what Breezy's benchmark would.
+// scripts/bench.sh and bench-turns.sh on an app that only writes what Breezy's benchmark would.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -34,4 +34,25 @@ test("a run in a window not on screen fails, and is not kept", () => {
   assert.equal(r.code, 1);
   assert.match(r.said, /not on screen/);
   assert.equal(r.kept, 0);
+});
+
+test("in turns with itself unplanted, a build is worse with a plant that slows it, and not without", () => {
+  const dir = mkdtempSync(join(tmpdir(), "breezy-bench-turns-"));
+  try {
+    const macos = join(dir, "Build/Products/Release/Breezy.app/Contents/MacOS");
+    mkdirSync(macos, { recursive: true });
+    writeFileSync(join(macos, "Breezy"), `#!/bin/sh\nfor out; do :; done\necho '{"zoom":{"p95_ms":'\${BREEZY_PLANT:-8}',"cpu_ms":1000,"visible":true}}' > "$out"\n`, { mode: 0o755 });
+    const { BREEZY_PLANT: _, ...env } = process.env;
+    const turns = (plant: object, ...on: string[]) => spawnSync("scripts/bench-turns.sh", ["2", ...on], { cwd: new URL("../..", import.meta.url).pathname, encoding: "utf8", env: { ...env, ...plant, BENCH_BUILD: dir }, timeout: 30_000 });
+    const clean = turns({});
+    assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+    const planted = turns({ BREEZY_PLANT: "16" });
+    assert.equal(planted.status, 1, planted.stdout + planted.stderr);
+    assert.match(planted.stdout, /stress: zoom\.p95_ms +16\.0 .* against 8\.0 to 8\.0 +WORSE/);
+    const other = turns({ BREEZY_PLANT: "16" }, "stress: zoom.cpu_ms");
+    assert.equal(other.status, 0, other.stdout + other.stderr);
+    assert.match(other.stdout, /stress: zoom\.p95_ms .* WORSE/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
