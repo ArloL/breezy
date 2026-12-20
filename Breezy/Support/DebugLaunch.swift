@@ -7,7 +7,8 @@ import BreezyKit
 /// benchmark and quits; -BreezyAppearance light|dark|switch fixes the appearance, or starts light
 /// and switches to dark before the capture; -BreezyTurn any turns over the first card with notes;
 /// -BreezyEdit any starts editing the first card; -BreezySelfTest <check> runs a SelfTest check, writing its verdict to
-/// -BreezySelfTestOut <file> too, and its steps' captures to -BreezyShots <dir> where it takes them; -BreezyReplay
+/// -BreezySelfTestOut <file> too, and its steps' captures to -BreezyShots <dir> where it takes them, once -BreezySelfTestGo
+/// <file> exists if given; -BreezyReplay
 /// <stroke> -BreezyReplayOut <json> replays a reference stroke and keeps its recording (Replay); -BreezyControl <port>
 /// takes scenario commands on that port, with no board open, in a fresh store as the others.
 enum DebugLaunch {
@@ -66,7 +67,16 @@ enum DebugLaunch {
       MainActor.assumeIsolated { Replay.run(stroke, out: out, wc) }
     }
     if let check = defaults.string(forKey: "BreezySelfTest") {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SelfTest.run(check, wc) }
+      // the UI tests' go: a check that quit before XCUITest's launch had attached left it waiting 60 s for an app gone
+      let go = defaults.string(forKey: "BreezySelfTestGo")
+      func start() {
+        if let go, !FileManager.default.fileExists(atPath: go) {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: start)
+        } else {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SelfTest.run(check, wc) }
+        }
+      }
+      start()
     }
     if let out = defaults.string(forKey: "BreezyCapture") {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
