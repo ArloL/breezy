@@ -4,44 +4,34 @@
    "pinch-corner"
   ]
  },
- "pinch-start-camera": {
+ "camera-pan-camera": {
+  "path": [
+   "edge-flick",
+   "edge-release",
+   "flick-caught",
+   "flick-diagonal",
+   "flick-fast",
+   "flick-slow"
+  ],
   "rest": [
    "edge-flick",
    "flick-caught",
    "flick-diagonal",
    "flick-fast",
    "flick-slow",
-   "pan-diagonal",
-   "pan-slow",
-   "pan-straight",
    "pan-turn",
    "pinch-corner",
    "pinch-finger-left",
    "pinch-pan"
   ],
   "continuity": [
-   "edge-hold",
-   "edge-release",
-   "flick-caught",
-   "flick-fast",
-   "flick-slow",
-   "pan-slow",
-   "pan-straight"
-  ],
-  "path": [
-   "edge-release",
-   "flick-caught",
-   "flick-diagonal",
-   "flick-fast",
-   "flick-slow",
-   "pan-straight",
-   "pan-turn"
+   "edge-hold"
   ],
   "curve": [
    "pinch-pan"
   ]
  },
- "pinch-start-native": {
+ "camera-pan-native": {
   "coverage": [
    "edge-flick",
    "pinch-corner"

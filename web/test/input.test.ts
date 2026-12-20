@@ -49,6 +49,32 @@ test("a lane deleted elsewhere between the press and the drag is not dragged", (
   assert.equal(a.model.inGesture, false);
 });
 
+test("a touch pan moves the board by what the finger moves once it has begun", () => {
+  const { app: a } = app(), from = { ...a.view.cam };
+  a.input.touchStart({ x: 500, y: 600 });
+  a.input.dragStart({ x: 500, y: 600 }, { x: 513, y: 600 }, false);
+  assert.deepEqual(a.view.cam, from);
+  a.input.dragMove({ x: 520, y: 590 });
+  assert.deepEqual(a.view.cam, { ...from, x: from.x + 7, y: from.y - 10 });
+});
+
+test("the finger left after a pinch pans the board, over a selected card too, but not while a stretched zoom springs back", () => {
+  const { app: a } = app();
+  a.select(["a"]);
+  const was = a.view.cam, at = { x: 700 * was.zoom + was.x, y: 100 * was.zoom + was.y };
+  for (const [scale, by] of [[1, 30], [4, 0]]) {
+    a.input.pinchStart(at);
+    a.input.pinch(at, scale!);
+    a.input.pinchEnd({ x: 0, y: 0 });
+    const { x } = a.view.cam;
+    a.input.panOn(at);
+    a.input.dragMove({ x: at.x + 30, y: at.y });
+    assert.equal(a.view.cam.x - x, by);
+    a.input.dragEnd({ x: at.x + 30, y: at.y }, { x: 0, y: 0 });
+  }
+  assert.equal(a.model.board.cards[0]!.x, 600);
+});
+
 test("a hold lifts the card the finger went down on, though the board moved under it since", () => {
   const { app: a } = app();
   a.input.touchStart({ x: 700, y: 100 });

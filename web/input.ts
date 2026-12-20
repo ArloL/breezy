@@ -1,7 +1,7 @@
 import * as R from "./rules.ts";
 import { hitTest, dragAction } from "./policy.ts";
 import { MIN_ZOOM, MAX_ZOOM } from "./view.ts";
-import { TOUCH_ZOOM_BAND, bandZoom, banded, inside, unbandZoom, unbanded, widened } from "./camera.ts";
+import { TOUCH_ZOOM_BAND, bandZoom, banded, clampZoom, inside, unbandZoom, unbanded, widened } from "./camera.ts";
 import { EDGE_ZONE, edgeSpeed } from "./physics.ts";
 import type { Limits } from "./camera.ts";
 import type { DragAction, Hit } from "./policy.ts";
@@ -156,8 +156,10 @@ export class Input {
     const h = held && this.holdHit ? this.holdHit : this.pressHit ?? this.hit(p0);
     this.holdHit = null;
     this.pressHit = null;
-    // a touch box starts afresh
-    this.beginDrag(dragAction(h, this.app.state.selection, held), h, p0, p, []);
+    const action = dragAction(h, this.app.state.selection, held);
+    // a pan goes on from where the finger is by now, as UIKit's: the board does not jump by what it moved before; a touch
+    // box starts afresh
+    this.beginDrag(action, h, action === "pan" ? p : p0, p, []);
   }
 
   /** Starts drag `action` on hit `h`, pressed at screen point `p0` and now at `p`. A box adds to selection `base`. */
@@ -349,6 +351,14 @@ export class Input {
     const c = this.pinchBase?.last;
     this.pinchBase = null;
     if (c) this.app.view.camera.settle(c, v);
+  }
+
+  /** While a stretched zoom springs back, it pans nothing. */
+  panOn(p: Point) {
+    const { view } = this.app;
+    if (this.native || clampZoom(view.cam.zoom) !== view.cam.zoom) return;
+    this.stopCoast();
+    this.beginDrag("pan", this.hit(p), p, p);
   }
 
   pinchCancel() {

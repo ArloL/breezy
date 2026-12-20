@@ -177,8 +177,9 @@ Where the web parts from UIKit, medians, the most noticeable first:
 **Since then** (#471, the same strokes recorded again):
 - **A zoom past a limit** stretches by UIKit's own rule and springs back as it does: to 3.05 and 0.160 at most, still within 20 ms of UIKit.
 - **A pinch zooms** from where its fingers have gone 8 pt, as UIKit's. Every pinch but one now shows UIKit's zooms a frame later, within 0.02. The one that pans as well ends 0.13 off, as UIKit drops a few more frames of it.
+- **The camera's pan** no longer jumps as it begins, and rests 1 to 11 pt from UIKit's, where it rested 10 to 22. The finger left after a pinch pans on, as native's does. Its flicks still stop short.
 
 Of the score:
-- **The camera's short coast** is Freeform's, chosen on purpose.
+- **The camera's short coast** is Freeform's, chosen on purpose. It is why `path edge-flick` is on the known list: 79 pt off, with 73 allowed, where it was 70 (and found in 2 of 5 runs) before the pan's first jump went.
 - **Native's scroll reads a frame late:** a page learns where the board is 17 ms after the screen shows it, and 33 in a coast, by a screen recording. The score allows for the 17.
 - **UIKit's own repeats** part by up to 110 pt in a fast flick, so a difference under twice that goes unseen there.

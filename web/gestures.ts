@@ -42,6 +42,8 @@ export interface GestureHandler {
   pinchStart(c: Point): void;
   pinch(c: Point, scale: number): void;
   pinchEnd(v: Point): void;
+  /** The finger left after a pinch, at `p`, drags on, whatever is under it. */
+  panOn(p: Point): void;
   pinchCancel(): void;
   zoomDragStart(p: Point): void;
   zoomDrag(dy: number): void;
@@ -171,8 +173,12 @@ export class Gestures {
     this.points.delete(id);
     if (this.two) {
       if (this.points.size < 2) {
-        this.h.pinchEnd(velocity(this.two.track, t));
+        const { track } = this.two, [[left, last]] = this.points, c = track.at(-1)!;
         this.two = null;
+        this.h.pinchEnd(velocity(track, t));
+        // at the speed the two had, as fingers lift a few ms apart
+        this.one = { id: left, start: last, last, t, state: "drag", double: false, track: track.map((s) => ({ x: s.x + last.x - c.x, y: s.y + last.y - c.y, t: s.t })) };
+        this.h.panOn(last);
       }
       return;
     }

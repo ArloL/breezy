@@ -119,7 +119,7 @@ test("a drag starting after 300 ms counts as held even if no timer fired", () =>
   assert.deepEqual(log, [["hold", P(0, 0)], ["dragStart", P(0, 0), P(20, 0), true]]);
 });
 
-test("a second finger starts a pinch; the finger left after it is ignored", () => {
+test("a second finger starts a pinch; the finger left after it drags on", () => {
   const { g, log } = setup();
   g.down(1, 0, 0, 0);
   g.down(2, 100, 0, 10);
@@ -128,7 +128,20 @@ test("a second finger starts a pinch; the finger left after it is ignored", () =
   g.move(1, 50, 50, 40);
   g.up(1, 50, 50, 50);
   assert.deepEqual(log.slice(0, 2), [["pinchStart", P(50, 0)], ["pinch", P(100, 0), 1]]);
-  assert.deepEqual(log.slice(2).map((e) => e[0]), ["pinchEnd"]);
+  assert.deepEqual(log.slice(2).map((e) => e[0]), ["pinchEnd", "panOn", "dragMove", "dragEnd"]);
+  assert.deepEqual(log.slice(3, 5), [["panOn", P(0, 0)], ["dragMove", P(50, 50)]]);
+});
+
+test("two fingers that lift a few ms apart while they pan leave the pan at their speed", () => {
+  const { g, log } = setup();
+  g.down(1, 0, 0, 0);
+  g.down(2, 100, 0, 0);
+  for (let t = 10; t <= 50; t += 10) [0, 100].forEach((x, i) => g.move(i + 1, x + t, 0, t));
+  g.up(2, 150, 0, 50);
+  g.up(1, 50, 0, 58);
+  const [name, , v] = log.at(-1)! as [string, Point, Point];
+  assert.equal(name, "dragEnd");
+  assert.ok(v.x > 0.8 && v.x <= 1, `${v.x} pt/ms`);
 });
 
 test("two fingers pan before they zoom, and zoom from where they had gone 8 pt apart", () => {
@@ -197,7 +210,7 @@ test("a frame's moves arrive one finger at a time with its timestamp: only its l
     g.move(2, 200 + 5 * i, 0, t);
   }
   g.up(1, 85, 0, 100);
-  assert.deepEqual(log.at(-1), ["pinchEnd", P(0, 0)]);
+  assert.deepEqual(log.at(-2), ["pinchEnd", P(0, 0)]);
 });
 
 test("a cancelled drag is undone, and the touch's lift is ignored", () => {
