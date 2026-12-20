@@ -339,6 +339,8 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
         // the haptic's switch, which each one toggles
         const haptics = document.querySelector<HTMLInputElement>("label > input[switch]")?.checked ? 1 : 0;
         // the finger left moves on before it lifts, as fingers do
+        const lifted = performance.now();
+        let back = 0;
         nativeFingers("touchend", [[100, 420]], [[1100, 420]]);
         nativeFingers("touchmove", [[100, 450]]);
         for (let still = 0, t0 = performance.now(); still < 10 && performance.now() - t0 < 5000;) {
@@ -348,15 +350,16 @@ for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webk
           if (nativeLaidOut() !== laid.at(-1)) laid.push(nativeLaidOut());
           still = z === path.at(-1) ? still + 1 : 0;
           path.push(z);
+          if (z <= 2.001) back ||= performance.now() - lifted;
         }
-        return { from, held, haptics, path, laid, end: nativeShown(mid), pinching: document.getElementById("board")!.classList.contains("pinching") };
+        return { from, held, haptics, path, back, laid, end: nativeShown(mid), pinching: document.getElementById("board")!.classList.contains("pinching") };
       });
       assert.ok(got.held.zoom > 2.05 && got.held.zoom < 4, `stretched to ${got.held.zoom}`);
       assert.equal(got.haptics, 1, "haptics as the zoom crossed 200 %");
       near(got.held.x, got.from.x, 1, "x under the fingers, stretched");
       near(got.held.y, got.from.y, 1, "y under the fingers, stretched");
-      const between = new Set(got.path.filter((z) => z > 2.001 && z < got.held.zoom - 0.001));
-      assert.ok(between.size >= 3, `sprang back in ${between.size} steps: ${got.path.slice(0, 12)}`);
+      // it takes 215 ms, however few frames a busy runner draws of it
+      assert.ok(got.back > 150, `sprang back in ${got.back} ms: ${got.path.slice(0, 12)}`);
       got.path.forEach((z, i) => assert.ok(i === 0 || z <= got.path[i - 1]! + 1e-6, `zoomed in again at frame ${i}: ${got.path.slice(0, i + 1)}`));
       near(got.end.zoom, 2, 1e-6, "zoom at rest");
       near(got.end.x, got.from.x, 1, "x under the fingers, at rest");
