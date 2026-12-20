@@ -1,0 +1,118 @@
+{
+  "row": "B4",
+  "variant": "clipboard",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 19,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 20,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "one\ntwo\n\nthree",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 25,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "one",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        37,
+        37,
+        "onetwo\nthree"
+      ]
+    },
+    {
+      "t": 26,
+      "type": "input",
+      "inputType": "insertText",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        40,
+        43,
+        "\ntwo\n"
+      ]
+    },
+    {
+      "t": 26,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "two",
+      "isComposing": false,
+      "range": null,
+      "edit": null
+    },
+    {
+      "t": 26,
+      "type": "input",
+      "inputType": "insertText",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": null
+    },
+    {
+      "t": 26,
+      "type": "input",
+      "inputType": "insertText",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": null
+    },
+    {
+      "t": 26,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "three",
+      "isComposing": false,
+      "range": null,
+      "edit": null
+    },
+    {
+      "t": 27,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 32,
+      "type": "selection",
+      "range": [
+        51,
+        51
+      ]
+    }
+  ],
+  "after": {
+    "text": "Plan the offsite\nVenue, dates, budgetone\ntwo\n\nthree",
+    "at": 51,
+    "kind": "front",
+    "editing": true
+  }
+}

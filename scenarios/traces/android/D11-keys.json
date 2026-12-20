@@ -1,0 +1,310 @@
+{
+  "row": "D11",
+  "variant": "keys",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 21,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 22,
+      "type": "compositionstart",
+      "data": ""
+    },
+    {
+      "t": 22,
+      "type": "compositionupdate",
+      "data": "n"
+    },
+    {
+      "t": 22,
+      "type": "beforeinput",
+      "inputType": "insertCompositionText",
+      "data": "n",
+      "isComposing": true,
+      "range": null
+    },
+    {
+      "t": 23,
+      "type": "input",
+      "inputType": "insertCompositionText",
+      "data": "n",
+      "isComposing": true,
+      "range": null,
+      "edit": [
+        37,
+        37,
+        "n"
+      ]
+    },
+    {
+      "t": 24,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": true,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 28,
+      "type": "selection",
+      "range": [
+        38,
+        38
+      ]
+    },
+    {
+      "t": 344,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": true,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 345,
+      "type": "compositionupdate",
+      "data": "nm"
+    },
+    {
+      "t": 345,
+      "type": "beforeinput",
+      "inputType": "insertCompositionText",
+      "data": "nm",
+      "isComposing": true,
+      "range": null
+    },
+    {
+      "t": 345,
+      "type": "input",
+      "inputType": "insertCompositionText",
+      "data": "nm",
+      "isComposing": true,
+      "range": null,
+      "edit": [
+        38,
+        38,
+        "m"
+      ]
+    },
+    {
+      "t": 346,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": true,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 361,
+      "type": "selection",
+      "range": [
+        39,
+        39
+      ]
+    },
+    {
+      "t": 666,
+      "type": "compositionend",
+      "data": "nm"
+    },
+    {
+      "t": 1033,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 1033,
+      "type": "beforeinput",
+      "inputType": "deleteContentBackward",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1033,
+      "type": "input",
+      "inputType": "deleteContentBackward",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        38,
+        39,
+        ""
+      ]
+    },
+    {
+      "t": 1034,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 1045,
+      "type": "selection",
+      "range": [
+        38,
+        38
+      ]
+    },
+    {
+      "t": 1354,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 1355,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 1355,
+      "type": "keydown",
+      "key": "Enter",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 13,
+      "mods": ""
+    },
+    {
+      "t": 1355,
+      "type": "beforeinput",
+      "inputType": "insertLineBreak",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1356,
+      "type": "input",
+      "inputType": "insertLineBreak",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        38,
+        38,
+        "\n\n"
+      ]
+    },
+    {
+      "t": 1357,
+      "type": "keyup",
+      "key": "Enter",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 13,
+      "mods": ""
+    },
+    {
+      "t": 1362,
+      "type": "selection",
+      "range": [
+        39,
+        39
+      ]
+    },
+    {
+      "t": 1728,
+      "type": "keydown",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 1728,
+      "type": "compositionstart",
+      "data": ""
+    },
+    {
+      "t": 1728,
+      "type": "compositionupdate",
+      "data": "m"
+    },
+    {
+      "t": 1728,
+      "type": "beforeinput",
+      "inputType": "insertCompositionText",
+      "data": "m",
+      "isComposing": true,
+      "range": null
+    },
+    {
+      "t": 1730,
+      "type": "input",
+      "inputType": "insertCompositionText",
+      "data": "m",
+      "isComposing": true,
+      "range": null,
+      "edit": [
+        39,
+        40,
+        "m"
+      ]
+    },
+    {
+      "t": 1731,
+      "type": "selection",
+      "range": [
+        40,
+        40
+      ]
+    },
+    {
+      "t": 1731,
+      "type": "keyup",
+      "key": "Unidentified",
+      "code": "",
+      "isComposing": true,
+      "keyCode": 229,
+      "mods": ""
+    },
+    {
+      "t": 2102,
+      "type": "compositionend",
+      "data": "m"
+    }
+  ],
+  "after": {
+    "text": "Plan the offsite\nVenue, dates, budgetn\nm",
+    "at": 40,
+    "kind": "front",
+    "editing": true
+  }
+}

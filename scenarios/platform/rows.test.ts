@@ -65,7 +65,8 @@ test("deleting an emoji with a skin tone deletes all of it", () => {
 });
 
 test("every Android row has native steps", () => {
-  for (const [id, variant] of [["A1", "commit"], ["A2", "compose"], ["A3", "korean"], ["A7", "autocorrect"], ["A10", "swipe"], ["A12", "suggestion"], ["C1", "delete"], ["D7", "select"], ["F2", "rotate"]])
+  for (const [id, variant] of [["A1", "commit"], ["A2", "compose"], ["A3", "korean"], ["A7", "autocorrect"], ["A10", "swipe"], ["A12", "suggestion"], ["B1", "paste"], ["B2", "paste"], ["B3", "picture"], ["B4", "clipboard"], ["B4", "chip"], ["B4", "menu"], ["C1", "delete"], ["D1", "hardware"], ["D3", "hardware"],
+    ["D6", "hold"], ["D7", "select"], ["D11", "keys"], ["F2", "rotate"]])
     assert.ok(rowOf(id, variant).native.android, `${id}-${variant}`);
 });
 

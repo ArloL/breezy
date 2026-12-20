@@ -1,0 +1,485 @@
+{
+  "row": "D1",
+  "variant": "hardware",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 57,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 57,
+      "type": "keydown",
+      "key": "ArrowLeft",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 37,
+      "mods": "ctrl"
+    },
+    {
+      "t": 59,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 59,
+      "type": "keyup",
+      "key": "ArrowLeft",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 37,
+      "mods": ""
+    },
+    {
+      "t": 61,
+      "type": "selection",
+      "range": [
+        31,
+        31
+      ]
+    },
+    {
+      "t": 373,
+      "type": "keydown",
+      "key": "x",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 88,
+      "mods": ""
+    },
+    {
+      "t": 374,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "x",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 375,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "x",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        31,
+        31,
+        "x"
+      ]
+    },
+    {
+      "t": 376,
+      "type": "keyup",
+      "key": "x",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 88,
+      "mods": ""
+    },
+    {
+      "t": 393,
+      "type": "selection",
+      "range": [
+        32,
+        32
+      ]
+    },
+    {
+      "t": 693,
+      "type": "keydown",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": ""
+    },
+    {
+      "t": 695,
+      "type": "keyup",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": ""
+    },
+    {
+      "t": 707,
+      "type": "selection",
+      "range": [
+        17,
+        17
+      ]
+    },
+    {
+      "t": 1011,
+      "type": "keydown",
+      "key": "y",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 89,
+      "mods": ""
+    },
+    {
+      "t": 1012,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "y",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1012,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "y",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        17,
+        17,
+        "y"
+      ]
+    },
+    {
+      "t": 1013,
+      "type": "keyup",
+      "key": "y",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 89,
+      "mods": ""
+    },
+    {
+      "t": 1023,
+      "type": "selection",
+      "range": [
+        18,
+        18
+      ]
+    },
+    {
+      "t": 1331,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 1331,
+      "type": "keydown",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1332,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1332,
+      "type": "keyup",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": ""
+    },
+    {
+      "t": 1340,
+      "type": "selection",
+      "range": [
+        0,
+        0
+      ]
+    },
+    {
+      "t": 1649,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 1649,
+      "type": "keydown",
+      "key": "ArrowRight",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 39,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1650,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1650,
+      "type": "keyup",
+      "key": "ArrowRight",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 39,
+      "mods": ""
+    },
+    {
+      "t": 1656,
+      "type": "selection",
+      "range": [
+        4,
+        4
+      ]
+    },
+    {
+      "t": 1969,
+      "type": "keydown",
+      "key": "z",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 90,
+      "mods": ""
+    },
+    {
+      "t": 1969,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "z",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1969,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "z",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        4,
+        4,
+        "z"
+      ]
+    },
+    {
+      "t": 1971,
+      "type": "keyup",
+      "key": "z",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 90,
+      "mods": ""
+    },
+    {
+      "t": 1973,
+      "type": "selection",
+      "range": [
+        5,
+        5
+      ]
+    },
+    {
+      "t": 2287,
+      "type": "keydown",
+      "key": "End",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 35,
+      "mods": ""
+    },
+    {
+      "t": 2288,
+      "type": "keyup",
+      "key": "End",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 35,
+      "mods": ""
+    },
+    {
+      "t": 2289,
+      "type": "selection",
+      "range": [
+        17,
+        17
+      ]
+    },
+    {
+      "t": 2605,
+      "type": "keydown",
+      "key": "x",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 88,
+      "mods": ""
+    },
+    {
+      "t": 2605,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "x",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 2606,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "x",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        17,
+        17,
+        "x"
+      ]
+    },
+    {
+      "t": 2607,
+      "type": "keyup",
+      "key": "x",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 88,
+      "mods": ""
+    },
+    {
+      "t": 2623,
+      "type": "selection",
+      "range": [
+        18,
+        18
+      ]
+    },
+    {
+      "t": 2924,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 2924,
+      "type": "keydown",
+      "key": "End",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 35,
+      "mods": "ctrl"
+    },
+    {
+      "t": 2925,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 2925,
+      "type": "keyup",
+      "key": "End",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 35,
+      "mods": ""
+    },
+    {
+      "t": 2940,
+      "type": "selection",
+      "range": [
+        41,
+        41
+      ]
+    },
+    {
+      "t": 3241,
+      "type": "keydown",
+      "key": "y",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 89,
+      "mods": ""
+    },
+    {
+      "t": 3241,
+      "type": "beforeinput",
+      "inputType": "insertText",
+      "data": "y",
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 3242,
+      "type": "input",
+      "inputType": "insertText",
+      "data": "y",
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        41,
+        41,
+        "y"
+      ]
+    },
+    {
+      "t": 3244,
+      "type": "keyup",
+      "key": "y",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 89,
+      "mods": ""
+    },
+    {
+      "t": 3257,
+      "type": "selection",
+      "range": [
+        42,
+        42
+      ]
+    }
+  ],
+  "after": {
+    "text": "Planz the offsitex\nyVenue, dates, xbudgety",
+    "at": 42,
+    "kind": "front",
+    "editing": true
+  }
+}

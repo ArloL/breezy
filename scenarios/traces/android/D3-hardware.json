@@ -1,0 +1,227 @@
+{
+  "row": "D3",
+  "variant": "hardware",
+  "target": "android",
+  "source": "native",
+  "keyboard": "de.k5d.breezy.ime/.Ime",
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+  "before": {
+    "text": "Plan the offsite\nVenue, dates, budget",
+    "at": 37,
+    "kind": "front",
+    "editing": true
+  },
+  "steps": [
+    {
+      "t": 18,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 19,
+      "type": "keydown",
+      "key": "Backspace",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 8,
+      "mods": "ctrl"
+    },
+    {
+      "t": 19,
+      "type": "beforeinput",
+      "inputType": "deleteWordBackward",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 20,
+      "type": "input",
+      "inputType": "deleteWordBackward",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        31,
+        37,
+        ""
+      ]
+    },
+    {
+      "t": 21,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 21,
+      "type": "keyup",
+      "key": "Backspace",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 8,
+      "mods": ""
+    },
+    {
+      "t": 23,
+      "type": "selection",
+      "range": [
+        31,
+        31
+      ]
+    },
+    {
+      "t": 335,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 336,
+      "type": "keydown",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": "ctrl"
+    },
+    {
+      "t": 338,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 338,
+      "type": "keyup",
+      "key": "Home",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 36,
+      "mods": ""
+    },
+    {
+      "t": 353,
+      "type": "selection",
+      "range": [
+        0,
+        0
+      ]
+    },
+    {
+      "t": 654,
+      "type": "keydown",
+      "key": "Delete",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 46,
+      "mods": ""
+    },
+    {
+      "t": 654,
+      "type": "beforeinput",
+      "inputType": "deleteContentForward",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 656,
+      "type": "input",
+      "inputType": "deleteContentForward",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        0,
+        1,
+        ""
+      ]
+    },
+    {
+      "t": 657,
+      "type": "keyup",
+      "key": "Delete",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 46,
+      "mods": ""
+    },
+    {
+      "t": 1006,
+      "type": "keydown",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": ""
+    },
+    {
+      "t": 1007,
+      "type": "keydown",
+      "key": "Delete",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 46,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1007,
+      "type": "beforeinput",
+      "inputType": "deleteWordForward",
+      "data": null,
+      "isComposing": false,
+      "range": null
+    },
+    {
+      "t": 1008,
+      "type": "input",
+      "inputType": "deleteWordForward",
+      "data": null,
+      "isComposing": false,
+      "range": null,
+      "edit": [
+        0,
+        3,
+        ""
+      ]
+    },
+    {
+      "t": 1012,
+      "type": "keyup",
+      "key": "Control",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 17,
+      "mods": "ctrl"
+    },
+    {
+      "t": 1012,
+      "type": "keyup",
+      "key": "Delete",
+      "code": "",
+      "isComposing": false,
+      "keyCode": 46,
+      "mods": ""
+    }
+  ],
+  "after": {
+    "text": " the offsite\nVenue, dates, ",
+    "at": 0,
+    "kind": "front",
+    "editing": true
+  }
+}
