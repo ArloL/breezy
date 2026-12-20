@@ -4,7 +4,7 @@
    "pinch-corner"
   ]
  },
- "zoom-band-camera": {
+ "pinch-start-camera": {
   "rest": [
    "edge-flick",
    "flick-caught",
@@ -38,11 +38,10 @@
    "pan-turn"
   ],
   "curve": [
-   "pinch-finger-left",
    "pinch-pan"
   ]
  },
- "zoom-band-native": {
+ "pinch-start-native": {
   "coverage": [
    "edge-flick",
    "pinch-corner"
@@ -60,7 +59,6 @@
    "pinch-pan"
   ],
   "curve": [
-   "pinch-finger-left",
    "pinch-pan"
   ]
  }

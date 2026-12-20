@@ -2,6 +2,8 @@ import type { Point } from "./types.ts";
 
 export const HOLD_MS = 300;
 export const SLOP = 8;
+/** UIKit zooms from where two fingers have gone this much closer or apart: 40 of 40 pinches, begun 70 to 330 pt apart. */
+export const PINCH_SLOP = 8;
 export const DOUBLE_MS = 300;
 export const DOUBLE_SLOP = 32;
 const VELOCITY_MS = 80;
@@ -75,7 +77,7 @@ export class Gestures {
   h: GestureHandler;
   points: Map<number, Point>;
   one: One | null;
-  two: { d: number; track: Sample[] } | null;
+  two: { d: number; last: number; zooms: boolean; track: Sample[] } | null;
   lastTap: Sample | null;
 
   constructor(h: GestureHandler) {
@@ -100,7 +102,8 @@ export class Gestures {
       this.lastTap = null;
       const [a, b] = this.points.values();
       const c = mid(a, b);
-      this.two = { d: Math.max(dist(a, b), 1), track: [{ ...c, t }] };
+      const d = Math.max(dist(a, b), 1);
+      this.two = { d, last: d, zooms: false, track: [{ ...c, t }] };
       this.h.pinchStart(c);
     }
   }
@@ -135,8 +138,11 @@ export class Gestures {
       const c = mid(a, b);
       // a frame's moves come one finger at a time, with the frame's time: its last has every finger where it went
       if (this.two.track.at(-1)?.t === t) this.two.track.pop();
+      else if (!this.two.zooms && Math.abs(this.two.last - this.two.d) >= PINCH_SLOP) Object.assign(this.two, { d: this.two.last, zooms: true });
       this.two.track.push({ ...c, t });
-      this.h.pinch(c, dist(a, b) / this.two.d);
+      const d = Math.max(dist(a, b), 1);
+      this.two.last = d;
+      this.h.pinch(c, this.two.zooms ? d / this.two.d : 1);
       return;
     }
     const o = this.one;

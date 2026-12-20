@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { Gestures, HOLD_MS, holdCheck } from "../gestures.ts";
 import type { GestureHandler } from "../gestures.ts";
+import type { FrameTrack } from "../flight.ts";
 import type { Point } from "../types.ts";
 
 function setup() {
@@ -125,8 +127,36 @@ test("a second finger starts a pinch; the finger left after it is ignored", () =
   g.up(2, 200, 0, 30);
   g.move(1, 50, 50, 40);
   g.up(1, 50, 50, 50);
-  assert.deepEqual(log.slice(0, 2), [["pinchStart", P(50, 0)], ["pinch", P(100, 0), 2]]);
+  assert.deepEqual(log.slice(0, 2), [["pinchStart", P(50, 0)], ["pinch", P(100, 0), 1]]);
   assert.deepEqual(log.slice(2).map((e) => e[0]), ["pinchEnd"]);
+});
+
+test("two fingers pan before they zoom, and zoom from where they had gone 8 pt apart", () => {
+  const { g, log } = setup();
+  g.down(1, 0, 0, 0);
+  g.down(2, 100, 0, 10);
+  for (const x of [107, 110, 165, 102]) g.move(2, x, 0, x);
+  assert.deepEqual(log.slice(1), [["pinch", P(53.5, 0), 1], ["pinch", P(55, 0), 1], ["pinch", P(82.5, 0), 1.5], ["pinch", P(51, 0), 102 / 110]]);
+});
+
+test("two fingers panning fast do not zoom, though a frame's moves come one finger at a time", () => {
+  const { g, log } = setup();
+  g.down(1, 0, 0, 0);
+  g.down(2, 100, 0, 0);
+  for (let t = 16; t <= 80; t += 16) [0, 100].forEach((x, i) => g.move(i + 1, x + 2 * t, 0, t));
+  assert.ok(log.filter((e) => e[0] === "pinch").every((e) => e[2] === 1), JSON.stringify(log));
+});
+
+const UIKIT = new URL("../../scripts/test/fixtures/uikit/reference", import.meta.url).pathname;
+test("a pinch zooms from where UIKit's did, by its own frames of the fingers", () => {
+  for (const stroke of ["pinch-in-limits", "pinch-finger-left", "pinch-past-max", "pinch-max-mid-band"]) {
+    const { fields, rows } = JSON.parse(readFileSync(`${UIKIT}/${stroke}.json`, "utf8")) as FrameTrack;
+    const { g, log } = setup(), at = (r: (number | null)[], f: string) => r[fields.indexOf(f)]!;
+    const two = rows.filter((r) => at(r, "f2x") !== null);
+    two.forEach((r, i) => ["1", "2"].forEach((f) => g[i ? "move" : "down"](Number(f), at(r, `f${f}x`), at(r, `f${f}y`), at(r, "t"))));
+    const within = two.findLastIndex((r) => at(r, "zoom") < 1.95), last = log.filter((e) => e[0] === "pinch")[2 * within - 1]!;
+    assert.ok(at(two[within]!, "zoom") > 1.4 && Math.abs((last[2] as number) - at(two[within]!, "zoom")) < 1e-3, `${stroke}: ${last[2]}, UIKit's ${at(two[within]!, "zoom")}`);
+  }
 });
 
 test("a second finger ends a one-finger drag first", () => {

@@ -9,15 +9,18 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { fileURLToPath } from "node:url";
 import { check, RECORDED } from "./frames/check.ts";
 import { pathGap, zoomGap } from "./frames/gaps.ts";
-import { rest, restApart, type Finding } from "./frames/rules.ts";
+import { curve, rest, restApart, type Finding } from "./frames/rules.ts";
 import { column } from "./frames/track.ts";
 import { STALLED } from "./touch-strokes.ts";
 import type { FrameTrack } from "../web/flight.ts";
 
 export interface Gaps { curve: number; path: number; rest: number }
 const KEYS = ["curve", "path", "rest"] as const;
+/** A zoom a frame early or late is on time: Safari hands a page its touches a frame after UIKit has them, the same zooms in turn,
+ * and UIKit's own repeats part by as much. */
+const FRAME = 17;
 
-export const gaps = (t: FrameTrack, ref: FrameTrack): Gaps => ({ curve: zoomGap(t, ref), path: pathGap(t, ref), rest: restApart(t, ref) });
+export const gaps = (t: FrameTrack, ref: FrameTrack): Gaps => ({ curve: zoomGap(t, ref, FRAME), path: pathGap(t, ref), rest: restApart(t, ref) });
 const worst = (g: Gaps[]): Gaps => ({ curve: Math.max(...g.map((x) => x.curve)), path: Math.max(...g.map((x) => x.path)), rest: Math.max(...g.map((x) => x.rest)) });
 
 /** What a stroke may part by: twice what UIKit's own repeats did, as their frames fall a frame apart, and never under
@@ -28,7 +31,7 @@ export const tolerance = (spread: Gaps): Gaps =>
 /** Every rule's findings over a stroke of touches against UIKit's. */
 export const judge = (t: FrameTrack, ref: FrameTrack, spread: Gaps): Finding[] => {
   const tol = tolerance(spread);
-  return [...check(t, ref, { ...RECORDED, follow: 1.5, curve: tol.curve, path: tol.path }), ...rest(t, ref, tol.rest)];
+  return [...check(t, ref, { ...RECORDED, follow: 1.5, curve: Infinity, path: tol.path }), ...curve(t, ref, "zoom", tol.curve, FRAME), ...rest(t, ref, tol.rest)];
 };
 
 /** What a stroke did, in ms from its first touch: when the view first moved, when it last did, how far in view pt it

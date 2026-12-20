@@ -55,27 +55,27 @@
   "rest": 4
  },
  "pinch-corner": {
-  "curve": 0.018,
+  "curve": 0.003,
   "path": 0,
   "rest": 2.372
  },
  "pinch-finger-left": {
-  "curve": 0.042,
+  "curve": 0,
   "path": 0,
   "rest": 0
  },
  "pinch-in-limits": {
-  "curve": 0.072,
+  "curve": 0.067,
   "path": 0,
   "rest": 0.158
  },
  "pinch-max-mid-band": {
-  "curve": 0.134,
+  "curve": 0.083,
   "path": 0,
   "rest": 0
  },
  "pinch-min-mid-band": {
-  "curve": 0.022,
+  "curve": 0.004,
   "path": 0,
   "rest": 0
  },
@@ -85,12 +85,12 @@
   "rest": 1.801
  },
  "pinch-past-max": {
-  "curve": 0.115,
+  "curve": 0.029,
   "path": 0,
   "rest": 0
  },
  "pinch-past-min": {
-  "curve": 0.022,
+  "curve": 0.005,
   "path": 0,
   "rest": 0
  }

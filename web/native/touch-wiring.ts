@@ -3,7 +3,7 @@ import { planted } from "../sync/plant.ts";
 import { isEcho } from "./geometry.ts";
 import { coastFromLift, followVelocity, pinchKind, stopsBrowserPan } from "./touch.ts";
 import type { App } from "../app.ts";
-import type { Gestures } from "../gestures.ts";
+import { PINCH_SLOP, type Gestures } from "../gestures.ts";
 import type { NativeSurface } from "./surface.ts";
 import type { Point } from "../types.ts";
 
@@ -29,9 +29,11 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
   let ours = false, panned = false, pinched = false;
   /** Whether a touch of the sequence kept the browser from panning, which the flight recording notes once. */
   let stopped = false;
-  /** A pinch: `raw` is the zoom its fingers ask for, `zoom` what shows, past a limit stretched by UIKit's band. */
-  let pinch: { own: boolean; d: number; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
-  /** The fingers' spread as the second came down, which the pinch scales from: its first move is already some way on. */
+  /** A pinch: `raw` is the zoom its fingers ask for, `zoom` what shows, past a limit stretched by UIKit's band. It
+   * zooms once its fingers have gone PINCH_SLOP closer or apart. */
+  let pinch: { own: boolean; d: number; zooms: boolean; raw: number; zoom: number; mid: Point; past?: boolean; still?: ReturnType<typeof setTimeout> } | null = null;
+  /** The fingers' spread as the second came down: the pinch's first move is already some way on. None for a pinch that
+   * ended held still and goes on. */
   let spreadAtDown = 0;
   let follow: { id: number; x: number; y: number; t: number; v: Point } | null = null;
 
@@ -132,15 +134,15 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface, 
       surface.pinchStart(mid, kind);
       pinched = true;
       // a stretch caught in its spring back is taken up where it stands
-      pinch = { own: kind === "own", d: spreadAtDown || d, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
+      pinch = { own: kind === "own", d: spreadAtDown || d, zooms: !spreadAtDown, raw: unbandZoom(view.cam.zoom, TOUCH_ZOOM_BAND), zoom: view.cam.zoom, mid };
       spreadAtDown = 0;
     }
-    pinch.raw *= d / pinch.d;
+    if (pinch.zooms) pinch.raw *= d / pinch.d;
+    if (pinch.zooms ||= Math.abs(d - pinch.d) >= PINCH_SLOP) pinch.d = d;
     pinch.zoom = bandZoom(pinch.raw, TOUCH_ZOOM_BAND);
     const past = pinch.zoom !== pinch.raw;
     if (past && !pinch.past) app.ui.haptic();
     pinch.past = past;
-    pinch.d = d;
     pinch.mid = mid;
     surface.pinchTo(pinch.zoom, mid);
     clearTimeout(pinch.still);
