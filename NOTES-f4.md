@@ -9,6 +9,9 @@ Find, don't fix. Probes are in the session's scratchpad, not here; each is a sho
 - Said: the web after 15 s (three stalled requests of 5 s), the Mac after 20 s, in the menu only. A device typing in an open card at 44–49 s, as it pushes nothing until the edit ends and notices at its next poll, 30 s apart.
 - **Bug A, late:** the back-off grows to 60 s and, the relay still up, nothing but time ends it. Hub: all shown up to 79 s after the server's return. Headless Firefox, Chromium and WebKit after 200 s: synced at +13, +63 and +44 s. Tests: `web/test/spaces.test.ts` and `SpacesTests.swift`, "within 10 s of the server…", 55 s in both.
 
+- **Bug C, a card twice:** in headless browsers (Firefox typing all along, Chromium and WebKit each making a card) after a hang of 100 or 200 s, three runs of three, one of the new cards came back as two: its old text and, 24 pt off, a copy with what was typed since. Not seen on the hub, whose two devices never rewrite each other's card. Cause, from a debug print in `Store.merge` (removed): the server took the card's first push as it came back, whose answer had been given up; a third device then wrote that card (its `order`, from "l" to "d"); the maker's next push was refused with that version, which is not among what it sent, so the merge ran against no base and copied the text. Tests: `web/test/store.test.ts` and `StoreTests.swift`, "a card whose push's answer was lost…".
+- Real browsers, 200 s hang: each said "Can't reach server" at 15 s, the one typing at 49 s; all three agreed 63 s after the server's return.
+
 ## 2. The network drops or changes
 
 - Told by the system (`online`, NWPathMonitor): both show both within 0.25 s on the hub, after 0–600 s away.
