@@ -929,7 +929,8 @@ export const cases: Case[] = [
       await s.settle();
       const after = await a.scene();
       assert.deepEqual({ x: item(after, card).x, y: item(after, card).y }, { x: c.x, y: c.y }, "the card did not move");
-      assert.notDeepEqual(after.camera, before.camera, "the camera moved");
+      const by = after.camera.x - before.camera.x, swiped = (c.x + 200 - press(c).x) * before.camera.zoom;
+      assert.ok(by > 0.75 * swiped, `the camera moved by ${by} of the ${swiped} pt swiped`);
       assert.deepEqual({ x: item(await b.scene(), card).x, y: item(await b.scene(), card).y }, { x: seen.x, y: seen.y });
     },
   },

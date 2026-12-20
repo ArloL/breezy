@@ -151,15 +151,15 @@ export class Input {
     this.app.view.invalidate();
   }
 
-  dragStart(p0: Point, p: Point, held: boolean) {
+  dragStart(p0: Point, p: Point, held: boolean, from = p) {
     this.app.flight.note("input", "drag start", { x: Math.round(p0.x), y: Math.round(p0.y), held });
     const h = held && this.holdHit ? this.holdHit : this.pressHit ?? this.hit(p0);
     this.holdHit = null;
     this.pressHit = null;
     const action = dragAction(h, this.app.state.selection, held);
-    // a pan goes on from where the finger is by now, as UIKit's: the board does not jump by what it moved before; a touch
-    // box starts afresh
-    this.beginDrag(action, h, action === "pan" ? p : p0, p, []);
+    // a pan goes on from where the finger passed the slop, as UIKit's: the board does not jump by what it moved before; a
+    // touch box starts afresh
+    this.beginDrag(action, h, action === "pan" ? from : p0, p, []);
   }
 
   /** Starts drag `action` on hit `h`, pressed at screen point `p0` and now at `p`. A box adds to selection `base`. */

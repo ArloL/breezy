@@ -91,7 +91,7 @@ export type Message =
 export type DeviceCommand = Message | { cmd: "op"; op: Op } | { cmd: "fire" } | { cmd: "state" } | { cmd: "scene" } | { cmd: "new"; me: Me; seed: number }
   // web devices only, for scenarios: a phone's screen, what of it shows the edited card, whether it stands still, and
   // its camera set, for the cores' conformance at the Swift core's
-  | { cmd: "screen"; screen: Screen } | { cmd: "sight" } | { cmd: "still" } | { cmd: "flight" } | { cmd: "camera"; cam: Cam };
+  | { cmd: "screen"; screen: Screen } | { cmd: "sight" } | { cmd: "still" } | { cmd: "busy"; ms: number } | { cmd: "flight" } | { cmd: "camera"; cam: Cam };
 
 export type Command = (DeviceCommand & { dev: number }) | { cmd: "time"; t: number; skew: Record<string, number> };
 

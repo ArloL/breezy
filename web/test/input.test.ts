@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
+import { Gestures } from "../gestures.ts";
 import { Mouse } from "../mouse.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import type { Board } from "../types.ts";
@@ -56,6 +57,18 @@ test("a touch pan moves the board by what the finger moves once it has begun", (
   assert.deepEqual(a.view.cam, from);
   a.input.dragMove({ x: 520, y: 590 });
   assert.deepEqual(a.view.cam, { ...from, x: from.x + 7, y: from.y - 10 });
+});
+
+test("a swipe a busy page hands over as one move, or two, pans by nearly all of it", () => {
+  for (const moves of [[150], [60, 150]]) {
+    const { app: a } = app(), g = new Gestures(a.input), { x } = a.view.cam;
+    a.input.touchStart({ x: 500, y: 600 });
+    g.down(1, 500, 600, 0);
+    for (const t of moves) g.move(1, 500 + t, 600, t);
+    const by = a.view.cam.x - x;
+    g.up(1, 650, 600, 150);
+    assert.ok(by >= 120 && by < 142, `${by} of 150 pt, in ${moves.length}`);
+  }
 });
 
 test("the finger left after a pinch pans the board, over a selected card too, but not while a stretched zoom springs back", () => {

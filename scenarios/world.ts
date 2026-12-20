@@ -63,6 +63,10 @@ export class SimDevice extends Device {
     await this.sim.wait(ms);
   }
 
+  override async busyAfterPress(ms: number) {
+    await this.hub.command(this.d, { cmd: "busy", ms });
+  }
+
   async op<T = unknown>(o: Op): Promise<T> {
     return (await this.hub.op(this.d, o)) as T;
   }

@@ -7,6 +7,8 @@ export const PINCH_SLOP = 8;
 export const DOUBLE_MS = 300;
 export const DOUBLE_SLOP = 32;
 const VELOCITY_MS = 80;
+/** The time between two samples of a finger, at 60 Hz. */
+const SAMPLE_MS = 17;
 
 const ZERO = Object.freeze({ x: 0, y: 0 });
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,7 +37,8 @@ export interface GestureHandler {
   hold(p: Point): void;
   holdEnd(p: Point): void;
   holdCancel(): void;
-  dragStart(p0: Point, p: Point, held: boolean): void;
+  /** A drag pressed at `p0`, now at `p`; it passed SLOP at `from`. */
+  dragStart(p0: Point, p: Point, held: boolean, from: Point): void;
   dragMove(p: Point): void;
   dragEnd(p: Point, v: Point): void;
   dragCancel(): void;
@@ -59,6 +62,13 @@ interface One {
   state: "pending" | "held" | "drag" | "zoom";
   double: boolean;
   track: Sample[];
+}
+
+/** Where a finger's first sample past SLOP was: its last, unless that came late, as a busy page gets a whole swipe in one. */
+function passedSlop(start: Point, track: Sample[]): Point {
+  const [q, p] = track.slice(-2) as [Sample, Sample], gone = dist(start, p);
+  const k = Math.min(1, (SLOP + (dist(q, p) / (p.t - q.t)) * SAMPLE_MS) / gone);
+  return { x: start.x + (p.x - start.x) * k, y: start.y + (p.y - start.y) * k };
 }
 
 /**
@@ -165,7 +175,7 @@ export class Gestures {
     const held = o.state === "held";
     o.state = "drag";
     this.lastTap = null;
-    this.h.dragStart(o.start, p, held);
+    this.h.dragStart(o.start, p, held, passedSlop(o.start, o.track));
   }
 
   up(id: number, x: number, y: number, t: number) {

@@ -6,7 +6,7 @@ import { GestureHolds } from "../../web/sync/gesture-holds.ts";
 import { Collab } from "../../web/sync/collab.ts";
 import { App } from "../../web/app.ts";
 import { Mouse } from "../../web/mouse.ts";
-import { Gestures, HOLD_MS } from "../../web/gestures.ts";
+import { Gestures, HOLD_MS, holdCheck } from "../../web/gestures.ts";
 import { command, perform } from "../../web/keys.ts";
 import { clipText } from "../../web/clip.ts";
 import { DESKTOP, FakeView, fakeHeight, fakePorts, type Screen } from "../../web/test/fakes.ts";
@@ -140,6 +140,10 @@ class WebDevice {
   clip: { text: string; cards: Clip | null } | null = null;
   /** The time a mouse event carries, which tells a double-click from two clicks. */
   clicks = 0;
+  /** How long the next finger down keeps it busy, and until when it is: a finger's events meanwhile come after. */
+  busy = 0;
+  busyUntil = 0;
+  late: (Omit<Pointer, "op"> & { t: number })[] = [];
   /** Its screen: a desktop's, or a phone's that a scenario asks for. */
   screen: Screen = DESKTOP;
 
@@ -491,20 +495,39 @@ class WebDevice {
     return null;
   }
 
-  /** A mouse or finger event at screen point (x, y), as main.ts hands it to the app. */
-  pointer(e: Omit<Pointer, "op">) {
+  /** What the fingers did while it was busy, each run of moves as one, where each finger last was: Chrome on Android handed
+   * a whole swipe over as one. */
+  caughtUp() {
+    const merged: typeof this.late = [];
+    for (const e of this.late) {
+      const at = merged.findLastIndex((n) => n.finger === e.finger);
+      if (e.phase === "move" && merged[at]?.phase === "move") merged.splice(at, 1);
+      merged.push(e);
+    }
+    this.late = [];
+    for (const e of merged) this.pointer(e, e.t);
+  }
+
+  /** A mouse or finger event at screen point (x, y), as main.ts hands it to the app, stamped `t`. */
+  pointer(e: Omit<Pointer, "op">, t = performance.now()) {
     const o = this.open;
     if (!o) return null;
+    if (e.kind === "touch" && performance.now() < this.busyUntil) return void this.late.push({ ...e, t });
     this.noteTaken();
     const p = { x: e.x, y: e.y };
-    const t = performance.now();
     if (e.kind === "touch") {
       const id = e.finger ?? 0;
       if (e.phase === "down") {
         o.app.touching = true;
         o.app.input.touchStart(p);
         o.gestures.down(id, p.x, p.y, t);
-        setTimeout(() => this.open?.gestures.tick(performance.now()), HOLD_MS + 10);
+        if (this.busy) {
+          this.busyUntil = t + this.busy;
+          setTimeout(() => this.caughtUp(), this.busy);
+          this.busy = 0;
+        }
+        // as main.ts's, its timers late too while it is busy
+        holdCheck(t + HOLD_MS + 10, (now) => this.open?.gestures.tick(now), () => performance.now(), (f, ms) => setTimeout(f, Math.max(ms, this.busyUntil - performance.now())));
         return null;
       }
       if (e.phase === "move") return o.gestures.move(id, p.x, p.y, t);
@@ -584,6 +607,9 @@ class WebDevice {
         return null;
       case "sight":
         return this.open ? (this.open.app.view as FakeView).sight() : null;
+      case "busy":
+        this.busy = c.ms;
+        return null;
       case "still":
         return !this.open || (this.open.app.view as FakeView).still();
       case "camera":
