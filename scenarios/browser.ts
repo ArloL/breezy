@@ -57,9 +57,14 @@ export const FENIX = "org.mozilla.firefox", FENIX_BIDI = 29222;
 const VERSION = "scenarios";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function until<T>(what: string, test: () => Promise<T | false | null | undefined> | T | false | null | undefined, ms = 20_000): Promise<T> {
+/** Asks `test` until it answers. A page that loads again meanwhile, as the app does when storage is silent (#503), is
+ * "not yet": the question is asked of the page that came. */
+export async function until<T>(what: string, test: () => Promise<T | false | null | undefined> | T | false | null | undefined, ms = 20_000): Promise<T> {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
-    const v = await test();
+    const v = await Promise.resolve().then(test).catch((e: Error) => {
+      if (/Execution context was destroyed|Cannot find context with specified id/.test(e.message)) return undefined;
+      throw e;
+    });
     if (v) return v;
   }
   throw new Error(`timed out: ${what}`);
