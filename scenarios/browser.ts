@@ -390,8 +390,8 @@ export class Touchscreen {
   }
 
   /** The emulator's log since `since`, on Date.now(), its times as such. */
-  logcat(since: number) {
-    return adb(this.serial, ["logcat", "-d", "-v", "threadtime", "-v", "epoch", "-t", (since / 1000).toFixed(3)]);
+  logcat(since: number, buffers = "main,system,crash") {
+    return adb(this.serial, ["logcat", "-d", "-b", buffers, "-v", "threadtime", "-v", "epoch", "-t", (since / 1000).toFixed(3)]);
   }
 
   /**
@@ -664,7 +664,7 @@ export class BrowserDevice extends Device {
     const t = Date.now();
     const page = await this.page.evaluate(() => performance.timeOrigin + performance.now());
     const since = at + page - (t + Date.now()) / 2;
-    return [await this.touchscreen!.logcat(since), since];
+    return [await this.touchscreen!.logcat(since, "main,system,crash,events"), since];
   }
 
   /**
@@ -693,8 +693,8 @@ export class BrowserDevice extends Device {
 
   /**
    * `frames` on the emulator's touchscreen. A touch the page does not see lift, as something of Android's or Chrome's took
-   * it, fails here, not as whatever the case looks at next; but a gesture Android kept a touch of from Chrome, as a busy
-   * phone does to a person too, is made again as a person would, whole, 3 s later, past a double tap's time, so that no
+   * it, fails here, not as whatever the case looks at next; but a gesture Chrome was too late for a touch of, as a busy
+   * phone is for a person too, is made again as a person would, whole, 3 s later, past a double tap's time, so that no
    * tap of the first try counts with those of the next.
    */
   private async touched(frames: Frame[]) {
@@ -704,16 +704,22 @@ export class BrowserDevice extends Device {
       // the page's points, where Chrome has panned it under the screen as the keyboard came over an editor
       const pan = await this.page.evaluate(() => ({ x: visualViewport!.offsetLeft, y: visualViewport!.offsetTop }));
       const lifting: Point[] = [];
+      let up: number | undefined, first: number | undefined;
       for (const [ms, phase, moves] of frames) {
         if (ms) await this.wait(ms);
+        // another touch follows the first
+        if (phase === "down" && up !== undefined) first ??= up;
+        const sent = Date.now();
         await touchscreen.send(moves.map(([finger, p]) => [finger, phase, { x: p.x - pan.x, y: p.y - pan.y }]));
+        if (touchscreen.idle) up ??= sent;
         if (phase === "up" || phase === "cancel") lifting.push(...moves.map(([, p]) => p));
       }
       if (!lifting.length || await this.lifted(before + lifting.length)) return;
       const [log, since] = await this.logSince(at).catch((): [string, number] => ["", 0]);
       const points = lifting.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ");
-      if (!makeAgain(log, since, from && touchscreen.idle, again)) throw new Error(`the page did not see a finger lift at ${points} in 3 s; ${touchscreen.texts()}`);
-      touchscreen.again.push([Date.now(), `made again: Android refused Chrome a touch of the gesture at ${points}, and the page did not see it`]);
+      const why = makeAgain(log, since, first && since + first - at, from && touchscreen.idle, again);
+      if (!why) throw new Error(`the page did not see a finger lift at ${points} in 3 s; ${touchscreen.texts()}`);
+      touchscreen.again.push([Date.now(), `made again: the page did not see all of the gesture at ${points}; ${why}`]);
     }
   }
 
