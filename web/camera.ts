@@ -300,12 +300,14 @@ export class Camera {
     const axes = this.axes;
     if (!axes) return;
     const dt = Math.min(64, Math.max(0, t - this.last));
+    // a frame can be from before a motion began, 490 ms on a busy phone, and a coast run backwards grows without end
+    const since = (t0: number) => Math.max(0, t - t0);
     this.last = t;
     let busy = false;
     for (const [k, a] of Object.entries(axes) as [AxisKey, Axis][]) {
       if (a.coast) {
         const c = a.coast;
-        const elapsed = t - c.t0;
+        const elapsed = since(c.t0);
         this.put(k, c.from + (c.over ? easedOffset(c.v, elapsed, c.over) : coastOffset(c.v, elapsed)));
         const l = this.limits?.(this.cam.zoom);
         const to = l ? inside(this.cam, l)[k as "x" | "y"] : this.cam[k as "x" | "y"];
@@ -316,7 +318,7 @@ export class Camera {
           busy = true;
         } else if (Math.abs(c.over ? eased(c.v, elapsed, c.over) : decay(c.v, elapsed)) >= STOP_V) busy = true;
       } else if (a.rebound) {
-        const r = a.rebound, sec = Math.max(0, t - r.t0) / 1000;
+        const r = a.rebound, sec = since(r.t0) / 1000;
         const x0 = r.from - r.to, v = r.v * 1000;
         const at = (s: number) => (r.w ? (x0 + (v + r.w * x0) * s) * Math.exp(-r.w * s) : (x0 + REBOUND_AMPLITUDE * v * s) * Math.exp(-REBOUND_RATE * s));
         const off = at(sec);
@@ -327,7 +329,7 @@ export class Camera {
           busy = true;
         }
       } else if (a.ease) {
-        const e = a.ease, u = Math.min(1, Math.max(0, t - e.t0) / e.ms);
+        const e = a.ease, u = Math.min(1, since(e.t0) / e.ms);
         this.put(k, Math.log(e.to + ((e.from - e.to) * (1 + Math.cos(Math.PI * u))) / 2));
         if (u < 1) busy = true;
       } else if (a.spring) {
@@ -346,7 +348,7 @@ export class Camera {
     const a = this.around, f = a?.flick;
     if (a) {
       const p = (Math.log(this.cam.zoom) - a.from) / (a.to - a.from);
-      const gone = (v = 0) => (f ? coastOffset(v, t - f.t0) : 0);
+      const gone = (v = 0) => (f ? coastOffset(v, since(f.t0)) : 0);
       this.cam.x = a.focus.x + gone(f?.v.x) - a.world.x * this.cam.zoom + a.shift.x * p;
       this.cam.y = a.focus.y + gone(f?.v.y) - a.world.y * this.cam.zoom + a.shift.y * p;
       // exactly at the limit, which exp(log(limit)) may miss by a bit
@@ -357,7 +359,7 @@ export class Camera {
     else {
       this.axes = null;
       this.around = null;
-      if (f) this.coast({ x: decay(f.v.x, t - f.t0), y: decay(f.v.y, t - f.t0) });
+      if (f) this.coast({ x: decay(f.v.x, since(f.t0)), y: decay(f.v.y, since(f.t0)) });
       else this.onRest();
     }
   }
