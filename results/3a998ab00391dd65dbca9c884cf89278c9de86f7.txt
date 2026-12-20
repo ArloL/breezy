@@ -1,0 +1,8 @@
+[33mmise[0m [33mWARN[0m  missing: [34mnode[0m@26.13.1
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' started.
+/Users/runner/work/_temp/mac/BreezyUITests/PlatformRows.swift:180: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertLessThan failed: ("0.0") is not less than ("-5.0") - ⇧ turns the wheel
+/Users/runner/work/_temp/mac/BreezyUITests/PlatformRows.swift:181: error: -[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard] : XCTAssertEqualWithAccuracy failed: ("-40.0") is not equal to ("0.0") +/- ("1.0")
+Test Case '-[BreezyUITests.BreezyUITests testTheMouseInAnEditorAndOnTheBoard]' failed (25.255 seconds).
+** TEST FAILED **
+
+exit 0 after 48 s, load { 18.75 54.05 100.36 }, 2026-12-20T09:11:11Z
