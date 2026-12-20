@@ -183,7 +183,7 @@ export class NativeSurface implements Surface {
     else this.land();
     this.view.setCamera(cam);
     this.view.onMagnify(0, "ended");
-    if (p.springing) this.view.camera.reboundZoom(mid, TOUCH_ZOOM_BAND.w);
+    if (p.springing) this.view.camera.reboundZoom(mid, TOUCH_ZOOM_BAND);
     else this.settle();
     const at = this.at();
     this.flight.note("input", "native pinch end", { how, zoom, scroll: [r(at.x), r(at.y)] });

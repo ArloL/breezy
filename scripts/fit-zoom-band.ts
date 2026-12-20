@@ -4,7 +4,7 @@
 //
 //   node scripts/fit-zoom-band.ts
 import { readdirSync } from "node:fs";
-import { TRACKPAD_ZOOM_BAND, MAX_ZOOM, MIN_ZOOM } from "../web/camera.ts";
+import { TRACKPAD_ZOOM_BAND, MAX_ZOOM, MIN_ZOOM, trackpadBand } from "../web/camera.ts";
 import { replayCapture } from "../web/test/helpers/stroke-replay.ts";
 import { track } from "./frames/check.ts";
 import { zoomGap } from "./frames/gaps.ts";
@@ -39,14 +39,14 @@ const score = () => {
 const show = (r: { reach: number; c: number; w: number; worst: number; mean: number; back: number }) =>
   `reach ${r.reach.toFixed(2)} c ${r.c.toFixed(3)} w ${r.w}: peak off by ${r.mean.toFixed(4)} mean, ${r.worst.toFixed(4)} worst; back off by ${r.back.toFixed(0)} ms mean`;
 
-Object.assign(TRACKPAD_ZOOM_BAND, { reach: 1e-9, c: 1 });
-console.log(`${strokes.length} strokes past a limit; stopped dead at it: ${show({ ...TRACKPAD_ZOOM_BAND, ...score() })}`);
+const w0 = 24;
+Object.assign(TRACKPAD_ZOOM_BAND, trackpadBand(1e-9, 1, w0));
+console.log(`${strokes.length} strokes past a limit; stopped dead at it: ${show({ reach: 1e-9, c: 1, w: w0, ...score() })}`);
 const results = [];
-const w0 = TRACKPAD_ZOOM_BAND.w;
 for (let reach = 0.05; reach <= 0.3001; reach += 0.01)
   for (let i = 0; i < 15; i++) {
     const c = 0.02 * (0.6 / 0.02) ** (i / 14);
-    Object.assign(TRACKPAD_ZOOM_BAND, { reach, c, w: w0 });
+    Object.assign(TRACKPAD_ZOOM_BAND, trackpadBand(reach, c, w0));
     results.push({ reach, c, w: w0, ...score() });
   }
 const band = [...results].sort((a, b) => a.mean - b.mean)[0]!;
@@ -54,7 +54,7 @@ console.log("band, by mean peak, at w", w0);
 for (const r of [...results].sort((a, b) => a.mean - b.mean).slice(0, 5)) console.log("  " + show(r));
 const rates = [];
 for (let w = 8; w <= 60; w += 2) {
-  Object.assign(TRACKPAD_ZOOM_BAND, { reach: band.reach, c: band.c, w });
+  Object.assign(TRACKPAD_ZOOM_BAND, trackpadBand(band.reach, band.c, w));
   rates.push({ reach: band.reach, c: band.c, w, ...score() });
 }
 const byBack = [...rates].sort((a, b) => a.back - b.back);

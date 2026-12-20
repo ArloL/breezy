@@ -1,7 +1,7 @@
 import * as R from "./rules.ts";
 import { hitTest, dragAction } from "./policy.ts";
 import { MIN_ZOOM, MAX_ZOOM } from "./view.ts";
-import { banded, inside, unbanded, widened } from "./camera.ts";
+import { TOUCH_ZOOM_BAND, bandZoom, banded, inside, unbandZoom, unbanded, widened } from "./camera.ts";
 import { EDGE_ZONE, edgeSpeed } from "./physics.ts";
 import type { Limits } from "./camera.ts";
 import type { DragAction, Hit } from "./policy.ts";
@@ -324,8 +324,9 @@ export class Input {
   pinch(c: Point, scale: number) {
     if (this.native) return;
     const { cam, c: c0 } = this.pinchBase!;
-    const raw = cam.zoom * scale;
-    const zoom = this.app.view.camera.stretchZoom(raw);
+    // a stretch caught in its spring back is taken up where it stands
+    const raw = unbandZoom(cam.zoom, TOUCH_ZOOM_BAND) * scale;
+    const zoom = bandZoom(raw, TOUCH_ZOOM_BAND);
     const past = raw > MAX_ZOOM || raw < MIN_ZOOM;
     if (past && !this.pinchBase!.past) this.app.ui.haptic();
     this.pinchBase!.past = past;

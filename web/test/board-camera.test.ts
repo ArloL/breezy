@@ -278,8 +278,8 @@ test("a zoom a touch left stretched springs back around the view's centre, not t
 
 test("a ⌃-wheel pinch during a touch pinch's settle, stretched further than a trackpad's band reaches, does not jump", () => {
   const s = setup();
-  // a touch pinch's stretch, by UIKit's band, and its settle begun
-  const zoom = s.c.camera.stretchZoom(2 * Math.exp(3));
+  // a touch pinch's stretch, e³ times the limit by UIKit's band, and its settle begun
+  const zoom = 3.9;
   s.c.setCamera({ x: focus.x * (1 - zoom), y: focus.y * (1 - zoom), zoom });
   s.c.camera.settle(focus);
   s.tick(8, 2);

@@ -219,7 +219,7 @@ describe("native panning in Safari on the iOS Simulator", { skip: unfit }, () =>
       const rows = await pinched(m, from, to), up = rows.findLastIndex((r) => r.fingers > 0) + 1;
       const held = rows[up - 1]!, after = rows.slice(up), end = rows.at(-1)!;
       t.diagnostic(`stretched to ${held.zoom.toFixed(4)}, ${after.filter((r) => past(r.zoom) > 1e-3).length} frames back, ${new Set(after.map((r) => r.width)).size} layouts`);
-      assert.ok(past(held.zoom) > 0.1 && past(held.zoom) < 0.4, `stretched to ${held.zoom}`);
+      assert.ok(past(held.zoom) > 0.1 && past(held.zoom) < Math.LN2, `stretched to ${held.zoom}`);
       near(end.zoom, limit, 1e-4, "the zoom at rest");
       after.forEach((r, i) => assert.ok(i === 0 || past(r.zoom) <= past(after[i - 1]!.zoom) + 1e-4, `the zoom turned at frame ${i}`));
       // the board point under the fingers, in card points from the card's corner

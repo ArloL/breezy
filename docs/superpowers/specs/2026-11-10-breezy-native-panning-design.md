@@ -174,6 +174,10 @@ Where the web parts from UIKit, medians, the most noticeable first:
 | A pan starts | after 10 pt, and drops what the finger moved before, 10 to 21 pt | after 8 pt, with a jump of 8 to 15 pt in one frame; rests 10 to 22 pt further | as UIKit |
 | A pinch that takes 400 ms ends at | 1.472 | 1.583 | 1.583 |
 
+**Since then** (#471, the same strokes recorded again):
+- **A zoom past a limit** stretches by UIKit's own rule and springs back as it does: to 3.15 and 0.159 in both modes, still within 20 ms of UIKit.
+
+Of the score:
 - **The camera's short coast** is Freeform's, chosen on purpose.
 - **Native's scroll reads a frame late:** a page learns where the board is 17 ms after the screen shows it, and 33 in a coast, by a screen recording. The score allows for the 17.
 - **UIKit's own repeats** part by up to 110 pt in a fast flick, so a difference under twice that goes unseen there.
