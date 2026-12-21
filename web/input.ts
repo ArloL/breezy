@@ -297,7 +297,18 @@ export class Input {
       app.model.update((b) => R.gravity(b, app.heightOf));
       app.model.end("Move Lane");
     }
-    if (d.action === "resize") app.model.end("Resize Lane");
+    if (d.action === "resize") {
+      // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
+      // while it grows, as it may grow over more
+      app.model.update((b) => {
+        const l = R.lane(b, d.id!)!;
+        for (let h = 0; l.h > h;) {
+          h = l.h;
+          R.gravity(b, app.heightOf);
+        }
+      });
+      app.model.end("Resize Lane");
+    }
     if (d.action === "marquee") s.marquee = null;
     app.view.invalidate();
   }
