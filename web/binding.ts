@@ -3,7 +3,7 @@ import type { Model } from "./model.ts";
 import type { Edits } from "./sync/records.ts";
 import type { Orders } from "./sync/order-key.ts";
 import * as R from "./rules.ts";
-import type { Board } from "./types.ts";
+import type { Board, Card } from "./types.ts";
 
 /** What `Binding` uses of the store. */
 export interface BindingStore {
@@ -34,6 +34,8 @@ export class Binding {
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board) => void;
+  /** The board as the store had it when last taken from it. */
+  raw: Board;
 
   constructor(store: BindingStore, model: Model, id: string, restack: (b: Board) => void) {
     this.store = store;
@@ -53,6 +55,7 @@ export class Binding {
     this.editing = () => null;
     /** Ends that edit with the board as `b`, as someone else has the card. */
     this.blocked = (b) => model.cancel(b);
+    this.raw = store.board(id);
   }
 
   /** After every change to the model: a merge that waited comes in now, else the change is flushed shortly. */
@@ -79,7 +82,7 @@ export class Binding {
     this.timer = undefined;
     this.throttled = false;
     if (JSON.stringify(this.seen) === JSON.stringify(this.model.board)) return false;
-    const c = changes(this.seen, this.model.board, this.id, this.store.orders(this.id));
+    const c = changes(this.unstacked(), this.model.board, this.id, this.store.orders(this.id));
     let dropped = false;
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
     this.seen = structuredClone(this.model.board);
@@ -88,6 +91,26 @@ export class Binding {
     // nor shown
     if (dropped) this.pull();
     return wrote;
+  }
+
+  /** `seen`, but with the stored places of cards that a lane here no longer stacks, as once it is deleted, so that the
+   * places they show are written: merges leave stored places that lie on one another. */
+  unstacked(): Board {
+    const { seen, raw, model } = this;
+    if (JSON.stringify(seen.lanes) === JSON.stringify(model.board.lanes)) return seen;
+    const stored = this.store.board(this.id), was = structuredClone(seen), now = structuredClone(model.board);
+    /** Puts `c` back where the store had it, unless it was moved since. */
+    const back = (c: Card) => {
+      const r = R.card(raw, c.id), s = R.card(stored, c.id);
+      if (r && r.x === s?.x && r.y === s.y) [c.x, c.y] = [r.x, r.y];
+    };
+    now.cards.forEach(back);
+    this.restack(now);
+    for (const c of now.cards) {
+      const shown = R.card(model.board, c.id)!, old = R.card(was, c.id);
+      if (old && (c.x !== shown.x || c.y !== shown.y)) back(old);
+    }
+    return was;
   }
 
   /** After the store merged changes for this board. */
@@ -120,6 +143,7 @@ export class Binding {
     const b = this.store.board(this.id);
     this.restack(b);
     this.seen = structuredClone(b);
+    this.raw = this.store.board(this.id);
     return b;
   }
 }
