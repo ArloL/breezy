@@ -68,8 +68,11 @@ export class Mouse {
     this.press = null;
     app.input.stopCoast();
     app.ui.closeMenu();
+    // what one sees there, before the edit's end moves it; a card that goes with the end, as a new one left blank, is not pressed
+    const seen = app.input.hit(p, false);
     app.endEditing();
-    const h = app.input.hit(p, false);
+    const { cards, lanes } = app.model.board;
+    const h = !seen.id || [...cards, ...lanes].some((x) => x.id === seen.id) ? seen : app.input.hit(p, false);
     if (s.turned && h.id !== s.turned) app.turn(null);
     if (double) return app.input.doubleClick(p, h);
     const a = pressAction(h, { shift: shiftKey, alt: altKey }, s.selection);

@@ -338,7 +338,7 @@ export class Library {
       for (const item of live.taken()) taken.set(item, live.holderOf(item)!);
     }
     const key = JSON.stringify([[...seen], [...taken].map(([item, p]) => [item, p.device, p.name])]);
-    const overlay = live && id ? live.overlay(id).size : 0;
+    const overlay = this.session?.overlay().size ?? 0;
     if (force || key !== this.presenceKey || overlay || this.overlaySize) {
       this.presenceKey = key;
       [s.taken, s.seen] = [taken, seen];

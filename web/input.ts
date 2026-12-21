@@ -68,9 +68,10 @@ export class Input {
     this.stoppedCoast = false;
   }
 
+  /** What one sees at screen point `p`: during an edit, others' changes show before the board has them. */
   hit(p: Point, touch = true) {
-    const { view, state, model } = this.app;
-    return hitTest(model.board, view.toWorld(p), { rectOf: (c) => view.rectOf(c), zoom: view.cam.zoom, turned: state.turned, touch });
+    const { view, state } = this.app;
+    return hitTest(view.shown(), view.toWorld(p), { rectOf: (c) => view.rectOf(c), zoom: view.cam.zoom, turned: state.turned, touch });
   }
 
   /**
@@ -164,6 +165,11 @@ export class Input {
   beginDrag(action: DragAction, h: Hit, p0: Point, p: Point, base = [...this.app.state.selection]) {
     const app = this.app;
     const s = app.state;
+    if (action !== "pan") {
+      app.endEditing();
+      if (s.turned && h.id !== s.turned) app.turn(null);
+    }
+    // the board as the edit's end left it, others' changes that waited for it included
     const b = app.model.board;
     // what someone else holds stays where it is, and what someone else deleted since the press is not there to drag;
     // a card a hold lifted goes back down
@@ -172,10 +178,6 @@ export class Input {
       s.lifted = new Set();
       app.view.invalidate();
       return;
-    }
-    if (action !== "pan") {
-      app.endEditing();
-      if (s.turned && h.id !== s.turned) app.turn(null);
     }
     const d: Drag = { action, id: h.id, p0, w0: app.view.toWorld(p0), cam0: { ...app.view.cam }, sel0: [...s.selection], last: p };
     if (action === "pan") {
