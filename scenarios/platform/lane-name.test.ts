@@ -1,20 +1,44 @@
-// A lane's name that is wider than its title, renamed (#527), in headless Chromium, Firefox and WebKit: once the rename
-// ends the title shows from its first letter, as before.
+// A lane's name wider than its title, renamed (#527), in headless Chromium, Firefox and WebKit: once the rename ends,
+// however it ends, the title shows from its first letter, as before, and stays there. Firefox sets its scroll back a
+// frame or more after the edit ends, so it is read in each frame for half a second, not once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
 import { demo, doubleClick, ENGINES } from "./page.ts";
 
 const open = demo();
 const NAME = "Things to ask the landlord about the drip";
 
-for (const engine of ENGINES) test(`a lane's long name shows from its beginning once it is renamed, in ${engine}`, () => open(engine, "?demo", async (page) => {
-  const title = page.locator('[data-id="l-todo"] .title'), box = (await title.boundingBox())!;
-  await doubleClick(page, { x: box.x + 10, y: box.y + box.height / 2 });
-  await page.waitForSelector('[data-id="l-todo"].renaming');
-  await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.insertText(NAME);
-  await page.keyboard.press("Enter");
-  await page.waitForSelector('[data-id="l-todo"]:not(.renaming)');
-  assert.equal(await title.textContent(), NAME);
-  assert.equal(await title.evaluate((el) => el.scrollLeft), 0);
-}));
+const ends: Record<string, (page: Page) => Promise<unknown>> = {
+  Enter: (page) => page.keyboard.press("Enter"),
+  "a click elsewhere": (page) => page.mouse.click(600, 700),
+  "the page hidden": (page) => page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }),
+};
+
+// Firefox puts a scroll back in one rename of two, so each test renames five times.
+for (const engine of ENGINES) for (const [how, end] of Object.entries(ends)) test(`a lane's long name shows from its beginning once it is renamed, ended by ${how}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const title = page.locator('[data-id="l-todo"] .title');
+  for (let n = 0; n < 5; n++) {
+    const box = (await title.boundingBox())!;
+    await doubleClick(page, { x: box.x + 10, y: box.y + box.height / 2 });
+    await page.waitForSelector('[data-id="l-todo"].renaming');
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(NAME);
+    // the name is wider than the title, which has scrolled to the caret
+    await page.waitForFunction(() => document.querySelector('[data-id="l-todo"] .title')!.scrollLeft > 0);
+    await end(page);
+    await page.evaluate(() => Reflect.deleteProperty(document, "hidden"));
+    // read in each frame of the half second after
+    const seen = await page.evaluate(() => new Promise<number[]>((done) => {
+      const el = document.querySelector('[data-id="l-todo"] .title')!, out: number[] = [], t0 = performance.now();
+      const frame = () => { out.push(el.scrollLeft); if (performance.now() - t0 < 500) requestAnimationFrame(frame); else done(out); };
+      requestAnimationFrame(frame);
+    }));
+    assert.equal(await title.textContent(), NAME);
+    assert.ok(seen.length > 3, "no frames");
+    assert.ok(seen.every((x) => x === 0), `rename ${n}: scrollLeft by frame ${seen.join(" ")}`);
+  }
+}, { reducedMotion: "no-preference" }));

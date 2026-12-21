@@ -283,7 +283,5 @@ export class DomField implements Field {
     this.detach();
     this.el.blur();
     this.el.contentEditable = "false";
-    // a name wider than its title scrolled to the caret, and the title keeps that when it shows the name from its start
-    this.el.scrollLeft = 0;
   }
 }

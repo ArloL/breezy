@@ -510,6 +510,9 @@ export class View {
     e.key = key;
     const el = e.el;
     el.className = flags;
+    // A name wider than its title scrolled to the caret while it was renamed, and Firefox keeps that offset when the
+    // renaming class goes: it is reset once the title is laid out as it is at rest.
+    if (!renaming) el.querySelector<HTMLElement>(".title")!.scrollLeft = 0;
     el.style.setProperty("--who", mark);
     el.dataset.who = who?.name ?? "";
     this.place(e, l.x + f.x, l.y + f.y, s.held.has(l.id) || s.taken.has(l.id));
