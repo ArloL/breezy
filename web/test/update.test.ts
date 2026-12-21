@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RELOAD_AFTER_MS, shouldReload } from "../update.ts";
+import { RELOAD_AFTER_MS, SAVE_WAIT_MS, shouldReload } from "../update.ts";
 
 const away = { running: "1", latest: "2", hiddenFor: RELOAD_AFTER_MS, editing: false };
 
@@ -19,4 +19,73 @@ test("an open editor keeps the running version", () => {
 test("without another version there is nothing to reload into", () => {
   assert.equal(shouldReload({ ...away, latest: "1" }), false);
   assert.equal(shouldReload({ ...away, latest: null }), false);
+});
+
+/** startUpdates on a page of fakes: `flush` is what the library's save is, `editing` what its state says. */
+async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean } = {}) {
+  const listeners: Record<string, () => unknown> = {};
+  let reloads = 0, hidden = false;
+  const button = { dataset: { version: "1" } };
+  const g = globalThis as Record<string, unknown>;
+  const was = { document: g.document, location: g.location, navigator: Object.getOwnPropertyDescriptor(g, "navigator") };
+  g.document = {
+    querySelector: () => button,
+    addEventListener: (type: string, f: () => unknown) => (listeners[type] = f),
+    get hidden() { return hidden; },
+  };
+  g.location = { reload: () => reloads++ };
+  Object.defineProperty(g, "navigator", {
+    configurable: true,
+    value: { storage: undefined, serviceWorker: {
+      register: () => Promise.resolve(),
+      ready: Promise.resolve({ active: { postMessage: (_m: unknown, [port]: MessagePort[]) => port!.postMessage({ current: "1", next: "2" }) } }),
+    } },
+  });
+  const state = { editing: null as unknown, renaming: null as unknown };
+  const app = { state, library: { spaces: { flushAll: flush, groups: () => [{ saver: { failed: !!opts.failed } }] } } };
+  const { startUpdates } = await import("../update.ts");
+  startUpdates(app as never);
+  const real = Date.now;
+  hidden = true;
+  await listeners.visibilitychange!();
+  Date.now = () => real() + RELOAD_AFTER_MS;
+  hidden = false;
+  const back = listeners.visibilitychange!() as Promise<void>;
+  const end = async () => {
+    await back;
+    Date.now = real;
+    g.document = was.document;
+    g.location = was.location;
+    if (was.navigator) Object.defineProperty(g, "navigator", was.navigator);
+  };
+  return { state, reloads: () => reloads, end };
+}
+
+test("a save held back holds the reload back", async () => {
+  let land!: () => void;
+  const c = await comeBack(() => new Promise<void>((r) => (land = r)));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(c.reloads(), 0);
+  land();
+  await c.end();
+  assert.equal(c.reloads(), 1);
+});
+
+test("a save that never lands leaves the page as it is", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const c = await comeBack(() => new Promise<void>(() => {}));
+  await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(SAVE_WAIT_MS);
+  await c.end();
+  assert.equal(c.reloads(), 0);
+});
+
+test("an edit begun while the reload waits keeps the page", async () => {
+  let land!: () => void;
+  const c = await comeBack(() => new Promise<void>((r) => (land = r)));
+  await new Promise((r) => setImmediate(r));
+  c.state.editing = {};
+  land();
+  await c.end();
+  assert.equal(c.reloads(), 0);
 });
