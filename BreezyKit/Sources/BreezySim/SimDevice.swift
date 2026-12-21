@@ -398,8 +398,8 @@ import Foundation
   /// Connects `g`'s live layer while the app shows, and says which board it shows.
   private func showLive(_ g: Spaces.Group) {
     guard let live = g.live else { return }
-    guard visible else { return live.close() }
-    live.connect()
+    guard visible else { return collab(g).hide() }
+    collab(g).show()
     let board = open.flatMap { $0.group === g ? $0.id : nil }
     live.setPresence(board: board, boards: board.map { [$0] } ?? [], selection: [])
   }

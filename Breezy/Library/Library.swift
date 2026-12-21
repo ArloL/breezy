@@ -203,7 +203,7 @@ extension Notification.Name {
     let key = (NSApp.keyWindow?.windowController?.document as? BoardDocument)?.boardID
     for g in spaces.spaces {
       guard let live = g.live else { continue }
-      if listShown || shown.contains(where: { g.store.title(of: $0) != nil }) { live.connect() } else { live.close() }
+      if listShown || shown.contains(where: { g.store.title(of: $0) != nil }) { collab(g).show() } else { collab(g).hide() }
       let board = key.flatMap { g.store.title(of: $0) != nil ? $0 : nil }
       let others = shown.filter { $0 != board && g.store.title(of: $0) != nil }
       let selection = board.flatMap { b in documents.first { $0.boardID == b }?.windowController?.canvas.selection }

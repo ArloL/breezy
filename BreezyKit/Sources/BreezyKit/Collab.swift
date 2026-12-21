@@ -8,16 +8,17 @@ import Foundation
   public let group: Spaces.Group
   let holds: GestureHolds
   private var sessions: [Session] = []
+  private var hidden = false
 
   /// `holds` is shared by the device's groups.
   public init(group: Spaces.Group, holds: GestureHolds) {
     self.group = group
     self.holds = holds
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
-    // relay gone, someone else may hold its items by now
+    // relay gone, someone else may hold its items by now; with no window showing, nobody is active in it
     group.engine.holdBack = { [weak self] in
       guard let self, let live = self.group.live else { return false }
-      return busy && !live.mine.isEmpty
+      return busy && !live.mine.isEmpty && !(hidden && live.current)
     }
     group.store.keeps = { [weak self] id in
       guard let self, let live = self.group.live else { return false }
@@ -44,9 +45,38 @@ import Foundation
     return s
   }
 
+  /// A window shows a board of the group, or the list.
+  public func show() {
+    hidden = false
+    group.live?.connect()
+  }
+
+  /// No window does, maybe for hours: what was typed is pushed under its hold, by `tick` once the network allows, then
+  /// the live layer closes, so that others can take the card.
+  public func hide() {
+    guard !hidden else { return }
+    hidden = true
+    for s in sessions { s.binding?.flush() }
+    guard typed else { group.live?.close(); return }
+    Task { await group.engine.sync() }
+  }
+
+  /// Whether a held card has text the server lacks.
+  private var typed: Bool {
+    group.live?.mine.contains { id in
+      group.store.state.records[id].map { Merge.textChanged($0.current, $0.base ?? Record([:])) } == true
+    } == true
+  }
+
   /// About once a second: the live layer's tick, and holds let go that no gesture or finish explains.
   public func tick() {
     guard let live = group.live, let space = group.space else { return }
+    if hidden && typed {
+      live.connect()
+      if group.engine.failures > 0 { Task { await group.engine.sync() } }
+    } else if hidden {
+      live.close()
+    }
     live.tick()
     holds.sweep(space, holding: !live.mine.isEmpty, busy: busy, release: live.release)
   }

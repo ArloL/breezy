@@ -328,3 +328,93 @@ func aCardHeldHereStaysAsTypedHereWhatOthersDidToItUnawaresBesideItOnceTheEditEn
   await d.engine.sync()
   #expect(await elsewhere(d) == ["C1 t", "copy t mine"])
 }
+
+// from here on the Mac's alone: the web ends an edit when its page is hidden
+
+/// Seconds pass, as the app's timer has them.
+@MainActor private func tick(_ d: Setup, _ n: Int = 1) async {
+  for _ in 0..<n {
+    d.clock.advance(1)
+    d.collab.tick()
+    await d.settle()
+  }
+}
+
+@MainActor @Test func whatWasTypedGoesOutOnceNoWindowShowsUnderItsHoldAndTheEditGoesOnWhenOneShows() async {
+  let d = await Setup(), e = await Edit(d)
+  e.type("t mine")
+  var held: [Set<String>] = []
+  d.transport.beforePush = { held.append(d.other.taken) }
+  d.collab.hide()
+  await tick(d, 3)
+  #expect(await elsewhere(d) == ["C1 t mine"])
+  #expect(held == [[C1]])
+  #expect(d.other.taken.isEmpty)
+  #expect(!d.live.connected)
+  #expect(!e.ended)
+  let calls = d.transport.log.count
+  for _ in 0..<3600 {
+    d.clock.advance(1)
+    d.collab.tick()
+  }
+  await d.settle()
+  #expect(d.transport.log.count == calls)
+  d.collab.show()
+  await tick(d)
+  #expect(d.other.taken == [C1])
+  let before = d.pushes
+  e.type("t mine on")
+  await d.engine.sync()
+  #expect(d.pushes == before)
+  #expect(!e.ended)
+  e.model.end("Edit Card")
+  await d.settle()
+  #expect(await elsewhere(d) == ["C1 t mine on"])
+}
+
+@MainActor @Test(arguments: [false, true])
+func whatWasTypedOfflineGoesOutWithNoWindowShowingOnceTheNetworkIsBack(taken: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  d.transport.online = false
+  d.relay.kick(d.relay.sockets[0], code: 1006)
+  d.relay.run()
+  e.type("t mine")
+  d.collab.hide()
+  await tick(d, 20)
+  #expect(await elsewhere(d) { if taken { $0.apply([C1: .fields(["text": .string("theirs")])]) } } == [taken ? "C1 theirs" : "C1 t"])
+  d.transport.online = true
+  await tick(d, 20)
+  #expect(await elsewhere(d) == (taken ? ["C1 theirs", "copy t mine"] : ["C1 t mine"]))
+  #expect(!d.live.connected)
+  #expect(e.ended == taken)
+}
+
+@MainActor @Test(arguments: [false, true])
+func aCardAnotherDeviceTookAndLeftWhileNoWindowShowedHasEveryTextOnce(typedAfter: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  e.type("t mine")
+  d.collab.hide()
+  await tick(d, 3)
+  // into a window covered by another
+  if typedAfter { d.transport.online = false; e.type("t mine more") }
+  await elsewhere(d) { $0.apply([C1: .fields(["text": .string("t mine theirs")])]) }
+  d.transport.online = true
+  d.collab.show()
+  await tick(d, 3)
+  #expect(e.ended)
+  await d.engine.sync()
+  #expect(await elsewhere(d) == ["C1 t mine theirs"] + (typedAfter ? ["copy t mine more"] : []))
+}
+
+@MainActor @Test func aCardMadeButNotTypedInStaysHereWhileNoWindowShows() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.begin()
+  var c = ""
+  model.update { c = $0.addCard(x: 960, y: 0) }
+  session.hold([c])
+  await d.settle()
+  d.collab.hide()
+  await tick(d, 3)
+  #expect(await elsewhere(d) == ["C1 t"])
+}
