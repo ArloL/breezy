@@ -1,6 +1,7 @@
 // A lane's name wider than its title, renamed (#527), in headless Chromium, Firefox and WebKit: once the rename ends,
 // however it ends, the title shows from its first letter, as before, and stays there. Firefox sets its scroll back a
-// frame or more after the edit ends, so it is read in each frame for half a second, not once.
+// frame or more after the edit ends, so it is read in each frame for half a second and in 24 at least, not once: WebKit on
+// CI now and then draws none for longer (#539).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -31,14 +32,12 @@ for (const engine of ENGINES) for (const [how, end] of Object.entries(ends)) tes
     await page.waitForFunction(() => document.querySelector('[data-id="l-todo"] .title')!.scrollLeft > 0);
     await end(page);
     await page.evaluate(() => Reflect.deleteProperty(document, "hidden"));
-    // read in each frame of the half second after
     const seen = await page.evaluate(() => new Promise<number[]>((done) => {
       const el = document.querySelector('[data-id="l-todo"] .title')!, out: number[] = [], t0 = performance.now();
-      const frame = () => { out.push(el.scrollLeft); if (performance.now() - t0 < 500) requestAnimationFrame(frame); else done(out); };
+      const frame = () => { out.push(el.scrollLeft); if (performance.now() - t0 < 500 || out.length < 24) requestAnimationFrame(frame); else done(out); };
       requestAnimationFrame(frame);
     }));
     assert.equal(await title.textContent(), NAME);
-    assert.ok(seen.length > 3, "no frames");
     assert.ok(seen.every((x) => x === 0), `rename ${n}: scrollLeft by frame ${seen.join(" ")}`);
   }
 }, { reducedMotion: "no-preference" }));

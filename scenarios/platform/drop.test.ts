@@ -7,25 +7,35 @@ import { CARD, demo, ENGINES, middleOf } from "./page.ts";
 
 const open = demo();
 
-interface Frame { t: number; x: number; y: number; scale: number; /** the cards overlapping it that are drawn over it */ over: string[] }
+interface Frame { t: number; /** after the release */ gone: boolean; x: number; y: number; scale: number; /** the cards overlapping it that are drawn over it */ over: string[] }
 
-/** Notes each frame from now on until the card has stood still for 200 ms, for `frames` to read. */
+/** Notes each frame from now on until the card, let go, has stood still for 200 ms, for `frames` to read. Its springs go
+ * by the clock, so where a browser draws no frames for a while, as WebKit on CI now and then (#539), it would jump to its
+ * place: the page's clock moves by at most a 60 Hz frame from one frame to the next meanwhile. */
 const watch = (page: Page) => page.evaluate((id) => {
   const z = (e: Element) => Number(getComputedStyle(e).zIndex) || 0, card = document.querySelector(`[data-id="${id}"]`)!;
   (window as unknown as { seen: Promise<Frame[]> }).seen = new Promise((done) => {
-    const seen: Frame[] = [];
-    let since = performance.now();
+    const seen: Frame[] = [], clock = () => Performance.prototype.now.call(performance);
+    let real = clock(), t = real, since = t, gone = false;
+    performance.now = () => t;
+    addEventListener("pointerup", () => gone = true, { capture: true, once: true });
     const look = () => {
-      const t = performance.now(), r = card.getBoundingClientRect(), all = [...document.querySelectorAll(".cards > .card")];
+      const was = real;
+      real = clock();
+      t += Math.min(real - was, 1000 / 60);
+      const r = card.getBoundingClientRect(), all = [...document.querySelectorAll(".cards > .card")];
       const over = all.filter((o) => {
         const b = o.getBoundingClientRect();
         const after = z(o) - z(card) || all.indexOf(o) - all.indexOf(card);
         return after > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
       }).map((o) => (o as HTMLElement).dataset.id!);
       const last = seen.at(-1);
-      seen.push({ t, x: r.x, y: r.y, scale: new DOMMatrix(getComputedStyle(card).transform).a, over });
-      if (!last || last.x !== r.x || last.y !== r.y) since = t;
-      if (t - since >= 200) return done(seen);
+      seen.push({ t, gone, x: r.x, y: r.y, scale: new DOMMatrix(getComputedStyle(card).transform).a, over });
+      if (!gone || !last || last.x !== r.x || last.y !== r.y) since = t;
+      if (t - since >= 200) {
+        Reflect.deleteProperty(performance, "now");
+        return done(seen);
+      }
       requestAnimationFrame(look);
     };
     look();
@@ -43,7 +53,7 @@ async function drops(page: Page, by: { down(x: number, y: number): Promise<unkno
   await page.waitForFunction((id) => document.querySelector(`[data-id="${id}"].held.lifted`), CARD);
   await watch(page);
   await by.up();
-  const seen = await frames(page), moving = seen.filter((f, i) => i && (f.x !== seen[i - 1]!.x || f.y !== seen[i - 1]!.y));
+  const seen = await frames(page), moving = seen.filter((f, i) => i && f.gone && (f.x !== seen[i - 1]!.x || f.y !== seen[i - 1]!.y));
   assert.ok(moving.length > 5, `it slid to its place in ${moving.length} frames`);
   assert.deepEqual(seen.filter((f) => f.over.length).map((f) => `${Math.round(f.t - seen[0]!.t)} ms: ${f.over}`), [], "frames with cards over it");
   await page.waitForFunction((id) => Number(document.querySelector<HTMLElement>(`[data-id="${id}"]`)!.style.zIndex) < 100, CARD, { timeout: 2000 });
