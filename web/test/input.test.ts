@@ -218,3 +218,42 @@ test("keys typed on after an edit ended by itself, as another device has the car
     assert.equal(a.model.board.lanes.length, 2, what);
   }
 });
+
+test("a lane dropped over a loose card takes it into its stack as it lands, and one undo takes both back", () => {
+  const a = new App(
+    {
+      cards: [{ id: "a", x: 400, y: 300, w: 240, text: "a", color: 1 }],
+      lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "Lane" }],
+    },
+    fakePorts,
+  );
+  const mouse = new Mouse(a);
+  mouse.down({ x: 100, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 250, y: 10 });
+  mouse.move({ x: 412, y: 10 });
+  mouse.up({ x: 412, y: 10 });
+  assert.equal(a.model.board.lanes[0]!.x, 312);
+  assert.deepEqual([a.model.board.cards[0]!.x, a.model.board.cards[0]!.y], [400, 72]);
+  a.undo();
+  assert.deepEqual([a.model.board.lanes[0]!.x, a.model.board.cards[0]!.x, a.model.board.cards[0]!.y], [0, 400, 300]);
+});
+
+test("a lane with cards of its own, dropped over two loose cards, stacks all of them by their centres", () => {
+  const a = new App(
+    {
+      cards: [
+        { id: "own", x: 24, y: 72, w: 240, text: "own", color: 1 },
+        { id: "p", x: 400, y: 500, w: 240, text: "p", color: 1 },
+        { id: "q", x: 400, y: 300, w: 240, text: "q", color: 1 },
+      ],
+      lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "Lane" }],
+    },
+    fakePorts,
+  );
+  const mouse = new Mouse(a);
+  mouse.down({ x: 100, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 250, y: 10 });
+  mouse.up({ x: 412, y: 10 });
+  const ys = Object.fromEntries(a.model.board.cards.map((c) => [c.id, c.y]));
+  assert.deepEqual(ys, { own: 72, q: 144, p: 216 });
+});
