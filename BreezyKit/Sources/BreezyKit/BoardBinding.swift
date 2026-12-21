@@ -28,6 +28,8 @@ public final class BoardBinding {
   private var waiting = false
   private var flushing = false
   private let schedule: Schedule
+  /// The board as the store had it when last taken from it.
+  private var raw: Board
 
   /// `schedule(0, …)` runs on the next turn.
   public init(
@@ -45,6 +47,7 @@ public final class BoardBinding {
     self.store = store
     self.schedule = schedule
     seen = model.board
+    raw = store.board(id)
     blocked = { model.cancel(to: $0) }
     model.onEdit = { [weak self] in
       self?.changed()
@@ -73,7 +76,7 @@ public final class BoardBinding {
   /// Writes what changed since the store last saw the board; → whether anything did.
   @discardableResult public func flush() -> Bool {
     guard model.board != seen else { return false }
-    let changes = Records.changes(from: seen, to: model.board, board: id, orders: store.orders(of: id))
+    let changes = Records.changes(from: unstacked(), to: model.board, board: id, orders: store.orders(of: id))
     let held = taken().subtracting([editing()].compactMap { $0 })
     let mine = changes.filter { !held.contains($0.key) }
     seen = model.board
@@ -81,6 +84,28 @@ public final class BoardBinding {
     // nor shown
     if mine.count < changes.count { pull() }
     return !mine.isEmpty
+  }
+
+  /// `seen`, but with the stored places of cards that a lane here no longer stacks, as once it is deleted, so that the
+  /// places they show are written: merges leave stored places that lie on one another.
+  private func unstacked() -> Board {
+    guard seen.lanes != model.board.lanes else { return seen }
+    let stored = store.board(id)
+    var was = seen, now = model.board
+    /// `c` back where the store had it, unless it was moved since.
+    func back(_ c: Card) -> Card {
+      guard let r = raw.card(c.id), let s = stored.card(c.id), r.x == s.x, r.y == s.y else { return c }
+      var c = c
+      (c.x, c.y) = (r.x, r.y)
+      return c
+    }
+    now.cards = now.cards.map(back)
+    restack?(&now)
+    was.cards = was.cards.map { old in
+      guard let c = now.card(old.id), let shown = model.board.card(old.id), c.x != shown.x || c.y != shown.y else { return old }
+      return back(old)
+    }
+    return was
   }
 
   /// After the store merged changes for this board.
@@ -111,6 +136,7 @@ public final class BoardBinding {
     var b = store.board(id)
     restack?(&b)
     seen = b
+    raw = store.board(id)
     return b
   }
 }

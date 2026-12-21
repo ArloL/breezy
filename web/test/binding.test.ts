@@ -5,6 +5,7 @@ import { Model } from "../model.ts";
 import { Binding } from "../binding.ts";
 import { cardRecord } from "../sync/records.ts";
 import { settle } from "./helpers/store.ts";
+import * as R from "../rules.ts";
 import type { Board, Card } from "../types.ts";
 
 const card = (id: string, y: number, text = "x"): Card => ({ id, x: 0, y, w: 240, text, color: 1 });
@@ -276,4 +277,64 @@ test("a drag is written 300 ms after it pauses, not while it moves", (t) => {
   assert.equal(store.board(id).cards[0].x, 0);
   t.mock.timers.tick(200);
   assert.equal(store.board(id).cards[0].x, 10);
+});
+
+/** Lane "l" of three cards, one line each, open here, with the places merges leave: other devices lengthened "a" to
+ * three lines and "b" to two, both offline, so "c" has room for only one of them. */
+function merged() {
+  const store = new Store();
+  const lane = { id: "l", x: 0, y: 0, w: 288, h: 480, title: "L" };
+  const id = store.createBoard("B", { cards: [card("a", 72), card("b", 144), card("c", 216)].map((c) => ({ ...c, x: 24 })), lanes: [lane] });
+  settle(store);
+  const height = (b: Board, i: string) => 24 * (1 + (R.card(b, i)?.text.split("\n").length ?? 0));
+  const restack = (b: Board) => R.gravity(b, (i) => height(b, i));
+  const model = new Model(store.board(id));
+  const binding = new Binding(store, model, id, restack);
+  model.onChange = () => binding.changed();
+  const theirs = (i: string, version: number, fields: object) => ({ id: i, version, record: { ...store.state.records[i].current, ...fields } });
+  store.merge([theirs("a", 2, { text: "1\n2\n3" }), theirs("b", 3, { text: "1\n2", pos: [24, 192] }), theirs("c", 4, { pos: [24, 240] })]);
+  binding.pull();
+  const places = (b: Board) => b.cards.map((c) => [c.id, c.x, c.y, c.y + height(b, c.id)]);
+  assert.deepEqual(places(model.board), [["a", 24, 72, 168], ["b", 24, 192, 264], ["c", 24, 288, 336]]);
+  assert.deepEqual(places(store.board(id))[2], ["c", 24, 240, 288]);
+  /** The board closed and opened again. */
+  const reopened = () => {
+    const b = store.board(id);
+    restack(b);
+    const model = new Model(b);
+    return { model, binding: new Binding(store, model, id, restack) };
+  };
+  return { store, id, model, binding, theirs, places, reopened };
+}
+
+test("cards stay where a lane stacked them once it no longer does, on every device", () => {
+  for (const [what, change] of [["deleted", (b: Board) => R.remove(b, new Set(["l"]))], ["made too short for c", (b: Board) => R.resizeLane(b, "l", 288, 240)]] as const) {
+    for (const again of [false, true]) {
+      const d = merged(), { model, binding } = again ? d.reopened() : d;
+      const shown = d.places(model.board);
+      model.perform("Lane", change);
+      binding.flush();
+      assert.deepEqual(d.places(model.board), shown, what);
+      assert.deepEqual(d.places(d.store.board(d.id)), shown, what);
+      assert.deepEqual(d.places(d.reopened().model.board), shown, what);
+    }
+  }
+});
+
+test("a change to a lane that still stacks its cards writes none of their places", () => {
+  const { store, model, binding } = merged();
+  model.perform("Resize Lane", (b) => R.resizeLane(b, "l", 288, 720));
+  binding.flush();
+  assert.deepEqual(store.pending().map((p) => p.id), ["l"]);
+});
+
+test("a card another device moved while its lane was made too short for it here goes where that one put it", () => {
+  const { store, id, model, binding, theirs } = merged();
+  model.begin();
+  store.merge([theirs("c", 5, { pos: [960, 0] })]);
+  binding.pull();
+  model.update((b) => R.resizeLane(b, "l", 288, 240));
+  model.end("Resize Lane");
+  assert.deepEqual(R.card(store.board(id), "c")!.x, 960);
+  assert.deepEqual(R.card(model.board, "c")!.x, 960);
 });

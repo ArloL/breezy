@@ -293,3 +293,79 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   binding.flush()
   #expect(store.state.records["a"]?.current.deleted == true)
 }
+
+/// Lane "l" of three cards, one line each, open here, with the places merges leave: other devices lengthened "a" to
+/// three lines and "b" to two, both offline, so "c" has room for only one of them.
+@MainActor private final class Merged {
+  let store = Store(), id: String
+  private(set) var model: BoardModel, binding: BoardBinding
+
+  init() {
+    id = store.createBoard(title: "B", contents: Board(
+      cards: [card("a", 24, 72, "x"), card("b", 24, 144, "x"), card("c", 24, 216, "x")], lanes: [Lane(id: "l", x: 0, y: 0, w: 288, h: 480)]))
+    settle(store)
+    model = BoardModel(board: store.board(id))
+    binding = BoardBinding(id: id, model: model, store: store)
+    binding.restack = Self.restack
+    store.merge([theirs("a", 2, ["text": .string("1\n2\n3")]), theirs("b", 3, ["text": .string("1\n2"), "pos": Records.pair(24, 192)]),
+                 theirs("c", 4, ["pos": Records.pair(24, 240)])])
+    binding.pull()
+    #expect(places(model.board) == ["a 24 72–168", "b 24 192–264", "c 24 288–336"])
+    #expect(places(store.board(id))[2] == "c 24 240–288")
+  }
+
+  private static func height(_ c: Card) -> Double { Double(24 * (1 + c.text.split(separator: "\n").count)) }
+  private static func restack(_ b: inout Board) {
+    let heights = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, height($0)) })
+    b.gravity { heights[$0]! }
+  }
+
+  func theirs(_ i: String, _ version: Int, _ fields: [String: JSONValue]) -> Incoming {
+    var r = store.state.records[i]!.current
+    for (k, v) in fields { r[k] = v }
+    return Incoming(id: i, version: version, record: r)
+  }
+
+  func places(_ b: Board) -> [String] { b.cards.map { "\($0.id) \(Int($0.x)) \(Int($0.y))–\(Int($0.y + Self.height($0)))" } }
+
+  /// The board closed and opened again.
+  func reopen() {
+    var b = store.board(id)
+    Self.restack(&b)
+    model = BoardModel(board: b)
+    binding = BoardBinding(id: id, model: model, store: store)
+    binding.restack = Self.restack
+  }
+}
+
+@MainActor @Test(arguments: [false, true], [false, true])
+func cardsStayWhereALaneStackedThemOnceItNoLongerDoesOnEveryDevice(deleted: Bool, reopened: Bool) {
+  let d = Merged()
+  if reopened { d.reopen() }
+  let shown = d.places(d.model.board)
+  d.model.perform("Lane") { b in if deleted { b.lanes = [] } else { b.lanes[0].h = 240 } }
+  d.binding.flush()
+  #expect(d.places(d.model.board) == shown)
+  #expect(d.places(d.store.board(d.id)) == shown)
+  d.reopen()
+  #expect(d.places(d.model.board) == shown)
+}
+
+@MainActor @Test func aChangeToALaneThatStillStacksItsCardsWritesNoneOfTheirPlaces() {
+  let d = Merged()
+  d.model.perform("Resize Lane") { $0.lanes[0].h = 720 }
+  d.binding.flush()
+  #expect(d.store.pending.map(\.id) == ["l"])
+}
+
+@MainActor @Test func aCardAnotherDeviceMovedWhileItsLaneWasMadeTooShortForItHereGoesWhereThatOnePutIt() {
+  let d = Merged()
+  d.model.begin()
+  d.store.merge([d.theirs("c", 5, ["pos": Records.pair(960, 0)])])
+  d.binding.pull()
+  d.model.update { $0.lanes[0].h = 240 }
+  d.model.end("Resize Lane")
+  d.binding.pull()
+  #expect(d.store.board(d.id).card("c")?.x == 960)
+  #expect(d.model.board.card("c")?.x == 960)
+}
