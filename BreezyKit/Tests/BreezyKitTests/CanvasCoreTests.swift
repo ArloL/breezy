@@ -362,3 +362,13 @@ import Testing
     #expect(c.board == before)
   }
 }
+
+// a click is no change, as on the web, whose press on a header begins no drag: the Swift core settled a loose card at a
+// click, so the Mac's board moved where the partner's stayed (#558)
+@MainActor @Test func aClickOnALanesHeaderLeavesALooseCardWhereItLies() {
+  let c = canvas(board([card("a", 24, 300)], [lane("l", 0, 0, 288, 720)]))
+  c.press(at: Point(x: 100, y: 10))
+  c.dragged(to: Point(x: 102, y: 11))
+  c.release()
+  #expect(c.board.card("a").map { ($0.x, $0.y) }! == (24, 300))
+}

@@ -309,8 +309,9 @@ public struct Hit: Sendable {
       }
       model.end("Move")
     case .lane:
-      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
-      model.update { $0.gravity(heightOf) }
+      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change; a click is
+      // no change, as on the web, whose click begins no drag (#558)
+      if d.moved { model.update { $0.gravity(heightOf) } }
       model.end("Move Lane")
     case .resize:
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
