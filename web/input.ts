@@ -68,10 +68,16 @@ export class Input {
     this.stoppedCoast = false;
   }
 
+  /** The cards drawn over the others whatever their order, the topmost last: the search's hit, an edit beside it, what is lifted or moving. */
+  front() {
+    const { view, state } = this.app;
+    return [state.found, state.found && state.editing?.id, ...view.raised()].filter((id): id is string => !!id);
+  }
+
   /** What one sees at screen point `p`: during an edit, others' changes show before the board has them. */
   hit(p: Point, touch = true) {
     const { view, state } = this.app;
-    return hitTest(view.shown(), view.toWorld(p), { rectOf: (c) => view.rectOf(c), zoom: view.cam.zoom, turned: state.turned, touch });
+    return hitTest(view.shown(), view.toWorld(p), { rectOf: (c) => view.rectOf(c), zoom: view.cam.zoom, turned: state.turned, front: this.front(), touch });
   }
 
   /**

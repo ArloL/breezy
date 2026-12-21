@@ -444,6 +444,11 @@ export class View {
     return e;
   }
 
+  /** The ids drawn over the resting cards because they are lifted or still moving after a drop. */
+  raised() {
+    return [...this.els].filter(([, e]) => e.above).map(([id]) => id);
+  }
+
   renderCard(c: Card, i: number) {
     const s = this.state;
     const editing = s.editing?.id === c.id ? s.editing : null;
@@ -468,8 +473,9 @@ export class View {
     e.above = lifted || e.above && moving(e);
     el.style.width = `${r.w}px`;
     el.style.height = `${r.h}px`;
-    // the search's hit is drawn over the rest on this screen alone, whatever its place in the board's order
-    el.style.zIndex = String(turned || t || lifted || s.found === c.id ? 1000000 : e.above ? 900000 : i);
+    // the search's hit is drawn over the resting cards on this screen alone, whatever its place in the board's order; what is
+    // lifted, turned or dropped and moving, and an edit open beside the hit, stay over it (policy.ts's hitTest, as `front`)
+    el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : editing && s.found ? 850000 : s.found === c.id ? 800000 : i);
     const sheet = el.firstChild as Element;
     sheet.className = `sheet c${c.color}`;
     const [front, back, ear] = sheet.children as HTMLCollectionOf<HTMLElement>;

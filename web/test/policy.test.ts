@@ -119,3 +119,13 @@ test("a press on empty space clears the selection, or with shift keeps it, and b
   assert.deepEqual(press("empty"), { select: "none", drag: "marquee" });
   assert.deepEqual(press("empty", { shift: true }), { select: "keep", drag: "marquee" });
 });
+
+test("cards drawn over the others take the press, the topmost of them first, whatever the board's order", () => {
+  const b: Board = { lanes: [], cards: [card("a", 0, 0), card("b", 0, 0), card("c", 0, 0)] };
+  const front = (ids: string[], turned: string | null = null) => hitTest(b, { x: 10, y: 10 }, { rectOf, zoom: 1, turned, front: ids }).id;
+  assert.equal(front([]), "c");
+  assert.equal(front(["a"]), "a");
+  assert.equal(front(["a", "b"]), "b");
+  assert.equal(front(["a", "b"], "a"), "a");
+  assert.equal(front(["gone"]), "c");
+});

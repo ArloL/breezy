@@ -47,3 +47,77 @@ for (const engine of ENGINES) test(`a search hit under a loose card is drawn ove
   await page.waitForFunction((id) => !document.querySelector(`[data-id="${id}"].found`), LOWER);
   assert.equal((await look(page, LOWER)).top, upper, "the hit goes back behind when the search closes");
 }));
+
+/** Makes a card above `LOWER`, last in the order, and grown over it; searches for `LOWER`, which is then the hit. Its id. */
+async function covered(page: Page) {
+  const at = await page.evaluate((id) => {
+    const r = document.querySelector(`[data-id="${id}"]`)!.getBoundingClientRect();
+    return { x: r.x + 30, y: r.y - 70 };
+  }, LOWER);
+  await doubleClick(page, at);
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  const upper = await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!);
+  await page.keyboard.type("new\n1\n2\n3\n4\n5\n6\n7\n8");
+  await ends(page, upper);
+  await still(page);
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("Arrows between");
+  await page.waitForSelector(`.card.found[data-id="${LOWER}"]`);
+  await still(page);
+  return upper;
+}
+
+/** Points on the screen: the middle of the hit, which the card above covers, and a spot of the card above clear of the hit. */
+const spots = (page: Page, upper: string) => page.evaluate(([low, up]) => {
+  const l = document.querySelector(`[data-id="${low}"]`)!.getBoundingClientRect(), u = document.querySelector(`[data-id="${up}"]`)!.getBoundingClientRect();
+  return { overlap: { x: l.x + l.width / 2, y: l.y + l.height / 2 }, beside: { x: u.x + 20, y: u.y + 10 } };
+}, [LOWER, upper]);
+
+/** The selected cards as drawn, a frame later. */
+const selection = (page: Page) => page.evaluate(() => new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame))).then(() => [...document.querySelectorAll(".card.selected")].map((e) => (e as HTMLElement).dataset.id)));
+
+for (const engine of ENGINES) {
+  test(`a click on the hit under a covering card selects the hit, and beside it the covering card, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const upper = await covered(page), at = await spots(page, upper);
+    await page.mouse.click(at.overlap.x, at.overlap.y);
+    assert.deepEqual(await selection(page), [LOWER]);
+    await page.mouse.click(at.beside.x, at.beside.y);
+    assert.deepEqual(await selection(page), [upper]);
+  }));
+
+  test(`a double click on the hit under a covering card edits the hit, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const upper = await covered(page), at = await spots(page, upper);
+    await doubleClick(page, at.overlap);
+    await page.waitForFunction(() => document.querySelector(".card.editing"));
+    assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id), LOWER);
+    assert.ok(upper);
+  }));
+
+  test(`a drag from the hit under a covering card moves the hit, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const upper = await covered(page), at = await spots(page, upper);
+    await page.mouse.move(at.overlap.x, at.overlap.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(at.overlap.x + 30 * i, at.overlap.y + 100 + 20 * i);
+    await page.waitForSelector(".card.lifted");
+    assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>(".card.lifted")?.dataset.id), LOWER);
+    await page.mouse.up();
+  }));
+}
+
+for (const engine of ENGINES) test(`a card dragged over the hit, earlier in the board's order, is drawn over it, and a click there takes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("Arrows between");
+  await page.waitForSelector(`.card.found[data-id="${LOWER}"]`);
+  await still(page);
+  const to = await page.evaluate((id) => {
+    const r = document.querySelector(`[data-id="${id}"]`)!.getBoundingClientRect(), b = document.querySelector("[data-id=c-retro]")!.getBoundingClientRect();
+    return { from: { x: b.x + 20, y: b.y + 10 }, to: { x: r.x + 40, y: r.y + 10 } };
+  }, LOWER);
+  await page.mouse.move(to.from.x, to.from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(to.from.x + (to.to.x - to.from.x) * i / 5, to.from.y + (to.to.y - to.from.y) * i / 5);
+  await page.waitForSelector("[data-id=c-retro].lifted");
+  const z = await page.evaluate(() => ["c-retro", "c-ideas"].map((id) => Number(getComputedStyle(document.querySelector(`[data-id="${id}"]`)!).zIndex)));
+  assert.ok(z[0]! > z[1]!, `the dragged card's z-index ${z[0]} is over the hit's ${z[1]}`);
+  await page.mouse.up();
+}));

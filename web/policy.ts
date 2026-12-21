@@ -27,11 +27,16 @@ export interface PressAction {
 export function hitTest(
   b: Board,
   p: Point,
-  { rectOf, zoom, turned, touch = true }: { rectOf: (c: Card) => Rect; zoom: number; turned: string | null; touch?: boolean },
+  { rectOf, zoom, turned, front = [], touch = true }: { rectOf: (c: Card) => Rect; zoom: number; turned: string | null; front?: string[]; touch?: boolean },
 ): Hit {
   const reach = TOUCH / 2 / zoom;
   const near = (x: number, y: number, r: number) => Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r;
   const order = [...b.cards].reverse();
+  // cards drawn over the others, the topmost last, as the board's order is not what shows
+  for (const id of front) {
+    const f = card(b, id);
+    if (f) order.unshift(...order.splice(order.indexOf(f), 1));
+  }
   const t = turned && card(b, turned);
   if (t) order.unshift(...order.splice(order.indexOf(t), 1));
   const fold = !touch ? FOLD : zoom < FOLD_MIN_ZOOM ? 0 : (FOLD_TOUCH * Math.min(zoom, 1)) / zoom;

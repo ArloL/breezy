@@ -134,6 +134,7 @@ export class FakeView implements ViewPort {
   onRender = () => {};
   onMagnify = (_by: number, _phase: "began" | "changed" | "ended") => {};
   shown: () => Board;
+  raised = () => [...this.els].filter(([, e]) => e.above).map(([id]) => id);
   // planted, a fake that measures each card 60 lines taller than a browser draws it, for scripts/parity.ts to name
   heightOf = (id: string) => fakeHeight(R.card(this.shown(), id)?.text) + (planted("tall-fake-cards") ? 60 * 24 : 0);
 
