@@ -1,5 +1,5 @@
-// Level 3's input: a capture's rows as the browser input Playwright can send in time. Each wheel call is a round trip
-// to the browser, 11 to 33 ms, where a capture's rows are 8 to 17 ms apart, so the rows due at once go as one step.
+// Level 3's input: a capture's rows as the browser input Playwright can send, one row a step, or several as one
+// (scenarios/strokes.e2e.ts's playCapture says when).
 import { isDeepStrictEqual } from "node:util";
 import { ZOOM_PER_PT } from "../web/wheel.ts";
 import type { FrameTrack } from "../web/flight.ts";

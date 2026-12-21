@@ -73,9 +73,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const frames = (page: Page) => page.evaluate(() => (globalThis as { breezyFlight?: { recording(): Recording } }).breezyFlight?.recording().frames ?? null);
 const hasPinch = (t: FrameTrack) => { const i = t.fields.indexOf("magnify"); return i >= 0 && t.rows.some((r) => (r[i] ?? 0) !== 0); };
 
-/** Plays `capture`'s input into `page` on its rows' schedule, from where its first row's camera was: the rows due at
- * once as one step (scenarios/strokes-play.ts), ⌃ held over a run of pinch steps. Gives the frames from the one before
- * the stroke, once the last has stood 1.5 s. */
+/** Plays `capture`'s input into `page` on its rows' schedule, from where its first row's camera was, ⌃ held over a run of
+ * pinch steps. Each row goes as a step of its own, not waiting for the one before, as a wheel call takes 11 to 33 ms and
+ * the rows are 8 to 17 ms apart: summed, they went past the 5 % within which a pinch holds at 100 %, where no real step
+ * did (#521). In WebKit the rows due at once still go as one: Playwright's cuts deltas to whole points, and most steps
+ * are under one. Gives the frames from the one before the stroke, once the last has stood 1.5 s. */
 export async function playCapture(page: Page, capture: FrameTrack, wide = false): Promise<FrameTrack> {
   const col = (k: string) => capture.fields.indexOf(k), v = (r: (number | null)[], k: string) => (col(k) >= 0 ? r[col(k)] ?? 0 : 0);
   const first = capture.rows[0]!, z = v(first, "zoom") || 1;
@@ -85,6 +87,14 @@ export async function playCapture(page: Page, capture: FrameTrack, wide = false)
   const t0 = first[0] ?? 0, inputs = capture.rows.filter((r) => v(r, "wheelDX") || v(r, "wheelDY") || v(r, "magnify"));
   const began = await page.evaluate(() => performance.now()), start = Date.now();
   let k = 0, ctrl = false, at: { x: number; y: number } | null = null;
+  const single = page.context().browser()!.browserType() !== webkit, sent: Promise<void>[] = [];
+  const wheel = async (dx: number, dy: number) => {
+    const p = page.mouse.wheel(dx, dy);
+    if (!single) return p;
+    // one that fails is thrown where `sent` is awaited: before the pointer or ⌃ changes, and at the end
+    p.catch(() => {});
+    sent.push(p);
+  };
   try {
     while (k < inputs.length) {
       const next = (inputs[k]![0] ?? 0) - t0, now = Date.now() - start;
@@ -92,24 +102,30 @@ export async function playCapture(page: Page, capture: FrameTrack, wide = false)
         await sleep(next - now);
         continue;
       }
-      const due: (number | null)[][] = [];
-      while (k < inputs.length && (inputs[k]![0] ?? 0) - t0 <= Date.now() - start) due.push(inputs[k++]!);
+      const due = [inputs[k++]!];
+      while (!single && k < inputs.length && (inputs[k]![0] ?? 0) - t0 <= Date.now() - start) due.push(inputs[k++]!);
       const s = merge(capture.fields, due);
-      if (s.at && (s.at.x !== at?.x || s.at.y !== at?.y)) await page.mouse.move(s.at.x, s.at.y);
+      if (s.at && (s.at.x !== at?.x || s.at.y !== at?.y)) {
+        await Promise.all(sent);
+        await page.mouse.move(s.at.x, s.at.y);
+      }
       at = s.at ?? at;
       if (s.pan) {
         if (ctrl) {
+          await Promise.all(sent);
           await page.keyboard.up("Control");
           ctrl = false;
         }
-        await page.mouse.wheel(s.pan.dx, s.pan.dy);
+        await wheel(s.pan.dx, s.pan.dy);
       }
       if (s.zoom.length && !ctrl) {
+        await Promise.all(sent);
         await page.keyboard.down("Control");
         ctrl = true;
       }
-      for (const d of s.zoom) await page.mouse.wheel(0, d);
+      for (const d of s.zoom) await wheel(0, d);
     }
+    await Promise.all(sent);
   } finally {
     if (ctrl) await page.keyboard.up("Control");
   }
