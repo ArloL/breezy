@@ -1037,13 +1037,16 @@ export class BrowserDevice extends Device {
     return this.made(before, "cards");
   }
 
-  /** As a person makes one: L with the pointer there; it goes in the nearest space clear of the rest. */
+  /** As a person makes one: L with the pointer there, and Esc to leave it its name; it goes in the nearest space clear of
+   * the rest. */
   async addLane(x: number, y: number): Promise<string> {
     const before = await this.scene();
     const p = await this.screen({ x, y });
     await this.page.mouse.move(p.x, p.y);
     await this.page.keyboard.press("l");
-    return this.made(before, "lanes");
+    const id = await this.made(before, "lanes");
+    await this.endEdit();
+    return id;
   }
 }
 

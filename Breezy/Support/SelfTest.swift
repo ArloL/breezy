@@ -23,6 +23,7 @@ enum SelfTest {
     case "drag-into-lane": dragIntoLane(d)
     case "drop-on-top": dropOnTop(d)
     case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
+    case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -148,6 +149,34 @@ extension SelfTest {
       // once Core Animation has the drop
       d.later(0.03) { look(since: since) }
     }
+  }
+}
+
+extension SelfTest {
+  /// A new lane, by L or the toolbar, takes what is typed at once as its name, in sight and in one undo step, until
+  /// Return, Esc or a click elsewhere.
+  @MainActor fileprivate static func newLane(_ d: Driver) {
+    let name = "new-lane"
+    let makes = [("L", { d.key("l", code: 37) }), ("the toolbar", { d.wc.newLane(nil) })]
+    let ends = [("Return", { d.key("\r", code: 36) }), ("Esc", { d.key("\u{1b}", code: 53) }),
+                ("a click", { d.click(NSPoint(x: d.canvas.visibleRect.minX + 20, y: d.canvas.visibleRect.maxY - 20)) })]
+    for (how, make) in makes {
+      for (end, done) in ends {
+        for (typed, want) in [("Lidl 1", "Lidl 1"), ("", "Lane")] {
+          let what = "a lane by \(how), \"\(typed)\" typed, then \(end)"
+          make()
+          guard let field = d.canvas.renaming?.field, field.currentEditor() === d.window.firstResponder else { finish(name, "\(what): its name is not being typed") }
+          if !d.canvas.visibleRect.contains(field.convert(field.bounds, to: d.canvas)) { finish(name, "\(what): its name is out of sight") }
+          d.type(typed)
+          done()
+          if d.canvas.renaming != nil || d.window.firstResponder !== d.canvas { finish(name, "\(what): the name is still being typed") }
+          if d.board.lanes.map(\.title) != ["Full", want] { finish(name, "\(what): the lanes are \(d.board.lanes.map(\.title))") }
+          d.model.undoManager.undo()
+          if d.board.lanes.map(\.title) != ["Full"] { finish(name, "\(what): undone, the lanes are \(d.board.lanes.map(\.title))") }
+        }
+      }
+    }
+    finish(name, nil)
   }
 }
 
