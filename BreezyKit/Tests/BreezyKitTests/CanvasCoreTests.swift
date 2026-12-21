@@ -312,3 +312,12 @@ import Testing
   #expect(c.board.cards.count == 1)
   #expect(c.model.inGesture)
 }
+
+@MainActor @Test func aLaneDroppedOverALooseCardTakesItIntoItsStackAtOnce() {
+  let c = canvas(board([card("a", 400, 300)], [lane("l", 0, 0, 288, 720)]))
+  c.press(at: Point(x: 100, y: 10))
+  c.dragged(to: Point(x: 412, y: 10))
+  c.release()
+  #expect(c.board.lane("l")!.x == 312)
+  #expect(c.board.card("a").map { ($0.x, $0.y) }! == (400, 72))
+}

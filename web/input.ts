@@ -284,7 +284,11 @@ export class Input {
       app.model.end("Move");
       this.app.ui.haptic();
     }
-    if (d.action === "lane") app.model.end("Move Lane");
+    if (d.action === "lane") {
+      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
+      app.model.update((b) => R.gravity(b, app.heightOf));
+      app.model.end("Move Lane");
+    }
     if (d.action === "resize") app.model.end("Resize Lane");
     if (d.action === "marquee") s.marquee = null;
     app.view.invalidate();

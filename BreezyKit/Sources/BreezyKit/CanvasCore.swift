@@ -284,7 +284,10 @@ public struct Drag {
         selection = [id]
       }
       model.end("Move")
-    case .lane: model.end("Move Lane")
+    case .lane:
+      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
+      model.update { $0.gravity(heightOf) }
+      model.end("Move Lane")
     case .resize: model.end("Resize Lane")
     case .marquee: break
     }
