@@ -62,7 +62,8 @@ export class Grid {
   cam: Cam;
   board: Rect;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** `sized` hears that the canvas shows at another size, before it is drawn at it. */
+  constructor(canvas: HTMLCanvasElement, sized: () => void) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d")!;
     this.strip = document.createElement("canvas");
@@ -76,6 +77,8 @@ export class Grid {
     new ResizeObserver(([e]) => {
       this.width = e.contentRect.width;
       this.height = e.contentRect.height;
+      // none while the list of boards covers it
+      if (this.width && this.height) sized();
       this.draw(this.cam, this.board);
     }).observe(canvas);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
