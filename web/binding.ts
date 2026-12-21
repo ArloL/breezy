@@ -28,7 +28,8 @@ export class Binding {
   id: string;
   restack: (b: Board) => void;
   seen: Board;
-  waiting: boolean;
+  /** The store's board after a merge, until the gesture under way ends. */
+  waiting: Board | null;
   timer: ReturnType<typeof setTimeout> | undefined;
   throttled: boolean;
   taken: () => ReadonlySet<string>;
@@ -44,7 +45,7 @@ export class Binding {
     this.restack = restack;
     /** The board as last given to or taken from the store, stacked as shown. */
     this.seen = structuredClone(model.board);
-    this.waiting = false;
+    this.waiting = null;
     this.timer = undefined;
     /** The timer is typing's 300 ms between flushes, not a gesture's wait for a pause. */
     this.throttled = false;
@@ -117,10 +118,10 @@ export class Binding {
   pull() {
     this.flush();
     if (!this.model.inGesture) return this.model.applyRemote(this.stored());
-    this.waiting = true;
+    this.waiting = this.store.board(this.id);
     const id = this.editing();
     if (!id) return;
-    const mine = R.card(this.model.board, id), now = R.card(this.store.board(this.id), id);
+    const mine = R.card(this.model.board, id), now = R.card(this.waiting, id);
     if (mine?.text !== now?.text || (mine?.notes ?? "") !== (now?.notes ?? "")) this.leave(id);
   }
 
@@ -139,7 +140,7 @@ export class Binding {
 
   /** The store's board, stacked, for the model to show. */
   stored(): Board {
-    this.waiting = false;
+    this.waiting = null;
     const b = this.store.board(this.id);
     this.restack(b);
     this.seen = structuredClone(b);

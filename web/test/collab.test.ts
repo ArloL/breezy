@@ -13,6 +13,10 @@ import { Binding } from "../binding.ts";
 import * as R from "../rules.ts";
 import { FakeRelay, Clock } from "./helpers/fake-relay.ts";
 import { FakeServer, FakeTransport, SERVER } from "./helpers/fake-server.ts";
+import { overlaid } from "../sync/overlay.ts";
+import { cardRecord } from "../sync/records.ts";
+import type { LiveItem } from "../sync/overlay.ts";
+import type { Edit } from "../sync/records.ts";
 import type { Board, Card } from "../types.ts";
 import type { Group } from "../sync/spaces.ts";
 
@@ -313,4 +317,63 @@ test("a card another device took while the app was out of sight ends this one's 
   assert.equal(e.ended, true);
   await d.engine.sync();
   assert.deepEqual(await elsewhere(d), [["C1", "t"], ["copy", "t mine"]]);
+});
+
+test("what another was seen to finish stays while an edit is open here, and gives way to the merge at its end", async () => {
+  const d = await setup();
+  const C4 = id(0xc4);
+  const { model, session } = d.open(d.b1);
+  d.store.onChange = (_, remote) => remote && [...d.collab.sessions].forEach((s) => (s.binding as Binding).pull());
+  model.begin();
+  session.hold([C1]);
+  await d.settle();
+  const shown = () => overlaid(model.board, session.overlay()).cards.map((c) => [c.id, c.text, c.x]);
+  /** Bo does `live` to `cid` in a gesture seen here, and `edit` is what his push brings. */
+  const bo = async (cid: string, live: LiveItem, edit: Edit, saw: unknown[][]) => {
+    d.other.hold([cid]);
+    d.other.sendLive(d.b1, { [cid]: live });
+    await d.relay.run();
+    d.clock.advance(1000);
+    assert.deepEqual(shown(), saw, "while he does it");
+    await elsewhere(d, (s) => s.apply({ [cid]: edit }));
+    await d.engine.sync();
+    d.other.release();
+    await d.settle();
+    d.clock.advance(5000);
+    assert.equal(d.live.overlay(d.b1).size, 0);
+    assert.deepEqual(shown(), saw, "once he is done");
+  };
+  await bo(C2, { text: "th" }, { fields: { text: "th" } }, [[C1, "t", 0], [C2, "th", 480]]);
+  await bo(C2, { pos: [960, 0] }, { fields: { pos: [960, 0] } }, [[C1, "t", 0], [C2, "th", 960]]);
+  await bo(C4, { kind: "card", pos: [0, 480], text: "new" }, { fields: { ...cardRecord({ ...card(C4, 0), text: "new" }, d.b1, "z") } }, [[C1, "t", 0], [C2, "th", 960], [C4, "new", 0]]);
+  await bo(C2, { gone: true }, { deleted: "card" }, [[C1, "t", 0], [C4, "new", 0]]);
+  // a card he changed unseen waits
+  await elsewhere(d, (s) => s.apply({ [C3]: { fields: { ...cardRecord(card(C3, 0), d.b1, "zz") } } }));
+  await d.engine.sync();
+  assert.deepEqual(shown(), [[C1, "t", 0], [C4, "new", 0]]);
+  model.update((b) => (R.card(b, C1)!.text = "t mine"));
+  model.end("Edit Card");
+  assert.deepEqual(shown(), [[C1, "t mine", 0], [C4, "new", 0], [C3, "t", 0]]);
+  model.update((b) => (R.card(b, C4)!.text = "newer"));
+  assert.deepEqual(shown()[1], [C4, "newer", 0]);
+});
+
+test("a card taken here as its other holder finished it follows this device's hand", async () => {
+  const d = await setup();
+  const { model, session } = d.open(d.b1);
+  const x = () => R.card(overlaid(model.board, session.overlay()), C2)!.x;
+  d.store.onChange = (_, remote) => remote && [...d.collab.sessions].forEach((s) => (s.binding as Binding).pull());
+  d.other.hold([C2]);
+  d.other.sendLive(d.b1, { [C2]: { pos: [960, 0] } });
+  await d.relay.run();
+  d.clock.advance(1000);
+  assert.equal(x(), 960);
+  d.other.release();
+  await elsewhere(d, (s) => s.apply({ [C2]: { fields: { pos: [960, 0] } } }));
+  model.begin();
+  session.hold([C2]);
+  model.update(move(C2, 720));
+  await d.engine.sync();
+  await d.settle();
+  assert.equal(x(), 720);
 });

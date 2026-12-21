@@ -4,7 +4,7 @@
 // pushed at once and, when its push goes now, shown on others' screens ahead of it.
 import type { Board } from "../types.ts";
 import { liveFields, startPositions } from "./overlay.ts";
-import type { Caret, LiveItems } from "./overlay.ts";
+import type { Caret, Fields, LiveItems } from "./overlay.ts";
 import type { GestureHolds } from "./gesture-holds.ts";
 import { planted } from "./plant.ts";
 import type { Group } from "./spaces.ts";
@@ -22,6 +22,8 @@ export interface SessionBinding {
   flush(): boolean;
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
+  /** The store's board, while it waits for the gesture under way to end. */
+  readonly waiting: Board | null;
 }
 
 /** What a gesture sends live of `board`, begun as `start`, for the items `mine` holds on board `id`. */
@@ -77,11 +79,14 @@ class Session {
   gesturing: boolean;
   /** A gesture asked for holds and has not finished yet. */
   unfinished: boolean;
+  /** The fields others were seen changing live since no gesture was under way here, by item. */
+  watched: Map<string, Set<string>>;
 
   constructor(collab: Collab, id: string, model: SessionModel, binding: SessionBinding, caret: () => Caret | null, items: LiveItemsOf) {
     Object.assign(this, { collab, id, model, binding, caret, items });
     this.gesturing = false;
     this.unfinished = false;
+    this.watched = new Map();
   }
 
   /** Asks the relay to hold `ids` for the gesture starting. */
@@ -125,6 +130,23 @@ class Session {
       busy: () => this.collab.busy,
       release: () => group.live?.release(),
     });
+  }
+
+  /** Others' live edits over the board. What one was seen to finish stays, as the store has it, while its merge waits
+   * for the gesture under way here to end. */
+  overlay(): Map<string, Fields> {
+    const { live } = this.collab.group, { waiting } = this.binding;
+    const out = live?.overlay(this.id) ?? new Map<string, Fields>();
+    if (!waiting && !this.model.inGesture) this.watched.clear();
+    for (const [item, f] of out) this.watched.set(item, new Set([...(this.watched.get(item) ?? []), ...Object.keys(f)]));
+    if (!waiting) return out;
+    const now = liveFields({ cards: [], lanes: [] }, waiting, new Set(this.watched.keys()), this.id);
+    for (const [item, names] of this.watched) {
+      if (live?.mine.has(item)) continue;
+      const f = now[item] && Object.fromEntries(Object.entries(now[item]).filter(([k]) => names.has(k)));
+      if (f || !out.has(item)) out.set(item, { ...(f ?? { gone: true }), ...out.get(item) });
+    }
+    return out;
   }
 
   /** The board is no longer open: its model no longer counts as busy. */
