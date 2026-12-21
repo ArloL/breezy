@@ -302,7 +302,7 @@ jobs:
     # whatever the cases did: a red case must not hide the rows
     - name: Platform rows on Android
       if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
-      # about 400 s of the 480 s on a normal runner, and a slow one takes half again as long
+      # about 400 s on a normal runner, and a slow one takes half again as long
       timeout-minutes: 15
       run: mise exec -- node --test --test-force-exit scenarios/platform/android.e2e.ts
     - name: Count the cases
