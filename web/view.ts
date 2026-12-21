@@ -468,7 +468,8 @@ export class View {
     e.above = lifted || e.above && moving(e);
     el.style.width = `${r.w}px`;
     el.style.height = `${r.h}px`;
-    el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : i);
+    // the search's hit is drawn over the rest on this screen alone, whatever its place in the board's order
+    el.style.zIndex = String(turned || t || lifted || s.found === c.id ? 1000000 : e.above ? 900000 : i);
     const sheet = el.firstChild as Element;
     sheet.className = `sheet c${c.color}`;
     const [front, back, ear] = sheet.children as HTMLCollectionOf<HTMLElement>;
