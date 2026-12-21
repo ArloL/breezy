@@ -25,6 +25,7 @@ function ask(type: string, ms: number) {
       const channel = new MessageChannel();
       channel.port1.onmessage = (e) => {
         clearTimeout(timer);
+        channel.port1.close();
         resolve(e.data);
       };
       reg.active?.postMessage({ type }, [channel.port2]);
