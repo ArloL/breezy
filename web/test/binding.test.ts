@@ -16,7 +16,6 @@ function opened(cards: Card[]) {
   const model = new Model(store.board(id));
   const binding = new Binding(store, model, id, () => {});
   model.onChange = () => binding.changed();
-  model.onCancel = () => binding.cancelling();
   return { store, id, model, binding };
 }
 
@@ -34,109 +33,130 @@ test("a merge during a gesture waits and keeps the typed text", () => {
   assert.deepEqual(model.board.cards.map((c) => c.text), ["x", "new"]);
 });
 
-test("typing on in a card whose text another device changed meanwhile keeps both texts", () => {
-  // row F4: this device was offline or asleep with the card open, so nothing held it, and the other's edit was in
-  // before this one's network came back
-  for (const typedAway of [true, false]) {
-    const { store, id, model, binding } = opened([card("a", 0)]);
-    model.begin();
-    if (typedAway) model.update((b) => (b.cards[0].text = "x mine"));
-    binding.flush();
-    store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.current, text: "x theirs" } }]);
-    binding.pull();
-    model.update((b) => (b.cards[0].text = "x mine, typed on"));
-    model.end("Edit Card");
-    binding.flush();
-    const texts = store.board(id).cards.map((c) => c.text);
-    assert.ok(texts.includes("x mine, typed on"), `mine: ${JSON.stringify(texts)}`);
-    assert.ok(texts.includes("x theirs"), `theirs, ${typedAway ? "" : "nothing "}typed while away: ${JSON.stringify(texts)}`);
-  }
-});
+/** What a board shows of each card, a copy's id aside. */
+const shown = (b: Board, id = "a") => b.cards.map((c) => [c.id === id ? id : "copy", c.text, c.notes ?? "", c.x, c.y]).sort();
 
-test("typing on in a card another device deleted meanwhile keeps the typed text", () => {
-  // row F4, as above; a card both held and deleted at once keeps its changed text in a copy, as mergeRecord has it
-  for (const typedAway of [true, false]) {
-    const { store, id, model, binding } = opened([card("a", 0)]);
-    model.begin();
-    if (typedAway) model.update((b) => (b.cards[0].text = "x mine"));
-    binding.flush();
-    store.merge([{ id: "a", version: 2, record: { format: 1, kind: "card", deleted: true } }]);
-    binding.pull();
-    model.update((b) => (b.cards[0].text = "x mine, typed on"));
-    model.end("Edit Card");
-    binding.flush();
-    const texts = store.board(id).cards.map((c) => c.text);
-    assert.ok(texts.includes("x mine, typed on"), `${typedAway ? "" : "nothing "}typed while away: ${JSON.stringify(texts)}`);
-  }
-});
+/** As `opened`, with card `edit` open for typing until the binding ends the edit. */
+function editing(cards: Card[], edit = "a") {
+  const o = opened(cards);
+  let open: string | null = edit;
+  o.binding.editing = () => open;
+  o.binding.blocked = (b) => {
+    open = null;
+    o.model.cancel(b);
+  };
+  o.model.begin();
+  const type = (text: string) => o.model.update((b) => (b.cards.find((c) => c.id === edit)!.text = text));
+  return { ...o, type, open: () => open };
+}
 
-test("typing on in a card changed elsewhere goes on in the merge's copy, shown beside it once the edit ends", () => {
-  const { store, id, model, binding } = opened([card("a", 0), card("b", 400, "other")]);
-  model.begin();
-  model.update((b) => (b.cards[0].text = "x mine"));
-  binding.flush();
-  store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.current, text: "x theirs" } }]);
-  binding.pull();
-  model.update((b) => (b.cards[0].text = "x mine, typed on"));
-  binding.flush();
-  model.update((b) => (b.cards[0].text = "x mine, typed on and on"));
-  model.end("Edit Card");
-  const shown = (b: Board) => b.cards.map((c) => [c.text, c.x, c.y]).sort();
-  const expected = [["other", 0, 400], ["x mine, typed on and on", 24, 24], ["x theirs", 0, 0]];
-  assert.deepEqual(shown(store.board(id)), expected);
-  assert.deepEqual(shown(model.board), expected);
-  model.begin();
-  model.update((b) => (b.cards.find((c) => c.text === "x theirs")!.text = "x theirs, mine too"));
-  model.end("Edit Card");
-  binding.flush();
-  assert.ok(store.board(id).cards.some((c) => c.id === "a" && c.text === "x theirs, mine too"), "diverted no longer");
-});
-
-test("typing on in a copy another device changed or deleted meanwhile keeps every text", () => {
-  for (const deleted of [true, false]) {
-    const { store, id, model, binding } = opened([card("a", 0)]);
-    model.begin();
-    model.update((b) => (b.cards[0].text = "x mine"));
-    binding.flush();
-    store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.current, text: "x theirs" } }]);
-    binding.pull();
-    model.update((b) => (b.cards[0].text = "x mine, typed on"));
-    binding.flush();
-    settle(store, 3);
-    const copy = binding.diverted.get("a")!;
-    const theirs = deleted ? { format: 1, kind: "card", deleted: true } : { ...store.state.records[copy].current, text: "x mine, theirs" };
-    store.merge([{ id: copy, version: 4, record: theirs }]);
-    binding.pull();
-    model.update((b) => (b.cards[0].text = "x mine, typed on and on"));
-    model.end("Edit Card");
-    binding.flush();
-    const texts = store.board(id).cards.map((c) => c.text).sort();
-    assert.deepEqual(texts, deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]);
-  }
-});
-
-test("keys typed into a card another device took meanwhile go to a copy, whether the edit ends or is cancelled", () => {
-  // this device came back to its open card after its hold lapsed; the other device opened the card and holds it,
-  // and its hold, once refused here, cancels the edit
-  for (const typedOn of [false, true]) {
-    for (const cancelled of [false, true]) {
-      const { store, id, model, binding } = opened([card("a", 0)]);
-      binding.taken = () => new Set(["a"]);
-      model.begin();
-      model.update((b) => (b.cards[0].text = "x mine"));
+test("the edit of a card another device changed or deleted meanwhile ends, what was typed in one copy", () => {
+  // row F4: this device was offline or asleep with the card open, so nothing held it
+  for (const deleted of [false, true]) {
+    for (const typed of [false, true]) {
+      const { store, id, model, binding, type, open } = editing([card("a", 0)]);
+      if (typed) type("x mine");
       binding.flush();
-      const typed = typedOn ? "x mine, typed on" : "x mine";
-      if (typedOn) model.update((b) => (b.cards[0].text = typed));
-      if (cancelled) model.cancel();
-      else model.end("Edit Card");
-      binding.flush();
-      const shown = (b: Board) => b.cards.map((c) => [c.id === "a" ? "a" : "copy", c.text, c.x, c.y]).sort();
-      const expected = [["a", "x", 0, 0], ["copy", typed, 24, 24]];
-      const what = `${typedOn ? "typed on" : "first keys"}, ${cancelled ? "cancelled" : "ended"}`;
-      assert.deepEqual(shown(store.board(id)), expected, what);
+      store.merge([{ id: "a", version: 2, record: deleted ? { format: 1, kind: "card", deleted: true } : { ...store.state.records.a.current, text: "x theirs" } }]);
+      binding.pull();
+      const expected = [...(deleted ? [] : [["a", "x theirs", "", 0, 0]]), ...(typed ? [["copy", "x mine", "", 24, 24]] : [])];
+      const what = `${deleted ? "deleted" : "changed"}, ${typed ? "" : "nothing "}typed`;
+      assert.equal(open(), null, what);
+      assert.equal(model.canUndo, false, what);
       assert.deepEqual(shown(model.board), expected, what);
+      assert.deepEqual(shown(store.board(id)), expected, what);
     }
   }
+});
+
+test("the edit of a card another device holds ends, what was typed in one copy", () => {
+  // flushed before the hold was known, after, or both
+  for (const typed of [[], ["x mine"], ["x mi", "x mine"]]) {
+    for (const flushed of [false, true]) {
+      const { store, id, model, binding, type, open } = editing([card("a", 0)]);
+      for (const text of typed) {
+        type(text);
+        if (flushed) binding.flush();
+        binding.taken = () => new Set(["a"]);
+      }
+      binding.taken = () => new Set(["a"]);
+      binding.held();
+      binding.flush();
+      const expected = [["a", "x", "", 0, 0], ...(typed.length ? [["copy", "x mine", "", 24, 24]] : [])];
+      assert.equal(open(), null);
+      assert.deepEqual(shown(model.board), expected);
+      assert.deepEqual(shown(store.board(id)), expected);
+      assert.deepEqual(store.pending().map((p) => p.id).includes("a"), false, "nothing to push over theirs");
+    }
+  }
+});
+
+test("a new card pushed as it was typed into, then taken by another device, keeps what was typed on in a copy", () => {
+  // #516, 1
+  const { store, id, model, binding } = opened([]);
+  model.begin();
+  model.update((b) => b.cards.push(card("n", 0, "n")));
+  binding.editing = () => "n";
+  binding.blocked = (b) => model.cancel(b);
+  binding.flush();
+  settle(store, 2);
+  model.update((b) => (b.cards[0].text = "n, typed on"));
+  binding.taken = () => new Set(["n"]);
+  binding.held();
+  binding.flush();
+  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b, "n"), [["copy", "n, typed on", "", 24, 24], ["n", "n", "", 0, 0]]);
+});
+
+test("undo and redo leave a card someone else holds as it is, in the store and on the board", () => {
+  // #516, 2
+  const { store, id, model, binding } = opened([card("a", 0)]);
+  model.perform("Edit Card", (b) => (b.cards[0].text = "x mine"));
+  binding.flush();
+  binding.taken = () => new Set(["a"]);
+  for (const step of [() => model.undo(), () => model.redo()]) {
+    step();
+    binding.flush();
+    for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b), [["a", "x mine", "", 0, 0]]);
+  }
+});
+
+test("both sides typed while another device changed the front and holds the card are kept in one copy", () => {
+  const { store, id, model, binding, type } = editing([card("a", 0)]);
+  type("x mine");
+  model.update((b) => (b.cards[0].notes = "mine"));
+  binding.flush();
+  binding.taken = () => new Set(["a"]);
+  store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.base!, text: "x theirs" } }]);
+  binding.pull();
+  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b), [["a", "x theirs", "", 0, 0], ["copy", "x mine", "mine", 24, 24]]);
+});
+
+test("the push of a card set aside, its answer lost, is not taken back once the server names it", () => {
+  const { store, id, binding, type } = editing([card("a", 0)]);
+  type("x mi");
+  binding.flush();
+  const sent = store.state.records.a.current;
+  store.sending(new Map([["a", sent]]));
+  type("x mine");
+  binding.taken = () => new Set(["a"]);
+  binding.held();
+  store.merge([{ id: "a", version: 2, record: sent }]);
+  assert.deepEqual(shown(store.board(id)), [["a", "x mi", "", 0, 0], ["copy", "x mine", "", 24, 24]]);
+  assert.equal(store.pending().some((p) => p.id === "a"), false);
+});
+
+test("an edit goes on while others change other cards, or where its own stands", () => {
+  const { store, id, model, binding, type, open } = editing([card("a", 0), card("b", 400)]);
+  type("x mine");
+  binding.flush();
+  binding.taken = () => new Set(["b"]);
+  binding.held();
+  store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.base!, color: 3 } }, { id: "b", version: 3, record: { ...store.state.records.b.current, text: "theirs" } }]);
+  binding.pull();
+  assert.equal(open(), "a");
+  type("x mine, typed on");
+  model.end("Edit Card");
+  assert.deepEqual(store.board(id).cards.map((c) => [c.id, c.text, c.color]).sort(), [["a", "x mine, typed on", 3], ["b", "theirs", 1]]);
 });
 
 test("restacking a merge is shown but not written", () => {
@@ -206,7 +226,7 @@ test("undoing a delete on a board deleted since brings nothing back", () => {
 test("typing is written every 300 ms however fast the keys come, as a page may leave mid-word", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { store, id, model, binding } = opened([card("a", 0)]);
-  binding.typing = () => true;
+  binding.editing = () => "a";
   model.begin();
   for (let i = 1; i <= 10; i++) {
     model.update((b) => (b.cards[0].text = "y".repeat(i)));
@@ -219,7 +239,7 @@ test("typing is written every 300 ms however fast the keys come, as a page may l
 test("a key typed after a pause is written at once, as a page may leave a moment later", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { store, id, model, binding } = opened([card("a", 0)]);
-  binding.typing = () => true;
+  binding.editing = () => "a";
   model.begin();
   model.update((b) => (b.cards[0].text = "c1"));
   assert.equal(store.board(id).cards[0].text, "c1");
@@ -237,7 +257,7 @@ test("the first key into a card just made is written at once, as the change that
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { store, id, model, binding } = opened([card("a", 0)]);
   let typing = false;
-  binding.typing = () => typing;
+  binding.editing = () => (typing ? "n" : null);
   model.begin();
   model.update((b) => b.cards.push(card("n", 96, "")));
   typing = true;

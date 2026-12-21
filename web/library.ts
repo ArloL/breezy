@@ -126,8 +126,6 @@ export class Library {
       this.session?.edited();
     };
     signal.addEventListener("abort", () => (app.model.onChange = change));
-    app.model.onCancel = () => this.binding?.cancelling();
-    signal.addEventListener("abort", () => (app.model.onCancel = () => {}));
     app.view.shown = () => (this.live && this.id ? overlaid(app.model.board, this.live.overlay(this.id)) : app.model.board);
     spaces.onRefused = (g, ids) => g === this.group && this.app.refused(ids);
     this.restack = (b: Board) => R.gravity(b, (id) => {
@@ -214,7 +212,8 @@ export class Library {
     document.body.dataset.screen = "board";
     this.app.load(b);
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
-    this.binding.typing = () => this.app.state.editing !== null;
+    this.binding.editing = () => this.app.state.editing?.id ?? null;
+    this.binding.blocked = (b) => this.app.blocked(b);
     const s = this.app.state;
     this.session = this.collab(group).open(id, this.app.model, this.binding, {
       caret: () => this.app.caret(),
@@ -322,6 +321,7 @@ export class Library {
 
   /** A live layer changed: its effects follow at the next frame, however many messages came meanwhile. */
   liveChanged() {
+    this.binding?.held();
     this.liveDirty = true;
     this.animate();
   }

@@ -147,7 +147,7 @@ test("tick releases holds that no gesture or finish explains, on the second idle
   assert.equal(d.live.mine.size, 0);
 });
 
-test("holdBack is true only during a gesture with the relay connected and something held", async () => {
+test("holdBack is true during a gesture that asked for a hold, the relay gone too, as someone else may hold it by then", async () => {
   const d = await setup();
   const { model, session } = d.open(d.b1);
   assert.equal(d.engine.holdBack(), false);
@@ -160,7 +160,8 @@ test("holdBack is true only during a gesture with the relay connected and someth
   assert.equal(d.engine.holdBack(), true);
   d.relay.kick(d.relay.sockets[0], 1006);
   await d.relay.run();
-  assert.equal(d.engine.holdBack(), false);
+  assert.equal(d.live.connected, false);
+  assert.equal(d.engine.holdBack(), true);
   model.end("Move");
   assert.equal(d.engine.holdBack(), false);
 });

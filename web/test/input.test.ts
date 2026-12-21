@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
 import { Mouse } from "../mouse.ts";
+import { command, perform } from "../keys.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import type { Board } from "../types.ts";
 
@@ -187,4 +188,33 @@ test("in native mode a pan cancelled leaves the camera where the browser took it
   const cam = { ...a.view.cam };
   a.input.dragCancel();
   assert.deepEqual(a.view.cam, cam);
+});
+
+test("keys typed on after an edit ended by itself, as another device has the card, do nothing until a press, Esc or ⌘Z", () => {
+  const key = (a: App, m: Mouse, key: string, metaKey = false) => {
+    const cmd = command({ key, code: "", metaKey, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+    if (cmd) perform(a, cmd, m);
+  };
+  const press = (_: App, m: Mouse) => (m.down({ x: 700, y: 400, shiftKey: false, altKey: false }, 0), m.up({ x: 700, y: 400 }));
+  const wakes = { "a press": press, Escape: (a: App, m: Mouse) => key(a, m, "Escape"), "⌘Z": (a: App, m: Mouse) => key(a, m, "z", true) };
+  for (const [what, wake] of Object.entries(wakes)) {
+    const { app: a, mouse } = app();
+    a.colour(1);
+    a.select(["a"]);
+    a.colour(2);
+    a.beginEdit("a");
+    (a.view as FakeView).focused!.type(" mine");
+    const theirs = board();
+    theirs.cards[0]!.text = "theirs";
+    a.blocked(theirs);
+    assert.equal((a.view as FakeView).focused, null);
+    for (const k of ["Backspace", "Delete", "3", " ", "l", "Tab", "o"]) key(a, mouse, k);
+    assert.equal(a.cutSelection(), null);
+    assert.equal(a.state.turned, null);
+    assert.deepEqual(a.model.board, theirs);
+    wake(a, mouse);
+    assert.deepEqual(a.model.board, theirs, what);
+    key(a, mouse, "l");
+    assert.equal(a.model.board.lanes.length, 2, what);
+  }
 });

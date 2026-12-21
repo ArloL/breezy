@@ -5,7 +5,7 @@ import { newID } from "../rules.ts";
 import { boardFrom, boardRecord, changes, deletedRecord, spaceRecord } from "./records.ts";
 import type { Edits, SyncRecord } from "./records.ts";
 import type { Orders } from "./order-key.ts";
-import { mergeRecord, equalRecords } from "./merge.ts";
+import { copyOf, equalRecords, mergeRecord, textChanged } from "./merge.ts";
 import { encode } from "./base64.ts";
 import { randomBytes } from "./crypto.ts";
 import type { Invite } from "./crypto.ts";
@@ -68,12 +68,9 @@ export class Store {
   onChange: (boards: Set<string>, remote: boolean) => void;
   /** After any change, for saving. */
   onDirty: () => void;
-  /** The copy a merge last made of each record, to which an open card's typing goes on (`Binding`). */
-  copies: Map<string, string>;
 
   constructor(state = emptyState()) {
     this.state = state;
-    this.copies = new Map();
     this.onChange = () => {};
     this.onDirty = () => {};
   }
@@ -173,6 +170,18 @@ export class Store {
     this.onChange(boards, false);
   }
 
+  /** Puts card `id` back as the server has it, as someone else has it now; what was typed into it here goes to a copy
+   * beside it, as a merge's. */
+  setAside(id: string): void {
+    const s = this.state.records[id];
+    if (!s?.base || !textChanged(s.current, s.base)) return;
+    const copy = copyOf(s.current);
+    if (copy) this.state.records[newID()] = { base: null, version: 0, current: copy };
+    this.state.records[id] = { ...s, current: s.base, sent: [] };
+    this.onDirty();
+    this.onChange(new Set([s.current.board!]), false);
+  }
+
   orders(board: string): Orders {
     const out: Orders = {};
     for (const [id, s] of Object.entries(this.state.records)) {
@@ -236,11 +245,7 @@ export class Store {
       if (old && !equalRecords(old.current, old.base)) {
         const m = mergeRecord(old.base, old.current, record);
         current = m.record;
-        if (m.copy) {
-          const copy = newID();
-          this.state.records[copy] = { base: null, version: 0, current: m.copy };
-          this.copies.set(id, copy);
-        }
+        if (m.copy) this.state.records[newID()] = { base: null, version: 0, current: m.copy };
       }
       for (const b of [old?.current.board, current.board, record.board]) if (b) boards.add(b);
       if (record.kind === "board" || record.kind === "space") boards.add(id);

@@ -22,8 +22,6 @@ export class Model {
   redos: Step[];
   start: Board | null;
   onChange: () => void;
-  /** Before a cancelled gesture is put back, the board still as it went. */
-  onCancel: () => void;
 
   constructor(board: Board) {
     this.board = board;
@@ -31,7 +29,6 @@ export class Model {
     this.redos = [];
     this.start = null;
     this.onChange = () => {};
-    this.onCancel = () => {};
   }
 
   get inGesture() {
@@ -74,11 +71,10 @@ export class Model {
     this.onChange();
   }
 
-  /** Ends the gesture, putting the board back as it began. */
-  cancel() {
+  /** Ends the gesture without a step, putting the board back as it began, or as `to`. */
+  cancel(to = this.start) {
     if (!this.start) return;
-    this.onCancel();
-    this.board = this.start;
+    this.board = to!;
     this.start = null;
     this.onChange();
   }

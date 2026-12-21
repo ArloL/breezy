@@ -81,8 +81,6 @@ public final class Store {
   public var onChange: ((_ boards: Set<String>, _ remote: Bool) -> Void)?
   /// After any change, for saving.
   public var onDirty: (() -> Void)?
-  /// The copy a merge last made of each record, to which an open card's typing goes on (`BoardBinding`).
-  public private(set) var copies: [String: String] = [:]
 
   public init(state: SpaceState = SpaceState()) { self.state = state }
 
@@ -203,6 +201,19 @@ public final class Store {
     onDirty?()
   }
 
+  /// Puts card `id` back as the server has it, as someone else has it now; what was typed into it here goes to a copy
+  /// beside it, as a merge's.
+  func setAside(_ id: String) {
+    guard var s = state.records[id], let base = s.base, Merge.textChanged(s.current, base) else { return }
+    let mine = s.current
+    if let copy = Merge.copy(of: mine) { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
+    s.current = base
+    s.sent = nil
+    state.records[id] = s
+    onDirty?()
+    onChange?(Set([mine.board].compactMap { $0 }), false)
+  }
+
   /// Whether the server's `record` is one this device sent and has not seen taken, as after a lost answer.
   public func wasSent(_ id: String, _ record: Record) -> Bool { state.records[id]?.sent?.contains(record) == true }
 
@@ -227,11 +238,7 @@ public final class Store {
       if let old, old.pending {
         let m = Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
-        if let copy = m.copy {
-          let copyID = newID()
-          state.records[copyID] = StoredRecord(base: nil, version: 0, current: copy)
-          copies[item.id] = copyID
-        }
+        if let copy = m.copy { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
       }
       boards.formUnion([old?.current.board, current.board, item.record.board].compactMap { $0 })
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }

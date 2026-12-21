@@ -172,6 +172,8 @@ extension Notification.Name {
       return (CanvasPresence(live, board: id), live.animating(on: id))
     }
     canvas.hold = { [weak doc] ids in doc?.session?.hold(ids) }
+    doc.binding.editing = { [weak canvas] in canvas?.editing?.id }
+    doc.binding.blocked = { [weak canvas] in canvas?.cancelEditing(to: $0) }
     canvas.onFloat = { [weak doc] in doc?.session?.edited() }
     if let g = spaces.group(of: id) {
       doc.session = collab(g).open(
@@ -213,6 +215,7 @@ extension Notification.Name {
   func liveChanged(_ g: Spaces.Group) {
     updateLive()
     for d in documents where g.store.title(of: d.boardID) != nil {
+      d.binding.held()
       guard let canvas = d.windowController?.canvas else { continue }
       // while the display link runs, it shows the presence each frame
       if !canvas.animatingPresence { canvas.presence = CanvasPresence(g.live, board: d.boardID) }

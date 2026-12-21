@@ -13,10 +13,11 @@ import Foundation
   public init(group: Spaces.Group, holds: GestureHolds) {
     self.group = group
     self.holds = holds
-    // others follow a held gesture live, and see its intermediate states pushed as changes they restack around
+    // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
+    // relay gone, someone else may hold its items by now
     group.engine.holdBack = { [weak self] in
       guard let self, let live = self.group.live else { return false }
-      return busy && live.connected && !live.mine.isEmpty
+      return busy && !live.mine.isEmpty
     }
   }
 

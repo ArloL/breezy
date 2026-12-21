@@ -1,6 +1,7 @@
 import * as R from "./rules.ts";
 import { Model } from "./model.ts";
 import { Input } from "./input.ts";
+import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
@@ -28,6 +29,8 @@ export interface State {
   float: Float | null;
   marquee: Rect | null;
   found: string | null;
+  /** An edit ended by itself, and its person may be typing on. */
+  blocked: boolean;
   /** Who else holds each item they hold. */
   taken: Map<string, Person>;
   /** The colour of whoever else has each item selected. */
@@ -61,7 +64,7 @@ export class App {
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
-    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, taken: new Map(), seen: new Map() };
+    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
     this.view = ports.view(this);
     this.presence = ports.presence(this.view);
@@ -192,7 +195,22 @@ export class App {
     this.space?.hold(ids);
   }
 
-  /** Someone else got there first with `ids`: the drag, edit or rename under way on any of them goes back as it began. */
+  /** What takes the keys, or null for the board. */
+  get typing(): Typing {
+    const s = this.state;
+    return s.editing || s.blocked ? "card" : s.renaming ? "lane" : null;
+  }
+
+  /** Someone else has the card being edited: its edit ends with the board as `b`. The keys its person goes on typing do
+   * nothing until `endEditing`, as a press or Esc brings. */
+  blocked(b: Board) {
+    this.cancelEditing(b);
+    this.state.blocked = true;
+    this.select([]);
+  }
+
+  /** Someone else got there first with `ids`: the drag or rename under way on any of them goes back as it began. An edit
+   * is `blocked`. */
   refused(ids: ReadonlySet<string>) {
     const s = this.state;
     this.flight.note("transition", "refused", { ids: ids.size });
@@ -200,12 +218,11 @@ export class App {
       if ([...s.held].some((id) => ids.has(id))) this.input.dragCancel();
       return;
     }
-    const id = s.editing?.id ?? s.renaming;
-    if (id && ids.has(id)) this.cancelEditing();
+    if (s.renaming && ids.has(s.renaming)) this.cancelEditing();
   }
 
-  /** Ends the card edit or lane rename in progress, putting the board back as it began. */
-  cancelEditing() {
+  /** Ends the card edit or lane rename in progress, putting the board back as it began, or as `to`. */
+  cancelEditing(to?: Board) {
     const s = this.state;
     const id = s.editing?.id ?? s.renaming;
     if (!id) return;
@@ -216,7 +233,7 @@ export class App {
     // the editor's text is the typed one; drawing afresh puts the board's back
     const e = this.view.els.get(id);
     if (e) e.key = "";
-    this.model.cancel();
+    this.model.cancel(to);
     this.ui.update();
   }
 
@@ -261,6 +278,7 @@ export class App {
   /** Ends the card edit or lane rename in progress, if any. */
   endEditing() {
     const s = this.state;
+    s.blocked = false;
     if (s.renaming) {
       const id = s.renaming;
       s.renaming = null;
@@ -435,9 +453,8 @@ export class App {
 
   /** Ends any edit first; when that recorded nothing, the undo is spent on the edit, not on an earlier step. */
   undo() {
-    const s = this.state;
     const top = this.model.undos.at(-1);
-    const editing = s.editing || s.renaming;
+    const editing = this.typing;
     this.endEditing();
     if (editing && this.model.undos.at(-1) === top) return;
     this.model.undo();
