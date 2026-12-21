@@ -5,9 +5,8 @@ import Foundation
 /// back once no gesture is under way, stacked as this device shows them; the restacked positions
 /// stay local, as devices measure text differently and would push each other's layouts forever.
 ///
-/// A card open here whose text or notes another device changed or deleted meanwhile, as while this one was offline
-/// or asleep, is not written over: typing goes on in a copy, the merge's own when it made one, and the copy shows once
-/// the gesture ends, beside the other device's card.
+/// Two people never type in one card: the edit of a card that someone else took, changed or deleted, as they can while
+/// this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here.
 public final class BoardBinding {
   public let id: String
   public let model: BoardModel
@@ -15,6 +14,10 @@ public final class BoardBinding {
   public var restack: ((inout Board) -> Void)?
   /// Items someone else holds: local changes to them are not written, as the holder's are the ones that count.
   public var taken: () -> Set<String> = { [] }
+  /// The card being typed in.
+  public var editing: () -> String? = { nil }
+  /// Ends that edit with the board as given, as someone else has the card.
+  public var blocked: (Board) -> Void
   /// After every change to the model, after the binding's own handling.
   public var afterEdit: (() -> Void)?
   /// After a gesture ends or is cancelled, even when the binding's owner let go of it meanwhile, as a window closed
@@ -22,8 +25,6 @@ public final class BoardBinding {
   public var afterGesture: (() -> Void)?
   /// The board as last given to or taken from the store, stacked as shown.
   public private(set) var seen: Board
-  /// Cards of the model whose changes go to a copy in the store, by the copy's id, until the next pull.
-  public private(set) var diverted: [String: String] = [:]
   private var waiting = false
   private var flushing = false
   private let schedule: Schedule
@@ -44,11 +45,11 @@ public final class BoardBinding {
     self.store = store
     self.schedule = schedule
     seen = model.board
+    blocked = { model.cancel(to: $0) }
     model.onEdit = { [weak self] in
       self?.changed()
       self?.afterEdit?()
     }
-    model.onCancel = { [weak self] in self?.cancelling() }
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // after the gesture's undo step is registered, so that the step holds only local changes
@@ -72,86 +73,44 @@ public final class BoardBinding {
   /// Writes what changed since the store last saw the board; → whether anything did.
   @discardableResult public func flush() -> Bool {
     guard model.board != seen else { return false }
-    let held = taken()
-    let fresh = divert(held)
-    let changes = Records.changes(from: view(seen, skip: fresh), to: view(model.board), board: id, orders: store.orders(of: id))
-      .filter { !held.contains($0.key) }
+    let changes = Records.changes(from: seen, to: model.board, board: id, orders: store.orders(of: id))
+    let held = taken().subtracting([editing()].compactMap { $0 })
+    let mine = changes.filter { !held.contains($0.key) }
     seen = model.board
-    guard !changes.isEmpty else { return false }
-    store.apply(changes)
-    return true
+    if !mine.isEmpty { store.apply(mine) }
+    // nor shown
+    if mine.count < changes.count { pull() }
+    return !mine.isEmpty
   }
 
   /// After the store merged changes for this board.
   public func pull() {
     flush()
-    guard !model.inGesture else {
-      waiting = true
-      return
-    }
+    guard model.inGesture else { return model.applyRemote(stored()) }
+    waiting = true
+    guard let open = editing() else { return }
+    let mine = model.board.card(open), now = store.board(id).card(open)
+    if mine?.text != now?.text || mine?.notes ?? "" != now?.notes ?? "" { leave(open) }
+  }
+
+  /// After others' holds changed.
+  public func held() {
+    if let open = editing(), taken().contains(open) { leave(open) }
+  }
+
+  /// Ends the edit of card `open`, what was typed and is not in the card kept in a copy.
+  private func leave(_ open: String) {
+    flush()
+    store.setAside(open)
+    blocked(stored())
+  }
+
+  /// The store's board, stacked, for the model to show.
+  private func stored() -> Board {
     waiting = false
-    diverted = [:]
     var b = store.board(id)
     restack?(&b)
     seen = b
-    model.applyRemote(b)
+    return b
   }
-
-  /// Before the model puts a cancelled gesture back: what was typed is written, and stays in the copies, while the cards
-  /// diverted from go back as they began.
-  private func cancelling() {
-    flush()
-    guard let start = model.gestureStartBoard, !diverted.isEmpty else { return }
-    seen.cards = seen.cards.map { c in diverted[c.id] != nil ? start.card(c.id) ?? c : c }
-  }
-
-  /// Diverts each card whose text or notes changed here over a store that changed them too since, in the card or in
-  /// the copy it goes to, or that someone else holds, `held`; → those with no copy yet. The copies show once the gesture
-  /// ends.
-  private func divert(_ held: Set<String>) -> Set<String> {
-    var fresh = Set<String>()
-    let seenCards = Dictionary(seen.cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    var stored: [String: Card]?
-    for c in model.board.cards {
-      guard let was = seenCards[c.id], textChanged(was, c) else { continue }
-      // a copy, once diverted to, can itself be changed or deleted elsewhere
-      let target = diverted[c.id] ?? c.id
-      let now = stored ?? Dictionary(store.board(id).cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-      stored = now
-      if let theirs = now[target], !clashes(was, c, theirs), !held.contains(target) { continue }
-      waiting = true
-      if let copy = store.copies[target], let kept = now[copy], !textChanged(was, kept) {
-        diverted[c.id] = copy
-      } else {
-        diverted[c.id] = newID()
-        fresh.insert(c.id)
-      }
-    }
-    return fresh
-  }
-
-  /// `b` with each diverted card as its copy, but those in `skip`, left out so that the copy is written whole.
-  private func view(_ b: Board, skip: Set<String> = []) -> Board {
-    guard !diverted.isEmpty else { return b }
-    var out = b
-    out.cards = b.cards.compactMap { c in
-      guard let to = diverted[c.id] else { return c }
-      guard !skip.contains(c.id) else { return nil }
-      var copy = c
-      copy.id = to
-      copy.x += Merge.copyOffset
-      copy.y += Merge.copyOffset
-      return copy
-    }
-    return out
-  }
-}
-
-private func textChanged(_ a: Card, _ b: Card) -> Bool { a.text != b.text || (a.notes ?? "") != (b.notes ?? "") }
-
-/// Whether `mine` and `theirs` both changed the text or the notes of `was`, each differently.
-private func clashes(_ was: Card, _ mine: Card, _ theirs: Card) -> Bool {
-  let n = { (c: Card) in c.notes ?? "" }
-  return (mine.text != was.text && theirs.text != was.text && theirs.text != mine.text)
-    || (n(mine) != n(was) && n(theirs) != n(was) && n(theirs) != n(mine))
 }

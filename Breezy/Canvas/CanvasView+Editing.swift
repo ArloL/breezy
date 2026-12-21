@@ -154,8 +154,9 @@ extension CanvasView {
     beginEdit(e.id, name: e.name)
   }
 
-  /// Ends the card edit or lane rename in progress, putting the board back as it began.
-  func cancelEditing() {
+  /// Ends the card edit or lane rename in progress, putting the board back as it began, or as `to`, as someone else has
+  /// the card. The keys the card's person goes on typing go nowhere until a click.
+  func cancelEditing(to: Board? = nil) {
     if let r = renaming {
       renaming = nil
       r.field.removeFromSuperview()
@@ -166,15 +167,15 @@ extension CanvasView {
       core.flight.note(.transition, "edit cancel", ["id": .string(e.id)])
       e.view.removeFromSuperview()
     }
-    model.cancel()
-    window?.makeFirstResponder(self)
+    model.cancel(to: to)
+    window?.makeFirstResponder(to == nil ? self : nil)
     layoutCards()
   }
 
-  /// Someone else got there first with `ids`: the drag or edit under way on any of them goes back as it began.
+  /// Someone else got there first with `ids`: the drag or rename under way on any of them goes back as it began.
   func refused(_ ids: Set<String>) {
     guard let d = drag, d.kind != .marquee else {
-      if drag == nil, let id = editing?.id ?? renaming?.id, ids.contains(id) { cancelEditing() }
+      if drag == nil, let id = renaming?.id, ids.contains(id) { cancelEditing() }
       return
     }
     guard core.refused(ids) else { return }

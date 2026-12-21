@@ -24,99 +24,141 @@ import Testing
   #expect(model.undoManager.undoActionName == "Edit Card")
 }
 
-@MainActor @Test(arguments: [true, false]) func typingOnInACardWhoseTextAnotherDeviceChangedMeanwhileKeepsBothTexts(typedAway: Bool) {
-  // row F4, as web/test/binding.test.ts has it
-  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
-  model.begin()
-  if typedAway { model.update { $0.setText("a", "x mine") } }
-  binding.flush()
-  store.merge([Incoming(id: "a", version: 2, record: Records.card(card("a", 0, 0, "x theirs"), board: id, order: store.orders(of: id)["a"] ?? "m"))])
-  binding.pull()
-  model.update { $0.setText("a", "x mine, typed on") }
-  model.end("Edit Card")
-  binding.flush()
-  let texts = store.board(id).cards.map(\.text)
-  #expect(texts.contains("x mine, typed on"))
-  #expect(texts.contains("x theirs"), "\(texts)")
+/// What a board shows of each card, a copy's id aside.
+private func shown(_ b: Board, _ id: String = "a") -> [String] {
+  b.cards.map { "\($0.id == id ? id : "copy") \($0.text)|\($0.notes ?? "") \(Int($0.x)) \(Int($0.y))" }.sorted()
 }
 
-@MainActor @Test(arguments: [true, false]) func typingOnInACardAnotherDeviceDeletedMeanwhileKeepsTheTypedText(typedAway: Bool) {
-  // row F4, as web/test/binding.test.ts has it
-  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
-  model.begin()
-  if typedAway { model.update { $0.setText("a", "x mine") } }
-  binding.flush()
-  store.merge([Incoming(id: "a", version: 2, record: .marker("card"))])
-  binding.pull()
-  model.update { $0.setText("a", "x mine, typed on") }
-  model.end("Edit Card")
-  binding.flush()
-  let texts = store.board(id).cards.map(\.text)
-  #expect(texts.contains("x mine, typed on"), "\(texts)")
-}
+/// A board of card a, reading x, and b, with a open for typing until the binding ends the edit. As
+/// web/test/binding.test.ts, whose cases the next tests mirror.
+@MainActor private final class Editing {
+  let store: Store, id: String, model: BoardModel, binding: BoardBinding
+  var open: String?
 
-@MainActor @Test func typingOnInACardChangedElsewhereGoesOnInTheMergesCopyShownBesideItOnceTheEditEnds() async throws {
-  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x"), card("b", 0, 400, "other")]))
-  model.begin()
-  model.update { $0.setText("a", "x mine") }
-  binding.flush()
-  store.merge([Incoming(id: "a", version: 2, record: Records.card(card("a", 0, 0, "x theirs"), board: id, order: store.orders(of: id)["a"] ?? "m"))])
-  binding.pull()
-  model.update { $0.setText("a", "x mine, typed on") }
-  binding.flush()
-  model.update { $0.setText("a", "x mine, typed on and on") }
-  model.end("Edit Card")
-  let shown = { (b: Board) in b.cards.map { "\($0.text) \(Int($0.x)) \(Int($0.y))" }.sorted() }
-  let expected = ["other 0 400", "x mine, typed on and on 24 24", "x theirs 0 0"]
-  try await eventually { shown(model.board) == expected }
-  #expect(shown(store.board(id)) == expected)
-  model.begin()
-  model.update { $0.setText("a", "x theirs, mine too") }
-  model.end("Edit Card")
-  binding.flush()
-  #expect(store.board(id).card("a")?.text == "x theirs, mine too", "diverted no longer")
-}
+  init(_ contents: Board = board([card("a", 0, 0, "x")]), edit: String = "a") {
+    (store, id, model, binding) = opened(contents)
+    open = edit
+    binding.editing = { [unowned self] in open }
+    binding.blocked = { [unowned self] b in
+      open = nil
+      model.cancel(to: b)
+    }
+    model.begin()
+  }
 
-@MainActor @Test(arguments: [false, true]) func typingOnInACopyAnotherDeviceChangedOrDeletedMeanwhileKeepsEveryText(deleted: Bool) throws {
-  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
-  model.begin()
-  model.update { $0.setText("a", "x mine") }
-  binding.flush()
-  store.merge([Incoming(id: "a", version: 2, record: Records.card(card("a", 0, 0, "x theirs"), board: id, order: store.orders(of: id)["a"] ?? "m"))])
-  binding.pull()
-  model.update { $0.setText("a", "x mine, typed on") }
-  binding.flush()
-  settle(store, version: 3)
-  let copy = try #require(binding.diverted["a"])
-  let stored = try #require(store.board(id).card(copy))
-  var edited = stored
-  edited.text = "x mine, theirs"
-  let theirs = deleted ? Record.marker("card") : Records.card(edited, board: id, order: store.orders(of: id)[copy] ?? "m")
-  store.merge([Incoming(id: copy, version: 4, record: theirs)])
-  binding.pull()
-  model.update { $0.setText("a", "x mine, typed on and on") }
-  model.end("Edit Card")
-  binding.flush()
-  let texts = store.board(id).cards.map(\.text).sorted()
-  #expect(texts == (deleted ? ["x mine, typed on and on", "x theirs"] : ["x mine, theirs", "x mine, typed on and on", "x theirs"]))
+  func type(_ text: String) { model.update { $0.setText("a", text) } }
+
+  /// Another device's `text` in card a, or its deletion.
+  func theirs(_ text: String?) {
+    var r = store.state.records["a"]!.base!
+    r["text"] = text.map { .string($0) }
+    store.merge([Incoming(id: "a", version: 2, record: text == nil ? .marker("card") : r)])
+  }
 }
 
 @MainActor @Test(arguments: [false, true], [false, true])
-func keysTypedIntoACardAnotherDeviceTookMeanwhileGoToACopyWhetherTheEditEndsOrIsCancelled(typedOn: Bool, cancelled: Bool) async throws {
-  // as web/test/binding.test.ts has it
-  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
-  binding.taken = { ["a"] }
+func theEditOfACardAnotherDeviceChangedOrDeletedMeanwhileEndsWhatWasTypedInOneCopy(deleted: Bool, typed: Bool) {
+  let e = Editing()
+  if typed { e.type("x mine") }
+  e.binding.flush()
+  e.theirs(deleted ? nil : "x theirs")
+  e.binding.pull()
+  let expected = (deleted ? [] : ["a x theirs| 0 0"]) + (typed ? ["copy x mine| 24 24"] : [])
+  #expect(e.open == nil)
+  #expect(!e.model.undoManager.canUndo)
+  #expect(shown(e.model.board) == expected)
+  #expect(shown(e.store.board(e.id)) == expected)
+}
+
+@MainActor @Test(arguments: [[], ["x mine"], ["x mi", "x mine"]], [false, true])
+func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], flushed: Bool) {
+  let e = Editing()
+  for text in typed {
+    e.type(text)
+    if flushed { e.binding.flush() }
+    e.binding.taken = { ["a"] }
+  }
+  e.binding.taken = { ["a"] }
+  e.binding.held()
+  e.binding.flush()
+  let expected = ["a x| 0 0"] + (typed.isEmpty ? [] : ["copy x mine| 24 24"])
+  #expect(e.open == nil)
+  #expect(shown(e.model.board) == expected)
+  #expect(shown(e.store.board(e.id)) == expected)
+  #expect(!e.store.pending.contains { $0.id == "a" }, "nothing to push over theirs")
+}
+
+@MainActor @Test func aNewCardPushedAsItWasTypedIntoThenTakenByAnotherDeviceKeepsWhatWasTypedOnInACopy() {
+  // #516, 1
+  let (store, id, model, binding) = opened(board([]))
   model.begin()
-  model.update { $0.setText("a", "x mine") }
+  model.update { $0.cards.append(card("n", 0, 0, "n")) }
+  binding.editing = { "n" }
+  binding.blocked = { model.cancel(to: $0) }
   binding.flush()
-  let typed = typedOn ? "x mine, typed on" : "x mine"
-  if typedOn { model.update { $0.setText("a", typed) } }
-  if cancelled { model.cancel() } else { model.end("Edit Card") }
+  settle(store, version: 2)
+  model.update { $0.setText("n", "n, typed on") }
+  binding.taken = { ["n"] }
+  binding.held()
   binding.flush()
-  let shown = { (b: Board) in b.cards.map { "\($0.id == "a" ? "a" : "copy") \($0.text) \(Int($0.x)) \(Int($0.y))" }.sorted() }
-  let expected = ["a x 0 0", "copy \(typed) 24 24"]
-  #expect(shown(store.board(id)) == expected)
-  try await eventually { shown(model.board) == expected }
+  for b in [store.board(id), model.board] { #expect(shown(b, "n") == ["copy n, typed on| 24 24", "n n| 0 0"]) }
+}
+
+@MainActor @Test func undoAndRedoLeaveACardSomeoneElseHoldsAsItIsInTheStoreAndOnTheBoard() {
+  // #516, 2
+  let (store, id, model, binding) = opened(board([card("a", 0, 0, "x")]))
+  model.perform("Edit Card") { $0.setText("a", "x mine") }
+  binding.flush()
+  binding.taken = { ["a"] }
+  for step in [model.undoManager.undo, model.undoManager.redo] {
+    step()
+    binding.flush()
+    for b in [store.board(id), model.board] { #expect(shown(b) == ["a x mine| 0 0"]) }
+  }
+}
+
+@MainActor @Test func bothSidesTypedWhileAnotherDeviceChangedTheFrontAndHoldsTheCardAreKeptInOneCopy() {
+  let e = Editing()
+  e.type("x mine")
+  e.model.update { $0.setNotes("a", "mine") }
+  e.binding.flush()
+  e.binding.taken = { ["a"] }
+  e.theirs("x theirs")
+  e.binding.pull()
+  for b in [e.store.board(e.id), e.model.board] { #expect(shown(b) == ["a x theirs| 0 0", "copy x mine|mine 24 24"]) }
+}
+
+@MainActor @Test func thePushOfACardSetAsideItsAnswerLostIsNotTakenBackOnceTheServerNamesIt() {
+  let e = Editing()
+  e.type("x mi")
+  e.binding.flush()
+  let sent = e.store.state.records["a"]!.current
+  e.store.sending(["a": sent])
+  e.type("x mine")
+  e.binding.taken = { ["a"] }
+  e.binding.held()
+  e.store.merge([Incoming(id: "a", version: 2, record: sent)])
+  #expect(shown(e.store.board(e.id)) == ["a x mi| 0 0", "copy x mine| 24 24"])
+  #expect(!e.store.pending.contains { $0.id == "a" })
+}
+
+@MainActor @Test func anEditGoesOnWhileOthersChangeOtherCardsOrWhereItsOwnStands() {
+  let e = Editing(board([card("a", 0, 0, "x"), card("b", 0, 400)]))
+  e.type("x mine")
+  e.binding.flush()
+  e.binding.taken = { ["b"] }
+  e.binding.held()
+  var a = e.store.state.records["a"]!.base!, b = e.store.state.records["b"]!.current
+  a["color"] = .number(3)
+  b["text"] = .string("theirs")
+  e.store.merge([Incoming(id: "a", version: 2, record: a), Incoming(id: "b", version: 3, record: b)])
+  e.binding.pull()
+  #expect(e.open == "a")
+  e.type("x mine, typed on")
+  e.model.end("Edit Card")
+  e.binding.flush()
+  let now = e.store.board(e.id)
+  #expect(now.card("a")?.text == "x mine, typed on" && now.card("a")?.color == 3 && now.card("b")?.text == "theirs")
 }
 
 @MainActor @Test func editsFlushOnceAfterAPauseAndAgainAfterTheNextPause() {

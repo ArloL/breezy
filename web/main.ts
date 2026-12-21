@@ -245,7 +245,7 @@ const mac = onMac(navigator.userAgent);
 addEventListener("keydown", (e) => {
   if (document.body.dataset.screen === "boards") return;
   const s = app.state;
-  const typing = s.editing ? "card" : s.renaming ? "lane" : (e.target as Element).closest?.("input, textarea") ? "field" : null;
+  const typing = app.typing ?? ((e.target as Element).closest?.("input, textarea") ? "field" : null);
   const cmd = command(e, { mac, typing });
   // not each key typed into a card, which would push the rest out of the ring
   const key = keyName(e.key);
@@ -255,7 +255,7 @@ addEventListener("keydown", (e) => {
   perform(app, cmd, mouse);
 });
 // ⌘C, ⌘X and ⌘V, which keydown leaves to the browser: an editor or a field copies and pastes its text
-const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen !== "boards" && !app.state.editing && !app.state.renaming && !(e.target as Element).closest?.("input, textarea");
+const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen !== "boards" && !app.typing && !(e.target as Element).closest?.("input, textarea");
 const put = (e: ClipboardEvent, clip: Clip | null) => {
   if (!clip) return;
   e.clipboardData!.setData("text/plain", clipText(clip));

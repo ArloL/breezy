@@ -36,8 +36,9 @@ export class Collab {
     this.group = group;
     this.holds = holds;
     this.sessions = new Set();
-    // others follow a held gesture live, and see its intermediate states pushed as changes they restack around
-    group.engine.holdBack = () => this.busy && !!group.live?.connected && group.live.mine.size > 0;
+    // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
+    // relay gone, someone else may hold its items by now
+    group.engine.holdBack = () => this.busy && !!group.live && group.live.mine.size > 0;
   }
 
   /** Whether a board open on the group is in a gesture. */

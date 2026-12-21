@@ -102,5 +102,21 @@
     "incoming": { "format": 1, "kind": "board", "title": "Theirs" },
     "record": { "format": 1, "kind": "board", "title": "Theirs" },
     "copy": null
+  },
+  {
+    "name": "text changed on both sides takes notes changed here into the copy alone",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "x", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "x", "color": 1, "pos": [24, 24], "w": 240, "order": "V" }
+  },
+  {
+    "name": "text cleared here and changed there leaves no empty copy",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "copy": null
   }
 ]

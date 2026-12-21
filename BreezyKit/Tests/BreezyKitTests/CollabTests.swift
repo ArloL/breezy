@@ -157,7 +157,7 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(d.live.mine.isEmpty)
 }
 
-@MainActor @Test func holdBackIsTrueOnlyDuringAGestureWithTheRelayConnectedAndSomethingHeld() async {
+@MainActor @Test func holdBackIsTrueDuringAGestureThatAskedForAHoldTheRelayGoneToo() async {
   let d = await Setup()
   let (model, session) = d.open(d.b1)
   #expect(d.engine.holdBack?() == false)
@@ -170,7 +170,8 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(d.engine.holdBack?() == true)
   d.relay.kick(d.relay.sockets[0], code: 1006)
   d.relay.run()
-  #expect(d.engine.holdBack?() == false)
+  #expect(!d.live.connected)
+  #expect(d.engine.holdBack?() == true)
   model.end("Move")
   #expect(d.engine.holdBack?() == false)
 }

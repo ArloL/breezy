@@ -1,0 +1,92 @@
+// A card is blocked while someone is active in it, also for a device cut off with the card open for longer than its hold
+// lasts: back on the network, its edit ends if the other device took, changed or deleted the card meanwhile (row F4).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { World, type SimDevice } from "./world.ts";
+
+/** Takes `d` off the network, its sockets dead, for longer than the relay keeps its holds, while `meanwhile` runs. */
+async function away(w: World, d: SimDevice, meanwhile: () => Promise<void>) {
+  d.d.link.blocked = { server: true, relay: true };
+  w.hub.kill(d.d);
+  await d.wait(20_000);
+  await meanwhile();
+  await d.wait(3000);
+  d.d.link.blocked = { server: false, relay: false };
+  await d.op({ op: "retry", changed: true });
+  await d.wait(3000);
+}
+
+const doubleClick = async (d: SimDevice, id: string) => {
+  const r = (await d.scene()).cards.find((c) => c.id === id)!;
+  await d.doubleClick({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+};
+
+/** What the other device does to the card, and what it types. */
+const changes = { changed: " theirs", deleted: null, "has open": "", "types in": " theirs" };
+
+for (const kind of ["web", "swift"] as const) {
+  for (const [what, theirs] of Object.entries(changes)) {
+    // the Mac's editing is in its app, not in its core
+    if (kind === "swift" && theirs !== null && what !== "changed") continue;
+    for (const typedAway of [false, true]) {
+      test(`back from being cut off, a device ends the edit of a card another ${what}, ${typedAway ? "what it typed in a copy" : "having typed nothing"} (web → ${kind})`, async () => {
+        const w = await World.start(["web", kind]);
+        try {
+          const [a, b] = w.devices as [SimDevice, SimDevice];
+          const id = await a.addCard(96, 96);
+          await a.typeInto(id, "x");
+          await w.settle();
+          await doubleClick(a, id);
+          await w.wait(1000);
+          await away(w, a, async () => {
+            if (typedAway) await a.type(" mine");
+            if (theirs === null) await b.op({ op: "delete", n: 0, count: 1 });
+            else if (kind === "swift") await b.op({ op: "type", n: 0, text: `x${theirs}`, back: false });
+            else {
+              await doubleClick(b, id);
+              if (theirs) await b.type(theirs);
+              if (what === "changed") await b.key("Escape");
+            }
+          });
+          // the person at a types on, not looking: into the editor, were it still open
+          await a.key("Backspace");
+          for (const k of ["1", " ", "l"]) await a.type(k).catch(() => a.key(k));
+          // nor does the other device see it there (#511)
+          const { overlays } = await w.hub.command(b.d, { cmd: "state" });
+          assert.deepEqual(Object.values(overlays), [0], "typed live into the other device's card");
+          if (what === "types in") await b.type(" on");
+          if (kind === "web") await b.key("Escape");
+          await w.settle();
+          const boards = await Promise.all([a, b].map((d) => d.board()));
+          const want = [...theirs === null ? [] : [`x${theirs}${what === "types in" ? " on" : ""}`], ...typedAway ? ["x mine"] : []].sort();
+          for (const board of boards) {
+            assert.deepEqual(board.cards.map((c) => c.text).sort(), want);
+            assert.deepEqual(board.cards.filter((c) => c.color !== 1), [], "recoloured");
+            assert.deepEqual(board.lanes, [], "a lane made");
+          }
+        } finally {
+          w.stop();
+        }
+      });
+    }
+  }
+}
+
+test("back from being cut off, a device goes on typing in a card nobody touched", async () => {
+  const w = await World.start(["web", "web"]);
+  try {
+    const [a, b] = w.devices as [SimDevice, SimDevice];
+    const id = await a.addCard(96, 96);
+    await a.typeInto(id, "x");
+    await w.settle();
+    await doubleClick(a, id);
+    await a.type(" mine");
+    await away(w, a, async () => void (await b.addCard(480, 96)));
+    await a.type(" on");
+    await a.key("Escape");
+    await w.settle();
+    for (const d of [a, b]) assert.equal((await d.board()).cards.find((c) => c.id === id)?.text, "x mine on");
+  } finally {
+    w.stop();
+  }
+});

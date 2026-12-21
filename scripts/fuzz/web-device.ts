@@ -168,7 +168,11 @@ class WebDevice {
         },
         peerTransport: () => (this.peer = new Peer(this)),
       });
-      this.spaces.onLive = () => this.updateLive();
+      this.spaces.onLive = () => {
+        this.open?.binding.held();
+        this.updateLive();
+      };
+      this.spaces.onRefused = (_, ids) => this.open?.app.refused(ids);
       this.spaces.onChange = (g, boards, remote) => {
         if (!this.open || g !== this.group || !boards.has(this.open.id)) return;
         if (g.store.title(this.open.id) === null) return this.close();
@@ -256,7 +260,8 @@ class WebDevice {
       binding.changed();
       session.edited();
     };
-    model.onCancel = () => binding.cancelling();
+    binding.editing = () => app.state.editing?.id ?? null;
+    binding.blocked = (b) => app.blocked(b);
     this.open = { id, app, model, binding, session, mouse: new Mouse(app), gestures: new Gestures(app.input) };
     this.updateLive();
     g.engine.sync();
@@ -418,7 +423,7 @@ class WebDevice {
       }
       case "key": {
         // as main.ts hands a key to the app, on a Mac
-        const a = this.open!.app, s = a.state;
+        const a = this.open!.app;
         const f = (a.view as FakeView).focused;
         if (o.meta && (o.key === "c" || o.key === "x" || o.key === "v")) {
           // the field with the keyboard copies and pastes its text, as the focused element does in a browser; the board,
@@ -437,9 +442,8 @@ class WebDevice {
         }
         // the field with the keyboard takes its keys first, as the focused element does in a browser
         if (f?.key(o.key, !!o.meta)) return null;
-        const typing = s.editing ? "card" : s.renaming ? "lane" : null;
         const e = { key: o.key, code: o.key === "0" ? "Digit0" : "", metaKey: !!o.meta, shiftKey: !!o.shift, ctrlKey: false, altKey: false, isComposing: false, keyCode: 0 };
-        const cmd = command(e, { mac: true, typing });
+        const cmd = command(e, { mac: true, typing: a.typing });
         return cmd && perform(a, cmd, this.open!.mouse);
       }
       case "undo":
