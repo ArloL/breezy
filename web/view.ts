@@ -118,7 +118,7 @@ export class View {
     const m = document.querySelector<HTMLElement>(".measure")!;
     m.innerHTML = `<div class="card">${SHEET}</div><div class="card turned">${SHEET}</div>`;
     [this.mFront, this.mBack] = m.children as HTMLCollectionOf<HTMLElement>;
-    this.surface = new CameraSurface(root.querySelector<HTMLElement>(".world")!, new Grid(root.querySelector<HTMLCanvasElement>(".grid")!));
+    this.surface = new CameraSurface(root.querySelector<HTMLElement>(".world")!, new Grid(root.querySelector<HTMLCanvasElement>(".grid")!, () => this.sized()));
     this.core = new BoardCamera({
       board: () => this.model.board, rectOf: (c) => this.rectOf(c), stage: () => this.stage(), apply: (c) => this.apply(c),
       rested: () => {
@@ -223,6 +223,13 @@ export class View {
     this.surface.apply(cam);
     this.drawGrid();
     this.onCamera();
+  }
+
+  /** The view's size came or changed: the board takes in what shows, as native panning's layout does. A board opened from
+   * the list rests before its size is known, so it had taken in nothing (#525). */
+  private sized() {
+    this.takeIn();
+    this.drawGrid();
   }
 
   /** Swaps how the camera shows, and shows it there. */
