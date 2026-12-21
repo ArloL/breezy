@@ -9,6 +9,18 @@ struct CardEditing {
   let undo = UndoManager()
 }
 
+/// Takes ⌘Z and ⇧⌘Z itself: a field's own undo, once it has no typing left, goes on to the board's in mid-gesture.
+final class LaneNameField: NSTextField, NSMenuItemValidation {
+  var name: String {
+    let t = stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? "Lane" : t
+  }
+
+  @objc func undo(_ sender: Any?) { (delegate as? CanvasView)?.undoRename() }
+  @objc func redo(_ sender: Any?) { (delegate as? CanvasView)?.redoRename() }
+  func validateMenuItem(_ item: NSMenuItem) -> Bool { true }
+}
+
 extension CanvasView {
   func doubleClick(at p: NSPoint) {
     if let c = card(at: p) { return beginEdit(c.id) }
@@ -131,8 +143,7 @@ extension CanvasView {
       renaming = nil
       r.field.removeFromSuperview()
       laneViews[r.id]?.renaming = false
-      let t = r.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-      model.update { $0.setLaneTitle(r.id, t.isEmpty ? "Lane" : t) }
+      model.update { $0.setLaneTitle(r.id, r.field.name) }
       // a lane made in this gesture is named in its step
       model.end(model.gestureStartBoard?.lane(r.id) == nil ? "New Lane" : "Rename Lane")
     }
@@ -196,7 +207,7 @@ extension CanvasView {
     guard let v = laneViews[id], let l = board.lane(id), presence.taken[id] == nil else { return }
     model.begin()
     hold?([id])
-    let f = NSTextField(frame: LaneView.headerTextRect(width: v.bounds.width))
+    let f = LaneNameField(frame: LaneView.headerTextRect(width: v.bounds.width))
     f.stringValue = l.title
     f.font = Typo.laneFont
     f.textColor = Theme.ink
@@ -217,6 +228,22 @@ extension CanvasView {
     endEditing()
     window?.makeFirstResponder(self)
     return true
+  }
+
+  /// ⌘Z ends a rename and takes back what it changed; when that is nothing, it is spent on the rename, not on an earlier
+  /// step.
+  func undoRename() {
+    guard let r = renaming else { return }
+    if r.field.name == model.gestureStartBoard?.lane(r.id)?.title { return cancelEditing() }
+    endEditing()
+    window?.makeFirstResponder(self)
+    model.undoManager.undo()
+  }
+
+  func redoRename() {
+    endEditing()
+    window?.makeFirstResponder(self)
+    model.undoManager.redo()
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
