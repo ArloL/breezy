@@ -133,7 +133,8 @@ extension CanvasView {
       laneViews[r.id]?.renaming = false
       let t = r.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
       model.update { $0.setLaneTitle(r.id, t.isEmpty ? "Lane" : t) }
-      model.end("Rename Lane")
+      // a lane made in this gesture is named in its step
+      model.end(model.gestureStartBoard?.lane(r.id) == nil ? "New Lane" : "Rename Lane")
     }
     guard let e = editing else { return }
     editing = nil
@@ -208,6 +209,14 @@ extension CanvasView {
     v.addSubview(f)
     renaming = (id, f)
     window?.makeFirstResponder(f)
+  }
+
+  /// Esc ends a rename as it ends a card's edit; a text field by itself does nothing.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    guard renaming != nil, command == #selector(cancelOperation(_:)) else { return false }
+    endEditing()
+    window?.makeFirstResponder(self)
+    return true
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {

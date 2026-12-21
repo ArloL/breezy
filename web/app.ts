@@ -167,16 +167,24 @@ export class App {
     this.beginEdit(id, "New Card");
   }
 
-  /** A lane centred on world point `p`, by default the middle of the view. */
+  /** A lane centred on world point `p`, by default the middle of the view, its name ready to type; nothing during a drag. */
   newLane(p: Point = this.view.toWorld(this.view.centre())) {
     this.endEditing();
+    if (this.model.inGesture) return;
+    this.model.begin();
     let id!: string;
-    this.model.perform("New Lane", (b) => {
+    this.model.update((b) => {
       const s = R.openSpot(b, R.LANE_W, R.LANE_H, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, this.heightOf);
       id = R.addLane(b, s.x, s.y);
       R.gravity(b, this.heightOf);
     });
     this.select([id]);
+    this.beginRename(id);
+  }
+
+  /** Whether lane `id` was made in the gesture under way, which names it too, as one undo step. */
+  private isNew(id: string) {
+    return !!this.model.start && !R.lane(this.model.start, id);
   }
 
   selectAll() {
@@ -289,7 +297,7 @@ export class App {
       const title = f?.text().trim() || "Lane";
       f?.close();
       this.model.update((b) => R.setLaneTitle(b, id, title));
-      this.model.end("Rename Lane");
+      this.model.end(this.isNew(id) ? "New Lane" : "Rename Lane");
     }
     const e = s.editing;
     if (e) {
@@ -328,16 +336,20 @@ export class App {
     this.flight.note("transition", "rename", { id });
     this.view.render();
     const f = this.view.titleOf(id)!;
-    f.open(l.title, {
+    // empty, as a new card, so that what is typed is all of the name
+    f.open(this.isNew(id) ? "" : l.title, {
       input: () => this.model.update((b) => R.setLaneTitle(b, id, f.text())),
       done: () => this.endEditing(),
       enter: () => this.endEditing(),
     });
     this.ui.update();
+    this.revealEditing();
   }
 
-  /** Shows the card being edited, or of one taller than what shows, the caret's line. */
+  /** Shows the card being edited, or of one taller than what shows, the caret's line; or a new lane's header. */
   revealEditing() {
+    const n = this.state.renaming, l = n && this.isNew(n) && R.lane(this.model.board, n);
+    if (l) return void this.view.reveal({ ...R.laneRect(l), h: R.LANE_HEADER });
     const e = this.state.editing;
     const c = e && R.card(this.model.board, e.id);
     if (!c) return;

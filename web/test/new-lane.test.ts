@@ -1,0 +1,72 @@
+// A new lane opens with its name ready to type, as a new card opens its edit (#553).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+import { App } from "../app.ts";
+import { sampleBoard } from "../sample.ts";
+import type { Board } from "../types.ts";
+import { fakePorts, FakeView, PHONE } from "./fakes.ts";
+
+globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
+globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+
+const app = (board: Board = { cards: [], lanes: [] }) => {
+  const a = new App(board, { ...fakePorts, view: (app) => new FakeView(app) });
+  return { a, view: a.view as FakeView, names: () => a.model.board.lanes.map((l) => l.title) };
+};
+
+test("what is typed at once names the new lane, and one undo takes both back, one redo brings both", () => {
+  const { a, view, names } = app();
+  a.newLane();
+  assert.equal(a.typing, "lane");
+  view.focused!.type("Lidl\n");
+  assert.equal(a.typing, null);
+  assert.deepEqual(names(), ["Lidl"]);
+  assert.deepEqual([...a.state.selection], [a.model.board.lanes[0]!.id]);
+  a.undo();
+  assert.deepEqual(names(), []);
+  a.model.redo();
+  assert.deepEqual(names(), ["Lidl"]);
+});
+
+test("a new lane left without a name is a Lane, in one step too", () => {
+  for (const typed of ["", "  "]) {
+    const { a, view, names } = app();
+    a.newLane();
+    view.focused!.type(typed);
+    a.endEditing();
+    assert.deepEqual(names(), ["Lane"]);
+    a.undo();
+    assert.deepEqual(names(), []);
+  }
+});
+
+test("a rename is a step of its own, which leaves the lane", () => {
+  const { a, view, names } = app();
+  a.newLane();
+  view.focused!.type("Lidl\n");
+  a.beginRename(a.model.board.lanes[0]!.id);
+  view.focused!.type("s\n");
+  assert.deepEqual(names(), ["Lidls"]);
+  a.undo();
+  assert.deepEqual(names(), ["Lidl"]);
+});
+
+test("on a phone whose board is full, the new lane's name is in sight above the keyboard", async () => {
+  const { a, view } = app(sampleBoard());
+  view.screen = PHONE;
+  a.newLane();
+  await sleep(PHONE.keyboardMs + 1000);
+  const l = a.model.board.lanes.at(-1)!, at = view.toScreen(l), z = view.cam.zoom, r = view.area();
+  assert.ok(view.keyboard);
+  assert.ok(at.x >= r.left && at.x + l.w * z <= r.right && at.y >= r.top && at.y + 48 * z <= r.bottom, JSON.stringify({ at, r }));
+});
+
+test("no lane is made in the middle of a drag", () => {
+  const { a, names } = app({ cards: [{ id: "a", x: 0, y: 0, w: 240, text: "a", color: 1 }], lanes: [] });
+  a.input.beginDrag("move", { kind: "card", id: "a" }, { x: 10, y: 10 }, { x: 60, y: 60 });
+  a.newLane();
+  assert.deepEqual(names(), []);
+  assert.equal(a.input.drag?.action, "move");
+  a.input.dragCancel();
+});

@@ -886,8 +886,8 @@ export class IosDevice extends Device {
     return id;
   }
 
-  /** As a person makes one on a phone: + and Lane put it in the middle, and a drag on empty board brings it to the
-   * point. */
+  /** As a person makes one on a phone: + and Lane put it in the middle, Return leaves it its name, and a drag on empty
+   * board brings it to the point. */
   async addLane(x: number, y: number): Promise<string> {
     const had = new Set((await this.scene()).lanes.map((l) => l.id));
     // + until its menu shows: a board just opened takes no touch for a moment
@@ -902,7 +902,9 @@ export class IosDevice extends Device {
     for (const end = Date.now() + 5000; !(id = (await this.scene()).lanes.find((l) => !had.has(l.id))?.id); await sleep(100)) {
       if (Date.now() > end) throw new Error("+ and Lane made no lane");
     }
-    await this.still("the lane to settle");
+    await this.key("Enter");
+    await this.page.waitForFunction(() => !(document.activeElement as HTMLElement | null)?.isContentEditable, undefined, { timeout: 5000 });
+    await this.still("the keyboard to go and the lane to settle");
     // the drag again, from where the lane is, until it shows where the point did: on a busy runner a drag sent to take
     // half a second reached the page over 1.9 s, and moved nothing
     const to = await this.screen({ x, y });

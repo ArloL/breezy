@@ -76,6 +76,16 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS press-ends-edit")
   }
 
+  /// The app's own check of a new lane's name (#553), with a lane over the whole window, so that the new one goes out of
+  /// its sight.
+  func testANewLaneIsNamedByWhatIsTypedAtOnce() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 2400, "h": 1800, "title": "Full"}], "cards": []}"#,
+         ["-BreezySelfTest", "new-lane", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS new-lane")
+  }
+
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
   func testCreateTypeAndUndoACard() {

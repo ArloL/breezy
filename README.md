@@ -30,7 +30,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | Colour | `1`–`5` |
 | Delete | ⌫ |
 | Copy | ⌘C, ⌘X and ⌘V copy, cut and paste cards; a copy goes below its original in a lane, else in the nearest clear space; Duplicate in the selection bar does both in one tap, without the clipboard |
-| New lane | `L` at the pointer, or New Lane in the toolbar; it goes in the nearest space clear of cards and lanes |
+| New lane | `L` at the pointer, or New Lane in the toolbar; it goes in the nearest space clear of cards and lanes, its name ready to type |
 | Lane | drag the header to move it with its cards, the corner to resize, double-click the header to rename |
 | Find | ⌘F searches fronts, backs and lane titles |
 | Undo / redo | ⌘Z / ⇧⌘Z |
