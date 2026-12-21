@@ -174,6 +174,14 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   return ids;
 }
 
+/** Where a new empty card with its top-left near (`x`, `y`) goes: there if it joins a lane, as a card let go there does,
+ * and the lane stacks it; else the nearest open spot, so that it covers no card. */
+export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf) {
+  const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
+  if (b.lanes.some((l) => containsCentre(laneRect(l), at))) return at;
+  return openSpot(b, at.w, at.h, x, y, heightOf);
+}
+
 /** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane. */
 export function openSpot(b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf) {
   const g = GRID;

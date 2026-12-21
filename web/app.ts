@@ -151,7 +151,7 @@ export class App {
     this.ui.update();
   }
 
-  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or in the open spot nearest it. */
+  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or where one let go there would go, else in the open spot nearest it. */
   newCard(w: Point, anchor: "centre" | "corner" | "open" = "centre") {
     this.endEditing();
     this.turn(null);
@@ -159,7 +159,7 @@ export class App {
     let id!: string;
     this.model.update((b) => {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
-      const s = anchor === "open" ? R.openSpot(b, R.CARD_W, 2 * R.GRID, at.x, at.y, this.heightOf) : at;
+      const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf) : at;
       id = R.addCard(b, s.x, s.y);
       R.gravity(b, this.heightOf);
     });
