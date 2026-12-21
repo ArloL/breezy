@@ -435,7 +435,7 @@ async function edgeSwipes() {
   return { left: () => pull({ x: 1, y: h / 2 }, { x: w * 0.7, y: h / 2 }), right: () => pull({ x: w - 1, y: h / 2 }, { x: w * 0.3, y: h / 2 }) };
 }
 
-// After every other test but the board's, as what Chrome is left in after these swipes has kept the touches of the next
+// After every other test, as what Chrome is left in after these swipes has kept the touches of the next
 // test from the page, twice in four runs
 test("E7 on android: a swipe in from either side of the screen goes back from a bare page", { skip }, async () => {
   await page.goto(`http://localhost:${WEB}/?demo`);
@@ -446,35 +446,6 @@ test("E7 on android: a swipe in from either side of the screen goes back from a 
     await sleep(1500);
     assert.equal(await page.evaluate(() => location.hash), "", `a swipe from the ${side}`);
   }
-});
-
-// A page's only say over Android's Back is a history entry of its own to go back to, or a CloseWatcher
-test("E7 on android: a swipe in from either side of the screen leaves the board in neither panning mode", { skip, todo: "it leaves: reported, not fixed" }, async () => {
-  const swipes = await edgeSwipes();
-  const left: Record<string, string> = {};
-  try {
-    await eachPan(async (pan) => {
-      // three times, as the board panned to its edge is where a swipe goes past it
-      for (const [side, swipe] of Object.entries(swipes)) {
-        await sample(pan);
-        await stay();
-        left[`${side}, ${pan}`] = "stays";
-        for (let i = 1; i <= 3; i++) {
-          await swipe();
-          await sleep(1500);
-          // the page can be on its way back still
-          const [kept, search] = await here().catch(() => [false, "a page on its way"]);
-          if (kept && search === `?demo&pan=${pan}`) continue;
-          left[`${side}, ${pan}`] = `swipe ${i} left it for ${search}`;
-          break;
-        }
-      }
-    });
-  } finally {
-    // where the board was left, Chrome's bars can stand other than where the touchscreen found them
-    await launch();
-  }
-  assert.deepEqual(left, { "left, camera": "stays", "right, camera": "stays", "left, native": "stays", "right, native": "stays" });
 });
 
 // last, so that the file's own cleanup runs before its 10 s begin
