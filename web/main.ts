@@ -21,6 +21,7 @@ import { panMode, storedPan, storePan } from "./pan-mode.ts";
 import { NativeSurface } from "./native/surface.ts";
 import { wireTouch } from "./native/touch-wiring.ts";
 import type { CameraSurface } from "./surface.ts";
+import { repaintStrip } from "./strip.ts";
 
 /** Safari's trackpad pinch. */
 interface GestureEvent extends UIEvent {
@@ -283,6 +284,7 @@ for (const type of ["dragover", "drop"] as const) document.addEventListener(type
 if (pan === "native") board.addEventListener("scroll", () => app.input.drag && app.input.dragMove(app.input.drag.last), { passive: true });
 // iOS can hide the page mid-gesture, as when swiping home, without a pointercancel.
 document.addEventListener("visibilitychange", () => document.hidden && gestures.cancelAll());
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => repaintStrip());
 // Safari reports a trackpad pinch as gesture events, their scale counting from the pinch's start; a touch pinch comes as pointers.
 let pinch = false, pinchScale = 1;
 // a touch pinch's own, which in native mode the touches pinch: Breezy holds no pointers on a native pan, and these zoomed
