@@ -597,14 +597,19 @@ private func colour(_ device: String) -> UInt32 { Person(device: device, name: "
   #expect(b.taken == [C1])
 }
 
-@MainActor @Test func aClosedLayerHoldsNothing() {
+@MainActor @Test func aClosedLayersHoldsAreGoneForTheOthersAndAskedForAgainOnceItOpensUntilReleased() {
   let (relay, clock, a, b) = two()
   a.hold([C1])
   a.sendLive(board: B1, items: moved, caret: nil)
   relay.run()
   a.close()
   relay.run()
-  #expect(a.mine.isEmpty)
+  #expect(b.taken.isEmpty && b.overlay(on: B1).isEmpty)
+  a.connect()
+  relay.run()
+  #expect(b.taken == [C1])
+  a.close()
+  a.release()
   a.connect()
   relay.run()
   clock.advance(5)

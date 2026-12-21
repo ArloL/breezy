@@ -287,6 +287,8 @@ public struct Peer: Equatable, Sendable {
   public private(set) var holds: [String: Set<String>] = [:]
   /// What this connection holds, or has asked to.
   public private(set) var mine: Set<String> = []
+  /// Pulled since the relay welcomed it: what others did while it was away is in.
+  private(set) var current = false
   public var onChange: (() -> Void)?
   /// A peer pushed: its highest version, and its records when they came whole.
   public var onPushed: ((Int, Pushed?) -> Void)?
@@ -439,13 +441,12 @@ public struct Peer: Equatable, Sendable {
     return true
   }
 
-  /// Closes, holding nothing: the relay drops a closed connection's holds.
+  /// Closes: the relay drops what it held, and `connect` asks again for what a gesture still under way holds.
   public func close() {
     wanted = false
     // opening again need not wait out a back-off
     retrying = false
     retries += 1
-    mine = []
     lastLive = nil
     for p in pipes { p.restart() }
     let s = socket
@@ -516,6 +517,7 @@ public struct Peer: Equatable, Sendable {
     // the relay may not know yet that this connection is gone: the next one names it
     if let id { lastID = id }
     id = nil
+    current = false
     pingWaiting = nil
     peers = [:]
     decoders = [:]
@@ -983,6 +985,7 @@ public struct Peer: Equatable, Sendable {
     } else {
       storeCursor = max(storeCursor, cursor)
     }
+    current = connected
     dropReleased()
     onChange?()
   }

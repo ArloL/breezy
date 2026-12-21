@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Collab } from "../sync/collab.ts";
 import { GestureHolds } from "../sync/gesture-holds.ts";
 import { Live } from "../sync/live.ts";
-import { Store } from "../sync/store.ts";
+import { emptyState, Store } from "../sync/store.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { encode, decode } from "../sync/base64.ts";
 import { randomBytes } from "../sync/crypto.ts";
@@ -36,6 +36,8 @@ async function setup() {
   const mine = live("Ana"), other = live("Bo");
   engine.onPushing = () => mine.pushing();
   engine.onPushed = (p) => mine.sendPushed(p);
+  engine.onPulled = (cursor) => mine.noteCursor(cursor, store.state.epoch);
+  mine.onWelcome = () => engine.retryNow(false);
   for (const l of [mine, other]) {
     l.connect();
     await relay.run();
@@ -63,6 +65,35 @@ async function setup() {
     await relay.run();
   };
   return { clock, relay, store, transport, engine, group, live: mine, other, collab, b1, b2, open, pushes, settle };
+}
+
+/** Card C1 of `d` open for typing, as the apps open it, its text now "t mine"; `ended` once the edit ended by itself. */
+async function editing(d: Awaited<ReturnType<typeof setup>>) {
+  const { model, binding, session } = d.open(d.b1);
+  const e = { ended: false, model, type: (text: string) => model.update((b) => (R.card(b, C1)!.text = text)) };
+  binding.editing = () => (e.ended || !model.inGesture ? null : C1);
+  binding.blocked = (b) => {
+    e.ended = true;
+    model.cancel(b);
+  };
+  d.engine.flushLocal = () => binding.flush();
+  d.store.onChange = (_, remote) => remote && binding.pull();
+  d.live.onChange = () => binding.held();
+  model.begin();
+  session.hold([C1]);
+  await d.settle();
+  return e;
+}
+
+/** Another device of the space that has what the server has, and pushes what `change` does to its store. */
+async function elsewhere(d: Awaited<ReturnType<typeof setup>>, change: (s: Store) => void = () => {}) {
+  const { server, space, secret } = d.store.state;
+  const store = new Store({ ...emptyState(), server, space, secret });
+  const engine = new SyncEngine(store, { transport: () => new FakeTransport(d.transport.server), now: d.clock.now });
+  await engine.sync();
+  change(store);
+  await engine.sync();
+  return store.board(d.b1).cards.filter((c) => c.id !== C2).map((c) => [c.id === C1 ? "C1" : "copy", c.text]).sort();
 }
 
 const colorOf = (store: Store, b: string, cid: string) => store.board(b).cards.find((c: Card) => c.id === cid)!.color;
@@ -213,4 +244,73 @@ test("a closed board no longer counts as busy, and the others still do", async (
   assert.equal(d.collab.busy, false);
   two.model.begin();
   assert.equal(d.collab.busy, true);
+});
+
+test("a card held here stays as typed here, what others did to it unawares beside it once the edit ends", async () => {
+  for (const [what, edit, beside] of [["typed", { fields: { text: "theirs" } }, [["copy", "theirs"]]], ["deleted", { deleted: "card" }, []]] as const) {
+    for (const typed of [false, true]) {
+      const d = await setup();
+      const e = await editing(d);
+      if (typed) e.type("t mine");
+      await elsewhere(d, (s) => s.apply({ [C1]: edit }));
+      await d.engine.sync();
+      await d.settle();
+      assert.equal(e.ended, false, what);
+      e.type("t mine on");
+      e.model.end("Edit Card");
+      await d.settle();
+      await d.engine.sync();
+      assert.deepEqual(await elsewhere(d), [["C1", "t mine on"], ...beside], `${what}, ${typed ? "" : "nothing "}typed here`);
+    }
+  }
+});
+
+test("a card changed while this device was away is not this one's, though it asks for its hold again first", async () => {
+  const d = await setup();
+  const e = await editing(d);
+  d.transport.online = false;
+  d.relay.kick(d.relay.sockets[0], 1006);
+  await d.relay.run();
+  e.type("t mine");
+  await elsewhere(d, (s) => s.apply({ [C1]: { fields: { text: "theirs" } } }));
+  d.live.check(true);
+  await d.relay.run();
+  d.transport.online = true;
+  await d.engine.retryNow();
+  await d.settle();
+  assert.equal(e.ended, true);
+  await d.engine.sync();
+  assert.deepEqual(await elsewhere(d), [["C1", "theirs"], ["copy", "t mine"]]);
+});
+
+test("an edit open while the app is out of sight is pushed only once it has its hold back", async () => {
+  const d = await setup();
+  const e = await editing(d);
+  const before = d.pushes();
+  d.live.close();
+  await d.relay.run();
+  e.type("t mine");
+  assert.equal(d.engine.holdBack(), true);
+  await d.engine.sync();
+  d.live.connect();
+  await d.settle();
+  assert.deepEqual([...d.other.taken()], [C1]);
+  assert.equal(e.ended, false);
+  assert.equal(d.pushes(), before);
+});
+
+test("a card another device took while the app was out of sight ends this one's edit alone", async () => {
+  const d = await setup();
+  const e = await editing(d);
+  d.live.close();
+  await d.relay.run();
+  e.type("t mine");
+  d.other.hold([C1]);
+  await d.relay.run();
+  await d.engine.sync();
+  d.live.connect();
+  await d.settle();
+  assert.equal(e.ended, true);
+  await d.engine.sync();
+  assert.deepEqual(await elsewhere(d), [["C1", "t"], ["copy", "t mine"]]);
 });

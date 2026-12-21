@@ -68,6 +68,8 @@ export class Store {
   onChange: (boards: Set<string>, remote: boolean) => void;
   /** After any change, for saving. */
   onDirty: () => void;
+  /** Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it. */
+  keeps: (id: string) => boolean = () => false;
 
   constructor(state = emptyState()) {
     this.state = state;
@@ -242,8 +244,9 @@ export class Store {
         continue;
       }
       let current = record;
-      if (old && !equalRecords(old.current, old.base)) {
-        const m = mergeRecord(old.base, old.current, record);
+      const kept = old && this.keeps(id) && (record.deleted === true || textChanged(record, old.base ?? {}));
+      if (old && (kept || !equalRecords(old.current, old.base))) {
+        const m = kept ? { record: old.current, copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
         current = m.record;
         if (m.copy) this.state.records[newID()] = { base: null, version: 0, current: m.copy };
       }

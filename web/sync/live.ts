@@ -261,6 +261,8 @@ export class Live {
   holds: Map<string, Set<string>>;
   /** What this connection holds, or has asked to. */
   mine: Set<string>;
+  /** Pulled since the relay welcomed it: what others did while it was away is in. */
+  current = false;
   presence: Presence;
   cursor: BoardPoint | null;
   cursorBoard: string;
@@ -414,13 +416,12 @@ export class Live {
     return true;
   }
 
-  /** Closes, holding nothing: the relay drops a closed connection's holds. */
+  /** Closes: the relay drops what it held, and `connect` asks again for what a gesture still under way holds. */
   close(): void {
     this.wanted = false;
     // opening again, as when the app shows again, need not wait out a back-off
     this.retrying = false;
     this.retries++;
-    this.mine.clear();
     this.lastLive = null;
     for (const p of this.pipes) p.restart();
     const ws = this.ws;
@@ -476,6 +477,7 @@ export class Live {
     // the relay may not know yet that this connection is gone: the next one names it
     if (this.id !== null) this.lastId = this.id;
     this.id = null;
+    this.current = false;
     this.pingWaiting = null;
     this.peers.clear();
     this.decoders.clear();
@@ -848,6 +850,7 @@ export class Live {
       this.storeEpoch = epoch;
       this.storeCursor = cursor;
     } else this.storeCursor = Math.max(this.storeCursor, cursor);
+    this.current = this.connected;
     this.dropReleased();
     this.onChange();
   }

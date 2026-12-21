@@ -19,6 +19,10 @@ import Foundation
       guard let self, let live = self.group.live else { return false }
       return busy && !live.mine.isEmpty
     }
+    group.store.keeps = { [weak self] id in
+      guard let self, let live = self.group.live else { return false }
+      return live.current && live.mine.contains(id) && sessions.contains { $0.binding?.editing() == id }
+    }
   }
 
   /// Whether a board open on the group is in a gesture.
