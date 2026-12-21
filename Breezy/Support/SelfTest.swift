@@ -154,12 +154,13 @@ extension SelfTest {
 
 extension SelfTest {
   /// A new lane, by L or the toolbar, takes what is typed at once as its name, in sight and in one undo step, until
-  /// Return, Esc or a click elsewhere.
+  /// Return, Esc or a click elsewhere. ⌘Z meanwhile takes back that naming, or a rename's, and nothing before it.
   @MainActor fileprivate static func newLane(_ d: Driver) {
     let name = "new-lane"
     let makes = [("L", { d.key("l", code: 37) }), ("the toolbar", { d.wc.newLane(nil) })]
+    // in the middle, which is ground: near an edge the window or a scroller takes the press
     let ends = [("Return", { d.key("\r", code: 36) }), ("Esc", { d.key("\u{1b}", code: 53) }),
-                ("a click", { d.click(NSPoint(x: d.canvas.visibleRect.minX + 20, y: d.canvas.visibleRect.maxY - 20)) })]
+                ("a click", { d.click(d.canvas.visibleWorldCentre) })]
     for (how, make) in makes {
       for (end, done) in ends {
         for (typed, want) in [("Lidl 1", "Lidl 1"), ("", "Lane")] {
@@ -174,6 +175,32 @@ extension SelfTest {
           d.model.undoManager.undo()
           if d.board.lanes.map(\.title) != ["Full"] { finish(name, "\(what): undone, the lanes are \(d.board.lanes.map(\.title))") }
         }
+      }
+    }
+    let key = { (mods: NSEvent.ModifierFlags) in d.key("z", code: 6, mods: mods) }
+    let namings: [(String, () -> Void, (String) -> [String])] = [
+      ("a new lane", makes[0].1, { ["Full", $0.isEmpty ? "Lane" : $0] }),
+      ("a rename", { d.canvas.beginRename("l") }, { [$0.isEmpty ? "Full" : $0] }),
+    ]
+    for (how, begin, named) in namings {
+      for typed in ["Lidl 1", ""] {
+        let what = "\(how), \"\(typed)\" typed"
+        func check(_ step: String, _ want: [String]) {
+          let have = d.board.lanes.map(\.title) + d.board.cards.map(\.text)
+          if have != want { finish(name, "\(what), \(step): the board has \(have), want \(want)") }
+        }
+        d.model.perform("New Card") { $0.cards.append(Card(id: "c", x: 2496, y: 0, text: "Milk")) }
+        begin()
+        if !typed.isEmpty { d.type(typed) }
+        key(.command)
+        check("⌘Z", ["Full", "Milk"])
+        if d.canvas.renaming != nil || d.window.firstResponder !== d.canvas { finish(name, "\(what), ⌘Z: the name is still being typed") }
+        key([.command, .shift])
+        check("⇧⌘Z", named(typed) + ["Milk"])
+        if named(typed) != ["Full"] { key(.command) }
+        check("⌘Z again", ["Full", "Milk"])
+        key(.command)
+        check("a last ⌘Z", ["Full"])
       }
     }
     finish(name, nil)

@@ -32,7 +32,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   let host = CardHostView()
   let marquee = NSView()
   var editing: CardEditing?
-  var renaming: (id: String, field: NSTextField)?
+  var renaming: (id: String, field: LaneNameField)?
   var editingID: String? { editing?.id }
   var drag: Drag? { core.drag }
   /// What the press under way takes.
