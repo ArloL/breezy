@@ -573,3 +573,43 @@ private struct Theirs: Sendable, CustomTestStringConvertible {
   #expect(core.board.cards.map(\.id) == ["below"])
   #expect(core.selection.isEmpty)
 }
+
+/// The edit ends and the app quits, its windows gone: once `quit` is done, or 100 turns later, the process ends, and what
+/// it had not sent by then is lost.
+@MainActor private func quit(_ d: Setup, _ e: Edit) async {
+  e.model.end("Edit Card")
+  d.live.onChange = { d.collab.hide() }
+  var done = false
+  let quitting = d.collab.quit()
+  Task {
+    await quitting.value
+    done = true
+  }
+  for _ in 0..<100 where !done {
+    try? await Task.sleep(for: .milliseconds(1))
+    if !done { d.relay.run() }
+  }
+  d.transport.online = false
+  d.relay.queue = []
+  d.relay.kick(d.relay.sockets[0], code: 1006)
+  d.relay.run()
+}
+
+@MainActor @Test(arguments: [false, true])
+func whatWasTypedAsTheAppQuitsIsPushedUnderItsHoldAndToldToOthersBeforeTheProcessEnds(behindABackOff: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  if behindABackOff {
+    d.transport.online = false
+    await d.engine.sync()
+    d.transport.online = true
+  }
+  var held: [Set<String>] = [], told: [Int] = []
+  d.transport.beforePush = { held.append(d.other.taken) }
+  d.other.onPushed = { _, p in told.append(p?.records.count ?? 0) }
+  e.type("t mine")
+  await quit(d, e)
+  #expect(await elsewhere(d) == ["C1 t mine"])
+  #expect(held == [[C1]])
+  #expect(told == [1])
+  #expect(d.other.taken.isEmpty)
+}

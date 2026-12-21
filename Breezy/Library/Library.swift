@@ -98,14 +98,32 @@ extension Notification.Name {
     DebugLaunch.control != nil ? NSApp.windows : NSApp.isHidden ? [] : NSApp.windows.filter { $0.occlusionState.contains(.visible) }
   }
 
-  /// Ends edits and writes every group before quitting.
-  func saveNow() {
+  /// Before quitting: ends edits, writes every group and, the windows gone, gives what is unsent `quitLimit` to go out;
+  /// the rest goes at the next launch.
+  func quit() {
     for d in documents {
       d.windowController?.canvas.endEditing()
       d.binding.flush()
     }
     spaces.saveNow()
+    let unsent = spaces.spaces.filter { !$0.store.pending.isEmpty }.map { collab($0).quit() }
+    guard !unsent.isEmpty else { return }
+    for w in NSApp.windows { w.orderOut(nil) }
+    // its alert would hold up the quit, and a logout
+    spaces.onError = nil
+    var done = false
+    Task {
+      for t in unsent { await t.value }
+      done = true
+    }
+    let end = Date(timeIntervalSinceNow: Self.quitLimit)
+    // a mode in which the main queue runs, but not the timers of `init`
+    while !done, end.timeIntervalSinceNow > 0 { RunLoop.main.run(mode: .modalPanel, before: end) }
+    spaces.saveNow()
   }
+
+  /// A push and its announcement take two round trips, or four on a connection to open first: enough at 200 ms each.
+  private static let quitLimit: TimeInterval = 1
 
   /// A change in `group`: its boards' windows follow, and all its windows retitle when its name changed.
   func changed(_ group: Spaces.Group, _ boards: Set<String>, remote: Bool) {

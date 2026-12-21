@@ -19,6 +19,7 @@ const WAITS: [line: string, times: number, why: string][] = [
   ["await b.wait(100);", 1, "the other device's drag, given time to be refused"],
   ["await a.wait(50);", 1, "a move after the other device's refusal"],
   ["await a.wait(300);", 2, "a phone's double tap opening its editor before keys, as a person waits for the keyboard, in the two double-tap cases"],
+  ["await b.wait(1000);", 1, "the quit case's other device, which shows for a moment what it saw typed live whether or not it was pushed"],
   ["await a.wait(1500);", 1, "a pinch's coast, which a desktop browser's still() does not wait for"],
 ];
 

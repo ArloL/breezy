@@ -61,6 +61,19 @@ import Foundation
     Task { await group.engine.sync() }
   }
 
+  /// The app quits, its edits ended and saved: what the server lacks goes now, back-off or not, then what is held is let
+  /// go. Done once the relay has heard of both; the app waits for it only so long.
+  public func quit() -> Task<Void, Never> {
+    // the windows' going leaves the live layer open, for others to be told of the push
+    hidden = true
+    group.engine.retryNow()
+    return Task {
+      await group.engine.sync()
+      group.live?.release()
+      while group.live?.holding == true { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+  }
+
   /// Whether a held card has text the server lacks.
   private var typed: Bool {
     group.live?.mine.contains { id in
