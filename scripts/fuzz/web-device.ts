@@ -304,6 +304,8 @@ class WebDevice {
         return { opened: this.open !== null };
       case "show":
         this.visible = o.visible;
+        // as web/field.ts ends an edit once its page is hidden
+        if (!o.visible) (this.open?.app.view as FakeView | undefined)?.focused?.on?.done();
         this.updateLive();
         if (o.visible) this.spaces.retryAll();
         return null;

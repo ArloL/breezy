@@ -81,6 +81,8 @@ public final class Store {
   public var onChange: ((_ boards: Set<String>, _ remote: Bool) -> Void)?
   /// After any change, for saving.
   public var onDirty: (() -> Void)?
+  /// Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it.
+  var keeps: (_ id: String) -> Bool = { _ in false }
 
   public init(state: SpaceState = SpaceState()) { self.state = state }
 
@@ -235,8 +237,9 @@ public final class Store {
         continue
       }
       var current = item.record
-      if let old, old.pending {
-        let m = Merge.record(base: old.base, local: old.current, incoming: item.record)
+      let kept = keeps(item.id) && (item.record.deleted || Merge.textChanged(item.record, old?.base ?? Record([:])))
+      if let old, kept || old.pending {
+        let m = kept ? MergeResult(record: old.current, copy: Merge.copy(of: item.record)) : Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
         if let copy = m.copy { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
       }

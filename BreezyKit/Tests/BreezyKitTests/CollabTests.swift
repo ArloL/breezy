@@ -43,6 +43,8 @@ private let C1 = id(0xc1), C2 = id(0xc2), C3 = id(0xc3)
     other = live("Bo")
     engine.onPushing = { mine.pushing() }
     engine.onPushed = { mine.sendPushed($0) }
+    engine.onPulled = { [store] in mine.noteCursor($0, epoch: store.state.epoch) }
+    mine.onWelcome = { [engine] in engine.retryNow(changed: false) }
     for l in [mine, other] {
       l.connect()
       relay.run()
@@ -73,6 +75,44 @@ private let C1 = id(0xc1), C2 = id(0xc2), C3 = id(0xc3)
 
   func color(_ b: String, _ c: String) -> Int? { store.board(b).cards.first { $0.id == c }?.color }
   func x(_ b: String, _ c: String) -> Double? { store.board(b).cards.first { $0.id == c }?.x }
+}
+
+/// Card C1 of `d` open for typing, as the apps open it; `ended` once the edit ended by itself.
+@MainActor private final class Edit {
+  let model: BoardModel
+  var ended = false
+
+  init(_ d: Setup) async {
+    let (model, session) = d.open(d.b1), binding = d.bindings.last!
+    self.model = model
+    binding.editing = { [unowned self] in ended || !model.inGesture ? nil : C1 }
+    binding.blocked = { [unowned self] b in
+      ended = true
+      model.cancel(to: b)
+    }
+    binding.taken = { d.live.taken }
+    d.engine.flushLocal = { binding.flush() }
+    d.store.onChange = { _, remote in if remote { binding.pull() } }
+    d.live.onChange = { binding.held() }
+    model.begin()
+    session.hold([C1])
+    await d.settle()
+  }
+
+  func type(_ text: String) { model.update { $0.setText(C1, text) } }
+}
+
+/// Another device of the space that has what the server has, and pushes what `change` does to its store.
+@MainActor @discardableResult private func elsewhere(_ d: Setup, _ change: (Store) -> Void = { _ in }) async -> [String] {
+  var state = SpaceState()
+  (state.server, state.space, state.secret) = (d.store.state.server, d.store.state.space, d.store.state.secret)
+  let store = Store(state: state)
+  let clock = d.clock, t = FakeTransport(d.transport.server)
+  let engine = SyncEngine(store: store, now: { clock.now }, transport: { _, _ in t })
+  await engine.sync()
+  change(store)
+  await engine.sync()
+  return store.board(d.b1).cards.filter { $0.id != C2 }.map { "\($0.id == C1 ? "C1" : "copy") \($0.text)" }.sorted()
 }
 
 private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
@@ -223,4 +263,68 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(!d.collab.busy)
   two.begin()
   #expect(d.collab.busy)
+}
+
+@MainActor @Test(arguments: [false, true], [false, true])
+func aCardHeldHereStaysAsTypedHereWhatOthersDidToItUnawaresBesideItOnceTheEditEnds(deleted: Bool, typed: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  if typed { e.type("t mine") }
+  await elsewhere(d) { $0.apply([C1: deleted ? .deleted("card") : .fields(["text": .string("theirs")])]) }
+  await d.engine.sync()
+  await d.settle()
+  #expect(!e.ended)
+  e.type("t mine on")
+  e.model.end("Edit Card")
+  await d.settle()
+  await d.engine.sync()
+  #expect(await elsewhere(d) == ["C1 t mine on"] + (deleted ? [] : ["copy theirs"]))
+}
+
+@MainActor @Test func aCardChangedWhileThisDeviceWasAwayIsNotThisOnesThoughItAsksForItsHoldAgainFirst() async {
+  let d = await Setup(), e = await Edit(d)
+  d.transport.online = false
+  d.relay.kick(d.relay.sockets[0], code: 1006)
+  d.relay.run()
+  e.type("t mine")
+  await elsewhere(d) { $0.apply([C1: .fields(["text": .string("theirs")])]) }
+  d.live.check(changed: true)
+  d.relay.run()
+  d.transport.online = true
+  d.engine.retryNow()
+  await d.settle()
+  #expect(e.ended)
+  await d.engine.sync()
+  #expect(await elsewhere(d) == ["C1 theirs", "copy t mine"])
+}
+
+@MainActor @Test func anEditOpenWhileTheAppIsOutOfSightIsPushedOnlyOnceItHasItsHoldBack() async {
+  let d = await Setup(), e = await Edit(d)
+  let before = d.pushes
+  d.live.close()
+  d.relay.run()
+  e.type("t mine")
+  #expect(d.engine.holdBack?() == true)
+  await d.engine.sync()
+  d.live.connect()
+  d.relay.run()
+  await d.settle()
+  #expect(d.other.taken == [C1])
+  #expect(!e.ended)
+  #expect(d.pushes == before)
+}
+
+@MainActor @Test func aCardAnotherDeviceTookWhileTheAppWasOutOfSightEndsThisOnesEditAlone() async {
+  let d = await Setup(), e = await Edit(d)
+  d.live.close()
+  d.relay.run()
+  e.type("t mine")
+  d.other.hold([C1])
+  d.relay.run()
+  await d.engine.sync()
+  d.live.connect()
+  d.relay.run()
+  await d.settle()
+  #expect(e.ended)
+  await d.engine.sync()
+  #expect(await elsewhere(d) == ["C1 t", "copy t mine"])
 }

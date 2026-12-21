@@ -1,5 +1,6 @@
 // A card is blocked while someone is active in it, also for a device cut off with the card open for longer than its hold
-// lasts: back on the network, its edit ends if the other device took, changed or deleted the card meanwhile (row F4).
+// lasts: back on the network, its edit ends if the other device took, changed or deleted the card meanwhile (row F4), and
+// what it did to a card the other has open goes beside it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { World, type SimDevice } from "./world.ts";
@@ -90,3 +91,47 @@ test("back from being cut off, a device goes on typing in a card nobody touched"
     w.stop();
   }
 });
+
+/** What is done offline, and the texts it leaves beside the other's. */
+const offline = { typed: ["x mine"], deleted: [] };
+
+for (const kind of ["web", "swift"] as const) {
+  for (const [what, beside] of Object.entries(offline)) {
+    for (const net of ["told the network is back", "not told", "its relay still blocked"]) {
+      for (const typed of ["", " theirs"]) {
+        test(`a card ${what} offline while another ${typed ? "types in it" : "has it open"} leaves that one typing, ${net} (${kind} → web)`, async () => {
+          const w = await World.start([kind, "web"]);
+          try {
+            const [a, b] = w.devices as [SimDevice, SimDevice];
+            const id = await b.addCard(96, 96);
+            await b.typeInto(id, "x");
+            await w.settle();
+            a.d.link.blocked = { server: true, relay: true };
+            w.hub.kill(a.d);
+            if (what === "typed") await a.op({ op: "type", n: 0, text: "x mine", back: false });
+            else await a.op({ op: "delete", n: 0, count: 1 });
+            await a.wait(12_000);
+            await doubleClick(b, id);
+            if (typed) await b.type(typed);
+            await a.wait(3000);
+            a.d.link.blocked = { server: false, relay: net.includes("relay") };
+            if (net.startsWith("told")) await a.op({ op: "retry", changed: true });
+            await a.wait(70_000);
+            assert.equal((await w.hub.command(a.d, { cmd: "state" })).pending, 0, "not back yet");
+            await b.type(" on");
+            await b.key("Escape");
+            await w.settle();
+            await a.wait(net.includes("relay") ? 35_000 : 0);
+            for (const d of [a, b]) {
+              const { cards } = await d.board();
+              assert.equal(cards.find((c) => c.id === id)?.text, `x${typed} on`);
+              assert.deepEqual(cards.filter((c) => c.id !== id).map((c) => c.text), beside);
+            }
+          } finally {
+            w.stop();
+          }
+        });
+      }
+    }
+  }
+}

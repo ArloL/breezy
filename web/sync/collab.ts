@@ -21,6 +21,7 @@ export interface SessionBinding {
   seen: Board;
   flush(): boolean;
   taken: () => ReadonlySet<string>;
+  editing: () => string | null;
 }
 
 /** What a gesture sends live of `board`, begun as `start`, for the items `mine` holds on board `id`. */
@@ -39,6 +40,7 @@ export class Collab {
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
     // relay gone, someone else may hold its items by now
     group.engine.holdBack = () => this.busy && !!group.live && group.live.mine.size > 0;
+    group.store.keeps = (id) => !!group.live?.current && group.live.mine.has(id) && [...this.sessions].some((s) => s.binding.editing() === id);
   }
 
   /** Whether a board open on the group is in a gesture. */

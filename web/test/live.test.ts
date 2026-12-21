@@ -638,14 +638,20 @@ test("a connection back after its network went replaces the one it had: the othe
   assert.equal(b.holderOf(C1)!.name, "Ana Lima");
 });
 
-test("a closed layer holds nothing", async () => {
+test("a closed layer's holds are gone for the others, and asked for again once it opens, until released", async () => {
   const { relay, clock, a, b } = await two();
   a.hold([C1]);
   a.sendLive(B1, moved, null);
   await relay.run();
   a.close();
   await relay.run();
-  assert.equal(a.mine.size, 0);
+  assert.equal(b.taken().size, 0);
+  assert.equal(b.overlay(B1).size, 0);
+  a.connect();
+  await relay.run();
+  assert.deepEqual([...b.taken()], [C1]);
+  a.close();
+  a.release();
   a.connect();
   await relay.run();
   clock.advance(5000);
