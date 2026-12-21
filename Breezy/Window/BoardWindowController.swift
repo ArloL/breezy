@@ -91,6 +91,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
     window.beforeKey = { [weak self] in self?.searchBeforeReturn($0) }
+    window.beforePress = { [weak canvas] in canvas?.aim($0) }
     canvas.onBoardChange = { [weak self] in
       self?.finder.noteClientStringWillChange()
       self?.finderClient.invalidate()
@@ -320,8 +321,12 @@ final class BoardWindow: NSWindow {
   /// Sees each key press before the window sends it to its first responder.
   var beforeKey: ((NSEvent) -> Void)?
 
+  /// Sees each press before the window makes what it hits first responder, which ends an edit.
+  var beforePress: ((NSEvent) -> Void)?
+
   override func sendEvent(_ event: NSEvent) {
     if event.type == .keyDown { beforeKey?(event) }
+    if event.type == .leftMouseDown { beforePress?(event) }
     super.sendEvent(event)
   }
 

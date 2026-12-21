@@ -13,7 +13,7 @@ public final class BoardModel {
   public var onPending: ((Bool) -> Void)?
   /// Called after every change too, undo, redo and `applyRemote` included: a second listener.
   public var onEdit: (() -> Void)?
-  /// Called when a gesture ends or is cancelled.
+  /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
   private var gestureStart: Board?
   private var pending = false
@@ -55,6 +55,7 @@ public final class BoardModel {
     guard let start = gestureStart else { return }
     cancelGesture()
     record(start, name)
+    onGestureEnd?()
   }
 
   /// Ends the gesture without an undo step, putting the board back as it began, or as `to`.
@@ -64,6 +65,7 @@ public final class BoardModel {
     board = to ?? start
     cancelGesture()
     if board != before { notify(before) }
+    onGestureEnd?()
   }
 
   /// The board as the gesture under way began, if one is.
@@ -71,11 +73,12 @@ public final class BoardModel {
 
   /// Puts a board read from disk in place, with an empty history.
   public func replace(_ board: Board) {
-    let before = self.board
+    let before = self.board, ended = inGesture
     cancelGesture()
     undoManager.removeAllActions()
     self.board = board
     if board != before { notify(before) }
+    if ended { onGestureEnd?() }
   }
 
   private func notify(_ before: Board) {
@@ -93,13 +96,11 @@ public final class BoardModel {
   }
 
   private func cancelGesture() {
-    let ended = gestureStart != nil
     gestureStart = nil
     if pending {
       pending = false
       onPending?(false)
     }
-    if ended { onGestureEnd?() }
   }
 
   private func record(_ before: Board, _ name: String) {
@@ -115,11 +116,12 @@ public final class BoardModel {
   /// a gesture in progress is dropped.
   private func restore(from: Board, to: Board, _ name: String) {
     let now = board
-    let settled = gestureStart ?? now
+    let settled = gestureStart ?? now, ended = inGesture
     cancelGesture()
     undoManager.registerUndo(withTarget: self) { $0.restore(from: to, to: from, name) }
     undoManager.setActionName(name)
     board = Board.rebase(base: from, mine: to, theirs: settled)
     notify(now)
+    if ended { onGestureEnd?() }
   }
 }

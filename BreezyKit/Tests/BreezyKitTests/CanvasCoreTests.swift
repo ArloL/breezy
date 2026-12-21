@@ -53,6 +53,23 @@ import Testing
   #expect(c.board.card("a").map { ($0.x, $0.y) }! == (120, 120))
 }
 
+/// By its header or corner, with another lane where it was before.
+@MainActor @Test(arguments: [false, true]) func thePressThatEndsAnEditTakesTheLaneThatShowsThere(corner: Bool) {
+  let c = canvas(board([card("e", 1200, 0)], [lane("l", 0, 0, 288), lane("m", 480, 0, 288)]))
+  let theirs = board([card("e", 1200, 0)], [lane("l", 480, 0, 288), lane("m", 0, 0, 288)])
+  c.shown = { theirs }
+  let p = corner ? Point(x: 760, y: 712) : Point(x: 500, y: 10)
+  let hit = c.hit(at: p)
+  c.model.applyRemote(board([card("e", 1200, 0)], [lane("m", 480, 0, 288), lane("l", 0, 0, 288)]))
+  c.press(at: p, on: hit)
+  #expect(c.selection == ["l"])
+  #expect(c.drag?.kind == (corner ? .resize : .lane))
+  c.dragged(to: Point(x: p.x + 48, y: p.y + 48))
+  c.release()
+  #expect(c.board.lane("l") == (corner ? lane("l", 0, 0, 336, 768) : lane("l", 48, 48, 288)))
+  #expect(c.board.lane("m") == lane("m", 480, 0, 288))
+}
+
 @MainActor @Test func whatSomeoneElseHoldsCannotBePressed() {
   let c = canvas(board([card("a", 0, 0)]))
   c.taken = { ["a"] }

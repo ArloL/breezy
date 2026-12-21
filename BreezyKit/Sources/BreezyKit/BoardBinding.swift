@@ -25,7 +25,8 @@ public final class BoardBinding {
   public var afterGesture: (() -> Void)?
   /// The board as last given to or taken from the store, stacked as shown.
   public private(set) var seen: Board
-  private var waiting = false
+  /// The store's board after a merge, until the gesture under way ends.
+  public private(set) var waiting: Board?
   private var flushing = false
   private let schedule: Schedule
   /// The board as the store had it when last taken from it.
@@ -55,11 +56,9 @@ public final class BoardBinding {
     }
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
-      // after the gesture's undo step is registered, so that the step holds only local changes
-      schedule(0) {
-        if self.waiting { self.pull() }
-        self.afterGesture?()
-      }
+      // at once, as what the click that ended an edit takes is dragged over the board as merged
+      if waiting != nil { pull() }
+      schedule(0) { self.afterGesture?() }
     }
   }
 
@@ -112,9 +111,10 @@ public final class BoardBinding {
   public func pull() {
     flush()
     guard model.inGesture else { return model.applyRemote(stored()) }
-    waiting = true
+    let theirs = store.board(id)
+    waiting = theirs
     guard let open = editing() else { return }
-    let mine = model.board.card(open), now = store.board(id).card(open)
+    let mine = model.board.card(open), now = theirs.card(open)
     if mine?.text != now?.text || mine?.notes ?? "" != now?.notes ?? "" { leave(open) }
   }
 
@@ -132,7 +132,7 @@ public final class BoardBinding {
 
   /// The store's board, stacked, for the model to show.
   private func stored() -> Board {
-    waiting = false
+    waiting = nil
     var b = store.board(id)
     restack?(&b)
     seen = b

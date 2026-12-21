@@ -29,11 +29,11 @@ struct CanvasPresence: Equatable {
 
   init() {}
 
-  @MainActor init(_ live: Live?, board: String) {
+  @MainActor init(_ live: Live?, board: String, overlay: [String: LiveFields]) {
+    self.overlay = overlay
     guard let live else { return }
     for id in live.taken { taken[id] = live.holder(of: id) }
     seen = live.selections(on: board)
-    overlay = live.overlay(on: board)
     cursors = live.cursors(on: board).map { Seen(key: $0.key, person: $0.person, x: $0.cursor.x, y: $0.cursor.y) }
     carets = live.carets(on: board).map { Typing(key: $0.key, person: $0.person, caret: $0.caret) }
     people = live.people(on: board)

@@ -92,6 +92,8 @@ import Foundation
     private var gesturing = false
     /// A gesture asked for holds and has not finished yet.
     private var unfinished = false
+    /// The fields others were seen changing live since no gesture was under way here, by item.
+    private var watched: [String: Set<String>] = [:]
 
     init(_ collab: Collab, _ id: String, _ model: BoardModel, _ binding: BoardBinding, _ caret: @escaping () -> Caret?, _ items: @escaping Items) {
       self.collab = collab
@@ -146,6 +148,22 @@ import Foundation
     /// After a gesture ends or is cancelled. The model tells no edit when a gesture ends, as the web's does, so this is
     /// one.
     public func ended() { edited() }
+
+    /// Others' live edits over the board. What one was seen to finish stays, as the store has it, while its merge waits
+    /// for the gesture under way here to end.
+    public func overlay() -> [String: LiveFields] {
+      let live = collab.group.live, waiting = binding?.waiting
+      var out = live?.overlay(on: id) ?? [:]
+      if waiting == nil, model?.inGesture != true { watched = [:] }
+      for (item, f) in out { watched[item, default: []].formUnion(f.keys) }
+      guard let waiting else { return out }
+      let now = Records.liveFields(from: Board(), to: waiting, ids: Set(watched.keys), board: id)
+      for (item, names) in watched where live?.mine.contains(item) != true {
+        let f = now[item]?.filter { names.contains($0.key) }
+        if f != nil || out[item] == nil { out[item] = (f ?? ["gone": .bool(true)]).merging(out[item] ?? [:]) { $1 } }
+      }
+      return out
+    }
 
     /// The board is no longer open: its model no longer counts as busy.
     public func close() { collab.sessions.removeAll { $0 === self } }

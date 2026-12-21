@@ -16,11 +16,14 @@ extension CanvasView {
     onPointer?(nil)
   }
 
+  /// Before the window hands a press on, as it ends an edit first.
+  func aim(_ event: NSEvent) { aimed = core.hit(at: Point(world(event))) }
+
   override func mouseDown(with event: NSEvent) {
     endEditing()
     window?.makeFirstResponder(self)
     let m = event.modifierFlags
-    core.press(at: Point(world(event)), clickCount: event.clickCount, shift: m.contains(.shift), option: m.contains(.option))
+    core.press(at: Point(world(event)), on: aimed, clickCount: event.clickCount, shift: m.contains(.shift), option: m.contains(.option))
   }
 
   override func mouseDragged(with event: NSEvent) {
