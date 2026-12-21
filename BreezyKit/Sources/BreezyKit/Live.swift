@@ -285,6 +285,8 @@ public struct Peer: Equatable, Sendable {
   public var connected: Bool { id != nil }
   public private(set) var peers: [String: Peer] = [:]
   public private(set) var holds: [String: Set<String>] = [:]
+  /// Whether the relay last said that this connection holds anything.
+  var holding: Bool { id.map { holds[$0] != nil } ?? false }
   /// What this connection holds, or has asked to.
   public private(set) var mine: Set<String> = []
   /// Pulled since the relay welcomed it: what others did while it was away is in.

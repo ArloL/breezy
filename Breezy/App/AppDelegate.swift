@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     return false
   }
 
-  func applicationWillTerminate(_ notification: Notification) { Library.shared.saveNow() }
+  func applicationWillTerminate(_ notification: Notification) { Library.shared.quit() }
 
   @objc func newBoard(_ sender: Any?) {
     MainActor.assumeIsolated { _ = Library.shared.open(Library.shared.currentGroup.store.createBoard(title: "New Board")) }

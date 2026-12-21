@@ -1,6 +1,6 @@
 // The Debug Mac app as a scenario device: started with -BreezyControl in a store of its own, its input sent to the
 // board window as events and its scene read off the canvas. See Breezy/Support/Control.swift.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { connect, type Socket } from "node:net";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,30 +33,36 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class MacDevice extends Device {
   readonly kind = "mac";
-  private readonly app: ChildProcess;
-  private readonly store: string;
+  private app!: ChildProcess;
+  private readonly port: number;
+  private readonly args: string[];
+  private readonly store = mkdtempSync(join(tmpdir(), "breezy-scenario-mac-"));
   private socket!: Socket;
   private buffer = "";
   private waiting: ((line: string) => void)[] = [];
 
-  private constructor(app: ChildProcess, store: string) {
+  private constructor(port: number, name: string) {
     super();
-    this.app = app;
-    this.store = store;
+    this.port = port;
+    this.args = [
+      "-ApplePersistenceIgnoreState", "YES", "-BreezyStore", this.store, "-BreezyControl", String(port),
+      "-BreezyDevice", randomBytes(16).toString("base64url"), "-BreezyName", name,
+    ];
   }
 
   /** The app on control port `port`, as device `name`. */
   static async start(port: number, name: string): Promise<MacDevice> {
-    const store = mkdtempSync(join(tmpdir(), "breezy-scenario-mac-"));
-    const app = spawn(MAC_APP, [
-      "-ApplePersistenceIgnoreState", "YES", "-BreezyStore", store, "-BreezyControl", String(port),
-      "-BreezyDevice", randomBytes(16).toString("base64url"), "-BreezyName", name,
-    ], { stdio: "ignore" });
-    const d = new MacDevice(app, store);
+    const d = new MacDevice(port, name);
+    await d.launch();
+    return d;
+  }
+
+  private async launch() {
+    const app = this.app = spawn(MAC_APP, this.args, { stdio: "ignore" });
     for (let i = 0; ; i++) {
       try {
-        d.socket = await new Promise<Socket>((resolve, reject) => {
-          const s = connect(port, "127.0.0.1", () => resolve(s));
+        this.socket = await new Promise<Socket>((resolve, reject) => {
+          const s = connect(this.port, "127.0.0.1", () => resolve(s));
           s.once("error", reject);
         });
         break;
@@ -64,22 +70,34 @@ export class MacDevice extends Device {
         if (i > 100 || app.exitCode !== null) {
           // no world holds it yet to stop it
           app.kill("SIGKILL");
-          rmSync(store, { recursive: true, force: true });
+          rmSync(this.store, { recursive: true, force: true });
           throw new Error(`the Mac app did not take commands: ${e}`);
         }
         await sleep(100);
       }
     }
-    d.socket.setEncoding("utf8");
-    d.socket.on("data", (chunk: string) => {
-      d.buffer += chunk;
-      for (let nl; (nl = d.buffer.indexOf("\n")) >= 0; ) {
-        const line = d.buffer.slice(0, nl);
-        d.buffer = d.buffer.slice(nl + 1);
-        d.waiting.shift()?.(line);
+    this.socket.setEncoding("utf8");
+    this.socket.on("data", (chunk: string) => {
+      this.buffer += chunk;
+      for (let nl; (nl = this.buffer.indexOf("\n")) >= 0; ) {
+        const line = this.buffer.slice(0, nl);
+        this.buffer = this.buffer.slice(nl + 1);
+        this.waiting.shift()?.(line);
       }
     });
-    return d;
+  }
+
+  /** Quit as from the Dock, whatever is being edited, and started again once `meanwhile` ran. */
+  override async relaunch(meanwhile?: () => Promise<void>) {
+    const exited = new Promise<true>((r) => this.app.once("exit", () => r(true)));
+    // not by a command, whose turn of the main queue would keep the app's other work waiting while it quits
+    execFileSync("osascript", ["-l", "JavaScript", "-e",
+      `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${this.app.pid}).terminate`], { timeout: 10_000 });
+    if (!await Promise.race([exited, sleep(5000)])) throw new Error("the Mac app did not quit in 5 s");
+    this.socket.destroy();
+    await meanwhile?.();
+    await this.launch();
+    await this.command({ cmd: "open", board: (await this.command<string[]>({ cmd: "boards" }))[0] });
   }
 
   async command<T = unknown>(c: Record<string, unknown>): Promise<T> {

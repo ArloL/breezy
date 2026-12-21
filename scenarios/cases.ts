@@ -975,6 +975,26 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "text typed in a card as the app quits shows on the other device while it is closed, and once on both after",
+    input: "mouse",
+    offline: true,
+    acts: ["mac"],
+    async run(s) {
+      const [a, b] = s.devices as [Device, Device];
+      const { card } = await laneAndCard(s);
+      await a.doubleClick(centre(item(await a.scene(), card)));
+      await a.type(" and more");
+      await a.relaunch(async () => {
+        // past the moment the other shows what it saw typed live
+        await b.wait(1000);
+        assert.match(item(await b.scene(), card).text ?? "", /and more/);
+      });
+      await s.settle();
+      const texts = (await b.scene()).cards.map((c) => c.text);
+      assert.equal(texts.join("|").split("and more").length - 1, 1, `the cards say ${JSON.stringify(texts)}`);
+    },
+  },
+  {
     name: "a colour key recolours the card clicked on the other device",
     input: "mouse",
     async run(s) {
