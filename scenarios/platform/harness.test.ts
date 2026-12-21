@@ -36,6 +36,7 @@ test("a case that never ends fails at its deadline, what the machine did meanwhi
   assert.equal(await inTime(async () => 3, 1000), 3);
   await assert.rejects(inTime(() => Promise.reject(new Error("the case's own")), 1000), /the case's own/);
   let dir = "";
+  const began = Math.floor(Date.now() / 1000) * 1000;
   await assert.rejects(inTime(() => (process.platform === "darwin" && logAsBrowser("drawn by the case"), new Promise(() => {})), 2500), (e: Error) => {
     dir = /^still running after 2\.5 s; what the machine did meanwhile is in (.*)$/.exec(e.message)?.[1] ?? "";
     return dir !== "";
@@ -43,6 +44,11 @@ test("a case that never ends fails at its deadline, what the machine did meanwhi
   const kept = (file: string) => readFileSync(join(dir, file), "utf8");
   assert.match(kept("runner.txt"), /runner {2}load [\d.]+ of \d+ CPUs/);
   assert.match(kept("processes.txt"), /\bnode\b/);
-  if (process.platform === "darwin") assert.match(kept("system.log"), /^\d{4}-.* chrom-logger\[.*drawn by the case$/m);
+  if (process.platform === "darwin") {
+    // The line itself can reach the log later than the read (#568), so any line of the window will do: ours or another process's
+    const lines = kept("system.log").split("\n").filter((l) => /^\d{4}-\d\d-\d\d /.test(l));
+    assert.ok(lines.length > 0, "the kept system.log has no line from the deadline's window");
+    assert.ok(lines.every((l) => +new Date(l.slice(0, 23).replace(" ", "T")) >= began), "the kept system.log has a line from before the window");
+  }
   rmSync(dir, { recursive: true });
 });
