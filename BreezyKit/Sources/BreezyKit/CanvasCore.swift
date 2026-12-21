@@ -312,7 +312,19 @@ public struct Hit: Sendable {
       // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
       model.update { $0.gravity(heightOf) }
       model.end("Move Lane")
-    case .resize: model.end("Resize Lane")
+    case .resize:
+      // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
+      // while it grows, as it may grow over more
+      if d.moved {
+        model.update {
+          var h = 0.0
+          while let now = $0.lane(d.id!)?.h, now > h {
+            h = now
+            $0.gravity(heightOf)
+          }
+        }
+      }
+      model.end("Resize Lane")
     case .marquee: break
     }
   }

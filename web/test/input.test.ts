@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
 import { Mouse } from "../mouse.ts";
+import * as R from "../rules.ts";
 import { command, perform } from "../keys.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import { Binding } from "../binding.ts";
@@ -327,5 +328,31 @@ test("a hold that ends an edit drags the card or lane one sees there from where 
     assert.deepEqual([...a.state.held], [id]);
     if (id !== "dates") assert.deepEqual([place("dates"), place("bread")], [[24, 72], [24, 144]]);
     a.input.dragCancel();
+  }
+});
+
+test("a lane let go shorter than its stack, or widened over a loose card, is settled at once, and one undo takes it all back", () => {
+  const tall = { id: "t", x: 24, y: 72, w: 240, text: "1\n2\n3\n4\n5", color: 1 };
+  const small = (id: string, x: number, y: number) => ({ id, x, y, w: 240, text: id, color: 1 });
+  const cases = [
+    { what: "shorter", w: 288, cards: [small("a", 24, 72), small("b", 24, 144), small("c", 24, 216)], to: { x: 283, y: 235 }, h: 288 },
+    { what: "wider", w: 288, cards: [small("a", 24, 72), small("c", 336, 300)], to: { x: 595, y: 715 }, h: 720, c: 72 },
+    // it grows for the tall card, past the small ones beside it that it had left out, and then for those
+    { what: "shorter than two columns", w: 552, cards: [tall, small("a", 288, 72), small("b", 288, 144), small("c", 288, 216)], to: { x: 547, y: 163 }, h: 288 },
+  ];
+  for (const { what, w, cards, to, h, c } of cases) {
+    const a = new App({ cards, lanes: [{ id: "l", x: 0, y: 0, w, h: 720, title: "Lane" }] }, fakePorts);
+    const mouse = new Mouse(a), before = structuredClone(a.model.board), lane = () => a.model.board.lanes[0]!;
+    mouse.down({ x: w - 5, y: 715, shiftKey: false, altKey: false }, 0);
+    mouse.move({ x: w - 5, y: 600 });
+    mouse.move(to);
+    // while the pointer holds it, it is as small as it is made, and the cards stay
+    assert.equal(lane().h, R.snap(to.y + 5), what);
+    assert.deepEqual(a.model.board.cards, before.cards, what);
+    mouse.up(to);
+    assert.deepEqual([lane().w, lane().h], [R.snap(to.x + 5), h], what);
+    assert.equal(a.model.board.cards.at(-1)!.y, c ?? before.cards.at(-1)!.y, what);
+    a.undo();
+    assert.deepEqual(a.model.board, before, what);
   }
 });

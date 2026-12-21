@@ -338,3 +338,27 @@ import Testing
   #expect(c.board.lane("l")!.x == 312)
   #expect(c.board.card("a").map { ($0.x, $0.y) }! == (400, 72))
 }
+
+@MainActor @Test func aLaneLetGoShorterThanItsStackOrWidenedOverALooseCardIsSettledAtOnce() {
+  let column = { (x: Double) in [card("a", x, 72), card("b", x, 144), card("c", x, 216)] }
+  let cases: [(w: Double, cards: [Card], to: Point, h: Double, c: Double)] = [
+    (288, column(24), Point(x: 283, y: 235), 288, 216),
+    (288, [card("a", 24, 72), card("c", 336, 300)], Point(x: 595, y: 715), 720, 72),
+    // it grows for the tall card, past the small ones beside it that it had left out, and then for those
+    (552, [card("t", 24, 72)] + column(288), Point(x: 547, y: 163), 288, 216),
+  ]
+  for (w, cards, to, h, y) in cases {
+    let before = board(cards, [lane("l", 0, 0, w, 720)]), c = canvas(before)
+    c.heightOf = { $0 == "t" ? 168 : 48 }
+    c.press(at: Point(x: w - 5, y: 715))
+    c.dragged(to: to)
+    // while the pointer holds it, it is as small as it is made, and the cards stay
+    #expect(c.board.lane("l")!.h == snap(to.y + 5))
+    #expect(c.board.cards == cards)
+    c.release()
+    #expect(c.board.lane("l")!.h == h)
+    #expect(c.board.card("c")!.y == y)
+    c.model.undoManager.undo()
+    #expect(c.board == before)
+  }
+}
