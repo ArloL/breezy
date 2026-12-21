@@ -422,16 +422,16 @@ export class Library {
   async reportProblem() {
     const sent = await this.reporter.report("asked");
     await ask(sent
-      ? { title: "Sent", message: "Tell Claude what looked wrong.", cancel: null }
-      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null });
+      ? { title: "Sent", message: "Tell Claude what looked wrong.", cancel: null, notice: true }
+      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null, notice: true });
   }
 
   /** That Looked Off: sends the recording with its last seconds of frames as what looked off, every time it is asked. */
   async lookedOff() {
     const sent = await this.reporter.report("off");
     await ask(sent
-      ? { title: "Sent", message: "Tell Claude what looked off.", cancel: null }
-      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null });
+      ? { title: "Sent", message: "Tell Claude what looked off.", cancel: null, notice: true }
+      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null, notice: true });
     return sent;
   }
 

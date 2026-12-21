@@ -226,6 +226,10 @@ export class UI {
     haptic();
   }
 
+  menuOpen() {
+    return this.menus.menu !== null;
+  }
+
   closeMenu() {
     this.menus.close();
     this.$('[data-act="version"]').textContent = "Version";
