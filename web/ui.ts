@@ -123,7 +123,7 @@ export class UI {
       case "report": this.closeMenu(); return app.library?.reportProblem();
       case "looked-off": this.closeMenu(); return app.library?.lookedOff();
       case "share": this.closeMenu(); return app.library?.share();
-      case "new-card": this.closeMenu(); return app.newCard(app.view.toWorld(app.view.centre()));
+      case "new-card": this.closeMenu(); return app.newCard(app.view.toWorld(app.view.centre()), "open");
       case "new-lane": this.closeMenu(); return app.newLane();
       case "colour": this.closeMenu(); return app.colour(Number(b!.dataset.colour));
       case "turn": {
