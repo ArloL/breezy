@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "lanes": [{"id": "l", "x": 0, "y": 0, "w": 288, "h": 720, "title": "To do"}],
+  "cards": [
+    {"id": "a", "x": 24, "y": 72, "w": 240, "text": "Above", "color": 1},
+    {"id": "b", "x": 24, "y": 144, "w": 240, "text": "Pressed", "color": 2},
+    {"id": "e", "x": 720, "y": 0, "w": 240, "text": "Edited", "color": 3}
+  ]
+}

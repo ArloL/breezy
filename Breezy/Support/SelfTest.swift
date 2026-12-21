@@ -22,6 +22,7 @@ enum SelfTest {
     switch name {
     case "drag-into-lane": dragIntoLane(d)
     case "drop-on-top": dropOnTop(d)
+    case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -147,6 +148,29 @@ extension SelfTest {
       // once Core Animation has the drop
       d.later(0.03) { look(since: since) }
     }
+  }
+}
+
+extension SelfTest {
+  /// The press that ends an edit takes the card drawn there, though the merge that waited for the end puts another above
+  /// it, and a drag keeps it under the pointer.
+  @MainActor fileprivate static func pressEndsEdit(_ d: Driver) {
+    let name = "press-ends-edit"
+    guard let b = d.board.card("b"), let doc = d.wc.document as? BoardDocument else { finish(name, "fixture missing") }
+    d.canvas.beginEdit("e")
+    d.type("!")
+    let new = Card(id: "n", x: 24, y: 48, text: "New")
+    Library.shared.spaces.local.store.apply(["n": .fields(Records.card(new, board: doc.boardID, order: "z").fields)])
+    doc.binding.pull()
+    if d.board.card("n") != nil { finish(name, "the merge did not wait for the edit's end") }
+    let from = NSPoint(x: b.x + b.w / 2, y: b.y + 24)
+    d.mouse(.leftMouseDown, from)
+    guard d.canvas.editing == nil, d.board.card("n") != nil, d.board.card("b") != b else { finish(name, "the press did not end the edit") }
+    if d.canvas.selection != ["b"] { finish(name, "the press took \(d.canvas.selection.sorted()), not b") }
+    d.mouse(.leftMouseDragged, NSPoint(x: from.x + 336, y: from.y + 240))
+    d.mouse(.leftMouseUp, NSPoint(x: from.x + 336, y: from.y + 240))
+    let at = d.board.card("b").map { [$0.x, $0.y] }
+    finish(name, at == [b.x + 336, b.y + 240] ? nil : "b dragged to \(at ?? [])")
   }
 }
 

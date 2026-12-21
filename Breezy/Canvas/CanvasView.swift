@@ -35,6 +35,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var renaming: (id: String, field: NSTextField)?
   var editingID: String? { editing?.id }
   var drag: Drag? { core.drag }
+  /// What the press under way takes.
+  var aimed: Hit?
   /// Where the pointer is during a drag, in window coordinates.
   var dragPoint: NSPoint?
   var edgeScrolling: (link: CADisplayLink, since: CFTimeInterval, last: CFTimeInterval)?
@@ -122,6 +124,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     model.onChange = { [weak self] before in self?.boardChanged(from: before) }
     core.taken = { [unowned self] in Set(presence.taken.keys) }
+    core.shown = { [unowned self] in shown }
     core.zoom = { [unowned self] in Double(zoom) }
     core.heightOf = { [unowned self] in height($0) }
     core.drawnRect = { [unowned self] in drawnRect($0) }

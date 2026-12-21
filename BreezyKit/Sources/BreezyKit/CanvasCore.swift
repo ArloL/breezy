@@ -48,6 +48,15 @@ public struct Drag {
   public var moved = false
 }
 
+/// What shows under a point: a card, else a lane's corner or header, else the board.
+public struct Hit: Sendable {
+  public var card: String?
+  public var lane: String?
+  public var corner = false
+  /// Where each card showed, from where a drag takes it.
+  var places: [String: Origin] = [:]
+}
+
 /// What the Mac does with a mouse on the board: which item a press hits, what a drag moves, and where it lands. Points
 /// are in the world; the app turns events into calls here and draws what this holds.
 @MainActor public final class CanvasCore {
@@ -56,6 +65,8 @@ public struct Drag {
 
   /// What someone else holds, which can't be selected, moved or edited.
   public var taken: () -> Set<String> = { [] }
+  /// What the app draws: the board, with others' changes over it.
+  public var shown: () -> Board
   /// The zoom, for the distance a press must move to become a drag.
   public var zoom: () -> Double = { 1 }
   /// A card's front height, which stacking uses for turned cards too.
@@ -105,6 +116,7 @@ public struct Drag {
 
   public init(model: BoardModel) {
     self.model = model
+    shown = { model.board }
     drawnRect = { _ in Rect(x: 0, y: 0, w: 0, h: 0) }
     turn = { _ in }
     // a turned card at its back's size, as the app draws it: as wide as a back is, and a title and its notes tall, 12
@@ -119,9 +131,22 @@ public struct Drag {
 
   // MARK: hits
 
-  public func card(at p: Point) -> Card? {
-    if let t = turned, let c = board.card(t), drawnRect(c).contains(p.x, p.y) { return c }
-    return board.cards.last { $0.id != turned && drawnRect($0).contains(p.x, p.y) }
+  public func card(at p: Point) -> Card? { card(at: p, in: board) }
+
+  private func card(at p: Point, in b: Board) -> Card? {
+    if let t = turned, let c = b.card(t), drawnRect(c).contains(p.x, p.y) { return c }
+    return b.cards.last { $0.id != turned && drawnRect($0).contains(p.x, p.y) }
+  }
+
+  /// What a press at `p` takes, as it shows now.
+  public func hit(at p: Point) -> Hit {
+    let b = shown()
+    var h = Hit(card: card(at: p, in: b)?.id, places: Dictionary(b.cards.map { ($0.id, Origin(id: $0.id, x: $0.x, y: $0.y)) }) { $1 })
+    // a lane by its corner or header, top first, as its body is the board's and hides no lane under it
+    if h.card == nil, let l = b.lanes.last(where: { $0.rect.contains(p.x, p.y) && (Self.hitsCorner($0, p) || p.y < $0.y + Metrics.laneHeader) }) {
+      (h.lane, h.corner) = (l.id, Self.hitsCorner(l, p))
+    }
+    return h
   }
 
   public func lane(at p: Point) -> Lane? { board.lanes.last { $0.rect.contains(p.x, p.y) } }
@@ -146,15 +171,16 @@ public struct Drag {
 
   // MARK: gestures
 
-  public func press(at p: Point, clickCount: Int = 1, shift: Bool = false, option: Bool = false) {
+  /// A press at `p` takes `seen`, what showed there before the press ended an edit: the merge that waited for its end can
+  /// have moved another card there. What went with the end, as a card left blank, leaves the board.
+  public func press(at p: Point, on seen: Hit? = nil, clickCount: Int = 1, shift: Bool = false, option: Bool = false) {
     // on the screen, as the web app notes a press, not on the board
     let cam = camera()
     flight.note(.input, "press", ["x": .number((p.x * cam.zoom + cam.x).rounded()), "y": .number((p.y * cam.zoom + cam.y).rounded()),
                                   "clicks": .number(Double(clickCount))])
     pointer = p
-    let hit = card(at: p)
-    // a lane by its corner or header, top first, as its body is the board's and hides no lane under it
-    let handle = board.lanes.last { $0.rect.contains(p.x, p.y) && (Self.hitsCorner($0, p) || p.y < $0.y + Metrics.laneHeader) }
+    let seen = seen ?? hit(at: p)
+    let hit = seen.card.flatMap(board.card), handle = seen.lane.flatMap(board.lane)
     if let id = hit?.id ?? handle?.id, taken().contains(id) { return }
     if let t = turned, hit?.id != t { turn(nil) }
     if clickCount == 2 {
@@ -175,31 +201,29 @@ public struct Drag {
       let held = board.cards.filter { selection.contains($0.id) }
       model.begin()
       hold(Set(held.map(\.id)))
-      drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { Origin(id: $0.id, x: $0.x, y: $0.y) },
+      drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
                   room: Room(base: board.layout(excluding: Set(held.map(\.id))), heightOf: heightOf))
       return
     }
     if let l = handle {
-      if Self.hitsCorner(l, p) {
+      if seen.corner {
         selection = [l.id]
         model.begin()
         hold([l.id])
         drag = Drag(kind: .resize, id: l.id, start: p, size: Vector(dx: l.w, dy: l.h))
         return
       }
-      if p.y < l.y + Metrics.laneHeader {
-        if shift {
-          selection.formSymmetricDifference([l.id])
-          return
-        }
-        selection = [l.id]
-        let carried = board.cardsInLane(l.id, heightOf: heightOf).map { Origin(id: $0.id, x: $0.x, y: $0.y) }
-        if carried.contains(where: { taken().contains($0.id) }) { return }
-        model.begin()
-        hold(Set([l.id] + carried.map(\.id)))
-        drag = Drag(kind: .lane, id: l.id, start: p, origins: carried, laneOrigin: Origin(id: l.id, x: l.x, y: l.y))
+      if shift {
+        selection.formSymmetricDifference([l.id])
         return
       }
+      selection = [l.id]
+      let carried = board.cardsInLane(l.id, heightOf: heightOf).map { Origin(id: $0.id, x: $0.x, y: $0.y) }
+      if carried.contains(where: { taken().contains($0.id) }) { return }
+      model.begin()
+      hold(Set([l.id] + carried.map(\.id)))
+      drag = Drag(kind: .lane, id: l.id, start: p, origins: carried, laneOrigin: Origin(id: l.id, x: l.x, y: l.y))
+      return
     }
     if !shift { selection = [] }
     drag = Drag(kind: .marquee, start: p, base: selection)

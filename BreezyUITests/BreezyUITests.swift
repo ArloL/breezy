@@ -62,6 +62,20 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS drop-on-top")
   }
 
+  /// The app's own check of the press that ends an edit, whose merge no other device here could time.
+  func testThePressThatEndsAnEditTakesTheCardDrawnThere() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1,
+     "lanes": [{"id": "l", "x": 0, "y": 0, "w": 288, "h": 720, "title": "To do"}],
+     "cards": [{"id": "a", "x": 24, "y": 72, "w": 240, "text": "Above", "color": 1},
+               {"id": "b", "x": 24, "y": 144, "w": 240, "text": "Pressed", "color": 2},
+               {"id": "e", "x": 720, "y": 0, "w": 240, "text": "Edited", "color": 3}]}
+    """#, ["-BreezySelfTest", "press-ends-edit", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS press-ends-edit")
+  }
+
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
   func testCreateTypeAndUndoACard() {

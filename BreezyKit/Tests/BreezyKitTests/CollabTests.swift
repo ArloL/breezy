@@ -22,10 +22,10 @@ private let C1 = id(0xc1), C2 = id(0xc2), C3 = id(0xc3)
   /// What `open` made, kept as the apps' documents keep them.
   var bindings: [BoardBinding] = []
 
-  init() async {
+  init(_ contents: Board = board([card(C1, 0, 0), card(C2, 480, 0)])) async {
     relay = FakeRelay(clock: clock)
     _ = store.startSyncing(server: testServer)
-    b1 = store.createBoard(title: "One", contents: board([card(C1, 0, 0), card(C2, 480, 0)]))
+    b1 = store.createBoard(title: "One", contents: contents)
     b2 = store.createBoard(title: "Two", contents: board([card(C3, 0, 0)]))
     let t = FakeTransport(FakeServer())
     transport = t
@@ -417,4 +417,159 @@ func aCardAnotherDeviceTookAndLeftWhileNoWindowShowedHasEveryTextOnce(typedAfter
   d.collab.hide()
   await tick(d, 3)
   #expect(await elsewhere(d) == ["C1 t"])
+}
+
+@MainActor @Test func whatAnotherWasSeenToFinishStaysWhileAnEditIsOpenHereAndGivesWayToTheMergeAtItsEnd() async {
+  let d = await Setup()
+  let C4 = id(0xc4)
+  let (model, session) = d.open(d.b1), binding = d.bindings[0]
+  d.store.onChange = { _, remote in if remote { binding.pull() } }
+  model.begin()
+  session.hold([C1])
+  await d.settle()
+  let shown = { model.board.overlaid(session.overlay()).cards.map { "\($0.id == C1 ? 1 : $0.id == C2 ? 2 : $0.id == C3 ? 3 : 4) \($0.text) \(Int($0.x))" } }
+  /// Bo does `live` to `cid` in a gesture seen here, and `edit` is what his push brings.
+  func bo(_ cid: String, _ live: LiveFields, _ edit: Change, _ saw: [String]) async {
+    d.other.hold([cid])
+    d.other.sendLive(board: d.b1, items: [cid: live], caret: nil)
+    d.relay.run()
+    d.clock.advance(1)
+    #expect(shown() == saw, "while he does it")
+    await elsewhere(d) { $0.apply([cid: edit]) }
+    await d.engine.sync()
+    d.other.release()
+    await d.settle()
+    d.clock.advance(5)
+    #expect(d.live.overlay(on: d.b1).isEmpty)
+    #expect(shown() == saw, "once he is done")
+  }
+  func new(_ cid: String, _ text: String) -> Change {
+    .fields(Records.card(Card(id: cid, x: 0, y: 0, w: 240, text: text, color: 1), board: d.b1, order: "z").fields)
+  }
+  let was = model.board.card(C1)!.text
+  await bo(C2, ["text": .string("th")], .fields(["text": .string("th")]), ["1 \(was) 0", "2 th 480"])
+  await bo(C2, ["pos": Records.pair(960, 0)], .fields(["pos": Records.pair(960, 0)]), ["1 \(was) 0", "2 th 960"])
+  await bo(C4, ["kind": .string("card"), "pos": Records.pair(0, 480), "text": .string("new")], new(C4, "new"), ["1 \(was) 0", "2 th 960", "4 new 0"])
+  await bo(C2, ["gone": .bool(true)], .deleted("card"), ["1 \(was) 0", "4 new 0"])
+  // a card he changed unseen waits
+  await elsewhere(d) { $0.apply([C3: new(C3, "t")]) }
+  await d.engine.sync()
+  #expect(shown() == ["1 \(was) 0", "4 new 0"])
+  model.update { $0.setText(C1, "t mine") }
+  model.end("Edit Card")
+  await d.settle()
+  #expect(Set(shown()) == ["1 t mine 0", "4 new 0", "3 t 0"])
+  model.update { $0.setText(C4, "newer") }
+  #expect(shown().contains("4 newer 0"))
+}
+
+@MainActor @Test func aCardTakenHereAsItsOtherHolderFinishedItFollowsThisDevicesHand() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1), binding = d.bindings[0]
+  d.store.onChange = { _, remote in if remote { binding.pull() } }
+  let x = { model.board.overlaid(session.overlay()).card(C2)?.x }
+  d.other.hold([C2])
+  d.other.sendLive(board: d.b1, items: [C2: ["pos": Records.pair(960, 0)]], caret: nil)
+  d.relay.run()
+  d.clock.advance(1)
+  #expect(x() == 960)
+  d.other.release()
+  await elsewhere(d) { $0.apply([C2: .fields(["pos": Records.pair(960, 0)])]) }
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 720))
+  await d.engine.sync()
+  await d.settle()
+  #expect(x() == 720)
+}
+
+/// What Bo does to the card on top of a lane's stack of three, or to the last, while a card is open here; then where the
+/// press comes that ends the edit, and which card shows on top there.
+private struct Theirs: Sendable, CustomTestStringConvertible {
+  var testDescription: String
+  var item: String
+  var fields: LiveFields
+  var at: Point
+  var takes: String
+
+  static let top = id(1), middle = id(2), last = id(3)
+  static let all = [
+    Theirs(testDescription: "moved there", item: top, fields: ["pos": Records.pair(480, 240)], at: Point(x: 490, y: 250), takes: top),
+    Theirs(testDescription: "moved onto another, which it hides", item: last, fields: ["pos": Records.pair(24, 72)], at: Point(x: 40, y: 90), takes: last),
+    Theirs(testDescription: "deleted above it", item: top, fields: ["gone": .bool(true)], at: Point(x: 40, y: 160), takes: middle),
+    Theirs(testDescription: "lengthened above it", item: top, fields: ["text": .string("t\n\n\n")], at: Point(x: 40, y: 230), takes: last),
+    Theirs(testDescription: "moved away above it", item: top, fields: ["pos": Records.pair(480, 240)], at: Point(x: 40, y: 160), takes: middle),
+  ]
+}
+
+/// The window's order: it aims the press, ends the edit, and hands the press on.
+@MainActor @Test(arguments: Theirs.all, [false, true]) private func thePressThatEndsAnEditTakesTheCardThatShowsThereWhateverAnotherDid(theirs: Theirs, drags: Bool) async {
+  let texts = [C1: "t", Theirs.top: "t", Theirs.middle: "middle", Theirs.last: "last"]
+  let d = await Setup(board([card(C1, 960, 0), card(Theirs.top, 24, 72), card(Theirs.middle, 24, 144, "middle"), card(Theirs.last, 24, 216, "last")],
+                            [lane(id(9), 0, 0, 288)]))
+  let (model, session) = d.open(d.b1), binding = d.bindings[0], core = CanvasCore(model: model)
+  func height(_ c: Card) -> Double { 24 + 24 * Double(c.text.split(separator: "\n", omittingEmptySubsequences: false).count) }
+  core.shown = { model.board.overlaid(session.overlay()) }
+  // read from a copy: stacking asks for heights while the board changes
+  var heights: [String: Double] = [:]
+  core.drawnRect = { $0.rect(height: height($0)) }
+  core.heightOf = { heights[$0] ?? 48 }
+  binding.restack = { b in
+    heights = Dictionary(b.cards.map { ($0.id, height($0)) }) { $1 }
+    b.gravity { heights[$0]! }
+  }
+  d.store.onChange = { _, remote in if remote { binding.pull() } }
+  model.begin()
+  session.hold([C1])
+  model.update { $0.setText(C1, "t mine") }
+  await d.settle()
+  d.other.hold([theirs.item])
+  d.other.sendLive(board: d.b1, items: [theirs.item: theirs.fields], caret: nil)
+  d.relay.run()
+  d.clock.advance(1)
+  // drawn while he does it
+  #expect(core.shown() != model.board)
+  await elsewhere(d) { $0.apply([theirs.item: theirs.fields["gone"] == nil ? .fields(theirs.fields) : .deleted("card")]) }
+  await d.engine.sync()
+  d.other.release()
+  await d.settle()
+  d.clock.advance(5)
+  let was = core.shown().card(theirs.takes)!
+
+  let hit = core.hit(at: theirs.at)
+  model.end("Edit Card")
+  core.press(at: theirs.at, on: hit)
+  #expect(core.selection == [theirs.takes])
+  if drags {
+    core.dragged(to: Point(x: theirs.at.x + 240, y: theirs.at.y + 480))
+    let drawn = core.scene.cards.first { $0.id == theirs.takes }!
+    #expect([drawn.x, drawn.y] == [was.x + 240, was.y + 480], "it stays under the pointer")
+  }
+  core.release()
+  var left = texts.merging([C1: "t mine"]) { $1 }
+  left[theirs.item] = theirs.fields["gone"] != nil ? nil : theirs.fields["text"]?.string ?? left[theirs.item]
+  if drags {
+    #expect(model.board.card(theirs.takes).map { [$0.x, $0.y] } == [was.x + 240, was.y + 480])
+  } else {
+    core.deleteSelection()
+    left[theirs.takes] = nil
+  }
+  await d.settle()
+  #expect(Dictionary(uniqueKeysWithValues: model.board.cards.map { ($0.id, $0.text) }) == left)
+  #expect(Dictionary(uniqueKeysWithValues: d.store.board(d.b1).cards.map { ($0.id, $0.text) }) == left)
+}
+
+@MainActor @Test func aPressOnACardThatWentWithTheEditsEndTakesNoOther() {
+  let core = CanvasCore(model: BoardModel(board: board([card("blank", 24, 72, ""), card("below", 24, 144)], [lane("l", 0, 0, 288)])))
+  core.heightOf = h48
+  core.model.begin()
+  let hit = core.hit(at: Point(x: 40, y: 90))
+  core.model.update {
+    $0.finishEdit("blank")
+    $0.gravity(h48)
+  }
+  core.model.end("New Card")
+  core.press(at: Point(x: 40, y: 90), on: hit)
+  #expect(core.board.cards.map(\.id) == ["below"])
+  #expect(core.selection.isEmpty)
 }

@@ -167,9 +167,9 @@ extension Notification.Name {
       self?.spaces.group(of: id)?.live?.sendCursor(board: id, x: p.map { Double($0.x) }, y: p.map { Double($0.y) })
     }
     canvas.onSelection = { [weak self] in self?.updateLive() }
-    canvas.presenceNow = { [weak self] in
+    canvas.presenceNow = { [weak self, weak doc] in
       guard let live = self?.spaces.group(of: id)?.live else { return nil }
-      return (CanvasPresence(live, board: id), live.animating(on: id))
+      return (CanvasPresence(live, board: id, overlay: doc?.session?.overlay() ?? [:]), live.animating(on: id))
     }
     canvas.hold = { [weak doc] ids in doc?.session?.hold(ids) }
     doc.binding.editing = { [weak canvas] in canvas?.editing?.id }
@@ -183,6 +183,12 @@ extension Notification.Name {
           guard let canvas else { return items }
           return Records.floated(items, board: now, held: canvas.held.ids.intersection(ids), by: canvas.floating)
         })
+      // what others finished meanwhile is in the board by now, no longer over it
+      let ended = doc.binding.afterGesture
+      doc.binding.afterGesture = { [weak self] in
+        ended?()
+        self?.liveChanged(g)
+      }
     }
   }
 
@@ -218,7 +224,7 @@ extension Notification.Name {
       d.binding.held()
       guard let canvas = d.windowController?.canvas else { continue }
       // while the display link runs, it shows the presence each frame
-      if !canvas.animatingPresence { canvas.presence = CanvasPresence(g.live, board: d.boardID) }
+      if !canvas.animatingPresence { canvas.presence = CanvasPresence(g.live, board: d.boardID, overlay: d.session?.overlay() ?? [:]) }
       if g.live?.animating(on: d.boardID) == true { canvas.animatePresence() }
       d.windowController?.showPeople(g.live?.people(on: d.boardID) ?? [])
     }
