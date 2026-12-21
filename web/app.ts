@@ -467,9 +467,13 @@ export class App {
     this.model.redo();
   }
 
-  /** Shows search match `m`, turning a card over for a match on its back. */
-  reveal(m: Match) {
+  /**
+   * Shows search match `m`, turning a card over for a match on its back. A new hit leaves nothing selected: the bar and
+   * ⌫ would act on a card the hit's ring is not on. `again` shows the hit once more, as the keyboard moves the board.
+   */
+  reveal(m: Match, again = false) {
     const s = this.state;
+    if (!again && s.selection.size) this.select([]);
     const b = this.model.board;
     s.found = m.id;
     const c = R.card(b, m.id);

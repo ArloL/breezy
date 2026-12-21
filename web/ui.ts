@@ -76,7 +76,7 @@ export class UI {
       this.place();
       this.app.revealEditing();
       // the keyboard coming or going moves the middle of what is visible
-      if (!this.$("#find").hidden && this.matches[this.index]) this.app.reveal(this.matches[this.index]);
+      if (!this.$("#find").hidden && this.matches[this.index]) this.app.reveal(this.matches[this.index], true);
     });
     // iOS moves the visual viewport as the keyboard comes, at times with no resize after: what shows changed
     visualViewport!.addEventListener("scroll", () => {
