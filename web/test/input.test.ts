@@ -4,6 +4,11 @@ import { App } from "../app.ts";
 import { Mouse } from "../mouse.ts";
 import { command, perform } from "../keys.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
+import { Binding } from "../binding.ts";
+import { boardRecord, cardRecord, laneRecord } from "../sync/records.ts";
+import { overlaid } from "../sync/overlay.ts";
+import { Store } from "../sync/store.ts";
+import type { SyncRecord } from "../sync/records.ts";
 import type { Board } from "../types.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
@@ -256,4 +261,71 @@ test("a lane with cards of its own, dropped over two loose cards, stacks all of 
   mouse.up({ x: 412, y: 10 });
   const ys = Object.fromEntries(a.model.board.cards.map((c) => [c.id, c.y]));
   assert.deepEqual(ys, { own: 72, q: 144, p: 216 });
+});
+
+/** Card "a" of `board()` open for typing, its lane "l" having "bread" and "dates" in it, when another device moves
+ * "dates" onto "bread"'s place and "bread" below, moves lane "m", deletes card "gone" that lay over "under", and makes
+ * lane "n": all shown here but what it did to `unseen`, though the merge waits for the edit's end. */
+function watching(unseen = "") {
+  const at = (id: string, x: number, y: number) => ({ id, x, y, w: 240, text: id, color: 1 });
+  const lane = (id: string, x: number) => ({ id, x, y: 0, w: 288, h: 720, title: id });
+  const b: Board = {
+    cards: [...board().cards, at("bread", 24, 72), at("dates", 24, 144), at("under", 600, 240), at("gone", 600, 264)],
+    lanes: [...board().lanes, lane("m", 960)],
+  };
+  const store = new Store();
+  const id = "board";
+  store.merge([[id, boardRecord("B")], ...b.cards.map((c, i) => [c.id, cardRecord(c, id, `a${i}`)]), ...b.lanes.map((l) => [l.id, laneRecord(l, id)])]
+    .map(([id, record]) => ({ id: id as string, version: 1, record: record as SyncRecord })));
+  const a = new App(store.board(id), fakePorts), binding = new Binding(store, a.model, id, () => {});
+  a.model.onChange = () => binding.changed();
+  const seen = new Map<string, object>([["dates", { pos: [24, 72] }], ["bread", { pos: [24, 144] }], ["gone", { gone: true }], ["m", { pos: [1440, 0] }], ["n", { ...laneRecord(lane("n", 1920), id) }]]);
+  seen.delete(unseen);
+  a.view.shown = () => (binding.waiting ? overlaid(a.model.board, seen as never) : a.model.board);
+  a.beginEdit("a");
+  const moved = (i: string, pos: number[]) => ({ id: i, version: 2, record: { ...store.state.records[i]!.current, pos } });
+  store.merge([moved("dates", [24, 72]), moved("bread", [24, 144]), moved("m", [1440, 0]), { id: "gone", version: 2, record: { format: 1, kind: "card", deleted: true } },
+    { id: "n", version: 2, record: laneRecord(lane("n", 1920), id) }]);
+  binding.pull();
+  assert.equal(a.model.inGesture, true);
+  a.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  const place = (i: string) => [...a.model.board.cards, ...a.model.board.lanes].filter((x) => x.id === i).map((x) => [x.x, x.y])[0];
+  return { app: a, place };
+}
+
+test("a tap or a click that ends an edit selects the card one sees there, not one that another device's changes moved away or deleted", () => {
+  // the last: "bread" was moved under "dates", which itself went away unseen
+  for (const [p, id, unseen] of [[{ x: 100, y: 90 }, "dates"], [{ x: 100, y: 160 }, "bread"], [{ x: 700, y: 270 }, "under"], [{ x: 1500, y: 10 }, "m"], [{ x: 2000, y: 10 }, "n"],
+    [{ x: 100, y: 160 }, "dates", "dates"]] as const) {
+    for (const press of ["tap", "click"]) {
+      const { app: a } = watching(unseen);
+      if (press === "tap") {
+        a.input.touchStart(p);
+        a.input.tap(p);
+      } else new Mouse(a).down({ ...p, shiftKey: false, altKey: false }, 0);
+      assert.deepEqual([...a.state.selection], [id], press);
+      assert.equal(a.state.editing, null);
+    }
+  }
+});
+
+test("a click by a new card left blank, which goes, selects none", () => {
+  const { app: a, mouse } = app();
+  a.newCard({ x: 720, y: 400 });
+  mouse.down({ x: 700, y: 400, shiftKey: false, altKey: false }, 0);
+  assert.deepEqual([a.model.board.cards.length, a.state.selection.size], [1, 0]);
+});
+
+test("a hold that ends an edit drags the card or lane one sees there from where it shows", () => {
+  for (const [p, id, to] of [[{ x: 100, y: 90 }, "dates", [504, 72]], [{ x: 1500, y: 10 }, "m", [1920, 0]], [{ x: 2000, y: 10 }, "n", [2400, 0]]] as const) {
+    const { app: a, place } = watching();
+    a.input.touchStart(p);
+    a.input.hold(p);
+    a.input.dragStart(p, p, true);
+    a.input.dragMove({ x: p.x + 480, y: p.y });
+    assert.deepEqual(place(id), to);
+    assert.deepEqual([...a.state.held], [id]);
+    if (id !== "dates") assert.deepEqual([place("dates"), place("bread")], [[24, 72], [24, 144]]);
+    a.input.dragCancel();
+  }
 });
