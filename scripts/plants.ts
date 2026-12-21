@@ -105,6 +105,11 @@ export function failedLines(out: string): string[] {
   return out.split("\n").filter((l) => /^\s*✖|AssertionError|^ℹ (pass|fail) /.test(l)).slice(0, 40);
 }
 
+/** What the two runs say of a plant, each passed, failed or null, as `run` gives them: nothing when the clean one did
+ * not pass, as the plant is then never run. */
+export const verdictOf = (clean: boolean | null, planted: boolean | null) =>
+  !clean ? "NOT CHECKED, as the clean run itself failed" : planted === false ? "caught" : planted === true ? "SURVIVED" : "FAILED OTHERWISE";
+
 /** The fuzzer takes its plant on its command line, as its hub sets the plant for the devices it runs. */
 const withPlant = (p: Plant) => p.command[1] === "scripts/fuzz.ts" ? [...p.command, "--plant", p.plant] : p.command;
 
@@ -133,7 +138,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
   for (const p of PLANTS.filter((p) => (!levels || levels.includes(p.level)) && p.where === values.where)) {
     const clean = run(p, false), planted = clean ? run(p, true) : null;
-    const verdict = !clean ? "FAILS WITHOUT IT" : planted === false ? "caught" : planted === true ? "SURVIVED" : "FAILED OTHERWISE";
+    const verdict = verdictOf(clean, planted);
     if (verdict !== "caught") bad++;
     console.log(`${p.level} ${p.class} ${p.plant}: ${verdict}`);
   }
