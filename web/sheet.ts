@@ -10,9 +10,9 @@ export interface Answer {
  * A small sheet over everything, as an iOS alert: a title, maybe a line of text and a field, and buttons. Resolves to
  * { value } for OK, { danger: true } for the red button, { choice: i } for the i-th of `choices`, or null for Cancel.
  * Passing `value` shows the field. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
- * OK, which Esc and Enter press.
+ * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
  */
-export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = false }: {
+export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
   title: string;
   message?: string;
   value?: string;
@@ -92,4 +92,9 @@ export function cancels(e: { key: string; isComposing: boolean; keyCode: number 
 export function closes(e: { key: string; isComposing: boolean; keyCode: number }, { notice, canCancel }: { notice: boolean; canCancel: boolean }) {
   if (notice) return (e.key === "Escape" || e.key === "Enter") && !composingKey(e);
   return cancels(e, canCancel);
+}
+
+/** Whether a sheet with these buttons is a notice: its OK, labelled so, is all it has. */
+export function onlyOk({ ok, danger, cancel, choices }: { ok: string | null; danger: string | null; cancel: string | null; choices: string[] }) {
+  return ok === "OK" && !danger && cancel === null && !choices.length;
 }

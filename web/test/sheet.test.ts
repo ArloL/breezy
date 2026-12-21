@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cancels, closes } from "../sheet.ts";
+import { cancels, closes, onlyOk } from "../sheet.ts";
 
 const key = (key: string, more: { isComposing?: boolean; keyCode?: number } = {}) => ({ key, isComposing: false, keyCode: 0, ...more });
 
@@ -29,4 +29,15 @@ test("a notice closes on Esc and on Enter, as its OK does; a sheet that is no no
   assert.equal(closes(key("Escape", { isComposing: true }), { notice: true, canCancel: false }), false);
   assert.equal(closes(key("Enter", { keyCode: 229 }), { notice: true, canCancel: false }), false);
   assert.equal(closes(key("a"), { notice: true, canCancel: false }), false);
+});
+
+test("a sheet with OK and nothing else is a notice: the invite's, and the others' that say no more", () => {
+  const none = { ok: "OK", danger: null, cancel: null, choices: [] };
+  assert.equal(onlyOk(none), true);
+  assert.equal(onlyOk({ ...none, cancel: "Cancel" }), false);
+  assert.equal(onlyOk({ ...none, danger: "Delete" }), false);
+  assert.equal(onlyOk({ ...none, choices: ["Move to…"] }), false);
+  // one button that does something, as "Use Here" and "Reload", is no notice to be closed by Esc
+  assert.equal(onlyOk({ ...none, ok: "Use Here" }), false);
+  assert.equal(onlyOk({ ...none, ok: null }), false);
 });
