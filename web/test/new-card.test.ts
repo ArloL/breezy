@@ -1,43 +1,78 @@
-// + → Card (#526): each new card is put in a free spot near the view's centre, not on the last one.
+// + → Card (#526): a new card goes where one let go at the view's centre would: into a lane there, else in a free spot,
+// never on another card.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { App } from "../app.ts";
 import * as R from "../rules.ts";
+import { sampleBoard } from "../sample.ts";
+import type { Board, Card, Point } from "../types.ts";
 import { fakePorts, FakeView, PHONE } from "./fakes.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
 
-const plus = (app: App) => {
-  app.newCard(app.view.toWorld(app.view.centre()), "open");
-  type(app);
+const app = (board: Board) => new App(board, { ...fakePorts, view: (app) => new FakeView(app) });
+
+/** + → Card with the view's centre at `at`, a word typed, the edit ended; the new card as the board has it. */
+function plus(a: App, at: Point) {
+  a.newCard(at, "open");
+  const id = a.model.board.cards.at(-1)!.id;
+  a.model.update((b) => R.setText(b, id, "word"));
+  a.endEditing();
+  return R.card(a.model.board, id)!;
+}
+
+const lane = { id: "l", x: 0, y: 0, w: 480, h: 480, title: "Lane" };
+const inLane = (a: App, c: Card) => R.containsCentre(R.laneRect(lane), R.cardRect(c, a.heightOf(c.id)));
+const overlaps = (a: App) => {
+  const rs = a.model.board.cards.map((c) => R.cardRect(c, a.heightOf(c.id)));
+  return rs.flatMap((p, i) => rs.slice(i + 1).filter((q) => R.intersects(p, q)));
 };
 
-/** Types a word and leaves the card, as an empty card would be dropped. */
-const type = (app: App) => {
-  app.model.update((b) => R.setText(b, b.cards.at(-1)!.id, "word"));
-  app.endEditing();
-};
-
-test("+ → Card three times leaves three cards that do not overlap", () => {
-  const app = new App({ cards: [], lanes: [] }, { ...fakePorts, view: (app) => new FakeView(app) });
-  for (let i = 0; i < 3; i++) plus(app);
-  const rs = app.model.board.cards.map((c) => R.cardRect(c, app.heightOf(c.id)));
-  assert.equal(rs.length, 3);
-  for (const [i, p] of rs.entries()) for (const q of rs.slice(i + 1)) assert.ok(!R.intersects(p, q), `${JSON.stringify(p)} on ${JSON.stringify(q)}`);
+test("the centre over an empty part of a lane: the card joins the lane", () => {
+  const a = app({ cards: [], lanes: [{ ...lane }] });
+  assert.ok(inLane(a, plus(a, { x: 240, y: 240 })));
 });
 
-test("+ → Card on a phone's narrow screen puts each new card in sight", async () => {
-  const app = new App({ cards: [], lanes: [] }, { ...fakePorts, view: (app) => new FakeView(app) });
-  (app.view as FakeView).screen = { ...PHONE, w: 375, h: 812, top: 120, bottom: 712 };
-  for (let i = 0; i < 4; i++) {
-    app.newCard(app.view.toWorld(app.view.centre()), "open");
-    await sleep(400);
-    const id = app.model.board.cards.at(-1)!.id;
-    const w = app.view.rectOf(R.card(app.model.board, id)!), z = app.view.cam.zoom, a = app.view.area();
-    const tl = app.view.toScreen(w), r = { left: tl.x, top: tl.y, right: tl.x + w.w * z, bottom: tl.y + w.h * z };
-    assert.ok(r.left >= a.left && r.right <= a.right && r.top >= a.top && r.bottom <= a.bottom, `card ${i} out of sight: ${JSON.stringify([r, a])}`);
-    type(app);
-  }
+test("the centre over a lane's cards: the card joins the lane and covers none", () => {
+  const a = app({ cards: [{ id: "k", x: 120, y: 72, w: 240, text: "a", color: 1 }, { id: "m", x: 120, y: 144, w: 240, text: "b", color: 1 }], lanes: [{ ...lane }] });
+  assert.ok(inLane(a, plus(a, { x: 240, y: 120 })));
+  assert.deepEqual(overlaps(a), []);
+});
+
+test("the centre over a loose card: the card is beside it, not on it", () => {
+  const a = app({ cards: [{ id: "k", x: 600, y: 600, w: 240, text: "a", color: 1 }], lanes: [{ ...lane }] });
+  const c = plus(a, { x: 720, y: 624 });
+  assert.ok(!inLane(a, c));
+  assert.deepEqual(overlaps(a), []);
+});
+
+test("the centre over nothing: the card is there", () => {
+  const a = app({ cards: [], lanes: [{ ...lane }] });
+  const c = plus(a, { x: 1200, y: 600 });
+  assert.deepEqual([c.x, c.y], [R.snap(1200 - R.CARD_W / 2), R.snap(600 - R.GRID)]);
+});
+
+test("three times on a new board, three cards that do not overlap", () => {
+  const a = app({ cards: [], lanes: [] });
+  for (let i = 0; i < 3; i++) plus(a, a.view.toWorld(a.view.centre()));
+  assert.equal(a.model.board.cards.length, 3);
+  assert.deepEqual(overlaps(a), []);
+});
+
+test("on a phone, the demo board's centre over a lane: the card is in sight and the view moves no further than for a double-click's", async () => {
+  const run = async (open: boolean) => {
+    const a = app(sampleBoard());
+    (a.view as FakeView).screen = { ...PHONE, w: 393, h: 727, top: 0, bottom: 727 };
+    const before = a.view.cam.x;
+    a.newCard(a.view.toWorld(a.view.centre()), open ? "open" : "centre");
+    await sleep(500);
+    const id = a.model.board.cards.at(-1)!.id, w = a.view.rectOf(R.card(a.model.board, id)!), z = a.view.cam.zoom, ar = a.view.area();
+    const tl = a.view.toScreen(w);
+    return { moved: Math.abs(a.view.cam.x - before), sight: tl.x >= ar.left && tl.x + w.w * z <= ar.right && tl.y >= ar.top && tl.y + w.h * z <= ar.bottom };
+  };
+  const [open, centre] = [await run(true), await run(false)];
+  assert.ok(open.sight, "out of sight");
+  assert.ok(open.moved <= centre.moved, `the view moved ${open.moved} where it moves ${centre.moved} on main`);
 });
