@@ -14,7 +14,7 @@ export type KeyEvent = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey
 export interface KeyApp {
   state: { selection: ReadonlySet<string>; turned: string | null };
   library?: { lookedOff(): Promise<boolean> };
-  ui: { openFind(text?: string): void; findStep(d: number): void };
+  ui: { openFind(text?: string): void; findStep(d: number): void; menuOpen(): boolean; closeMenu(): void };
   view: { toWorld(p: Point): Point };
   undo(): void;
   redo(): void;
@@ -72,7 +72,7 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   if (typing === "card") return k === "Escape" ? "end-edit" : k === "Tab" && !e.shiftKey ? "switch-side" : null;
-  if (typing === "lane") return k === "Tab" ? "end-edit" : null;
+  if (typing === "lane") return k === "Tab" || k === "Escape" ? "end-edit" : null;
   if (typing) return null;
   // by position, as ⇧0 types "=" on some layouts
   if (e.shiftKey && e.code === "Digit0") return "zoom-reset";
@@ -124,7 +124,8 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
       const id = mouse.hoveredCard() ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
       return app.turn(id === s.turned ? null : id);
     }
-    case "escape": return s.turned ? app.turn(null) : app.select([]);
+    // a menu's Esc closes only the menu
+    case "escape": return ui.menuOpen() ? ui.closeMenu() : s.turned ? app.turn(null) : app.select([]);
     case "delete": return s.selection.size && app.removeSelection();
     case "new-lane": return app.newLane(mouse.pointer ? app.view.toWorld(mouse.pointer) : undefined);
     default:

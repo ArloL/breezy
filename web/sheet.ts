@@ -9,9 +9,10 @@ export interface Answer {
 /**
  * A small sheet over everything, as an iOS alert: a title, maybe a line of text and a field, and buttons. Resolves to
  * { value } for OK, { danger: true } for the red button, { choice: i } for the i-th of `choices`, or null for Cancel.
- * Passing `value` shows the field. Esc or a click beside the sheet is Cancel, when it has one.
+ * Passing `value` shows the field. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
+ * OK, which Esc and Enter press.
  */
-export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [] }: {
+export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = false }: {
   title: string;
   message?: string;
   value?: string;
@@ -20,6 +21,7 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
   danger?: string | null;
   cancel?: string | null;
   choices?: string[];
+  notice?: boolean;
 }): Promise<Answer | null> {
   const sheet = document.getElementById("sheet")!;
   const form = sheet.querySelector("form")!;
@@ -48,12 +50,12 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
     };
     // before the board's keys, which would take Esc for themselves
     const key = (e: KeyboardEvent) => {
-      if (!cancels(e, cancel !== null)) return;
+      if (!closes(e, { notice, canCancel: cancel !== null })) return;
       e.preventDefault();
       e.stopPropagation();
-      done(null);
+      done(notice ? { value: field.value } : null);
     };
-    if (cancel !== null) addEventListener("keydown", key, true);
+    if (cancel !== null || notice) addEventListener("keydown", key, true);
     // pressed and let go beside the card: a drag that began in the field and ends outside is not a cancel
     let downBeside = false;
     // in blocks, as an on- handler that returns false cancels its event: here the click Enter sends to the submit button
@@ -84,4 +86,10 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
 /** Whether key event `e` cancels a sheet that `canCancel`: Esc, unless an input method composing takes it. */
 export function cancels(e: { key: string; isComposing: boolean; keyCode: number }, canCancel: boolean) {
   return canCancel && e.key === "Escape" && !composingKey(e);
+}
+
+/** Whether key event `e` closes a sheet: Esc when it has Cancel, and Esc or Enter for a `notice`, as its OK. */
+export function closes(e: { key: string; isComposing: boolean; keyCode: number }, { notice, canCancel }: { notice: boolean; canCancel: boolean }) {
+  if (notice) return (e.key === "Escape" || e.key === "Enter") && !composingKey(e);
+  return cancels(e, canCancel);
 }

@@ -135,3 +135,23 @@ test("D8 on a Latin layout they work by what they type", () => {
   assert.equal(key("\u0142", { code: "KeyL" }), null);
   assert.equal(key("\u00e9", { code: "Digit2" }), null);
 });
+
+test("Esc ends a lane's rename as it ends a card's edit", () => {
+  assert.equal(key("Escape", {}, { typing: "lane" }), "end-edit");
+  assert.equal(key("Escape", { isComposing: true }, { typing: "lane" }), null);
+});
+
+test("an Esc that closes a menu does nothing else: what is selected stays selected", () => {
+  const calls: string[] = [];
+  const mk = (open: boolean) =>
+    ({
+      state: { selection: new Set(["a"]), turned: null },
+      ui: { menuOpen: () => open, closeMenu: () => calls.push("close") },
+      select: () => calls.push("select"),
+      turn: () => calls.push("turn"),
+    }) as unknown as Parameters<typeof perform>[0];
+  perform(mk(true), "escape", {} as Parameters<typeof perform>[2]);
+  assert.deepEqual(calls, ["close"]);
+  perform(mk(false), "escape", {} as Parameters<typeof perform>[2]);
+  assert.deepEqual(calls, ["close", "select"]);
+});

@@ -369,6 +369,9 @@ export class FakeUI implements UIPort {
   area() {
     return (this.app.view as FakeView).screenArea();
   }
+  menuOpen() {
+    return false;
+  }
   closeMenu() {}
   openFind() {}
   findStep() {}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cancels } from "../sheet.ts";
+import { cancels, closes } from "../sheet.ts";
 
 const key = (key: string, more: { isComposing?: boolean; keyCode?: number } = {}) => ({ key, isComposing: false, keyCode: 0, ...more });
 
@@ -19,4 +19,14 @@ test("an Esc that ends an input method's composition is the input method's", () 
 
 test("other keys leave the sheet", () => {
   for (const k of ["Enter", "Tab", "a", "Backspace"]) assert.equal(cancels(key(k), true), false);
+});
+
+test("a notice closes on Esc and on Enter, as its OK does; a sheet that is no notice keeps its Esc", () => {
+  for (const k of ["Escape", "Enter"]) assert.equal(closes(key(k), { notice: true, canCancel: false }), true);
+  assert.equal(closes(key("Escape"), { notice: false, canCancel: false }), false);
+  assert.equal(closes(key("Enter"), { notice: false, canCancel: true }), false);
+  assert.equal(closes(key("Escape"), { notice: false, canCancel: true }), true);
+  assert.equal(closes(key("Escape", { isComposing: true }), { notice: true, canCancel: false }), false);
+  assert.equal(closes(key("Enter", { keyCode: 229 }), { notice: true, canCancel: false }), false);
+  assert.equal(closes(key("a"), { notice: true, canCancel: false }), false);
 });

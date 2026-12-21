@@ -36,7 +36,7 @@ export type ViewPort = Pick<View,
   | "reveal" | "caretRect" | "topOf" | "editorOf" | "titleOf" | "animateTurn">;
 
 /** What the app uses of the bars, menus and find around the board. */
-export type UIPort = Pick<UI, "haptic" | "update" | "updateSync" | "updateZoom" | "area" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "act">
+export type UIPort = Pick<UI, "haptic" | "update" | "updateSync" | "updateZoom" | "area" | "menuOpen" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "act">
   & { menus: Pick<Menus, "attach"> };
 
 /** What the app uses of others' cursors and carets. */
