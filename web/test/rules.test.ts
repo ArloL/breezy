@@ -152,10 +152,10 @@ test("search finds fronts, backs and lane titles in reading order, ignoring case
     [{ ...lane("l", 0, 0), title: "Doing" }],
   );
   assert.deepEqual(R.search(b, "DOING"), [
-    { id: "l", side: "title", at: 0 },
-    { id: "c", side: "front", at: 0 },
-    { id: "a", side: "front", at: 5 },
-    { id: "b", side: "back", at: 0 },
+    { id: "l", side: "title", q: "DOING" },
+    { id: "c", side: "front", q: "DOING" },
+    { id: "a", side: "front", q: "DOING" },
+    { id: "b", side: "back", q: "DOING" },
   ]);
   assert.deepEqual(R.search(b, "  "), []);
 });
@@ -171,7 +171,7 @@ test("C2 Find matches an accent typed as one character or as two", () => {
 });
 
 test("a search match says where in its text it is, also where the text compared is longer or shorter than the one drawn", () => {
-  const at = (text: string) => R.search(board([card("a", 0, 0, text)]), "hit", "en")[0]!.at;
+  const at = (text: string) => R.startOf(R.search(board([card("a", 0, 0, text)]), "hit", "en")[0]!.q!, text, "en");
   for (const before of ["", "one\ntwo ", "\u00df\ufb03\n".repeat(9), "e\u0301\n".repeat(9), "\u{1f600} "]) assert.equal(at(`${before}Hit, hit`), before.length, JSON.stringify(before));
 });
 

@@ -41,8 +41,8 @@ export interface State {
 export interface Match {
   id: string;
   side?: string;
-  /** Where in that side's text it starts, 0 when left out. */
-  at?: number;
+  /** What it is of, given folded: where in that side's text it starts is found as it shows. */
+  q?: string;
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
@@ -141,15 +141,15 @@ export class App {
     this.select(s);
   }
 
-  /** Turns card `id` over, putting back the one turned before; null just puts it back. */
-  turn(id: string | null) {
+  /** Turns card `id` over, putting back the one turned before; null just puts it back. `show` pans to show its back. */
+  turn(id: string | null, show = true) {
     const s = this.state;
     const next = id && R.card(this.model.board, id) ? id : null;
     if (next === s.turned) return;
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
     // with room around it, as a back is turned to be read
-    const r = next && this.view.rectOf(R.card(this.model.board, next)!), a = this.view.area();
+    const r = show && next && this.view.rectOf(R.card(this.model.board, next)!), a = this.view.area();
     const pan = r && this.view.reveal(r, "top", 48);
     if (r && pan) {
       const why = r.w * this.view.cam.zoom + 32 > a.right - a.left || r.h * this.view.cam.zoom + 32 > a.bottom - a.top ? "too big" : "fits";
@@ -496,7 +496,8 @@ export class App {
     const b = this.model.board;
     s.found = m.id;
     const c = R.card(b, m.id);
-    this.turn(m.side === "back" ? m.id : null);
+    // the hit's own pan is the only one, counted from what one was looking at
+    this.turn(m.side === "back" ? m.id : null, false);
     const l = !c && R.lane(b, m.id);
     if (c && !this.revealLine(c, m)) this.view.centreOn(this.view.rectOf(c));
     if (l) {
@@ -511,9 +512,12 @@ export class App {
 
   /** Pans the least needed to show the line match `m` starts in, of a card `c` too tall to show whole; false if it is not. */
   private revealLine(c: Card, m: Match) {
-    const r = this.view.rectOf(c), a = this.view.area(), { zoom } = this.view.cam, to = this.view.camera.goal().zoom;
+    const r = this.view.rectOf(c), a = this.view.area(), goal = this.view.camera.goal(), to = goal.zoom;
     if (r.h * to + 32 <= a.bottom - a.top) return false;
-    const line = this.view.caretRect(c.id, m.side === "back", m.at ?? 0), top = this.view.topOf(c.id);
+    // a coast stops, or it carries the hit off again; a spring still goes where it was going
+    this.view.setCamera(goal, true);
+    const back = m.side === "back", { zoom } = this.view.cam, at = R.startOf(m.q ?? "", (back ? c.notes : c.text) ?? "");
+    const line = this.view.caretRect(c.id, back, at, true), top = this.view.topOf(c.id);
     if (!line || top == null) return false;
     // of a card too wide as well, from the match on
     const x = r.w * to + 32 > a.right - a.left ? this.view.toWorld(line).x : r.x;

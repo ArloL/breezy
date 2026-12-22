@@ -108,6 +108,68 @@ for (const [where, screen] of Object.entries(SCREENS)) for (const side of ["fron
   });
 }
 
+/** `app`'s board once its camera rests, each frame drawn at once. */
+const rests = (view: FakeView) => {
+  for (let t = performance.now(); view.camera.moving; view.camera.stepNow(t += 16));
+  return view.cam;
+};
+const tall = (more = {}) => {
+  const app = new App({ cards: [{ id: "c", x: 480, y: 4800, w: 240, text: TALL, color: 1, ...more }], lanes: [] }, fakePorts), view = app.view as FakeView;
+  view.screen = { ...MINI, top: 114 };
+  return { app, view };
+};
+
+test("a board coasting stops for a hit in view already, which it carried on out of view", () => {
+  for (const speed of [-3, 3]) for (const at of [240, 540]) {
+    const { app, view } = tall();
+    view.setCamera({ x: -420, y: at - (4800 + 12 + 24 * 60), zoom: 1 });
+    const from = view.cam.y;
+    view.camera.coast({ x: 0, y: speed });
+    app.reveal(R.search(app.model.board, line(60))[0]!);
+    assert.ok(Math.abs(rests(view).y - from) <= 1, `coasting at ${speed}, the hit at ${at} went on by ${view.cam.y - from}`);
+  }
+});
+
+test("a board on its way to a hit still gets there when the next hit shows there too", () => {
+  const { app, view } = tall(), hit = (n: number) => app.reveal(R.search(app.model.board, line(n))[0]!);
+  hit(60);
+  const to = view.camera.goal();
+  hit(59);
+  assert.deepEqual({ ...rests(view) }, to);
+});
+
+test("a card turned for a hit on its other side moves the board the least from what showed", () => {
+  const { app, view } = tall({ notes: TALL.replaceAll("line", "note") }), hit = (q: string) => {
+    app.reveal(R.search(app.model.board, q)[0]!);
+    return { ...rests(view) };
+  };
+  // at the top of what shows, with room above it for the 48 kept clear
+  view.setCamera({ x: -464, y: 300 - (4800 + 24 * 60), zoom: 1 });
+  const from = { ...view.cam };
+  assert.equal(hit("note 160").y, from.y, "front to back");
+  assert.equal(hit("line 160").y, from.y, "back to front");
+});
+
+test("a hit is found where it is once someone else has changed the text before it", () => {
+  const { app, view } = tall(), [m] = R.search(app.model.board, line(60));
+  app.model.board.cards[0]!.text = "new\n".repeat(40) + TALL;
+  app.reveal(m!);
+  rests(view);
+  const { y, h } = view.caretRect("c", false, app.model.board.cards[0]!.text.indexOf(line(60)))!;
+  assert.ok(y >= 114 && y + h <= MINI.bottom, `the hit is at ${y}`);
+});
+
+test("a hit at a line's start is shown there, not at the end of the line before, where a browser may put a caret", () => {
+  const { app, view } = tall(), drawn = view.caretRect.bind(view);
+  view.setCamera({ x: 0, y: 0, zoom: 2 });
+  view.caretRect = (id, back, at, char = false) => char ? drawn(id, back, at, char) : { ...drawn(id, back, at - 1)!, x: view.toScreen({ x: 480 + 200, y: 0 }).x };
+  app.reveal(R.search(app.model.board, line(60))[0]!);
+  rests(view);
+  const l = drawn("c", false, TALL.indexOf(line(60)))!;
+  assert.ok(l.x >= 0 && l.x < MINI.w / 2, `the hit's left edge is at ${l.x}`);
+  assert.ok(l.y + l.h <= MINI.bottom - 48, `its bottom is at ${l.y + l.h} of ${MINI.bottom}`);
+});
+
 test("a hit far along a line of a tall card wider than the window is in view", () => {
   const app = new App({ cards: [{ id: "c", x: 480, y: 4800, w: 240, text: TALL, color: 1 }], lanes: [] }, fakePorts), view = app.view as FakeView;
   view.screen = MINI;
