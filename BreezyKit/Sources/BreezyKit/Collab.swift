@@ -74,6 +74,22 @@ import Foundation
     }
   }
 
+  /// The Mac is about to sleep: as `quit`, but an edit stays open, and `show` asks for its hold again. Nil when nothing
+  /// is to go, as with a new card not typed in.
+  public func sleep() -> Task<Void, Never>? {
+    guard typed || !busy else { return nil }
+    hidden = true
+    group.engine.retryNow()
+    return Task {
+      await group.engine.sync()
+      // the Mac may have slept and woken meanwhile, at any wait here
+      guard hidden, !typed, let live = group.live, live.holding else { return }
+      live.lend()
+      while hidden, live.holding { try? await Task.sleep(for: .milliseconds(5)) }
+      if hidden { live.close() }
+    }
+  }
+
   /// Whether a held card has text the server lacks.
   private var typed: Bool {
     group.live?.mine.contains { id in
