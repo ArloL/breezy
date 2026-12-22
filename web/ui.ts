@@ -114,7 +114,9 @@ export class UI {
         storePan(next);
         const url = new URL(location.href);
         url.searchParams.delete("pan");
-        location.replace(url);
+        // the entry's state, which says it is a board's, is kept
+        history.replaceState(history.state, "", url);
+        location.reload();
         return;
       }
       case "new-space": this.closeMenu(); return app.library?.newSpace();
