@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, ENGINES, ends, still } from "./page.ts";
+import { demo, doubleClick, ENGINES, ends, middleOf, still } from "./page.ts";
 
 const open = demo();
 
@@ -161,3 +161,68 @@ for (const engine of ENGINES) test(`Enter in Find goes to the next hit and Shift
   await page.keyboard.press("Shift+Enter");
   assert.equal(await count(), `${n}/${n}`, "back from the first is the last");
 }));
+
+// 61 lines, every third of which wraps, on both sides of a card. The page made shorter stands in for a phone's keyboard.
+const ID = "c-hiring", LONG = Array.from({ length: 61 }, (_, i) => `line ${i + 10} of it${i % 3 ? "" : ", which goes on for longer than the card is wide"}`).join("\n");
+const SIZES = { "a wide window": { viewport: { width: 1600, height: 1000 } }, "an iPhone 13 mini": { viewport: { width: 375, height: 664 }, hasTouch: true } };
+for (const engine of ENGINES) for (const [where, size] of Object.entries(SIZES)) for (const pan of ["camera", "native"]) test(`a search shows its hit wherever it is in a card longer than the window, on its front and its back, on ${where}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  const write = async (side: "front" | "notes", text: string) => {
+    await page.waitForFunction((side) => document.activeElement?.classList.contains(side), side);
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(text);
+  };
+  await doubleClick(page, await middleOf(page, "hiring", ID));
+  await write("front", LONG);
+  await page.keyboard.press("Tab");
+  await write("notes", LONG.replaceAll("line", "note"));
+  await ends(page, ID);
+  // typed on as fast as here, before the board and the turn rest, Chromium and Firefox scroll the board's own element, and
+  // it stays so: a bug of its own
+  if (pan === "camera") await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
+  /** Where the card's top is once the hit `q` shows, and that it does. */
+  const find = async (q: string, how = "") => {
+    await page.fill("#find input", q);
+    await page.waitForFunction(([id, back]) => document.querySelector(`.card.found[data-id="${id}"]`)?.classList.contains("turned") === Boolean(back), [ID, q.startsWith("note") ? "back" : ""]);
+    await page.waitForFunction(() => !document.querySelector(".turning") && document.querySelector("#find")!.getAnimations().length === 0);
+    // the board's spring draws its first frame after the hit is ringed; a native board scrolls, which `still` does not see
+    await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+    await page.evaluate(() => void delete (window as unknown as { at?: string }).at);
+    await page.waitForFunction(() => {
+      const w = window as unknown as { at?: string; since: number }, now = JSON.stringify(document.querySelector(".card.found")!.getBoundingClientRect());
+      if (now !== w.at) [w.at, w.since] = [now, performance.now()];
+      return performance.now() - w.since >= 100;
+    });
+    const at = await page.evaluate((q) => {
+      const walk = document.createTreeWalker(document.querySelector(`.card.found ${q.startsWith("note") ? ".notes" : ".front"}`)!, NodeFilter.SHOW_TEXT), r = document.createRange();
+      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+        const i = n.data.indexOf(q);
+        if (i < 0) continue;
+        r.setStart(n, i);
+        r.setEnd(n, i + q.length);
+      }
+      const hit = r.getBoundingClientRect(), card = document.querySelector(".card.found")!.getBoundingClientRect(), foot = document.querySelector("#bottom")!.getBoundingClientRect();
+      return { hit: { top: hit.top, bottom: hit.bottom, left: hit.left, right: hit.right }, card: card.height, bar: document.querySelector("#find")!.getBoundingClientRect().bottom, foot: Math.min(foot.top, innerHeight), w: innerWidth, top: card.top };
+    }, q);
+    assert.ok(at.card > at.foot - at.bar, `the card is longer than what shows: ${JSON.stringify(at)}`);
+    assert.ok(at.hit.bottom > at.hit.top && at.hit.top >= at.bar && at.hit.bottom <= at.foot && at.hit.left >= 0 && at.hit.right <= at.w, `${q}${how}: ${JSON.stringify(at)}`);
+    return at.top;
+  };
+  await page.click('[data-act="search"]');
+  // each on its own, so that one case names every hit out of view
+  const missed: string[] = [];
+  const finds = (q: string, how?: string) => find(q, how).catch((e: Error) => void missed.push(e.message));
+  for (const n of [14, 65, 40, 70]) for (const side of ["line", "note"]) await finds(`${side} ${n}`);
+  const from = await finds("line 66");
+  const to = await finds("line 65");
+  // WebKit's native board settles a pixel off
+  if (from !== undefined && to !== undefined) assert.ok(Math.abs(to - from) <= 1, `the board went from ${from} to ${to} for a hit in view`);
+  if (where !== "a wide window") {
+    await page.setViewportSize({ width: 375, height: 352 });
+    for (const q of ["line 65", "note 14", "note 65", "line 14"]) await finds(q, " with the keyboard up");
+    await page.setViewportSize({ width: 375, height: 664 });
+    await finds("line 40");
+    await page.setViewportSize({ width: 375, height: 352 });
+    await finds("line 40", " as the keyboard comes");
+  }
+  assert.deepEqual(missed, []);
+}, { ...size, reducedMotion: "no-preference" }));

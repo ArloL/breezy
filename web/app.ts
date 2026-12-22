@@ -45,6 +45,8 @@ export interface State {
 export interface Match {
   id: string;
   side?: string;
+  /** Where in that side's text it starts, 0 when left out. */
+  at?: number;
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
@@ -645,7 +647,7 @@ export class App {
     const c = R.card(b, m.id);
     this.turn(m.side === "back" ? m.id : null);
     const l = !c && R.lane(b, m.id);
-    if (c) this.view.centreOn(this.view.rectOf(c));
+    if (c && !this.revealLine(c, m)) this.view.centreOn(this.view.rectOf(c));
     if (l) {
       // of a lane too big to show whole, the top left, where its name is: 48 in, as Find's bar is measured up to 25 too
       // high while it comes in
@@ -654,5 +656,17 @@ export class App {
       this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left, 0), h: part(l.h, a.bottom - a.top, 32) });
     }
     this.view.invalidate();
+  }
+
+  /** Pans the least needed to show the line match `m` starts in, of a card `c` too tall to show whole; false if it is not. */
+  private revealLine(c: Card, m: Match) {
+    const r = this.view.rectOf(c), a = this.view.area(), { zoom } = this.view.cam, to = this.view.camera.goal().zoom;
+    if (r.h * to + 32 <= a.bottom - a.top) return false;
+    const line = this.view.caretRect(c.id, m.side === "back", m.at ?? 0), top = this.view.topOf(c.id);
+    if (!line || top == null) return false;
+    // of a card too wide as well, from the match on
+    const x = r.w * to + 32 > a.right - a.left ? this.view.toWorld(line).x : r.x;
+    this.view.reveal({ x, y: r.y + (line.y - top) / zoom, w: r.x + r.w - x, h: line.h / zoom }, "top", 48);
+    return true;
   }
 }
