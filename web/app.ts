@@ -33,6 +33,8 @@ export interface State {
   found: string | null;
   /** An edit ended by itself, and its person may be typing on. */
   blocked: boolean;
+  /** What someone else holds that was asked to be edited: what its person types then goes nowhere. */
+  refused: string | null;
   /** Who else holds each item they hold. */
   taken: Map<string, Person>;
   /** The colour of whoever else has each item selected. */
@@ -63,10 +65,12 @@ export class App {
   readonly frames: FrameRecorder;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
+  /** When a key last came, an edit was refused, or the other let go of what was refused. */
+  private typed = 0;
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
-    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, taken: new Map(), seen: new Map() };
+    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
     this.view = ports.view(this);
     this.presence = ports.presence(this.view);
@@ -217,7 +221,31 @@ export class App {
   /** What takes the keys, or null for the board. */
   get typing(): Typing {
     const s = this.state;
-    return s.editing || s.blocked ? "card" : s.renaming ? "lane" : null;
+    return s.editing || s.blocked ? "card" : s.renaming ? "lane" : s.refused ? "refused" : null;
+  }
+
+  /** `id` was asked to be edited while someone else has it: its tag says so, and what is typed goes nowhere. */
+  private refuse(id: string) {
+    this.endEditing();
+    this.state.refused = id;
+    this.typed = performance.now();
+    this.flight.note("transition", "edit refused", { id });
+    this.view.invalidate();
+  }
+
+  /** Who else holds what (`taken`), and the colour of whoever has what selected (`seen`), from now on. */
+  others(taken: Map<string, Person>, seen: Map<string, string>) {
+    const s = this.state;
+    if (s.refused && s.taken.has(s.refused) && !taken.has(s.refused)) this.typed = performance.now();
+    [s.taken, s.seen] = [taken, seen];
+  }
+
+  /** Before a key at `t` does anything: once the other has let go, a pause of 2 s gives the board its keys back, so that a
+   * sentence being typed runs none. */
+  keyed(t: number) {
+    const s = this.state;
+    if (s.refused && !s.taken.has(s.refused) && t - this.typed >= 2000) s.refused = null;
+    this.typed = t;
   }
 
   /** Someone else has the card being edited: its edit ends with the board as `b`. The keys its person goes on typing do
@@ -267,7 +295,7 @@ export class App {
   beginEdit(id: string, name = "Edit Card") {
     const c = R.card(this.model.board, id);
     if (!c) return;
-    if (this.state.taken.has(id)) return;
+    if (this.state.taken.has(id)) return this.refuse(id);
     this.endEditing();
     this.model.begin();
     this.hold([id]);
@@ -298,6 +326,10 @@ export class App {
   endEditing() {
     const s = this.state;
     s.blocked = false;
+    if (s.refused) {
+      s.refused = null;
+      this.view.invalidate();
+    }
     if (s.renaming) {
       const id = s.renaming;
       s.renaming = null;
@@ -337,7 +369,7 @@ export class App {
   beginRename(id: string) {
     const l = R.lane(this.model.board, id);
     if (!l) return;
-    if (this.state.taken.has(id)) return;
+    if (this.state.taken.has(id)) return this.refuse(id);
     this.endEditing();
     this.model.begin();
     this.hold([id]);
@@ -498,7 +530,8 @@ export class App {
   undo() {
     if (this.typingStep("undo")) return;
     const top = this.model.undos.at(-1);
-    const editing = this.typing;
+    // a refused edit has nothing to undo
+    const editing = !this.state.refused && this.typing;
     this.endEditing();
     if (editing && this.model.undos.at(-1) === top) return;
     this.model.undo();

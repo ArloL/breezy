@@ -400,7 +400,7 @@ export class Library {
     const overlay = this.session?.overlay().size ?? 0;
     if (force || key !== this.presenceKey || overlay || this.overlaySize) {
       this.presenceKey = key;
-      [s.taken, s.seen] = [taken, seen];
+      this.app.others(taken, seen);
       if ([...s.selection].some((x) => s.taken.has(x))) this.app.select(s.selection);
       if (inFrame) this.app.view.render();
       else this.app.view.invalidate();

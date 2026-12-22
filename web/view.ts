@@ -482,13 +482,13 @@ export class View {
     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
     const e = this.element(c.id, this.cardsEl, SHEET);
     const lifted = s.lifted.has(c.id);
-    const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, p]);
+    const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, s.refused === c.id, p]);
     if (e.key === key && (!e.above || lifted || moving(e))) return;
     e.key = key;
     const el = e.el;
     el.className = r.h > Number.parseFloat(el.style.height) ? `${flags} grew` : flags;
     el.style.setProperty("--who", mark);
-    el.dataset.who = who?.name ?? "";
+    el.dataset.who = who ? s.refused === c.id ? `${who.name} has it` : who.name : "";
     this.place(e, c.x + f.x, c.y + f.y, s.held.has(c.id) || s.taken.has(c.id), lifted ? 1.05 : 1);
     e.above = lifted || e.above && moving(e);
     el.style.width = `${r.w}px`;
@@ -536,7 +536,7 @@ export class View {
       renaming && "renaming", who && "taken", !who && mark && "seen"].filter(Boolean).join(" ");
     const f = { x: 0, y: 0, w: 0, h: 0, ...(s.held.has(l.id) && s.float) };
     const e = this.element(l.id, this.lanesEl, '<div class="header"><div class="title"></div></div><div class="grip"></div>');
-    const key = JSON.stringify([flags, l.x + f.x, l.y + f.y, l.w + f.w, l.h + f.h, l.title, mark, who?.name]);
+    const key = JSON.stringify([flags, l.x + f.x, l.y + f.y, l.w + f.w, l.h + f.h, l.title, mark, who?.name, s.refused === l.id]);
     if (e.key === key) return;
     e.key = key;
     const el = e.el;
@@ -545,7 +545,7 @@ export class View {
     // renaming class goes: it is reset once the title is laid out as it is at rest.
     if (!renaming) el.querySelector<HTMLElement>(".title")!.scrollLeft = 0;
     el.style.setProperty("--who", mark);
-    el.dataset.who = who?.name ?? "";
+    el.dataset.who = who ? s.refused === l.id ? `${who.name} has it` : who.name : "";
     this.place(e, l.x + f.x, l.y + f.y, s.held.has(l.id) || s.taken.has(l.id));
     el.style.width = `${l.w + f.w}px`;
     el.style.height = `${l.h + f.h}px`;
