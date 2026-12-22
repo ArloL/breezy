@@ -1,1 +1,1 @@
-reading; installing Swift and browsers
+building, running the suites
