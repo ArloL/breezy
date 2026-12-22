@@ -1,1 +1,1 @@
-Lanes, piles, renames, in-card undo hold; now Escape during a drag, arrows at a wrap, sync with two devices, then Chromium
+Chromium main paths under way; same finds there so far. Then pictures and the report
