@@ -54,10 +54,15 @@ test("a phone shows all of a board first opened down to 50 %, and past that its 
   assert.ok(inSight([far], fitted([far], [r([0, 0, 2400, 720])], PHONE)!, PHONE));
 });
 
-test("a board too large for 25 % shows its middle there, as on the Mac, or its first card when that is bare", () => {
-  const row = Array.from({ length: 40 }, (_, i) => r([i * 264, 0, 240, 48]));
-  assert.equal(fitted(row, [], DESK)!.zoom, 0.25);
-  assert.deepEqual(fitted([row[0]!, row[39]!], [], DESK), { x: 16, y: 74, zoom: 0.75 });
+test("a board too large for 25 % opens on its first card from the top left with its lane, at 75 %, and one that fits there whole", () => {
+  const row = (n: number) => Array.from({ length: n }, (_, i) => r([i * 264, 0, 240, 48])), corner = { x: 16, y: 74, zoom: 0.75 };
+  assert.deepEqual(fitted(row(40), [], DESK), corner);
+  assert.deepEqual(fitted([row(40)[0]!, row(40)[39]!], [], DESK), corner);
+  // 4000 and 2968 pt tall in the 742 between the bars, the second without its margins
+  const tall = (h: number) => fitted([r([24, 72, 240, 48]), r([24, h - 72, 240, 48])], [r([0, 0, 288, h])], DESK)!;
+  assert.deepEqual(tall(4000), corner);
+  assert.deepEqual(tall(2968), { x: 600 - 36, y: 58, zoom: 0.25 });
+  assert.equal(tall(2969).zoom, 0.75);
 });
 
 function memory() {

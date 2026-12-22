@@ -80,8 +80,8 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
-  /** The open board's camera and window as opened or last kept. */
-  kept?: { cam: Cam; size: Size };
+  /** The open board's camera and window as opened or last kept, and whether that is its place in `left`. */
+  kept?: { cam: Cam; size: Size; saved: boolean };
   /** Until the open board's first sync is in, or its person touches anything: the camera it opened with, whether that showed
    * any of it, and when its space had last synced. */
   private opened: { cam: Cam; seen: boolean; synced: number } | null = null;
@@ -140,6 +140,8 @@ export class Library {
       change();
       this.binding?.changed();
       this.session?.edited();
+      // at once: what WebKit is given to store as a page goes is lost
+      if (this.binding && !this.opened && !this.kept!.saved) this.keepPlace();
     };
     signal.addEventListener("abort", () => (app.model.onChange = change));
     app.view.shown = () => (this.session ? overlaid(app.model.board, this.session.overlay()) : app.model.board);
@@ -227,9 +229,9 @@ export class Library {
     const size = this.size(), left = this.left.place(id), at = left && reopenAt(left, size, this.items(b), this.app.view.area());
     this.app.load(b, at);
     const cam = { ...this.app.view.cam };
-    this.kept = { cam, size };
+    this.kept = { cam, size, saved: Boolean(at) };
     this.opened = { cam, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
-    if (this.opened.seen && !at) this.left.keepPlace(id, placeOf(cam, size));
+    this.keepPlace();
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
     this.binding.blocked = (b) => this.app.blocked(b);
@@ -250,7 +252,12 @@ export class Library {
     const o = this.opened, { view } = this.app;
     if (!o || this.group!.engine.lastCycle === o.synced) return;
     this.opened = null;
-    if (same(view.cam, o.cam) && !(o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) view.openAt(this.app.opening());
+    if (!same(view.cam, o.cam) || (o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) return;
+    // as a board opening, whose zoom is no change to show
+    const { ready } = view;
+    view.ready = false;
+    view.openAt(this.app.opening());
+    view.ready = ready;
   }
 
   private items(b: Board): Rect[] {
@@ -264,12 +271,14 @@ export class Library {
     return was?.w === w && was.h > h && matchMedia("(pointer: coarse)").matches ? was : { w, h };
   }
 
-  /** Keeps where the open board is, if it moved: as it is left, and each second, as an app may be killed unasked. */
+  /** Keeps where the open board is, if it moved, or opened at no kept place and shows something by now: as it is left, and
+   * each second, as an app may be killed unasked. */
   private keepPlace() {
     if (!this.id || !this.kept) return;
     const cam = { ...this.app.view.cam }, size = this.size(), was = this.kept;
-    if (same(cam, was.cam) && size.w === was.size.w && size.h === was.size.h) return;
-    this.kept = { cam, size };
+    const moved = !same(cam, was.cam) || size.w !== was.size.w || size.h !== was.size.h;
+    if (!moved && (was.saved || !inSight(this.items(this.app.model.board), cam, this.app.view.area()))) return;
+    this.kept = { cam, size, saved: true };
     this.left.keepPlace(this.id, placeOf(cam, size));
   }
 
