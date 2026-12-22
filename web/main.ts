@@ -146,7 +146,9 @@ if (devFlight) {
   }, 5000);
 }
 
-const gestures = new Gestures(app.input);
+const boardTop = () => board.getBoundingClientRect().top;
+const onBoard = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY - boardTop() });
+const gestures = new Gestures(app.input, boardTop);
 if (native) wireTouch(app, board, native, gestures);
 const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
@@ -166,7 +168,7 @@ board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;
   app.touching = e.pointerType !== "mouse";
-  app.library?.pointerAt({ x: e.clientX, y: e.clientY });
+  app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
     if (e.button !== 0) return;
     // a click on the board takes the keyboard from the find field, as clicking the canvas does on the Mac
@@ -174,7 +176,7 @@ board.addEventListener("pointerdown", (e) => {
     board.setPointerCapture(e.pointerId);
     return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey }, e.timeStamp);
   }
-  app.input.touchStart({ x: e.clientX, y: e.clientY });
+  app.input.touchStart(onBoard(e));
   gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
   holdCheck(performance.now() + HOLD_MS + 10, (t) => gestures.tick(t));
 });
@@ -185,7 +187,7 @@ board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preve
 // Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
 board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
 addEventListener("pointermove", (e) => {
-  app.library?.pointerAt({ x: e.clientX, y: e.clientY });
+  app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") return mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
   gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
