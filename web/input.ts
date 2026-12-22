@@ -176,14 +176,15 @@ export class Input {
     this.app.view.invalidate();
   }
 
-  dragStart(p0: Point, p: Point, held: boolean) {
+  dragStart(p0: Point, p: Point, held: boolean, now = p) {
     this.app.flight.note("input", "drag start", { x: Math.round(p0.x), y: Math.round(p0.y), held });
     const h = held && this.holdHit ? this.holdHit : this.pressHit ?? this.hit(p0);
     this.holdHit = null;
     this.pressHit = null;
     // a touch box starts afresh
     const { state: { selection }, copies } = this.app;
-    this.beginDrag(dragAction(h, selection === copies ? new Set() : selection, held), h, p0, p, []);
+    const action = dragAction(h, selection === copies ? new Set() : selection, held);
+    this.beginDrag(action, h, p0, action === "pan" ? p : now, []);
   }
 
   /** Starts drag `action` on hit `h`, pressed at screen point `p0` and now at `p`. A box adds to selection `base`. */
@@ -248,9 +249,11 @@ export class Input {
     this.dragMove(p);
   }
 
-  dragMove(p: Point) {
+  /** A pan goes by `p`, which counts from where its start did; what a finger holds is at `now` (web/gestures.ts). */
+  dragMove(p: Point, now = p) {
     const d = this.drag;
     if (!d) return;
+    if (d.action !== "pan") p = now;
     d.last = p;
     const app = this.app;
     if (d.action === "pan") {

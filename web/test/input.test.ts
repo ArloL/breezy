@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
+import { Gestures } from "../gestures.ts";
 import { Mouse } from "../mouse.ts";
 import * as R from "../rules.ts";
 import { command, perform } from "../keys.ts";
-import { Gestures } from "../gestures.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import { Binding } from "../binding.ts";
 import { boardRecord, cardRecord, laneRecord } from "../sync/records.ts";
@@ -127,6 +127,21 @@ test("a double tap on the corner of the card being edited ends the edit and turn
   a.input.doubleTap({ x: 830, y: 110 });
   assert.equal(a.state.editing, null);
   assert.equal(a.state.turned, "a");
+});
+
+test("a pan goes as far as the finger, though iOS scrolls the page under its keyboard before it or during it", () => {
+  for (const scrolls of [0, 1]) {
+    const { app: a } = app(), y0 = a.view.cam.y;
+    let top = 0;
+    const g = new Gestures(a.input, () => top);
+    a.input.touchStart({ x: 400, y: 600 });
+    g.down(1, 400, 600, 0);
+    [590, 540, 510].forEach((y, i) => {
+      if (i === scrolls) top = -154;
+      g.move(1, 400, y, 16 * (i + 1));
+    });
+    assert.equal(a.view.cam.y - y0, -90, `scrolled at move ${scrolls}`);
+  }
 });
 
 test("in native mode a pan drag on the empty board moves nothing and coasts nothing: the browser pans", () => {

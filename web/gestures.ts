@@ -37,8 +37,10 @@ export interface GestureHandler {
   hold(p: Point): void;
   holdEnd(p: Point): void;
   holdCancel(): void;
-  dragStart(p0: Point, p: Point, held: boolean): void;
-  dragMove(p: Point): void;
+  /** `held` and `now`: whether after a hold, and where the finger is on the board now, which its page may have scrolled
+   * under since `p0`; `p` counts from the same place as `p0`. */
+  dragStart(p0: Point, p: Point, held: boolean, now: Point): void;
+  dragMove(p: Point, now: Point): void;
   dragEnd(p: Point, v: Point): void;
   dragCancel(): void;
   pinchStart(c: Point): void;
@@ -88,8 +90,8 @@ export class Gestures {
   h: GestureHandler;
   /** Where the board's top is on the page: iOS scrolls both up under its keyboard. */
   private readonly top: () => number;
-  /** That as the first finger came down: what a touch is counts from there, as the edit it ends brings the page back
-   * under it, and a hold would be a drag. */
+  /** That as the first finger came down, or a pinch's second: what a touch is counts from there, as the edit it ends
+   * brings the page back under it, and a hold would be a drag. */
   private from = 0;
   points: Map<number, Point>;
   one: One | null;
@@ -107,7 +109,11 @@ export class Gestures {
 
   /** Takes the page's points, as `move` and `up` do, and gives `h` the board's. */
   down(id: number, x: number, y: number, t: number) {
-    if (!this.points.size) this.from = this.top();
+    if (this.points.size < 2) {
+      const was = this.from;
+      this.from = this.top();
+      for (const [i, q] of this.points) this.points.set(i, { x: q.x, y: q.y + was - this.from });
+    }
     const p = { x, y: y - this.from };
     this.points.set(id, p);
     if (this.points.size === 1) {
@@ -177,9 +183,9 @@ export class Gestures {
     if (o?.id !== id) return;
     o.last = p;
     o.track.push({ ...p, t });
-    // what a finger holds stays under it
+    // what a finger holds stays under it, as a pan does not
     const now = { x, y: y - this.top() };
-    if (o.state === "drag") return this.h.dragMove(now);
+    if (o.state === "drag") return this.h.dragMove(p, now);
     if (o.state === "zoom") return this.h.zoomDrag(p.y - o.start.y);
     if (dist(o.start, p) < SLOP) return;
     this.unhold(o, t);
@@ -193,7 +199,7 @@ export class Gestures {
     const held = o.state === "held";
     o.state = "drag";
     this.lastTap = null;
-    this.h.dragStart(o.start, now, held);
+    this.h.dragStart(o.start, p, held, now);
   }
 
   up(id: number, x: number, y: number, t: number) {
