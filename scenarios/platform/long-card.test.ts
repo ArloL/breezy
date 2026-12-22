@@ -113,7 +113,8 @@ for (const engine of ENGINES) test(`a double tap near the top of a card's long n
   await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
   await still(page);
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector(".card.editing"));
+  // its text moves by up to 12 pt while the card turns
+  await page.waitForSelector(".card.turned:not(.turning, .editing)");
   await still(page);
   const p = await page.evaluate(([q, at]) => {
     const r = document.createRange(), n = document.querySelector(q)!.firstChild!;
