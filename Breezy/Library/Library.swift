@@ -18,6 +18,8 @@ extension Notification.Name {
   private var pathSeen: String?
   private var pathStarted = false
   private var liveTimer: Timer?
+  /// From the notice that the Mac will sleep to the one that it woke, no window counts as showing.
+  private var asleep = false
   private var peopleSeen = ""
   /// Boards whose windows are closing, so that the close's own flush can't close them again.
   private var closing: Set<String> = []
@@ -53,8 +55,15 @@ extension Notification.Name {
     NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.spaces.retryAll() }
     }
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.sleep() }
+    }
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated { self?.spaces.retryAll(changed: true) }
+      MainActor.assumeIsolated {
+        self?.asleep = false
+        self?.spaces.retryAll(changed: true)
+        self?.updateLive()
+      }
     }
     // a network that comes back or changes leaves sockets and requests on the old one dead, often without a word
     path.pathUpdateHandler = { [weak self] p in
@@ -95,10 +104,10 @@ extension Notification.Name {
 
   private var visibleWindows: [NSWindow] {
     // a scenario drives the windows as a person looking at them would, whether or not the screen shows them
-    DebugLaunch.control != nil ? NSApp.windows : NSApp.isHidden ? [] : NSApp.windows.filter { $0.occlusionState.contains(.visible) }
+    asleep ? [] : DebugLaunch.control != nil ? NSApp.windows : NSApp.isHidden ? [] : NSApp.windows.filter { $0.occlusionState.contains(.visible) }
   }
 
-  /// Before quitting: ends edits, writes every group and, the windows gone, gives what is unsent `quitLimit` to go out;
+  /// Before quitting: ends edits, writes every group and, the windows gone, gives what is unsent `sendLimit` to go out;
   /// the rest goes at the next launch.
   func quit() {
     for d in documents {
@@ -111,19 +120,33 @@ extension Notification.Name {
     for w in NSApp.windows { w.orderOut(nil) }
     // its alert would hold up the quit, and a logout
     spaces.onError = nil
-    var done = false
-    Task {
-      for t in unsent { await t.value }
-      done = true
-    }
-    let end = Date(timeIntervalSinceNow: Self.quitLimit)
-    // a mode in which the main queue runs, but not the timers of `init`
-    while !done, end.timeIntervalSinceNow > 0 { RunLoop.main.run(mode: .modalPanel, before: end) }
+    runOn(unsent)
     spaces.saveNow()
   }
 
+  /// Before the Mac sleeps, which waits for this to return: what is unsent gets `sendLimit` to go out, edits staying
+  /// open; the rest goes once it wakes.
+  private func sleep() {
+    asleep = true
+    for d in documents { d.binding.flush() }
+    runOn(spaces.spaces.filter { !$0.store.pending.isEmpty }.compactMap { collab($0).sleep() })
+  }
+
+  /// Runs the app until `sending` is done, for `sendLimit` at most.
+  private func runOn(_ sending: [Task<Void, Never>]) {
+    guard !sending.isEmpty else { return }
+    var done = false
+    Task {
+      for t in sending { await t.value }
+      done = true
+    }
+    let end = Date(timeIntervalSinceNow: Self.sendLimit)
+    // a mode in which the main queue runs, but not the timers of `init`
+    while !done, end.timeIntervalSinceNow > 0 { RunLoop.main.run(mode: .modalPanel, before: end) }
+  }
+
   /// A push and its announcement take two round trips, or four on a connection to open first: enough at 200 ms each.
-  private static let quitLimit: TimeInterval = 1
+  private static let sendLimit: TimeInterval = 1
 
   /// A change in `group`: its boards' windows follow, and all its windows retitle when its name changed.
   func changed(_ group: Spaces.Group, _ boards: Set<String>, remote: Bool) {
