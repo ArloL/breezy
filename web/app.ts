@@ -5,7 +5,8 @@ import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
-import type { Board, Clip, Lane, Point, Rect } from "./types.ts";
+import type { Board, Cam, Card, Clip, Lane, Point, Rect } from "./types.ts";
+import { inside } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 
@@ -345,6 +346,24 @@ export class App {
     });
     this.ui.update();
     this.revealEditing();
+  }
+
+  /** A merge moved the card being edited from `was`: the camera goes with it, so that the card stays where it is on screen,
+   * and the others spring from where they show. Not while a finger or a wheel, or the coast after, moves the camera. */
+  follow(was: Card) {
+    const { view, input } = this, { cam, camera } = view, { axes } = camera, c = R.card(this.model.board, was.id)!, by = { x: c.x - was.x, y: c.y - was.y };
+    if (!by.x && !by.y || input.drag || input.pinchBase || view.wheeling() || axes?.x?.coast || axes?.y?.coast) return;
+    const along = (c: Cam) => inside({ ...c, x: c.x - by.x * c.zoom, y: c.y - by.y * c.zoom }, view.limits(c.zoom));
+    const to = along(cam), goal = axes && along(camera.goal()), x = (cam.x - to.x) / cam.zoom, y = (cam.y - to.y) / cam.zoom;
+    view.openAt(to);
+    if (goal) view.setCamera(goal, true);
+    for (const e of view.els.values()) {
+      e.mx?.jump(e.mx.get() + x);
+      e.my?.jump(e.my.get() + y);
+      Object.assign(e, { key: "", to: { ...e.to, x: NaN, y: NaN } });
+    }
+    // short of it at the board's edge
+    if (Math.hypot(x - by.x, y - by.y) > 0.01) this.revealEditing();
   }
 
   /** Shows the card being edited, or of one taller than what shows, the caret's line; or a new lane's header. */

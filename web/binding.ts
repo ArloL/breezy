@@ -4,7 +4,7 @@ import { keepPlace } from "./rebase.ts";
 import type { Edits } from "./sync/records.ts";
 import type { Orders } from "./sync/order-key.ts";
 import * as R from "./rules.ts";
-import type { Board } from "./types.ts";
+import type { Board, Card } from "./types.ts";
 
 /** What `Binding` uses of the store. */
 export interface BindingStore {
@@ -36,6 +36,8 @@ export class Binding {
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board) => void;
+  /** After others' changes came in under that card, `was` before. */
+  under: (was: Card) => void = () => {};
   /** The board as the store had it when last taken from it, but for the places written since. */
   raw: Board;
 
@@ -168,6 +170,7 @@ export class Binding {
     start.cards = start.cards.flatMap((c) => (c.id !== id ? c : was ? { ...was, x: c.x, y: c.y } : []));
     this.restack(start);
     model.goOn(start, b);
+    this.under(mine);
   }
 
   /** After others' holds changed. */

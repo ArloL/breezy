@@ -302,6 +302,9 @@ export class View {
     this.core.wheelPan(by);
   }
 
+  /** Whether a wheel pans or zooms. */
+  wheeling = () => this.core.wheel.active || this.core.zoom.active;
+
   /** A step of Safari's trackpad pinch, which stretches past a limit until `pinchEnd`. */
   pinchZoom(c: Point, factor: number) {
     this.core.pinchZoom(c, factor);

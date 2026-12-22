@@ -214,6 +214,7 @@ export class Library {
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
     this.binding.blocked = (b) => this.app.blocked(b);
+    this.binding.under = (was) => this.app.follow(was);
     const s = this.app.state;
     this.session = this.collab(group).open(id, this.app.model, this.binding, {
       caret: () => this.app.caret(),
