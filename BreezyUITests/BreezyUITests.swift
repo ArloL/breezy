@@ -95,6 +95,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS new-lane")
   }
 
+  /// The app's own check of a board closed and opened again.
+  func testABoardOpensWhereItWasLeft() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Here", "color": 1}]}"#,
+         ["-BreezySelfTest", "reopens", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS reopens")
+  }
+
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
   func testADoubleClickInTheBoardsWindowOpensTheBoardWithoutRenamingIt() throws {
