@@ -360,11 +360,12 @@ test("E7 on android: pulling the board down reloads nothing", { skip }, async ()
   });
 });
 
-/** The first board this Chrome keeps, opened from the list of boards. */
+/** The first board this Chrome keeps, opened from the list of boards, or by the app, which had it open last. */
 async function board() {
   await page.goto(`http://localhost:${WEB}/`);
-  await page.click(".boards-list .open");
-  await page.waitForSelector(".card");
+  await page.waitForFunction(() => document.querySelector(".boards-list .open"));
+  if (await page.evaluate(() => document.body.dataset.screen === "boards")) await page.click(".boards-list .open");
+  await page.waitForSelector(".cards .card");
 }
 
 /** A board kept in this Chrome, its first card edited with the phone's own keyboard and `keys` typed on it; what the

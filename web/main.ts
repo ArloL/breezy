@@ -126,7 +126,7 @@ const app = new App(scratch ?? { cards: [], lanes: [] }, {
   },
 });
 app.input.native = pan === "native";
-app.view.openAt(reference ?? { x: 16, y: app.ui.area().top + 16, zoom: 0.75 });
+app.view.openAt(reference ?? app.corner());
 app.view.render();
 startUpdates(app);
 if (!(globalThis as { __breezyNoFlight?: boolean }).__breezyNoFlight) record(app);

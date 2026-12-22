@@ -1,0 +1,12 @@
+{
+  "about": "Where a board opens that was left with world point `place` [x, y] in the middle of the window, at `zoom`: `shown` is what a window of `size` then shows, [x, y, w, h] in world points. `cards` are what lies on the board now; with none of them in sight, `shown` is null and the board opens as one never opened.",
+  "cases": [
+    { "name": "the same window shows the same", "place": [700, 500], "zoom": 1, "size": [1200, 800], "cards": [[200, 200, 240, 96]], "shown": [100, 100, 1200, 800] },
+    { "name": "a smaller window keeps the middle in the middle", "place": [700, 500], "zoom": 0.5, "size": [400, 800], "cards": [[600, 480, 240, 96]], "shown": [300, -300, 800, 1600] },
+    { "name": "a card just reaching into sight is in sight", "place": [0, 0], "zoom": 1, "size": [200, 200], "cards": [[99, 0, 240, 96]], "shown": [-100, -100, 200, 200] },
+    { "name": "a card just out of sight is not", "place": [0, 0], "zoom": 1, "size": [200, 200], "cards": [[100, 0, 240, 96]], "shown": null },
+    { "name": "all moved away", "place": [9000, 9000], "zoom": 1, "size": [1200, 800], "cards": [[0, 0, 240, 96], [300, 0, 240, 96]], "shown": null },
+    { "name": "nothing left on the board", "place": [0, 0], "zoom": 1, "size": [1200, 800], "cards": [], "shown": null },
+    { "name": "left past the greatest zoom, it opens at it", "place": [100, 100], "zoom": 2.5, "size": [400, 400], "cards": [[50, 50, 240, 96]], "shown": [0, 0, 200, 200] }
+  ]
+}

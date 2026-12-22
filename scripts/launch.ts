@@ -31,6 +31,10 @@ async function launcher(browser: Browser, dir: string, port: number, plant?: str
   // a past fault put back, as in scripts/plants.ts
   if (plant) await context.addInitScript((name) => (globalThis as { __breezyPlant?: string }).__breezyPlant = name, plant);
   if (!recording) await context.addInitScript(() => (globalThis as { __breezyNoFlight?: boolean }).__breezyNoFlight = true);
+  // the list each time, as the measure taps the board on it: the app opens on the board its tab had open, here none
+  await context.addInitScript(() => {
+    if (location.protocol === "http:") sessionStorage.setItem("breezy.tab", JSON.stringify({ tab: crypto.randomUUID(), open: null }));
+  });
   // when the board list and then the board were first drawn, on the page's own clock
   await context.addInitScript(() => {
     const at: At = {}, seen = new Set<keyof At>();

@@ -60,14 +60,11 @@ for (const type of [chromium, firefox, webkit]) test(`1e a version deployed duri
       document.dispatchEvent(new Event("visibilitychange"));
     }, [visible, after]);
     const running = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-act="version"]')!.dataset.version);
-    const board = async () => {
-      await page.click(".boards-list .open");
-      await page.waitForSelector(".card");
-    };
 
     await page.goto(url);
     await reads({ current: "one", next: null });
-    await board();
+    await page.click(".boards-list .open");
+    await page.waitForSelector(".cards .card");
     const title = (await page.locator(".headline", { hasText: "Plan the offsite" }).boundingBox())!;
     await doubleClick(page, { x: title.x + title.width / 2, y: title.y + title.height / 2 });
     await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
@@ -89,7 +86,8 @@ for (const type of [chromium, firefox, webkit]) test(`1e a version deployed duri
     await shown(true, RELOAD_AFTER_MS);
     await reloaded;
     assert.equal(await running(), "two");
-    await board();
+    // on the board it was on
+    await page.waitForSelector(".cards .card");
     assert.match(await page.evaluate(() => document.querySelector(".cards")!.textContent!), /budget before and after/);
   } finally {
     await browser.close();
