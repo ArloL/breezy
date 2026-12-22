@@ -85,24 +85,39 @@ public final class BoardBinding {
     return !mine.isEmpty
   }
 
-  /// `seen`, but with the stored places of cards that a lane here no longer stacks, as once it is deleted, so that the
-  /// places they show are written: merges leave stored places that lie on one another.
+  /// `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
+  /// here once it has this change, so that they are written with it: merges leave stored places that lie on one another,
+  /// and a card's new place is not written while someone else has the card.
   private func unstacked() -> Board {
-    guard seen.lanes != model.board.lanes else { return seen }
-    let stored = store.board(id)
-    var was = seen, now = model.board
-    /// `c` back where the store had it, unless it was moved since.
-    func back(_ c: Card) -> Card {
-      guard let r = raw.card(c.id), let s = stored.card(c.id), r.x == s.x, r.y == s.y else { return c }
-      var c = c
-      (c.x, c.y) = (r.x, r.y)
-      return c
+    let shown = model.board
+    var was = seen
+    func places(_ b: Board) -> [String: [Double]] {
+      Dictionary(b.cards.map { ($0.id, [$0.x, $0.y]) } + b.lanes.map { ($0.id, [$0.h]) }, uniquingKeysWith: { a, _ in a })
     }
-    now.cards = now.cards.map(back)
-    restack?(&now)
-    was.cards = was.cards.map { old in
-      guard let c = now.card(old.id), let shown = model.board.card(old.id), c.x != shown.x || c.y != shown.y else { return old }
-      return back(old)
+    let at = places(shown), before = places(was), old = places(raw), stored = places(store.board(id))
+    // changed neither here nor by a merge not shown yet
+    var stale = Set(at.keys.filter { old[$0] != nil && old[$0] != at[$0] && at[$0] == before[$0] && old[$0] == stored[$0] })
+    if stale.isEmpty { return was }
+    /// Items `ids` of `b` back as the store has them.
+    func back(_ b: inout Board, _ ids: Set<String>) {
+      for i in b.cards.indices where ids.contains(b.cards[i].id) {
+        let p = old[b.cards[i].id]!
+        (b.cards[i].x, b.cards[i].y) = (p[0], p[1])
+      }
+      for i in b.lanes.indices where ids.contains(b.lanes[i].id) { b.lanes[i].h = old[b.lanes[i].id]![0] }
+    }
+    var settled = shown
+    restack?(&settled)
+    // each place written may put another card out of order
+    while !stale.isEmpty {
+      var now = shown
+      back(&now, stale)
+      restack?(&now)
+      if now == settled { break }
+      let to = places(now), moved = stale.filter { to[$0] != at[$0] }
+      let off = moved.isEmpty ? stale : moved
+      back(&was, off)
+      stale.subtract(off)
     }
     return was
   }

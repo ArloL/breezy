@@ -363,7 +363,7 @@ function lane(cards: Card[], loose: Card[] = []) {
     assert.deepEqual(places(model.board), places(other), "here against the other device");
     return places(model.board);
   };
-  return { model, theirs, shown };
+  return { store, id, model, binding, theirs, shown };
 }
 const at = (id: string, y: number, text = "x"): Card => ({ ...card(id, y, text), x: 24 });
 
@@ -418,4 +418,37 @@ test("an undo with nothing changed since puts the board back as it was, a loose 
   model.perform("Colour", (b) => R.setColor(b, new Set(["a"]), 3));
   model.undo();
   assert.deepEqual(model.board, was);
+});
+
+/** Card q was typed in on the other device while x above it was taken out of the lane here, so its new place is not stored. */
+function stale() {
+  const l = lane([at("x", 72, "1\n2\n3"), at("y", 192), at("q", 264)], [{ ...card("new", 72), x: 860 }]);
+  l.binding.taken = () => new Set(["q"]);
+  l.model.perform("Move", (b) => {
+    R.card(b, "x")!.x = 640;
+    l.binding.restack(b);
+  });
+  assert.deepEqual(l.shown(), ["new 860 72", "q 24 144", "x 640 72", "y 24 72"]);
+  assert.equal(R.card(l.store.board(l.id), "q")!.y, 264, "not written while someone else has the card");
+  l.binding.taken = () => new Set();
+  settle(l.store);
+  return l;
+}
+
+test("a card dropped under one whose place in the lane was never stored lies there on the other device too", () => {
+  const { store, model, binding, shown } = stale();
+  model.perform("Move", (b) => {
+    Object.assign(R.card(b, "new")!, { x: 24, y: 216 });
+    binding.restack(b);
+  });
+  assert.deepEqual(shown(), ["new 24 216", "q 24 144", "x 640 72", "y 24 72"]);
+  assert.deepEqual(store.pending().map((r) => r.id).sort(), ["new", "q"], "and nothing else is written");
+});
+
+test("a change that leaves a lane's order alone writes no place that was never stored", () => {
+  const { store, model, binding, shown } = stale();
+  model.perform("Colour", (b) => R.setColor(b, new Set(["y"]), 3));
+  shown();
+  binding.pull();
+  assert.deepEqual(store.pending().map((r) => r.id), ["y"]);
 });
