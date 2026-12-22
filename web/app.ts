@@ -75,6 +75,8 @@ export class App {
   private tapped: number | null = null;
   /** The cards made with + and the lanes made on this board since it opened: the next goes by the last still there. */
   private made: R.Made[] = [];
+  /** Where everything stood after each number of stretches typed into the open side. */
+  private layouts: R.Layout[] = [];
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
@@ -175,9 +177,9 @@ export class App {
     this.ui.update();
   }
 
-  /** Stacks `b`'s lanes as they show here. */
-  stack(b: Board) {
-    R.gravity(b, this.heightOf, this.model.beside);
+  /** Stacks `b`'s lanes as they show here, with `base` from where they stood then. */
+  stack(b: Board, base: R.Layout | null = null) {
+    R.gravity(b, this.heightOf, this.model.beside, base);
   }
 
   /** The board as drawn, others' live edits over it, and how tall its cards are. */
@@ -344,9 +346,10 @@ export class App {
     this.hold([id]);
     const back = this.state.turned === id;
     this.state.editing = { id, back, name };
+    this.layouts = [R.layout(this.model.board)];
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
-    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: () => this.edited(), done: () => this.leaveEditing() });
+    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: (stepped) => this.edited(stepped), done: () => this.leaveEditing() });
     this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
     if (this.touching && this.view.cam.zoom < 1) {
@@ -359,15 +362,17 @@ export class App {
     this.revealEditing();
   }
 
-  edited() {
+  /** Lanes only grow as one types; typing `stepped` back or on puts everything where it stood then. */
+  edited(stepped = false) {
     const e = this.state.editing;
     if (!e) return;
-    const text = this.view.editorOf(e.id, e.back)!.text();
+    const f = this.view.editorOf(e.id, e.back)!, text = f.text(), depth = f.depth();
     this.tapped = null;
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
-      this.stack(b);
+      this.stack(b, stepped ? this.layouts[depth] : null);
+      this.layouts[depth] = R.layout(b);
     });
     this.revealEditing();
   }
@@ -395,9 +400,11 @@ export class App {
       s.editing = null;
       this.flight.note("transition", "edit end", { id: e.id, back: e.back });
       this.view.editorOf(e.id, e.back)?.close();
+      const start = this.model.start!;
       this.model.update((b) => {
         R.finishEdit(b, e.id);
-        this.stack(b);
+        // a front that ends as it began has moved nothing
+        this.stack(b, R.card(b, e.id)?.text === R.card(start, e.id)?.text ? R.layout(start) : null);
       });
       this.model.end(e.name);
     }
