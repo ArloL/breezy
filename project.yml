@@ -46,6 +46,10 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         BREEZY_UPDATE_FEED: ""
         BREEZY_UPDATE_KEY: MQp6FNCCHOb2mPuFpT8eF4xdSooNG5WHq0n9hwVVOQE=
+      configs:
+        # not the installed app's, whose boards, settings and device id a Debug build would share
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: local.breezy.debug
   BreezyReference:
     type: application
     platform: macOS
@@ -110,6 +114,10 @@ schemes:
     build:
       targets:
         Breezy: all
+    run:
+      commandLineArguments:
+        # boards made in Xcode's Run stay from run to run; Profile, a Release build, takes it from here too
+        -BreezyStore "$(HOME)/Library/Application Support/Breezy Debug": true
     test:
       targets: [BreezyUITests]
   BreezyReference:
