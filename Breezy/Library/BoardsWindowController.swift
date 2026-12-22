@@ -20,6 +20,8 @@ import BreezyKit
   private let outline = BoardList()
   let status = NSTextField(labelWithString: "")
   private var rows: [Row] = []
+  /// A reload would take the name's field away; it waits for the end.
+  private var renaming = false { didSet { if !renaming { reload() } } }
 
   init() {
     let window = NSWindow(
@@ -42,6 +44,7 @@ import BreezyKit
     outline.target = self
     outline.doubleAction = #selector(openClicked)
     outline.rename = { [weak self] in self?.rename($0) }
+    outline.cancelled = { [weak self] in self?.renaming = false }
     let menu = NSMenu()
     menu.delegate = self
     outline.menu = menu
@@ -83,6 +86,7 @@ import BreezyKit
 
   /// On this device shows only when it has boards or the Mac is in no space.
   func reload() {
+    guard !renaming else { return }
     let spaces = Library.shared.spaces
     let kept = selectedRow.map { ($0.group, $0.board?.id) }
     rows = spaces.groups.filter { $0.space != nil || spaces.spaces.isEmpty || !$0.store.boards.isEmpty }.map { g in
@@ -100,11 +104,16 @@ import BreezyKit
     }
     if i >= 0 { outline.selectRowIndexes([i], byExtendingSelection: false) } else { outline.deselectAll(nil) }
     updateStatus()
+    // AppKit leaves it to the window once the field it would go back through is gone
+    if window?.firstResponder === window { window?.makeFirstResponder(outline) }
   }
 
-  func select(_ group: Spaces.Group) {
-    guard let r = rows.first(where: { $0.group === group }) else { return }
-    let i = outline.row(forItem: r)
+  /// Ends a rename first, which brings the list up to date.
+  func select(_ group: Spaces.Group, board: String? = nil) {
+    window?.makeFirstResponder(outline)
+    let row = rows.first { $0.group === group }
+    guard let row = board == nil ? row : row?.children.first(where: { $0.board?.id == board }) else { return outline.deselectAll(nil) }
+    let i = outline.row(forItem: row)
     guard i >= 0 else { return }
     outline.selectRowIndexes([i], byExtendingSelection: false)
     outline.scrollRowToVisible(i)
@@ -170,22 +179,16 @@ import BreezyKit
     guard (outline.item(atRow: i) as? Row)?.board != nil,
           let field = (outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField else { return }
     field.isEditable = true
-    window?.makeFirstResponder(field)
+    renaming = window?.makeFirstResponder(field) == true
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
-    (obj.object as? NSTextField)?.isSelectable = false
+    defer { renaming = false }
     guard let field = obj.object as? NSTextField, let id = field.identifier?.rawValue,
           let row = rows.flatMap(\.children).first(where: { $0.board?.id == id }), let b = row.board else { return }
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !title.isEmpty, title != b.title else {
-      field.stringValue = b.title
-      return
-    }
-    row.group.store.renameBoard(b.id, title)
-    // the list, reloaded by now, has lost the field through which AppKit gives it the keyboard back
-    let byKey = (obj.userInfo?[NSText.movementUserInfoKey] as? Int ?? 0) != NSTextMovement.other.rawValue
-    if byKey { window?.makeFirstResponder(outline) }
+    // the name as the rename began: one left alone keeps what someone else has made of it since
+    if !title.isEmpty, title != b.title { row.group.store.renameBoard(b.id, title) }
   }
 
   @objc private func openClicked() {
@@ -195,6 +198,7 @@ import BreezyKit
 
   /// Edit → Delete, ⌫ in the list, the − button and the context menu.
   @objc func delete(_ sender: Any?) {
+    window?.makeFirstResponder(outline)
     guard let row = selectedRow, let b = row.board, let window else { return NSSound.beep() }
     let alert = NSAlert()
     alert.messageText = "Delete “\(b.title)”?"
@@ -215,7 +219,7 @@ import BreezyKit
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     guard let row = outline.item(atRow: outline.clickedRow) as? Row else { return }
-    outline.selectRowIndexes([outline.clickedRow], byExtendingSelection: false)
+    select(row.group, board: row.board?.id)
     if let b = row.board {
       let targets = NSMenu()
       for g in Library.shared.spaces.groups where g !== row.group {
@@ -251,6 +255,7 @@ import BreezyKit
 /// Renames as the Finder does: by Return, or by one click on the selected name once no second click has followed.
 private final class BoardList: NSOutlineView {
   var rename: (Int) -> Void = { _ in }
+  var cancelled: () -> Void = {}
   private var pending: DispatchWorkItem?
 
   override func mouseDown(with event: NSEvent) {
@@ -274,13 +279,10 @@ private final class BoardList: NSOutlineView {
     if event.keyCode == 36 || event.keyCode == 76 { rename(selectedRow) } else { super.keyDown(with: event) }
   }
 
-  /// Esc out of a rename, whose end AppKit tells no delegate: a name left editable would open at the next click.
+  /// Esc out of a rename, whose end AppKit tells no delegate.
   override func cancelOperation(_ sender: Any?) {
-    let field = (window?.firstResponder as? NSTextView)?.delegate as? NSTextField
     super.cancelOperation(sender)
-    field?.isSelectable = false
-    // the row's layout reads the field, which takes what was typed so far as its value
-    if let field, let b = (item(atRow: row(for: field)) as? BoardsWindowController.Row)?.board { field.stringValue = b.title }
+    cancelled()
   }
 }
 
