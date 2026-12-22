@@ -26,8 +26,10 @@ extension Notification.Name {
   /// When what gestures hold is let go.
   private let holds = GestureHolds()
   private var collabs: [ObjectIdentifier: Collab] = [:]
+  var places: Places
 
   init(directory: URL) throws {
+    places = Places(file: directory.appendingPathComponent("places.plist"))
     let direct: @MainActor () -> PeerTransport = { WebPeerTransport() }
     spaces = try Spaces(directory: directory, me: Self.me(), peerTransport: DebugLaunch.direct ? direct : nil)
     spaces.onChange = { [weak self] group, boards, remote in self?.changed(group, boards, remote: remote) }
@@ -113,6 +115,7 @@ extension Notification.Name {
   func quit() {
     for d in documents {
       d.windowController?.canvas.endEditing()
+      d.windowController?.keepPlace()
       d.binding.flush()
     }
     spaces.saveNow()
@@ -160,9 +163,11 @@ extension Notification.Name {
           closing.insert(d.boardID)
           d.close()
           closing.remove(d.boardID)
+          // deleted on another device: the list, as on the web, rather than no window
+          if remote && documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
           continue
         }
-        if remote { d.binding.pull() }
+        if remote { d.binding.pull() } else { d.windowController?.touched = true }
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
     }
@@ -181,6 +186,16 @@ extension Notification.Name {
       NSDocumentController.shared.addDocument(doc)
       doc.makeWindowControllers()
       wire(doc)
+      // what came while the app was closed may have moved all away from where the board opened; once its person has
+      // touched it, nothing moves the view under them, as on the web
+      if let was = places[id] {
+        Task { [weak doc] in
+          await group.engine.sync()
+          // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
+          doc?.binding.flush()
+          if let wc = doc?.windowController, !wc.touched, places[id] == was, wc.shown(was) == nil { wc.fit() }
+        }
+      }
     }
     if let g = spaces.group(of: id) { liveChanged(g) }
     if display { doc.showWindows() }
@@ -294,6 +309,7 @@ extension Notification.Name {
     for d in documents where group.store.title(of: d.boardID) != nil { d.close() }
     spaces.leave(group)
     collabs[ObjectIdentifier(group)] = nil
+    if documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
 }
