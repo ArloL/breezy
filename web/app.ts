@@ -8,6 +8,7 @@ import type { Library } from "./library.ts";
 import type { Board, Cam, Clip, Lane, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
+import { cornerOn, fitted } from "./place.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
 export interface Editing {
@@ -101,12 +102,13 @@ export class App {
     return this.view.heightOf;
   }
 
-  /** Where a board never opened here opens: its corner under the top bar. */
-  corner(): Cam {
-    return { x: 16, y: this.ui.area().top + 16, zoom: 0.75 };
+  /** Where a board never opened here opens: on its cards and lanes, an empty one with its origin under the top bar. */
+  opening(b: Board = this.model.board): Cam {
+    const area = this.ui.area();
+    return fitted(b.cards.map((c) => this.view.rectOf(c)), b.lanes, area) ?? cornerOn({ x: 0, y: 0 }, area);
   }
 
-  /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default its corner. */
+  /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default as at first. */
   load(board: Board, cam?: Cam | null) {
     this.endEditing();
     this.turn(null);
@@ -114,7 +116,7 @@ export class App {
     this.state.selection = new Set();
     this.view.ready = false;
     this.model.replace(board);
-    this.view.openAt(cam ?? this.corner());
+    this.view.openAt(cam ?? this.opening());
   }
 
   selectedCards() {
