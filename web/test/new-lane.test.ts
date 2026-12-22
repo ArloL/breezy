@@ -155,3 +155,14 @@ test("with the last lane made undone, out of view or on another board, a new one
   const [x, y] = [a, alike].map((a) => named(a, "Wed", () => a.newLane(at)));
   assert.deepEqual([x!.x, x!.y], [y!.x, y!.y]);
 });
+
+test("with the last lane undone or deleted, a new one goes right of the one before it (#630)", () => {
+  for (const gone of ["undone", "deleted"]) {
+    const { a } = app();
+    for (const title of ["Mon", "Tue", "Wed"]) named(a, title, () => a.newLane());
+    if (gone === "undone") a.undo();
+    else a.removeSelection();
+    named(a, "Wed", () => a.newLane());
+    assert.deepEqual(places(a), WEEK, gone);
+  }
+});

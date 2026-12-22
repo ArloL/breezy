@@ -119,7 +119,7 @@ import Network
     case "status":
       return .array(lib.statusLines.map(JSONValue.string) + lib.spaces.spaces.map { .string("live: \($0.live?.connected == true ? "connected" : "not connected"), pending \($0.store.pending.count)") })
     case "newLane":
-      // the toolbar's New Lane: in the open spot nearest the middle of the view
+      // the toolbar's New Lane: right of the last one made while that is seen, else in the open spot nearest the middle of the view
       guard let wc = window else { throw Failure(description: "no board open") }
       wc.newLane(nil)
     case "type":
