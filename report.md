@@ -1,1 +1,1 @@
-reading done; browsers being installed
+implemented, testing
