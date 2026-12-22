@@ -11,6 +11,13 @@ private func stackBoard(_ h: Double = 480) -> Board {
   board([card("a", 24, 72), card("b", 24, 144), card("d", 600, 72)], [lane("l", 0, 0, 480, h)])
 }
 
+@Test func aLaneThatGrowsOverALooseCardBelowItStacksThatCardAtOnce() {
+  var b = board([card("a", 24, 72), card("b", 24, 120), card("c", 24, 168), card("loose", 24, 230)], [lane("l", 0, 0, 480, 240)])
+  b.gravity(h48)
+  #expect(ys(b, "a", "b", "c", "loose") == [72, 144, 216, 288])
+  #expect(b.lanes[0].h == 360)
+}
+
 @Test func aHeldCardKeepsAPlaceFreeByItsCentreAndLandsThere() {
   var b = stackBoard()
   let d = drag(b, ["d"])
