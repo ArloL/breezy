@@ -6,6 +6,8 @@ import Foundation
 public final class BoardModel {
   public private(set) var board: Board
   public let undoManager: UndoManager
+  /// What others had not finished when a card was made here: it keeps clear of that until they have.
+  public var beside = Beside()
   /// Called after every change, undo and redo included, with the board before it.
   public var onChange: ((Board) -> Void)?
   /// Called with true when a gesture first changes the board, and with false when the gesture
@@ -17,8 +19,6 @@ public final class BoardModel {
   public var onGestureEnd: (() -> Void)?
   /// Stacks a board as this device shows it, set with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
-  /// What others had not finished when a card was made here: it keeps clear of that until they have.
-  public var beside = Beside()
   private var gestureStart: Board?
   private var pending = false
 
