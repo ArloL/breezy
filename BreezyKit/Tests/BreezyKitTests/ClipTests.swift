@@ -171,6 +171,13 @@ private func cutAndPaste(_ b: inout Board, _ cut: Set<String>, heightOf: HeightO
   #expect(ys(b, copies[0], "b", copies[1], "d") == [72, 144, 216, 288])
 }
 
+@Test(arguments: ["a", "b", "c"]) func aCutCardPastesBackWhereItStoodAmongCardsOfOtherHeights(cut: String) {
+  var b = board([card("a", 24, 72), card("b", 24, 144), card("c", 24, 480)], [lane("l", 0, 0)])
+  let copy = cutAndPaste(&b, [cut], heightOf: { $0 == "b" ? 312 : 48 })[0]
+  let at = ["a", "b", "c"].map { $0 == cut ? copy : $0 }
+  #expect(ys(b, at[0], at[1], at[2]) == [72, 144, 480])
+}
+
 @Test func aCopyOfAnOriginalThatGrewTallerLandsBelowIt() {
   var b = stackBoard()
   let c = clipOf(b, "a")
