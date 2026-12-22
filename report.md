@@ -1,1 +1,1 @@
-Also: find centres a long lane so its title is off screen; cut and paste of scattered cards lands 1000 pt away; quick Ctrl +/- loses steps. Now a misc round and main comparisons
+Lanes, piles, renames, in-card undo hold; now Escape during a drag, arrows at a wrap, sync with two devices, then Chromium
