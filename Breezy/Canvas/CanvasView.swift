@@ -514,6 +514,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   private func presenceChanged(from old: CanvasPresence) {
     let taken = Set(presence.taken.keys)
+    core.letGo(Set(old.taken.keys).subtracting(taken), at: ProcessInfo.processInfo.systemUptime)
     if !selection.isDisjoint(with: taken) { selection.subtract(taken) }
     let sizing = { (o: [String: LiveFields]) in o.mapValues { [$0["text"], $0["w"]] } }
     if sizing(presence.overlay) != sizing(old.overlay) || presence.taken != old.taken || presence.seen != old.seen {
