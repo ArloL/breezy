@@ -249,19 +249,12 @@ import BreezyKit
 private final class BoardList: NSOutlineView {
   var rename: (Int) -> Void = { _ in }
   private var pending: DispatchWorkItem?
-  /// The click that brought the window to the front renames nothing.
-  private var activating: TimeInterval?
-
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-    if window?.isKeyWindow == false { activating = event?.timestamp }
-    return super.acceptsFirstMouse(for: event)
-  }
 
   override func mouseDown(with event: NSEvent) {
     pending?.cancel()
     let p = convert(event.locationInWindow, from: nil), i = row(at: p)
     let name = (i < 0 ? nil : view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField
-    let again = i == selectedRow && event.clickCount == 1 && event.timestamp != activating
+    let again = i == selectedRow && event.clickCount == 1
       && event.modifierFlags.intersection([.command, .shift, .control]).isEmpty && name.map { $0.bounds.contains($0.convert(p, from: self)) } == true
     super.mouseDown(with: event)
     guard again else { return }
@@ -276,6 +269,13 @@ private final class BoardList: NSOutlineView {
   override func keyDown(with event: NSEvent) {
     pending?.cancel()
     if event.keyCode == 36 || event.keyCode == 76 { rename(selectedRow) } else { super.keyDown(with: event) }
+  }
+
+  /// Esc out of a rename, whose end AppKit tells no delegate: a name left editable would open at the next click.
+  override func cancelOperation(_ sender: Any?) {
+    let field = (window?.firstResponder as? NSTextView)?.delegate as? NSTextField
+    super.cancelOperation(sender)
+    field?.isSelectable = false
   }
 }
 
