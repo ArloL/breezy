@@ -6,7 +6,7 @@ import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.t
 import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
-import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
+import type { Board, Cam, Card, Clip, HeightOf, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
@@ -105,7 +105,7 @@ export class App {
       this.presence.place();
       if (this.state.turned) this.view.invalidate();
       // one who comes back to a lane from another means that lane
-      const l = R.laneUnder(this.model.board, this.showing());
+      const l = this.made.length ? this.under() : undefined;
       if (l) for (const m of this.made) if (m.under !== l) delete m.under;
     };
     this.model.onChange = () => {
@@ -175,22 +175,38 @@ export class App {
     this.ui.update();
   }
 
+  /** Stacks `b`'s lanes as they show here. */
+  stack(b: Board) {
+    R.gravity(b, this.heightOf, this.model.beside);
+  }
+
+  /** The board as drawn, others' live edits over it, and how tall its cards are. */
+  private shown(): [Board, HeightOf] {
+    const b = this.view.shown();
+    return [b, (id) => {
+      const c = R.card(b, id);
+      return c ? this.view.frontHeight(c.text, c.w) : 0;
+    }];
+  }
+
   /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else where one let go there would go or in the open spot nearest it. */
   newCard(w: Point, anchor: "centre" | "corner" | "open" = "centre") {
     this.endEditing();
     this.turn(null);
     this.model.begin();
+    const [shown, heightOf] = this.shown();
+    this.model.beside = R.beside(shown, this.model.board, heightOf);
     let id!: string;
     this.model.update((b) => {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
-      const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf, this.made, this.showing()) : at;
+      const s = anchor === "open" ? R.cardSpot(shown, at.x, at.y, heightOf, this.made, this.showing()) : at;
       // a finger's card goes by where it lies, a pointer's by where the pointer is
-      id = anchor === "corner" ? R.addCard(b, s.x, s.y) : R.addCard(b, s.x, R.snap(s.y), s.x + R.CARD_W / 2);
-      R.gravity(b, this.heightOf);
+      const [y, px] = anchor === "corner" ? [s.y, s.x] : [R.snap(s.y), s.x + R.CARD_W / 2];
+      id = R.placeCard(b, s.x, y, px, this.heightOf, this.model.beside);
     });
     this.select([id]);
     this.beginEdit(id, "New Card");
-    if (anchor === "open") this.made.push({ id, under: R.laneUnder(this.model.board, this.showing()) });
+    if (anchor === "open") this.made.push({ id, under: this.under() });
   }
 
   /** What of the world shows once the camera gets where it is going. */
@@ -199,20 +215,26 @@ export class App {
     return { x: (a.left - x) / zoom, y: (a.top - y) / zoom, w: (a.right - a.left) / zoom, h: (a.bottom - a.top) / zoom };
   }
 
+  /** The lane then under the middle of the view, one another is still naming too. */
+  private under() {
+    return R.laneUnder(this.view.shown(), this.showing());
+  }
+
   /** A lane right of the last one made, else centred on world point `p`, by default the middle of the view, its name ready to type; nothing during a drag. */
   newLane(p: Point = this.view.toWorld(this.view.centre())) {
     this.endEditing();
     if (this.model.inGesture) return;
     this.model.begin();
+    const [shown, heightOf] = this.shown();
     let id!: string;
     this.model.update((b) => {
-      const s = R.laneSpot(b, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, this.heightOf, this.made.map((m) => m.id), this.showing());
+      const s = R.laneSpot(shown, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, heightOf, this.made.map((m) => m.id), this.showing());
       id = R.addLane(b, s.x, s.y);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([id]);
     this.beginRename(id);
-    this.made.push({ id, under: R.laneUnder(this.model.board, this.showing()) });
+    this.made.push({ id, under: this.under() });
   }
 
   /** Whether lane `id` was made in the gesture under way, which names it too, as one undo step. */
@@ -345,7 +367,7 @@ export class App {
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.revealEditing();
   }
@@ -375,7 +397,7 @@ export class App {
       this.view.editorOf(e.id, e.back)?.close();
       this.model.update((b) => {
         R.finishEdit(b, e.id);
-        R.gravity(b, this.heightOf);
+        this.stack(b);
       });
       this.model.end(e.name);
     }
@@ -501,7 +523,7 @@ export class App {
     }
     this.model.perform("Delete", (b) => {
       R.remove(b, ids);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([]);
   }
@@ -524,7 +546,7 @@ export class App {
     if (this.state.turned && ids.has(this.state.turned)) this.turn(null);
     this.model.perform("Cut", (b) => {
       R.remove(b, ids);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([]);
     this.flight.note("transition", "cut", { ids: ids.size });

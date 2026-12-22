@@ -1,5 +1,21 @@
 import Foundation
 
+/// Others' cards and lanes that are drawn but not on the board yet, as a card made here found them, and the cards' heights.
+public struct Beside {
+  public internal(set) var board = Board()
+  var heights: [String: Double] = [:]
+
+  public init() {}
+
+  /// What `shown`, a board with others' live edits over it, has and `b` lacks.
+  public init(_ shown: Board, over b: Board, heightOf: HeightOf) {
+    board = Board(cards: shown.cards.filter { b.card($0.id) == nil }.sorted { $0.y < $1.y }, lanes: shown.lanes.filter { b.lane($0.id) == nil })
+    for c in board.cards { heights[c.id] = heightOf(c.id) }
+  }
+
+  var ids: Set<String> { Set(board.cards.map(\.id) + board.lanes.map(\.id)) }
+}
+
 extension Board {
   /// Where everything but cards `ids` stands, for a drag's `Room`.
   public func layout(excluding ids: Set<String>) -> Layout {
@@ -14,14 +30,25 @@ extension Board {
     settle(room.heightOf, held: ids, base: room.base, land: true)
   }
 
-  public mutating func gravity(_ heightOf: HeightOf) { settle(heightOf) }
+  /// Stacks every lane, around others' unfinished `by` too.
+  public mutating func gravity(_ heightOf: HeightOf, beside by: Beside = Beside()) {
+    let (c, l) = (cards.count, lanes.count)
+    let theirs = by.board.cards.filter { card($0.id) == nil }, ids = Set(theirs.map(\.id))
+    let fresh = by.board.lanes.filter { lane($0.id) == nil }
+    cards += theirs
+    lanes += fresh
+    settle({ ids.contains($0) ? by.heights[$0]! : heightOf($0) }, own: c)
+    cards.removeLast(cards.count - c)
+    lanes.removeLast(lanes.count - l)
+  }
 
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
   /// centre below the next one's; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
   /// keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
-  /// stood when the drag began, so dragging away gives cards back their places.
-  mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false) {
+  /// stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on are others',
+  /// and do not float up from where they are.
+  mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false, own: Int = .max) {
     if let base {
       for i in cards.indices { if let y = base.cardY[cards[i].id] { cards[i].y = y } }
       for i in lanes.indices { if let h = base.laneH[lanes[i].id] { lanes[i].h = h } }
@@ -54,7 +81,7 @@ extension Board {
         var placed: [Rect] = []
         for b in members.sorted(by: { key($0) < key($1) }) {
           let x = b.held ? lanes[li].column(for: b.rect) : b.rect.x
-          var y = lanes[li].y + Metrics.stackTop
+          var y = max(lanes[li].y + Metrics.stackTop, b.index < own ? -.infinity : b.rect.y)
           for p in placed where p.sharesColumn(with: Rect(x: x, y: 0, w: b.rect.w, h: 0)) { y = max(y, p.lineBelow) }
           let r = Rect(x: x, y: y, w: b.rect.w, h: b.rect.h)
           placed.append(r)

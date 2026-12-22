@@ -336,7 +336,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       let old = was[c.id]
       h[c.id] = old?.text == c.text && old?.w == c.w ? height(c.id) : Double(TextMetrics.frontHeight(c.text, width: CGFloat(c.w)))
     }
-    b.gravity { h[$0] ?? 2 * Metrics.grid }
+    b.gravity({ h[$0] ?? 2 * Metrics.grid }, beside: model.beside)
   }
 
   func frontRect(_ c: Card) -> Rect { c.rect(height: overlayHeights[c.id] ?? height(c.id)) }

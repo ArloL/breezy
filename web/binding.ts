@@ -35,6 +35,8 @@ export class Binding {
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board) => void;
+  /** The board as drawn, others' live edits over it. */
+  shown: () => Board;
   /** The board as the store had it when last taken from it. */
   raw: Board;
 
@@ -57,12 +59,14 @@ export class Binding {
     this.editing = () => null;
     /** Ends that edit with the board as `b`, as someone else has the card. */
     this.blocked = (b) => model.cancel(b);
+    this.shown = () => model.board;
     this.raw = store.board(id);
   }
 
   /** After every change to the model: a merge that waited comes in now, else the change is flushed shortly. */
   changed() {
     if (this.waiting && !this.model.inGesture) return this.pull();
+    if (this.parted()) return;
     if (this.model.inGesture && this.editing()) {
       if (!this.throttled) this.typed();
       return;
@@ -141,6 +145,19 @@ export class Binding {
   held() {
     const id = this.editing();
     if (id && this.taken().has(id)) this.leave(id);
+    this.parted();
+  }
+
+  /** Stacks the board again once others finished or dropped what a card made here kept clear of, but under no gesture;
+   * → whether it did. */
+  private parted() {
+    const { beside, inGesture, board } = this.model, all = [...beside.cards, ...beside.lanes];
+    if (!all.length || inGesture) return false;
+    const now = R.beside(this.shown(), board, () => 0), left = new Set([...now.cards, ...now.lanes].map((x) => x.id));
+    if (all.every((x) => left.has(x.id))) return false;
+    this.model.beside = { ...beside, cards: beside.cards.filter((c) => left.has(c.id)), lanes: beside.lanes.filter((l) => left.has(l.id)) };
+    this.pull();
+    return true;
   }
 
   /** Ends the edit of card `id`, what was typed and is not in the card kept in a copy. */

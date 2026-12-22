@@ -1,4 +1,5 @@
 import { stepBack } from "./rebase.ts";
+import type { Beside } from "./rules.ts";
 import type { Board } from "./types.ts";
 
 export const UNDO_LIMIT = 100;
@@ -9,6 +10,7 @@ interface Step {
   name: string;
 }
 
+const none = (): Beside => ({ cards: [], lanes: [], heights: new Map() });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -24,6 +26,8 @@ export class Model {
   onChange: () => void;
   /** Stacks a board as this device shows it, set by its Binding. */
   restack: (b: Board) => void;
+  /** What others had not finished when a card was made here: it keeps clear of that until they have. */
+  beside = none();
 
   constructor(board: Board) {
     this.board = board;
@@ -112,6 +116,7 @@ export class Model {
   /** Another board in place of this one, with no history. */
   replace(board: Board) {
     this.board = board;
+    this.beside = none();
     this.start = null;
     this.undos = [];
     this.redos = [];
