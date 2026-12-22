@@ -104,6 +104,19 @@ extension Board {
     return spots.first { s in !taken.contains { $0.intersects(Rect(x: s.x - g, y: s.y - g, w: w + 2 * g, h: h + 2 * g)) } }!
   }
 
+  /// Where a new lane with its top-left near (`x`, `y`) goes: the first place right of lane `last`, the one made before it,
+  /// tops level and a grid from every card and lane in its way, while any of that shows in `view`; else the nearest open spot.
+  public func laneSpot(near x: Double, _ y: Double, after last: String?, in view: Rect, heightOf: HeightOf) -> (x: Double, y: Double) {
+    let w = Metrics.laneWidth, h = Metrics.laneHeight, g = Metrics.grid
+    guard let l = last.flatMap(lane), l.rect.intersects(view) else { return openSpot(w: w, h: h, near: x, y, heightOf: heightOf) }
+    let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
+    var at = l.x
+    while let t = taken.first(where: { $0.intersects(Rect(x: at - g, y: l.y, w: w + 2 * g, h: h)) }) {
+      at = ((t.x + t.w + g) / g).rounded(.up) * g
+    }
+    return (at, l.y)
+  }
+
   /// Moves lane `origin.id` by the snapped delta and carries `carried` with it.
   public mutating func moveLane(_ origin: Origin, cards carried: [Origin], dx: Double, dy: Double) {
     guard let li = laneIndex(origin.id) else { return }
