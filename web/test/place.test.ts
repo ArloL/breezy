@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./helpers/fixture.ts";
-import { Left, placeOf, reopenAt } from "../place.ts";
+import { fitted, inSight, Left, placeOf, reopenAt } from "../place.ts";
 import { seenFrom } from "../camera.ts";
 
 type V = [number, number, number, number];
@@ -25,6 +25,39 @@ test("a card under a bar alone is not in sight", () => {
 test("a place kept and opened again in the same window is the same camera", () => {
   const cam = { x: -340, y: 125, zoom: 0.5 }, size = { w: 401, h: 813 };
   assert.deepEqual(reopenAt(placeOf(cam, size), size, [{ x: 700, y: 0, w: 240, h: 96 }], all([401, 813])), cam);
+});
+
+const DESK = { top: 58, left: 0, right: 1200, bottom: 800 }, PHONE = { top: 58, left: 0, right: 375, bottom: 712 };
+const lanes = (n: number, x = 0, y = 0) => Array.from({ length: n }, (_, i) => r([x + i * 312, y, 288, 720]));
+const inLanes = (ls: ReturnType<typeof lanes>) => ls.map((l) => r([l.x + 24, l.y + 72, 240, 48]));
+
+test("a board first opened shows all of it in the middle, 48 pt around it, at no more than 100 %, as on the Mac", () => {
+  // 240 × 96 of cards in the middle of 1200 × 742
+  assert.deepEqual(fitted([r([5000, -3000, 240, 48]), r([5000, -2952, 240, 48])], [], DESK), { x: 600 - 5120, y: 429 + 2952, zoom: 1 });
+  // twelve lanes, 3720 wide: 3816 with the margins
+  const wide = fitted(inLanes(lanes(12)), lanes(12), DESK)!, zoom = 1200 / 3816;
+  assert.ok(Math.abs(wide.zoom - zoom) < 1e-9 && Math.abs(wide.x - 48 * zoom) < 1e-6 && Math.abs(wide.y + 360 * zoom - 429) < 1e-6, JSON.stringify(wide));
+  assert.equal(fitted([], [], DESK), null, "nothing to show");
+  assert.ok(fitted([], lanes(1, 9000), DESK)!.x < -7000, "a lane alone");
+});
+
+test("a phone shows all of a board first opened down to 50 %, and past that its first lane or card at 75 %", () => {
+  assert.equal(fitted(inLanes(lanes(2)), lanes(2), PHONE)!.zoom, 375 / 696);
+  assert.deepEqual(fitted(inLanes(lanes(3, 6000, -4000)), lanes(3, 6000, -4000), PHONE), { x: 16 - 4500, y: 74 + 3000, zoom: 0.75 });
+  // the corner of what these span is empty, and so is the first lane
+  const cards = [r([3000, 0, 240, 48]), r([700, 900, 240, 48])];
+  assert.deepEqual(fitted(cards, lanes(1), PHONE), { x: 16 - 525, y: 74 - 675, zoom: 0.75 });
+  // on its side it is a phone still
+  assert.equal(fitted(inLanes(lanes(9)), lanes(9), { top: 58, left: 0, right: 812, bottom: 375 })!.zoom, 0.75);
+  // a card far across its lane, which the lane's corner does not show
+  const far = r([2000, 72, 240, 48]);
+  assert.ok(inSight([far], fitted([far], [r([0, 0, 2400, 720])], PHONE)!, PHONE));
+});
+
+test("a board too large for 25 % shows its middle there, as on the Mac, or its first card when that is bare", () => {
+  const row = Array.from({ length: 40 }, (_, i) => r([i * 264, 0, 240, 48]));
+  assert.equal(fitted(row, [], DESK)!.zoom, 0.25);
+  assert.deepEqual(fitted([row[0]!, row[39]!], [], DESK), { x: 16, y: 74, zoom: 0.75 });
 });
 
 function memory() {

@@ -245,7 +245,7 @@ class WebDevice {
     const b = g.store.board(id);
     this.restack(b);
     // the app's core, drawn by fakes: input goes through it as in a browser, and it opens the board as web/library.ts
-    // does, its camera at ×0.75 where a browser's starts
+    // does the first time, an empty one at ×0.75, but goes to no cards the first sync brings
     const app = new App({ cards: [], lanes: [] }, fakePorts);
     (app.view as FakeView).screen = this.screen;
     app.load(b);
