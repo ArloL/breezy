@@ -85,7 +85,7 @@ each("the app's button to the list, other boards and reloads leave no trail", as
     await page.reload();
     await loaded(page);
     await shows(page, "board");
-    await page.mouse.click(600, 760);
+    await page.mouse.click(20, 780);
   }
   await page.click('[data-act="boards"]');
   await page.waitForTimeout(100);
@@ -148,7 +148,7 @@ each("the panning switched, which loads the page again, leaves no trail", async 
   await Promise.all([page.waitForEvent("load"), page.click('[data-act="pan-mode"]')]);
   await loaded(page);
   await shows(page, "board");
-  await page.mouse.click(600, 760);
+  await page.mouse.click(20, 780);
   await leaves(page, before);
 });
 
@@ -160,9 +160,9 @@ each("an app that starts on the board last open has the list behind it once anyt
   await loaded(page);
   await shows(page, "board");
   const length = () => page.evaluate(() => history.length), was = await length();
-  await page.mouse.click(600, 760);
+  await page.mouse.click(20, 780);
   assert.equal(await length(), was + 1);
-  await page.mouse.click(600, 760);
+  await page.mouse.click(20, 780);
   assert.equal(await length(), was + 1, "once");
   await leaves(page, before);
 });
