@@ -528,14 +528,23 @@ export class View {
     if (!renaming) el.querySelector(".title")!.textContent = l.title;
   }
 
+  private fields = new WeakMap<HTMLElement, DomField>();
+
   editorOf(id: string, back: boolean): Field | null {
     const el = this.els.get(id)?.el.querySelector<HTMLElement>(back ? ".notes" : ".front");
-    return el ? new DomField(el, back ? "notes" : "front") : null;
+    return el ? this.field(el, back ? "notes" : "front") : null;
   }
 
   titleOf(id: string): Field | null {
     const el = this.els.get(id)?.el.querySelector<HTMLElement>(".title");
-    return el ? new DomField(el, "title") : null;
+    return el ? this.field(el, "title") : null;
+  }
+
+  /** One for each element, as it keeps what was typed for undo, and its listeners to remove. */
+  private field(el: HTMLElement, kind: DomField["kind"]) {
+    const f = this.fields.get(el) ?? new DomField(el, kind);
+    this.fields.set(el, f);
+    return f;
   }
 
   /**
