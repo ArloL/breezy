@@ -8,8 +8,8 @@ import type { Point } from "../types.ts";
 
 function setup() {
   const log: [string | symbol, ...unknown[]][] = [];
-  const h = new Proxy({}, { get: (_, name) => (...args: unknown[]) => log.push([name, ...args]) });
-  return { g: new Gestures(h as GestureHandler), log, names: () => log.map((e) => e[0]) };
+  const h = new Proxy({}, { get: (_, name) => (...args: unknown[]) => log.push([name, ...args]) }) as GestureHandler;
+  return { g: new Gestures(h), h, log, names: () => log.map((e) => e[0]) };
 }
 
 const P = (x: number, y: number): Point => ({ x, y });
@@ -28,6 +28,34 @@ test("a second tap nearby within 300 ms is a double tap; the first still counts 
   g.down(2, 20, 15, 250);
   g.up(2, 20, 15, 300);
   assert.deepEqual(log, [["tap", P(10, 10)], ["doubleTap", P(20, 15)]]);
+});
+
+test("with the page scrolled up under a phone's keyboard, a tap, a hold and a pinch are where the board has them", () => {
+  const { h, log } = setup(), g = new Gestures(h, () => -180);
+  g.down(1, 140, 220, 0);
+  g.up(1, 140, 220, 50);
+  g.down(2, 140, 220, 1000);
+  g.tick(1000 + HOLD_MS);
+  g.up(2, 140, 220, 1400);
+  g.down(3, 140, 220, 2000);
+  g.down(4, 140, 320, 2000);
+  assert.deepEqual(log, [["tap", P(140, 400)], ["hold", P(140, 400)], ["holdEnd", P(140, 400)], ["pinchStart", P(140, 450)]]);
+});
+
+test("a hold that ends an edit stays one as the page scrolls back under it, and a drag from it stays under the finger", () => {
+  const { h, log } = setup();
+  let top = -180;
+  const g = new Gestures(h, () => top);
+  for (const [id, t] of [[1, 0], [2, 1000]] as const) {
+    top = -180;
+    g.down(id, 140, 220, t);
+    g.tick(t + HOLD_MS);
+    top = 0;
+    g.move(id, 140, 222, t + 400);
+    if (id === 2) g.move(id, 140, 240, t + 420);
+    g.up(id, 140, id === 2 ? 240 : 222, t + 500);
+  }
+  assert.deepEqual(log.slice(0, 4), [["hold", P(140, 400)], ["holdEnd", P(140, 400)], ["hold", P(140, 400)], ["dragStart", P(140, 400), P(140, 240), true]]);
 });
 
 test("taps too far apart in time or space are separate taps", () => {
