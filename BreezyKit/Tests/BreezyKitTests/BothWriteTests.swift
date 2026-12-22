@@ -1,0 +1,144 @@
+import Foundation
+import Testing
+@testable import BreezyKit
+
+/// As web/test/both-write.test.ts's, whose cases these are.
+private struct BothWrite: Decodable, CustomTestStringConvertible {
+  var name: String
+  var steps: [String]
+  var want: [String]
+  var from: Double?
+  var to: Double?
+  var loose: Double?
+  var testDescription: String { name }
+}
+
+private func lines(_ s: String) -> String { s.replacingOccurrences(of: "/", with: "\n") }
+private func height(_ c: Card) -> Double { Double(24 * (1 + c.text.split(separator: "\n", omittingEmptySubsequences: false).count)) }
+private func heights(_ b: Board) -> HeightOf {
+  let h = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, height($0)) })
+  return { h[$0] ?? 48 }
+}
+
+/// A person with the board open on a device of their own, who edits as the Mac's canvas does.
+@MainActor private final class Writer {
+  let store: Store
+  let id: String
+  let model: BoardModel
+  let binding: BoardBinding
+  var editing: String?
+  var others: () -> [Writer] = { [] }
+
+  init(_ store: Store, _ id: String) {
+    (self.store, self.id) = (store, id)
+    model = BoardModel(board: store.board(id))
+    binding = BoardBinding(id: id, model: model, store: store) { _, _ in }
+    binding.restack = { [unowned model] in $0.gravity(heights($0), beside: model.beside) }
+    binding.editing = { [unowned self] in editing }
+    binding.taken = { [unowned self] in Set(others().compactMap(\.editing)) }
+    binding.shown = { [unowned self] in shown }
+    binding.blocked = { [unowned self] in
+      editing = nil
+      model.cancel(to: $0)
+    }
+  }
+
+  var shown: Board { model.board.overlaid(others().reduce(into: [:]) { $0.merge($1.live) { a, _ in a } }) }
+  private var live: [String: LiveFields] {
+    editing.map { Records.liveFields(from: model.gestureStartBoard!, to: model.board, ids: [$0], board: id) } ?? [:]
+  }
+
+  func stack(_ b: inout Board) { b.gravity(heights(b), beside: model.beside) }
+
+  func new(_ y: Double) {
+    model.begin()
+    let b = shown
+    model.beside = Beside(b, over: model.board, heightOf: heights(b))
+    model.update { [unowned self] in editing = $0.placeCard(x: 24, y: y, heightOf: heights($0), beside: model.beside) }
+  }
+
+  func type(_ s: String) {
+    model.update { [unowned self] in
+      $0.setText(editing!, $0.card(editing!)!.text + lines(s))
+      stack(&$0)
+    }
+  }
+
+  func done() {
+    let open = editing!
+    editing = nil
+    model.update { [unowned self] in
+      $0.finishEdit(open)
+      stack(&$0)
+    }
+    model.end("Edit Card")
+  }
+}
+
+@MainActor @Test(arguments: try JSONDecoder().decode([BothWrite].self, from: fixture("both-write.json")))
+private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c: BothWrite) throws {
+  let first = Store()
+  let id = first.createBoard(title: "B", contents: board(
+    ["a", "b", "c", "d", "e"].enumerated().map { card($1, 24, 72 + 72 * Double($0), $1) } + (c.loose.map { [card("loose", 24, $0, "loose")] } ?? []), [lane("l", 0, 0, 288, c.from ?? 720)]))
+  settle(first)
+  let all = ["A", "B", "C"].map { Writer($0 == "A" ? first : Store(state: first.state), id) }
+  for d in all { d.others = { [unowned d] in all.filter { $0 !== d } } }
+  var names: [String: String] = [:], version = 1
+  func name(_ id: String) -> String { names.first { $0.value == id }?.key ?? id }
+  func column(_ b: Board) -> [Card] { b.cards.sorted { $0.y < $1.y } }
+  func clear(_ b: Board, _ what: Comment) {
+    let cs = column(b)
+    for (above, c) in zip(cs, cs.dropFirst()) { #expect(c.y >= above.y + height(above), what) }
+  }
+  for step in c.steps {
+    let w = step.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
+    let d = all[["A", "B", "C"].firstIndex(of: w[0])!], on = w.count > 2 ? names[w[2]] ?? w[2] : ""
+    switch w[1] {
+    case "new":
+      let rest = w[3].split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+      d.new(Double(rest[0])!)
+      names[w[2]] = d.editing!
+      if !rest[1].isEmpty { d.type(rest[1]) }
+    case "write":
+      if d.editing == nil {
+        d.model.begin()
+        d.editing = on
+      }
+      d.type(w[3])
+    case "done": d.done()
+    case "undo": d.model.undoManager.undo()
+    default:
+      d.model.perform(w[1]) {
+        if w[1] == "delete" { $0.remove([on]) } else { $0.cards[$0.cardIndex(on)!].y = Double(w[3])! }
+        d.stack(&$0)
+      }
+    }
+    for o in all {
+      o.binding.flush()
+      if o.editing != nil { continue }
+      let sent = o.store.pending.map { p in
+        version += 1
+        return Incoming(id: p.id, version: version, record: p.record)
+      }
+      if sent.isEmpty { continue }
+      for p in sent { o.store.accepted(p.id, version: p.version, record: p.record) }
+      for x in all where x !== o {
+        x.store.merge(sent)
+        x.binding.pull()
+      }
+    }
+    for o in all { o.binding.held() }
+    for o in all { clear(o.model.board, "after \(step)") }
+  }
+  for o in all {
+    let shown = column(o.model.board)
+    #expect(shown.map { "\(name($0.id)) \($0.text)" } == c.want.map(lines))
+    #expect(shown == column(all[0].model.board))
+    #expect(o.model.board.lanes[0].h == c.to ?? c.from ?? 720)
+    var stored = o.store.board(id)
+    #expect(stored.lanes[0].h == o.model.board.lanes[0].h, "stored")
+    o.stack(&stored)
+    #expect(column(stored) == shown, "stored")
+    clear(o.shown, "shown")
+  }
+}
