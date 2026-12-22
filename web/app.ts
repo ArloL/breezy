@@ -501,8 +501,8 @@ export class App {
       // of a lane too big to show whole, the top left, where its name is: 48 in, as Find's bar is measured up to 25 too
       // high while it comes in
       const a = this.view.area(), { zoom } = this.view.cam;
-      const part = (size: number, room: number) => size * zoom + 32 > room ? (room - 96) / zoom : size;
-      this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left), h: part(l.h, a.bottom - a.top) });
+      const part = (size: number, room: number, spare: number) => size * zoom + spare > room ? (room - 96) / zoom : size;
+      this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left, 0), h: part(l.h, a.bottom - a.top, 32) });
     }
     this.view.invalidate();
   }
