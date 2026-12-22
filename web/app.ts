@@ -402,10 +402,13 @@ export class App {
     if (this.ui.phone()) this.select([]);
   }
 
-  /** Shows the card being edited, or of one taller than what shows, the caret's line; or a new lane's header. */
+  /** Shows the card being edited, or of one taller than what shows, the caret's line; or the header of a lane being
+   * named: a new one, or an old one a finger opened, which a phone's keyboard would cover (#580). */
   revealEditing() {
-    const n = this.state.renaming, l = n && this.isNew(n) && R.lane(this.model.board, n);
-    if (l) return void this.view.reveal({ ...R.laneRect(l), h: R.LANE_HEADER });
+    const n = this.state.renaming, l = n && R.lane(this.model.board, n);
+    if (l && this.isNew(l.id)) return void this.view.reveal({ ...R.laneRect(l), h: R.LANE_HEADER });
+    // up and down alone: the finger was on the header, and a wide one's left edge could put the caret off the screen
+    if (l && this.touching) return void this.view.reveal({ x: this.view.toWorld(this.view.centre()).x, y: l.y, w: 0, h: R.LANE_HEADER });
     const e = this.state.editing;
     const c = e && R.card(this.model.board, e.id);
     if (!c) return;
