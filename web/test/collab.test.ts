@@ -377,3 +377,14 @@ test("a card taken here as its other holder finished it follows this device's ha
   await d.settle();
   assert.equal(x(), 720);
 });
+
+test("the binding sees a card another is making, which is not on the board yet", async () => {
+  const d = await setup(), C4 = id(0xc4);
+  const { model, binding } = d.open(d.b1);
+  d.other.hold([C4]);
+  d.other.sendLive(d.b1, { [C4]: { kind: "card", pos: [0, 480], text: "new" } });
+  await d.relay.run();
+  d.clock.advance(1000);
+  assert.deepEqual(binding.shown().cards.map((c) => c.id), [C1, C2, C4]);
+  assert.equal(R.card(model.board, C4), undefined);
+});
