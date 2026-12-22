@@ -31,7 +31,7 @@ export class Binding {
   id: string;
   restack: (b: Board) => void;
   seen: Board;
-  /** The store's board after a merge, until the gesture under way ends. */
+  /** The store's board after a merge and what was written since, until the gesture under way ends. */
   waiting: Board | null;
   /** The places and sizes others gave cards and lanes during the edit under way. */
   private theirs: ReturnType<typeof pairs> = new Map();
@@ -99,6 +99,7 @@ export class Binding {
     this.seen = structuredClone(this.model.board);
     const wrote = Object.keys(c).length > 0;
     if (wrote) this.store.apply(c);
+    if (this.waiting) this.waiting = this.store.board(this.id);
     // nor shown
     if (dropped) this.pull();
     return wrote;
@@ -150,8 +151,14 @@ export class Binding {
   /** After the store merged changes for this board. */
   pull() {
     if (this.model.inGesture && this.editing()) {
-      const seen = pairs(this.seen), raw = pairs(this.raw);
-      for (const [id, p] of pairs(this.store.board(this.id))) if (seen.has(id) && ![seen, raw].some((m) => `${m.get(id)}` === `${p}`)) this.theirs.set(id, p);
+      const [had, seen, raw] = [this.waiting ?? this.raw, this.seen, this.raw].map(pairs);
+      for (const [id, p] of pairs(this.store.board(this.id))) {
+        const as = (m: typeof had) => `${m.get(id)}` === `${p}`;
+        if (as(had)) continue;
+        // taken back to what stood as the edit began, or to what this device wrote since
+        if (as(seen) || as(raw)) this.theirs.delete(id);
+        else if (seen.has(id)) this.theirs.set(id, p);
+      }
     }
     this.flush();
     if (!this.model.inGesture) return this.model.applyRemote(this.stored());

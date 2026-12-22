@@ -192,12 +192,14 @@ test("#640 an edit whose text ends as it began leaves no step, by whichever way:
   assert.deepEqual([layout(a.model.board), a.model.undos.length], [layout(before), 1]);
 });
 
+let version = 9;
 /** The lane made `h` high, or a card changed, by another device meanwhile. */
 function theirs({ store, binding }: ReturnType<typeof opened>, ...changes: ({ h: number } | { id: string } & Partial<Card>)[]) {
   const board = store.boards()[0]!.id, b = store.board(board);
+  version++;
   store.merge(changes.map((c) => "h" in c
-    ? { id: "l", version: 9, record: laneRecord({ ...b.lanes[0]!, h: c.h }, board) }
-    : { id: c.id, version: 9, record: cardRecord({ ...R.card(b, c.id)!, ...c }, board, store.orders(board)[c.id]!) }));
+    ? { id: "l", version, record: laneRecord({ ...b.lanes[0]!, h: c.h }, board) }
+    : { id: c.id, version, record: cardRecord({ ...R.card(b, c.id)!, ...c }, board, store.orders(board)[c.id]!) }));
   binding.pull();
 }
 
@@ -214,6 +216,41 @@ test("#640 the height another device gave the lane meanwhile stays, and so does 
     assert.deepEqual([layout(stored()), a.model.undos.length], [end, 0], what);
     assert.deepEqual([layout(a.model.board), R.card(a.model.board, "loose")!.x], [end, 600], what);
   }
+});
+
+test("#640 what another device gave a lane or a card and took back before the ⌘Z, or before a plain key, stays taken back", () => {
+  const place = { id: "loose", x: 600, y: 48 }, far = { id: "loose", x: 900, y: 96 };
+  for (const typed of ["s", LINES]) for (const end of ["undo", "key"]) for (const to of ["as it began", "as shown here"]) for (const [what, first, second] of [["lane", { h: 600 }, { h: 960 }], ["card", place, far]] as const) {
+    const o = opened(full()), { a, type, stored } = o;
+    a.beginEdit("a");
+    type(typed);
+    const b = to === "as it began" ? full() : stored(), loose = R.card(b, "loose")!;
+    stored();
+    theirs(o, first);
+    theirs(o, second);
+    theirs(o, what === "lane" ? { h: b.lanes[0]!.h } : { id: "loose", x: loose.x, y: loose.y });
+    if (end === "undo") a.undo();
+    else type("k");
+    a.endEditing();
+    const at = (b: Board) => [layout(b), R.card(b, "loose")!.x], alone = opened(full());
+    if (end === "key") alone.a.beginEdit("a"), alone.type(typed + "k"), alone.a.endEditing();
+    const want = at(alone.a.model.board), name = `${what} ${JSON.stringify(typed)} ${end}, ${to}`;
+    assert.deepEqual([at(stored()), at(a.model.board)], [want, want], name);
+  }
+});
+
+test("#640 the height another device gave the lane stays after this one grew it past that and another change came in", () => {
+  const o = opened(full()), { a, type, stored } = o;
+  a.beginEdit("a");
+  type("\n1");
+  stored();
+  theirs(o, { h: 264 });
+  type(LINES);
+  stored();
+  theirs(o, { id: "b", text: "why" });
+  a.undo();
+  a.endEditing();
+  assert.deepEqual([layout(stored()).l, a.model.board.lanes[0]!.h], [264, 264]);
 });
 
 test("#640 typing kept leaves a lane as high as another device made it meanwhile", () => {
