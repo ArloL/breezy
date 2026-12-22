@@ -23,6 +23,7 @@ enum SelfTest {
     case "drag-into-lane": dragIntoLane(d)
     case "drop-on-top": dropOnTop(d)
     case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
+    case "boards-rename": MainActor.assumeIsolated { boardsRename(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
@@ -45,6 +46,59 @@ enum SelfTest {
     case "diagonal-pan": diagonalPan(d)
     default: finish(name, "unknown check")
     }
+  }
+
+  /// A double-click in the Boards window opens the board and leaves its name alone; a slow click on the selected name,
+  /// or Return, renames. Its clicks go through the app's queue, as AppKit reads the event it is handling.
+  @MainActor private static func boardsRename(_ d: Driver) {
+    let name = "boards-rename", boards = BoardsWindowController.shared
+    boards.showWindow(nil)
+    let w = boards.window!
+    // as if the app were in front: the list edits a name only in the key window, and there is none on a locked screen
+    let key: AnyClass = objc_allocateClassPair(type(of: w), "BreezyKeyWindow", 0)!
+    class_addMethod(key, #selector(getter: NSWindow.isKeyWindow), imp_implementationWithBlock({ _ in true } as @convention(block) (AnyObject) -> Bool), "B@:")
+    objc_registerClassPair(key)
+    object_setClass(w, key)
+    func list(in v: NSView) -> NSOutlineView? { v as? NSOutlineView ?? v.subviews.lazy.compactMap(list).first }
+    let o = list(in: w.contentView!)!
+    func editing() -> Bool { (w.firstResponder as? NSTextView)?.isFieldEditor == true }
+    func click(_ clicks: Int = 1) {
+      let p = o.convert(NSPoint(x: o.frameOfCell(atColumn: 0, row: 1).minX + 14, y: o.rect(ofRow: 1).midY), to: nil)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!, atStart: false)
+      }
+    }
+    // past the time in which a second click makes it a double-click
+    let slow = NSEvent.doubleClickInterval + 0.5, gap = NSEvent.doubleClickInterval * 0.8
+    var steps: [(Double, @MainActor () -> Void)] = []
+    for selected in [false, true] {
+      steps.append((slow, {
+        w.makeFirstResponder(o)
+        o.deselectAll(nil)
+        if selected { o.selectRowIndexes([1], byExtendingSelection: false) }
+        w.orderFront(nil)
+        click()
+      }))
+      steps.append((gap, { click(2) }))
+      steps.append((slow, {
+        if editing() { finish(name, "a double-click, selected before \(selected), left the name in editing") }
+        if NSApp.orderedWindows.first(where: \.isVisible) !== d.window { finish(name, "a double-click, selected before \(selected), did not bring the board to the front") }
+      }))
+    }
+    steps.append((0, { w.makeFirstResponder(o); click() }))
+    steps.append((slow, {
+      if !editing() { finish(name, "a slow click on the selected name did not rename it") }
+      w.makeFirstResponder(o)
+      w.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: w.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!)
+    }))
+    steps.append((0.3, { finish(name, editing() ? nil : "Return did not rename the selected board") }))
+    func next() {
+      let (wait, step) = steps.removeFirst()
+      d.later(wait) { MainActor.assumeIsolated { step(); if !steps.isEmpty { next() } } }
+    }
+    next()
   }
 
   /// A check of pixels needs the window on screen; behind a locked or sleeping screen nothing is drawn to compare.
