@@ -201,3 +201,27 @@ private func cutAndPaste(_ b: inout Board, _ cut: Set<String>, heightOf: HeightO
   #expect(c.html.contains("&quot;x&quot;:null") && c.html.contains("&quot;y&quot;:null") && c.html.contains("&quot;h&quot;:null"))
   #expect(Clip(html: c.html) == nil)
 }
+
+private struct PasteHome: Decodable {
+  let name: String, clip: [String], cut: Bool?, times: Int?, on: String?, want: [[Double]]
+  let lanes: [[Double]]?, thenLanes: [[Double]]?, cards: [String: [Double]], then: [String: [Double]]?
+}
+
+/// Lanes 288 by 720, `then` what is made or moved before the paste, the view's middle far off; rules.test.ts plays the same.
+@Test func looseCardsCutPasteBackWhereTheyStoodIfThatIsFree() throws {
+  for c in try JSONDecoder().decode([PasteHome].self, from: fixture("paste-home.json")) {
+    func lanes(_ at: [[Double]]?) -> [Lane] { (at ?? []).map { lane("l\($0[0])", $0[0], $0[1], 288) } }
+    func cards(_ at: [String: [Double]]?) -> [Card] { (at ?? [:]).sorted { $0.key < $1.key }.map { card($0.key, $0.value[0], $0.value[1]) } }
+    var b = board(cards(c.cards), lanes(c.lanes))
+    let k = b.clip(board: "B", ids: Set(c.clip), heightOf: h48)!
+    if c.cut == true { b.remove(Set(c.clip)) }
+    b.remove(Set((c.then ?? [:]).keys))
+    b.cards += cards(c.then)
+    b.lanes += lanes(c.thenLanes)
+    b.gravity(h48)
+    var ids: [String] = []
+    for _ in 0..<(c.times ?? 1) { ids = b.paste(k, board: c.on ?? "B", centre: Point(x: 3000, y: 3000), heightOf: h48) }
+    let at = c.clip.map { id in b.card(ids[k.cards.firstIndex { $0.id == id }!])! }
+    #expect(at.map { [$0.x, $0.y] } == c.want, "\(c.name)")
+  }
+}

@@ -381,3 +381,26 @@ test("a copy of a tall card stands as tall as its clip before the board measures
   const [copy] = R.paste(b, R.clip(b, "B", new Set(["a"]), h)!, here(), h);
   assert.deepEqual(ys(b, "a", copy, "b"), [72, 192, 312]);
 });
+
+type PasteHome = {
+  name: string; clip: string[]; cut?: true; times?: number; on?: string; want: [x: number, y: number][];
+  lanes?: [x: number, y: number][]; thenLanes?: [x: number, y: number][];
+  cards: Record<string, [x: number, y: number]>; then?: Record<string, [x: number, y: number]>;
+};
+/** Lanes 288 by 720, `then` what is made or moved before the paste, the view's middle far off; ClipTests.swift plays the same. */
+for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/paste-home.json", import.meta.url), "utf8")) as PasteHome[]) {
+  test(`loose cards pasted: ${c.name}`, () => {
+    const lanes = (at: [number, number][] = []) => at.map(([x, y]) => lane(`l${x}`, x, y, 288));
+    const b = board(Object.entries(c.cards).map(([id, [x, y]]) => card(id, x, y)), lanes(c.lanes));
+    const k = clipOf(b, ...c.clip);
+    if (c.cut) R.remove(b, new Set(c.clip));
+    R.remove(b, new Set(Object.keys(c.then ?? {})));
+    for (const [id, [x, y]] of Object.entries(c.then ?? {})) b.cards.push(card(id, x, y));
+    b.lanes.push(...lanes(c.thenLanes));
+    R.gravity(b, h48);
+    let ids: string[] = [];
+    for (let i = 0; i < (c.times ?? 1); i++) ids = R.paste(b, k, here(c.on, 3000, 3000), h48);
+    const at = (id: string) => [R.card(b, id)!.x, R.card(b, id)!.y];
+    assert.deepEqual(c.clip.map((id) => at(ids[k.cards.findIndex((q) => q.id === id)])), c.want);
+  });
+}

@@ -23,6 +23,7 @@ A card held a food order; someone else wanted the same. Making a second card mea
 | Cut | copy, then delete the selected cards, not its lanes, as one undo step (my call) |
 | Paste | copies of the clipboard's cards, selected, as one undo step named "Paste" |
 | Copy of a card that stood in a lane, pasted on its board | goes into the stack right below its original; the cards below make room, as when a card is dragged in. After a cut, it goes back where the original stood in that lane (my call) |
+| Cards cut outside lanes, pasted on their board | go back exactly where they stood, if no card or lane is on any of these places, wherever the view is by then; else as every other copy (since #631) |
 | Every other copy, on its board | the copies move as one block, keeping their arrangement, to the clear space nearest where the originals stand (`openSpot`): a grid from every card and lane, as Finder pastes |
 | On another board | the block goes to the clear space nearest the view's centre (my call) |
 | After any paste | the view reveals the copies, as after a new card |
