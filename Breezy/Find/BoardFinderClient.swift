@@ -34,7 +34,7 @@ final class BoardFinderClient: NSObject, NSTextFinderClient {
 
   func scrollRangeToVisible(_ range: NSRange) {
     guard let hit = index.locate(range) else { return }
-    canvas.reveal(hit.entry.id, back: hit.entry.side == .back)
+    canvas.reveal(hit.entry, hit.local)
   }
 
   var visibleCharacterRanges: [NSValue] {
