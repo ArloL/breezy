@@ -28,6 +28,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleIconFile: Breezy
         LSApplicationCategoryType: public.app-category.productivity
+        NSLocalNetworkUsageDescription: Breezy talks directly to the devices of the other people on the same board, so that you see their changes sooner.
         NSPrincipalClass: $(PRODUCT_MODULE_NAME).BreezyApplication
         # empty off main, where the updater stays off
         SUFeedURL: $(BREEZY_UPDATE_FEED)

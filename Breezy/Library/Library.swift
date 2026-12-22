@@ -26,7 +26,8 @@ extension Notification.Name {
   private var collabs: [ObjectIdentifier: Collab] = [:]
 
   init(directory: URL) throws {
-    spaces = try Spaces(directory: directory, me: Self.me(), peerTransport: { WebPeerTransport() })
+    let direct: @MainActor () -> PeerTransport = { WebPeerTransport() }
+    spaces = try Spaces(directory: directory, me: Self.me(), peerTransport: DebugLaunch.direct ? direct : nil)
     spaces.onChange = { [weak self] group, boards, remote in self?.changed(group, boards, remote: remote) }
     spaces.onStatus = { _ in NotificationCenter.default.post(name: .syncStatusChanged, object: nil) }
     spaces.onError = { NSApp.presentError($0) }
