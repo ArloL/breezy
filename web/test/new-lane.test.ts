@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { App } from "../app.ts";
 import { sampleBoard } from "../sample.ts";
 import type { Board } from "../types.ts";
-import { fakePorts, FakeView, PHONE } from "./fakes.ts";
+import { DESKTOP, fakePorts, FakeView, MINI, PHONE } from "./fakes.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
@@ -84,6 +84,27 @@ for (const [how, end] of Object.entries<(view: FakeView) => void>({ Return: (v) 
     assert.deepEqual([...a.state.selection], [a.model.board.lanes[0]!.id]);
   });
 }
+
+test("an old lane low on a phone's screen is renamed above the keyboard; with a mouse the board stays (#580)", async () => {
+  for (const [screen, touching] of [[PHONE, true], [MINI, true], [DESKTOP, false]] as const) {
+    const { a, view } = app(sampleBoard()), l = a.model.board.lanes[0]!;
+    view.screen = screen;
+    a.touching = touching;
+    // its header just above the bottom bar, or for the mouse half under the window's foot
+    // it is wider than the screen from there, and does not go sideways, where a long name's caret could leave the screen
+    view.setCamera({ x: -200, y: screen.bottom - (touching ? 60 : 24), zoom: 1.75 });
+    const was = view.toScreen(l);
+    a.beginRename(l.id);
+    await sleep(screen.keyboardMs + 1000);
+    const { x, y } = view.toScreen(l), r = view.area();
+    assert.equal(x, was.x);
+    assert.equal(view.keyboard, touching);
+    if (touching) assert.ok(y >= r.top && y + 48 * 1.75 <= r.bottom, JSON.stringify({ y, r }));
+    else assert.equal(y, was.y);
+    a.endEditing();
+    await sleep(screen.keyboardMs + 50);
+  }
+});
 
 test("no lane is made in the middle of a drag", () => {
   const { a, names } = app({ cards: [{ id: "a", x: 0, y: 0, w: 240, text: "a", color: 1 }], lanes: [] });
