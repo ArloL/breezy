@@ -37,6 +37,7 @@ enum SelfTest {
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
     case "find-long": findLong(d)
+    case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
@@ -759,6 +760,72 @@ extension SelfTest {
         }
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// A board's window closed after Find, ended by Esc or Done or still open, goes with its controller, canvas and finder,
+  /// and the app lives on, with another board open; opened again, it is searched again (#657: the finder outlived its client).
+  @MainActor fileprivate static func findClosed(_ d: Driver) {
+    let name = "find-closed"
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    let id = Library.shared.spaces.local.store.createBoard(title: "Searched", contents: d.board)
+    let ways: [(what: String, end: @MainActor (Driver) -> Void)] = [
+      ("Esc", { $0.key("\u{1b}", code: 53) }),
+      ("Done", { o in
+        func button(_ v: NSView) -> NSButton? { (v as? NSButton).flatMap { $0.title == "Done" ? $0 : nil } ?? v.subviews.lazy.compactMap(button).first }
+        guard let b = o.wc.scrollView.findBarView.flatMap(button) else { done("no Done in the find bar") }
+        b.performClick(nil)
+      }),
+      ("the find bar open", { _ in }),
+    ]
+    func next(_ i: Int) {
+      guard i < ways.count else { done(nil) }
+      let (what, end) = ways[i]
+      var o: Driver? = Library.shared.open(id).map(Driver.init)
+      weak var wc = o?.wc
+      weak var canvas = o?.canvas
+      weak var window = o?.window
+      weak var finder = o?.wc.finder
+      weak var client = o?.wc.finder.boardClient
+      let steps: [@MainActor () -> Void] = [
+        { o!.key("f", code: 3, mods: .command) },
+        {
+          if !(o!.window.firstResponder is NSTextView) { done("\(what): ⌘F did not focus a find field") }
+          (o!.window.firstResponder as? NSTextView)?.selectAll(nil)
+          o!.type("needle")
+        },
+        { end(o!) },
+        {
+          if o!.wc.scrollView.isFindBarVisible != (i == 2) { done("\(what): the find bar is \(i == 2 ? "gone" : "still there")") }
+          // as ⌘W does on its way through the menus; with its bar gone, AppKit's shared finder then points to the board's
+          let item = NSMenuItem()
+          item.action = #selector(NSResponder.performTextFinderAction(_:))
+          item.tag = NSTextFinder.Action.nextMatch.rawValue
+          _ = o!.wc.validateMenuItem(item)
+          o = nil
+        },
+        // a pool of its own, with nothing left in it that holds the controller past its window, as after a ⌘W
+        { autoreleasepool { window?.performClose(nil) } },
+        {
+          let left = [("controller", wc != nil), ("canvas", canvas != nil), ("window", window != nil),
+                      ("finder", finder != nil), ("finder's client", client != nil)].filter(\.1).map(\.0)
+          if !left.isEmpty { done("\(what): the closed board's \(left.joined(separator: ", ")) stayed") }
+          next(i + 1)
+        },
+      ]
+      func step(_ k: Int) {
+        guard k < steps.count else { return }
+        d.later(1.2) { MainActor.assumeIsolated { steps[k](); step(k + 1) } }
+      }
+      step(0)
+    }
+    next(0)
   }
 }
 

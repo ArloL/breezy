@@ -22,7 +22,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   var touched = false
   /// The board takes in what shows once the view has been still this long, as the web app's once a wheel stops.
   private var resting: DispatchWorkItem?
-  private let finder = NSTextFinder()
+  let finder = BoardFinder()
   private lazy var finderClient = BoardFinderClient(canvas: canvas)
 
   init(model: BoardModel, boardID: String) {
@@ -88,7 +88,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     NotificationCenter.default.addObserver(
       self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
     scrollView.findBarPosition = .aboveContent
-    finder.client = finderClient
+    finder.boardClient = finderClient
     finder.findBarContainer = scrollView
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
