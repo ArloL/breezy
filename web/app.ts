@@ -453,14 +453,17 @@ export class App {
     this.place("Paste", clip, centre);
   }
 
-  /** Copies of the selected cards where a paste on their board puts them, without the clipboard; their ids. */
+  /** Copies of the selected cards where a paste on their board puts them, without the clipboard; their ids. A finger's
+   * copies are left deselected, as the cards it drops are (`Input.dragEnd`). */
   duplicateSelection(): string[] {
     this.endEditing();
     if (this.model.inGesture) return [];
     const clip = R.clip(this.model.board, this.library?.id ?? "", this.state.selection, this.heightOf);
     if (!clip) return [];
     this.turn(null);
-    return this.place("Duplicate", clip, this.view.toWorld(this.view.centre()));
+    const ids = this.place("Duplicate", clip, this.view.toWorld(this.view.centre()));
+    if (this.touching) this.select([]);
+    return ids;
   }
 
   /** Puts `clip` on the board as one undo step named `name`, then selects and reveals the copies. */

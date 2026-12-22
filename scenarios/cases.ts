@@ -92,6 +92,14 @@ async function nothing(d: Device) {
   return best!;
 }
 
+/** The board dragged `dy` down by a finger from screen point `from`, held still at the end so that it does not coast on. */
+async function pan(d: Device, from: Point, dy: number) {
+  const moves: Frame[] = [];
+  for (let i = 1; i <= 12; i++) moves.push([16, "move", [[0, { x: from.x, y: from.y + (dy * i) / 12 }]]]);
+  await d.gesture([[0, "down", [[0, from]]], ...moves, [300, "up", [[0, { x: from.x, y: from.y + dy }]]]]);
+  await d.still("the board to settle");
+}
+
 /** A lane in the middle of the first device's screen and a card beside it, made there, and seen by the others. On a
  * phone, the lane at the top left and the card below it. */
 async function laneAndCard({ devices: [a], settle }: Stage) {
@@ -101,14 +109,11 @@ async function laneAndCard({ devices: [a], settle }: Stage) {
   const lane = await a!.addLane(narrow ? at.x + LANE_W / 2 : at.x, narrow ? at.y + LANE_H / 2 : at.y);
   const l = item(await a!.scene(), lane);
   // below the lane, where a short screen shows none: the page of Safari on an iPhone 13 mini ends 60 pt above it, so the
-  // board is dragged up first, by empty board beside the lane, held still at the end so that it does not coast on
+  // board is dragged up first, by empty board beside the lane
   const below = { x: l.x + l.w / 2, y: l.y + l.h + 72 }, size = await a!.size(), s = await a!.screen(below);
   if (narrow && s.y > size.h - 160) {
     const x = (await a!.screen({ x: l.x + l.w, y: l.y })).x + 30, d = s.y - (size.h - 160);
-    const from = { x: Math.min(x, size.w - 16), y: size.h * 0.6 }, moves: Frame[] = [];
-    for (let i = 1; i <= 12; i++) moves.push([16, "move", [[0, { x: from.x, y: from.y - (d * i) / 12 }]]]);
-    await a!.gesture([[0, "down", [[0, from]]], ...moves, [300, "up", [[0, { x: from.x, y: from.y - d }]]]]);
-    await a!.still("the board to settle");
+    await pan(a!, { x: Math.min(x, size.w - 16), y: size.h * 0.6 }, -d);
   }
   const card = narrow ? await a!.addCard(below.x, below.y) : await a!.addCard(l.x + l.w + 200, l.y + 200);
   await settle();
@@ -764,8 +769,12 @@ export const cases: Case[] = [
       const at = await a.scene();
       await a.touchDrag(press(item(at, card)), centre(item(at, lane)));
       await s.settle();
-      // the drag leaves it selected, and the camera where it was, the lane above a short screen's top
-      assert.ok(item(await a.scene(), card).selected, "the card is selected after its drag");
+      // the drag leaves it deselected (#629), and the camera where it was, the lane above a short screen's top
+      const dropped = item(await a.scene(), card);
+      assert.ok(!dropped.selected, "the card is not selected after its drag");
+      const { y } = await a.screen(press(dropped));
+      if (y < 160) await pan(a, await a.screen(centre(item(at, lane))), 160 - y);
+      await a.tap(press(dropped));
       await a.tapOn('[data-act="duplicate"]');
       const text = item(await a.scene(), card).text;
       await a.until("the copy", async () => (await a.scene()).cards.filter((c) => c.text === text).length === 2);
