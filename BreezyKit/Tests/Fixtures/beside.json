@@ -2,6 +2,7 @@
   { "name": "right below it in a lane: below it", "lanes": [[0, 288]], "cards": [72, 144], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 270], "want": [24, 288] },
   { "name": "in the empty rest of the lane: below it", "lanes": [[0, 288]], "cards": [72, 144], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 600], "want": [24, 288] },
   { "name": "below theirs of five lines: below all of it", "lanes": [[0, 288]], "theirs": { "cards": [[24, 72, 144]] }, "click": [200, 600], "want": [24, 240] },
+  { "name": "in a full lane, theirs past its end: below it", "lanes": [[0, 288]], "cards": [72, 144, 216, 288, 360, 432, 504, 576, 648], "theirs": { "cards": [[24, 720, 48]] }, "click": [200, 700], "want": [24, 792] },
   { "name": "in the gap right above it: below it, as theirs stays", "lanes": [[0, 288]], "cards": [72, 144], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 200], "want": [24, 288] },
   { "name": "in the gap above two of theirs: below both", "lanes": [[0, 288]], "cards": [72], "theirs": { "cards": [[24, 216, 48], [24, 144, 48]] }, "click": [200, 130], "want": [24, 288] },
   { "name": "further up: where it was put", "lanes": [[0, 288]], "cards": [72, 144], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 125], "want": [24, 144], "others": [72, 216] },
