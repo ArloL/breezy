@@ -55,7 +55,13 @@ enum Typo {
   static func front(_ text: String) -> NSAttributedString {
     let s = NSMutableAttributedString(string: text)
     styleFront(s)
+    underlineLinks(s)
     return s
+  }
+
+  /// Underlines the addresses in a card's text; its editor shows them as any text.
+  private static func underlineLinks(_ s: NSMutableAttributedString) {
+    for l in Link.all(in: s.string) { s.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: l.range) }
   }
 
   /// The back: the card's title as a heading line, then the notes.
@@ -65,7 +71,9 @@ enum Typo {
     if notes.isEmpty && placeholder {
       s.append(NSAttributedString(string: "Double-click to write on the back", attributes: attrs(body, Theme.ink3)))
     } else {
-      s.append(NSAttributedString(string: notes, attributes: notesAttrs))
+      let n = NSMutableAttributedString(string: notes, attributes: notesAttrs)
+      underlineLinks(n)
+      s.append(n)
     }
     return s
   }

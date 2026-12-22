@@ -292,6 +292,9 @@ export class FakeView implements ViewPort {
     return { x: s.x + 12 * zoom, y: s.y + (12 + 24 * (lines - 1)) * zoom, h: 24 * zoom };
   }
 
+  /** The fake draws no links; a test says where one is. */
+  linkAt = (_id: string, _p: Point): string | null => null;
+
   /** Where card `id`'s top is drawn, as caretRect counts. */
   topOf(id: string): number | null {
     const c = R.card(this.shown(), id);
