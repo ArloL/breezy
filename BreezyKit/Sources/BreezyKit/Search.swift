@@ -9,6 +9,10 @@ public struct SearchIndex: Sendable {
     public var id: String
     public var side: Side
     public var range: NSRange
+
+    public init(id: String, side: Side, range: NSRange) {
+      (self.id, self.side, self.range) = (id, side, range)
+    }
   }
 
   public let string: String

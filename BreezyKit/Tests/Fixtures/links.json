@@ -1,0 +1,21 @@
+[
+  { "text": "https://example.org", "links": [["https://example.org", "https://example.org"]] },
+  { "text": "Book http://example.org/a?b=1&c=%20#d by Friday", "links": [["http://example.org/a?b=1&c=%20#d", "http://example.org/a?b=1&c=%20#d"]] },
+  { "text": "HTTPS://Example.org", "links": [["HTTPS://Example.org", "HTTPS://Example.org"]] },
+  { "text": "www.example.org/a", "links": [["www.example.org/a", "https://www.example.org/a"]] },
+  { "text": "one https://a.example\ntwo https://b.example/x", "links": [["https://a.example", "https://a.example"], ["https://b.example/x", "https://b.example/x"]] },
+  { "text": "See https://example.org/a.", "links": [["https://example.org/a", "https://example.org/a"]] },
+  { "text": "https://example.org, https://example.org/?q=a?!", "links": [["https://example.org", "https://example.org"], ["https://example.org/?q=a", "https://example.org/?q=a"]] },
+  { "text": "(https://example.org/a), [https://example.org/b].", "links": [["https://example.org/a", "https://example.org/a"], ["https://example.org/b", "https://example.org/b"]] },
+  { "text": "https://en.wikipedia.org/wiki/Breezy_(film)", "links": [["https://en.wikipedia.org/wiki/Breezy_(film)", "https://en.wikipedia.org/wiki/Breezy_(film)"]] },
+  { "text": "(https://en.wikipedia.org/wiki/Breezy_(film))", "links": [["https://en.wikipedia.org/wiki/Breezy_(film)", "https://en.wikipedia.org/wiki/Breezy_(film)"]] },
+  { "text": "\"https://example.org/a\" <https://example.org/b> „https://example.org/c“", "links": [["https://example.org/a", "https://example.org/a"], ["https://example.org/b", "https://example.org/b"], ["https://example.org/c", "https://example.org/c"]] },
+  { "text": "🏝️ https://münchen.example/straße 🏝️", "links": [["https://münchen.example/straße", "https://münchen.example/straße"]] },
+  { "text": "http://localhost:8080/a", "links": [["http://localhost:8080/a", "http://localhost:8080/a"]] },
+  { "text": "https://example.org/a\u202egpj.exe", "links": [["https://example.org/a", "https://example.org/a"]] },
+  { "text": "https://example.org\u200b", "links": [["https://example.org", "https://example.org"]] },
+  { "text": "javascript:alert(1) file:///etc/passwd ftp://example.org mailto:a@example.org data:text/html,a", "links": [] },
+  { "text": "example.org a@www.example.org awww.example.org xhttps://example.org", "links": [] },
+  { "text": "https:// http://. www. www.example www..org https://)", "links": [] },
+  { "text": "", "links": [] }
+]
