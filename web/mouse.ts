@@ -17,6 +17,8 @@ export interface MouseApp {
   flight: Pick<Flight, "note">;
   input: {
     hit(p: Point, touch?: boolean): Hit;
+    linkAt(p: Point): string | null;
+    openLink(url: string): void;
     doubleClick(p: Point, h: Hit): void;
     beginDrag(action: DragAction, h: Hit, p0: Point, p: Point): void;
     dragMove(p: Point): void;
@@ -36,6 +38,8 @@ interface Press {
   h: Hit;
   action: Exclude<DragAction, "pan">;
   collapse?: boolean;
+  /** What its click opens. */
+  link: string | null;
   dragging: boolean;
 }
 
@@ -69,7 +73,7 @@ export class Mouse {
     app.input.stopCoast();
     app.ui.closeMenu();
     // what one sees there, before the edit's end moves it; a card that goes with the end, as a new one left blank, is not pressed
-    const seen = app.input.hit(p, false);
+    const seen = app.input.hit(p, false), link = shiftKey || altKey ? null : app.input.linkAt(p);
     app.endEditing();
     const { cards, lanes } = app.model.board;
     const h = !seen.id || [...cards, ...lanes].some((x) => x.id === seen.id) ? seen : app.input.hit(p, false);
@@ -81,7 +85,7 @@ export class Mouse {
     if (a.select === "toggle") app.toggle(h.id!);
     if (a.select === "pile") app.select(R.pile(app.model.board, h.id!, app.heightOf));
     if (a.select === "none") app.select([]);
-    this.press = a.drag && { p0: p, h, action: a.drag, collapse: a.collapse, dragging: false };
+    this.press = a.drag && { p0: p, h, action: a.drag, collapse: a.collapse, link, dragging: false };
   }
 
   /** `buttons` as the event has them: a press whose button is up lost its release, as to a right-click or a window switch. */
@@ -90,7 +94,10 @@ export class Mouse {
     this.pointer = p;
     const d = this.press;
     if (!d) return;
-    if (buttons !== undefined && !(buttons & 1)) return this.up(p);
+    if (buttons !== undefined && !(buttons & 1)) {
+      d.link = null;
+      return this.up(p);
+    }
     if (d.dragging) return this.app.input.dragMove(p);
     const slop = d.action === "marquee" ? 0 : SLOP;
     if (Math.hypot(x - d.p0.x, y - d.p0.y) <= slop) return;
@@ -115,12 +122,23 @@ export class Mouse {
       return this.app.input.endDrag(p, { x: 0, y: 0 });
     }
     if (d.collapse) this.app.select([d.h.id!]);
+    if (d.link) this.app.input.openLink(d.link);
   }
 
   cancel() {
     const d = this.press;
     this.press = null;
     if (d?.dragging) this.app.input.dragCancel();
+  }
+
+  /** A right-click, or ⌃-click on a Mac, asks for a menu and opens nothing. */
+  menu() {
+    if (this.press) this.press.link = null;
+  }
+
+  /** Whether the pointer is over a link its click opens, which a hand shows. */
+  overLink() {
+    return !!this.pointer && !this.press?.dragging && !!this.app.input.linkAt(this.pointer);
   }
 
   leave() {
