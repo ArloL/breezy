@@ -17,10 +17,10 @@ public enum PeerState: String, Sendable { case open, closed, failed }
 
 public enum PeerMessage: Equatable, Sendable { case text(String), bytes(Data) }
 
-/// Whether the app, given these launch arguments, may open direct channels, which macOS may ask for the local network for:
-/// not where a script starts it, unless it asks with -BreezyDirect.
-public func opensDirectChannels(_ argument: (String) -> String?) -> Bool {
-  argument("BreezyDirect") != nil || !["BreezyBoard", "BreezyControl", "BreezyStore"].contains { argument($0) != nil }
+/// Whether the app with this bundle id, given these launch arguments, may open direct channels, which macOS may ask for the
+/// local network for: only on the installed app's store, unless asked with -BreezyDirect.
+public func opensDirectChannels(bundleID: String?, _ argument: (String) -> String?) -> Bool {
+  argument("BreezyDirect") != nil || storePlace(bundleID: bundleID, argument) == .installed
 }
 
 /// WebRTC data channels to other connections, as `Direct` drives them; the app puts a web view behind it, tests a fake.

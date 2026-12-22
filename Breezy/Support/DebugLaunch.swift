@@ -12,6 +12,7 @@ import BreezyKit
 /// <stroke> -BreezyReplayOut <json> replays a reference stroke and keeps its recording (Replay); -BreezyControl <port>
 /// takes scenario commands on that port, with no board open, in a fresh store as the others; -BreezyDirect any opens direct
 /// channels to the others on a board, which none of -BreezyBoard, -BreezyControl and -BreezyStore does in a Debug build without it.
+/// A build whose bundle id isn't the installed app's gets a fresh store and no direct channels without any argument.
 enum DebugLaunch {
   private static let defaults = UserDefaults.standard
   static var board: String? { defaults.string(forKey: "BreezyBoard") }
@@ -25,22 +26,38 @@ enum DebugLaunch {
   }
   static var active: Bool { board != nil || control != nil }
 
-  /// Release builds always may.
+  /// Release builds with the installed app's id always may.
   static var direct: Bool {
-    #if DEBUG
-    opensDirectChannels { defaults.string(forKey: $0) }
-    #else
-    true
-    #endif
+    opensDirectChannels(bundleID: Bundle.main.bundleIdentifier) {
+      #if DEBUG
+      defaults.string(forKey: $0)
+      #else
+      $0 == "BreezyDirect" ? defaults.string(forKey: $0) : nil
+      #endif
+    }
   }
 
-  /// Where the store lives: -BreezyStore <dir>, a fresh temporary folder for scripted checks, else
-  /// Application Support.
+  private static let installedDirectory =
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Breezy")
+
+  /// Where the store lives: -BreezyStore <dir>, a fresh temporary folder for scripted checks and for copies under another
+  /// bundle id, else Application Support.
   static let storeDirectory: URL = {
-    if let dir = defaults.string(forKey: "BreezyStore") { return URL(fileURLWithPath: dir) }
-    if active { return FileManager.default.temporaryDirectory.appendingPathComponent("breezy-\(UUID().uuidString)") }
-    return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Breezy")
+    // through `control`, as Release builds ignore -BreezyControl
+    let place = storePlace(bundleID: Bundle.main.bundleIdentifier) {
+      $0 == "BreezyControl" ? control.map(String.init) : defaults.string(forKey: $0)
+    }
+    switch place {
+    case .given(let dir): return URL(fileURLWithPath: dir)
+    case .fresh: return FileManager.default.temporaryDirectory.appendingPathComponent("breezy-\(UUID().uuidString)")
+    case .installed: return installedDirectory
+    }
   }()
+
+  /// Where That Looked Off keeps its recordings.
+  static var lookedOffDirectory: URL {
+    (Bundle.main.bundleIdentifier == installedBundleID ? installedDirectory : storeDirectory).appendingPathComponent("looked-off")
+  }
 
   static func start() {
     #if DEBUG
