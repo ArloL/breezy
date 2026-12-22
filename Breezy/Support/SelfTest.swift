@@ -41,6 +41,7 @@ enum SelfTest {
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
     case "edit-in-place": editInPlace(d)
+    case "notes-below-title": notesBelowTitle(d)
     case "links": MainActor.assumeIsolated { links(d) }
     case "frames": MainActor.assumeIsolated { frames(d) }
     case "taken-events": MainActor.assumeIsolated { takenEvents(d) }
@@ -815,6 +816,41 @@ extension SelfTest {
       d.clickInText(p)
       if d.canvas.editing == nil { finish(name, "a click on the \(side) ended editing") }
       d.canvas.endEditing()
+    }
+    finish(name, nil)
+  }
+}
+
+extension SelfTest {
+  /// The notes begin below the whole title, of one line or more, in their editor and to a find or a click as drawn, and
+  /// the back keeps its size as the editor opens and closes (#644).
+  fileprivate static func notesBelowTitle(_ d: Driver) {
+    let name = "notes-below-title"
+    for (id, lines) in [("one", 1), ("two", 2), ("four", 4)] as [(String, CGFloat)] {
+      for zoom in [1, 1.3] as [CGFloat] {
+        d.wc.place(origin: NSPoint(x: -40, y: -40), zoom: zoom)
+        d.canvas.turn(id)
+        guard let c = d.board.card(id), let notes = c.notes else { finish(name, "fixture missing") }
+        let back = d.canvas.doc(d.canvas.drawnRect(c))
+        let drawn = Typo.back(text: c.text, notes: notes, placeholder: false), first = drawn.length - (notes as NSString).length
+        // where the card draws the line of the notes' character `i`
+        func y(_ i: Int) -> CGFloat { back.minY + Typo.backPad + TextMetrics.caret(drawn, width: back.width - 2 * Typo.backPad, at: first + i).minY }
+        if y(0) != back.minY + Typo.backPad + lines * Typo.line { finish(name, "the title of \(id) has not \(lines) lines") }
+        d.canvas.beginEdit(id)
+        guard let v = d.canvas.editing?.view, let manager = v.layoutManager else { finish(name, "no editor") }
+        for i in [0, (notes as NSString).length - 1] {
+          let line = manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: i), effectiveRange: nil)
+          let at = v.frame.minY + v.textContainerOrigin.y + line.minY
+          // the editor's text is set 1 pt higher than the card's, which is put on whole pixels
+          if abs(at + 1 - y(i)) > 0.5 { finish(name, "character \(i) of the notes of \(id) is drawn at \(y(i)), edited at \(at) at \(zoom)") }
+        }
+        let during = d.canvas.doc(d.canvas.drawnRect(d.board.card(id)!))
+        d.canvas.endEditing()
+        let after = d.canvas.doc(d.canvas.drawnRect(d.board.card(id)!))
+        if during != back || after != back { finish(name, "the back of \(id) goes from \(back) to \(during) to \(after)") }
+        let found = d.canvas.textRects(SearchIndex.Entry(id: id, side: .back, range: NSRange()), NSRange(location: 0, length: 1)).first?.minY
+        if found != y(0) { finish(name, "the notes of \(id) are drawn at \(y(0)), found at \(found ?? -1)") }
+      }
     }
     finish(name, nil)
   }
