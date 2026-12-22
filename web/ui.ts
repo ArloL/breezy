@@ -135,11 +135,7 @@ export class UI {
       case "duplicate": return void (app.duplicateSelection().length && haptic());
       case "delete": return app.removeSelection();
       case "key-turn": return app.switchSide();
-      case "key-done":
-        app.endEditing();
-        // left selected, the card would move under the next swipe on it (#610); a mouse's stays selected for the keys, as after Esc
-        if (e && e.pointerType !== "mouse") app.select([]);
-        return;
+      case "key-done": return app.leaveEditing();
       case "prev": return this.step(-1);
       case "next": return this.step(1);
       case "close-find": return this.closeFind();
