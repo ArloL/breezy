@@ -1,0 +1,17 @@
+[
+  { "name": "writing in c, a comes right below it", "write": "c", "theirs": { "b": [72], "a": [216] }, "want": { "b": 72, "c": 144, "a": 216, "d": 288, "e": 360 }, "undone": { "b": 72, "c": 144, "a": 216, "d": 288, "e": 360 } },
+  { "name": "writing in c, a comes right above it", "write": "c", "theirs": { "b": [72], "a": [144] }, "want": { "b": 72, "a": 144, "c": 216, "d": 288, "e": 360 } },
+  { "name": "writing in c, a gets three lines more", "write": "c", "theirs": { "a": [72, 4], "b": [216], "d": [360], "e": [432] }, "want": { "a": 72, "b": 216, "c": 288, "d": 360, "e": 432 } },
+  { "name": "writing in c, the last card comes to the top", "write": "c", "theirs": { "e": [72], "a": [144], "b": [216], "d": [360] }, "want": { "e": 72, "a": 144, "b": 216, "c": 288, "d": 360 } },
+  { "name": "writing in b, a comes right below c", "write": "b", "theirs": { "c": [144], "a": [216] }, "want": { "b": 72, "c": 144, "a": 216, "d": 288, "e": 360 } },
+  { "name": "writing three lines in c, a is deleted", "write": "c", "lines": 3, "theirs": { "a": null, "b": [72], "d": [216], "e": [288] }, "want": { "b": 72, "c": 144, "d": 264, "e": 336 }, "undone": { "b": 72, "c": 144, "d": 216, "e": 288 } },
+  { "name": "writing in c, a and b are deleted", "write": "c", "theirs": { "a": null, "b": null, "d": [144], "e": [216] }, "want": { "c": 72, "d": 144, "e": 216 } },
+  { "name": "writing in c, a card elsewhere changes nothing in the lane", "write": "c", "theirs": { "far": [72] }, "want": { "a": 72, "b": 144, "c": 216, "d": 288, "e": 360 } },
+  { "name": "a new card between b and c, a is deleted", "write": "n", "theirs": { "a": null, "b": [72], "c": [144], "d": [216], "e": [288] }, "want": { "b": 72, "n": 144, "c": 216, "d": 288, "e": 360 }, "undone": { "b": 72, "c": 144, "d": 216, "e": 288 } },
+  { "name": "a new card between b and c, a gets three lines more", "write": "n", "theirs": { "a": [72, 4], "b": [216], "c": [288], "d": [360], "e": [432] }, "want": { "a": 72, "b": 216, "n": 288, "c": 360, "d": 432, "e": 504 } },
+  { "name": "a new card between b and c, a comes right below c", "write": "n", "theirs": { "b": [72], "c": [144], "a": [216] }, "want": { "b": 72, "n": 144, "c": 216, "a": 288, "d": 360, "e": 432 } },
+  { "name": "e held over the gap below b, a comes right below c", "drag": -168, "theirs": { "b": [72], "c": [144], "a": [216] }, "want": { "b": 72, "c": 144, "e": 192, "a": 288, "d": 360 }, "after": { "b": 72, "c": 144, "e": 216, "a": 288, "d": 360 }, "undone": { "b": 72, "c": 144, "a": 216, "d": 288, "e": 360 } },
+  { "name": "e held over the gap below b, a gets three lines more", "drag": -168, "theirs": { "a": [72, 4], "b": [216], "c": [288], "d": [360] }, "want": { "a": 72, "e": 192, "b": 288, "c": 360, "d": 432 }, "after": { "a": 72, "e": 216, "b": 288, "c": 360, "d": 432 } },
+  { "name": "e held over the gap below b, a card is made below a", "drag": -168, "theirs": { "x": [144], "b": [216], "c": [288], "d": [360] }, "want": { "a": 72, "x": 144, "e": 192, "b": 288, "c": 360, "d": 432 }, "after": { "a": 72, "x": 144, "e": 216, "b": 288, "c": 360, "d": 432 } },
+  { "name": "a new card between b and c, two are made below e at the same moment and still held", "write": "n", "tied": true, "theirs": { "x": [432], "y": [504] }, "want": { "a": 72, "b": 144, "n": 216, "c": 288, "d": 360, "e": 432, "x": 504, "y": 576 } }
+]

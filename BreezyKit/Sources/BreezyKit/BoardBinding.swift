@@ -2,8 +2,9 @@ import Foundation
 
 /// Keeps an open board's model and the store in step. Local edits go into the store field by field,
 /// so they never overwrite a field the other device changed. Changes merged from the server come
-/// back once no gesture is under way, stacked as this device shows them; the restacked positions
-/// stay local, as devices measure text differently and would push each other's layouts forever.
+/// back at once, under a card being written or dragged too, but once any other gesture ends, stacked as this device
+/// shows them; the restacked positions stay local, as devices measure text differently and would push each other's
+/// layouts forever.
 ///
 /// Two people never type in one card: the edit of a card that someone else took, changed or deleted, as they can while
 /// this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here.
@@ -60,7 +61,7 @@ public final class BoardBinding {
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // at once, as what the click that ended an edit takes is dragged over the board as merged
-      if waiting != nil { pull() }
+      if waiting != nil { pull() } else { changed() }
       parted()
       schedule(0) { self.afterGesture?() }
     }
@@ -78,15 +79,29 @@ public final class BoardBinding {
 
   /// Writes what changed since the store last saw the board; → whether anything did.
   @discardableResult public func flush() -> Bool {
-    guard model.board != seen else { return false }
-    let changes = Records.changes(from: unstacked(), to: model.board, board: id, orders: store.orders(of: id))
+    // where the cards around go is written once the gesture ends, as others may move them meanwhile
+    guard model.again == nil, model.board != seen else { return false }
+    let open = model.inGesture ? editing() : nil, board = open.map(typedInto) ?? model.board
+    guard board != seen else { return false }
+    let changes = Records.changes(from: open == nil ? unstacked() : seen, to: board, board: id, orders: store.orders(of: id))
     let held = taken().subtracting([editing()].compactMap { $0 })
     let mine = changes.filter { !held.contains($0.key) }
-    seen = model.board
+    seen = board
     if !mine.isEmpty { store.apply(mine) }
-    // nor shown
-    if mine.count < changes.count { pull() }
+    // nor shown, once an edit ends
+    if mine.count < changes.count { if open != nil { waiting = store.board(id) } else { pull() } }
     return !mine.isEmpty
+  }
+
+  /// `seen`, but with card `open` as it is now.
+  private func typedInto(_ open: String) -> Board {
+    var b = seen
+    b.cards.removeAll { $0.id == open }
+    guard let mine = model.board.card(open) else { return b }
+    b.cards.insert(mine, at: min(model.board.cardIndex(open)!, b.cards.count))
+    // written with it
+    if let i = raw.cardIndex(open), seen.card(open).map({ ($0.x, $0.y) != (mine.x, mine.y) }) ?? true { (raw.cards[i].x, raw.cards[i].y) = (mine.x, mine.y) }
+    return b
   }
 
   /// `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
@@ -130,11 +145,24 @@ public final class BoardBinding {
   public func pull() {
     flush()
     guard model.inGesture else { return model.applyRemote(stored()) }
+    if model.again != nil { return model.goOn(from: stored()) }
     let theirs = store.board(id)
     waiting = theirs
     guard let open = editing() else { return }
-    let mine = model.board.card(open), now = theirs.card(open)
-    if mine?.text != now?.text || mine?.notes ?? "" != now?.notes ?? "" { leave(open) }
+    guard let mine = model.board.card(open), let now = theirs.card(open), mine.text == now.text, mine.notes ?? "" == now.notes ?? "" else {
+      return leave(open)
+    }
+    let was = model.gestureStartBoard?.card(open)
+    // as others have it, not grown by what is typed here, for an undo to go back to
+    var start = theirs
+    start.cards = theirs.cards.compactMap { c in c.id != open ? c : was.map { Card(id: open, x: c.x, y: c.y, w: $0.w, text: $0.text, notes: $0.notes, color: $0.color) } }
+    restack?(&start)
+    let around = start
+    keep(open, in: &start, raw: theirs)
+    let b = stored(open: open)
+    // what is typed here pushes on is written once the gesture ends
+    seen = Board(cards: seen.cards.map { $0.id == open ? $0 : around.card($0.id) ?? $0 }, lanes: around.lanes)
+    model.goOn(from: start, b)
   }
 
   /// After others' holds changed.
@@ -160,13 +188,34 @@ public final class BoardBinding {
     blocked(stored())
   }
 
-  /// The store's board, stacked, for the model to show.
-  private func stored() -> Board {
+  /// The store's board, stacked, for the model to show; card `open`, being written, between the cards it is between.
+  private func stored(open: String? = nil) -> Board {
     waiting = nil
-    var b = store.board(id)
+    let now = store.board(id)
+    var b = now
     restack?(&b)
+    // without `open`'s place, which is written when it differs
     seen = b
-    raw = store.board(id)
+    if let open { keep(open, in: &b, raw: now) }
+    raw = now
     return b
+  }
+
+  /// Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`.
+  private func keep(_ open: String, in b: inout Board, raw now: Board) {
+    guard let at = now.card(open) else { return }
+    // where someone else put it, it stays
+    if let old = raw.card(open), (old.x, old.y) != (at.x, at.y) { return }
+    // written below the others, it may lie past the end the lane has until the edit's
+    if let i = b.cardIndex(open), let l = model.board.lanes.first(where: { $0.rect.takes(b.cards[i].rect(height: 0)) }).flatMap({ b.lane($0.id) }),
+       b.cards[i].y > l.y + l.h - Metrics.grid {
+      b.cards[i].y = l.y + l.h - Metrics.grid
+      restack?(&b)
+    }
+    // one made here is below what others were writing then
+    var was = model.board
+    was.cards += model.beside.board.cards.filter { was.card($0.id) == nil }
+    b.keepPlace(of: open, raw: now, was: was)
+    restack?(&b)
   }
 }

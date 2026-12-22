@@ -1,12 +1,10 @@
 import { changes } from "./sync/records.ts";
 import type { Model } from "./model.ts";
+import { keepPlace } from "./rebase.ts";
 import type { Edits } from "./sync/records.ts";
 import type { Orders } from "./sync/order-key.ts";
 import * as R from "./rules.ts";
-import type { Board } from "./types.ts";
-
-/** Each card's place and each lane's size, the pairs that a merge takes whole. */
-const pairs = (b: Board) => new Map([...b.cards.map((c) => [c.id, [c.x, c.y]] as const), ...b.lanes.map((l) => [l.id, [l.w, l.h]] as const)]);
+import type { Board, Card } from "./types.ts";
 
 /** What `Binding` uses of the store. */
 export interface BindingStore {
@@ -18,9 +16,9 @@ export interface BindingStore {
 
 /**
  * Keeps the open board's model and the store in step, as BreezyKit's BoardBinding. Local edits go into the store field
- * by field, so they never overwrite a field the other device changed. Changes merged from the server come back once
- * no gesture is under way, stacked as this device shows them; the restacked positions stay local, as devices measure
- * text differently and would push each other's layouts forever.
+ * by field, so they never overwrite a field the other device changed. Changes merged from the server come back at once,
+ * under a card being written or dragged too, but once any other gesture ends, stacked as this device shows them; the
+ * restacked positions stay local, as devices measure text differently and would push each other's layouts forever.
  *
  * Two people never type in one card: the edit of a card that someone else took, changed or deleted, as they can while
  * this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here.
@@ -31,15 +29,15 @@ export class Binding {
   id: string;
   restack: (b: Board) => void;
   seen: Board;
-  /** The store's board after a merge and what was written since, until the gesture under way ends. */
+  /** The store's board after a merge, until the gesture under way ends. */
   waiting: Board | null;
-  /** The places and sizes others gave cards and lanes during the edit under way. */
-  private theirs: ReturnType<typeof pairs> = new Map();
   timer: ReturnType<typeof setTimeout> | undefined;
   throttled: boolean;
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board) => void;
+  /** After others' changes came in under that card, `was` before; without what was typed, all would stand as in `began`. */
+  under: (was: Card, began: R.Layout) => void = () => {};
   /** The board as drawn, others' live edits over it. */
   shown: () => Board;
   /** The board as the store had it when last taken from it. */
@@ -92,29 +90,30 @@ export class Binding {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.throttled = false;
-    if (JSON.stringify(this.seen) === JSON.stringify(this.model.board)) return false;
-    const c = changes(this.unstacked(), this.yielding(), this.id, this.store.orders(this.id));
+    const { inGesture, again } = this.model, open = inGesture ? this.editing() : null;
+    // where the cards around go is written once the gesture ends, as others may move them meanwhile
+    if (inGesture && again) return false;
+    const board = open ? this.typedInto(open) : this.model.board;
+    if (JSON.stringify(this.seen) === JSON.stringify(board)) return false;
+    const c = changes(open ? this.seen : this.unstacked(), board, this.id, this.store.orders(this.id));
     let dropped = false;
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
-    this.seen = structuredClone(this.model.board);
+    this.seen = structuredClone(board);
     const wrote = Object.keys(c).length > 0;
     if (wrote) this.store.apply(c);
-    if (this.waiting) this.waiting = this.store.board(this.id);
-    // nor shown
-    if (dropped) this.pull();
+    // nor shown, once an edit ends
+    if (dropped && open) this.waiting = this.store.board(this.id);
+    else if (dropped) this.pull();
     return wrote;
   }
 
-  /** The board as shown, but where typing taken back lets go of a card's place or a lane's height, as others have it by
-   * now; a lane is never lower than they made it. */
-  private yielding(): Board {
-    const b = structuredClone(this.model.board), seen = pairs(this.seen);
-    for (const [id, t] of this.theirs) {
-      const c = R.card(b, id), l = R.lane(b, id), was = seen.get(id)?.[1] ?? 0;
-      if (c && c.y < was) [c.x, c.y] = t as [number, number];
-      if (l && l.h < Math.max(was, t[1]!)) [l.w, l.h] = t as [number, number];
-    }
-    return b;
+  /** `seen`, but with card `open` as it is now. */
+  typedInto(open: string): Board {
+    const { board } = this.model, [mine, old, was] = [board, this.seen, this.raw].map((b) => R.card(b, open)), cards = this.seen.cards.filter((c) => c.id !== open);
+    if (mine) cards.splice(board.cards.indexOf(mine), 0, mine);
+    // written with it
+    if (mine && was && (old?.x !== mine.x || old.y !== mine.y)) [was.x, was.y] = [mine.x, mine.y];
+    return { cards, lanes: this.seen.lanes };
   }
 
   /** `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
@@ -150,23 +149,30 @@ export class Binding {
 
   /** After the store merged changes for this board. */
   pull() {
-    if (this.model.inGesture && this.editing()) {
-      const [had, seen, raw] = [this.waiting ?? this.raw, this.seen, this.raw].map(pairs);
-      for (const [id, p] of pairs(this.store.board(this.id))) {
-        const as = (m: typeof had) => `${m.get(id)}` === `${p}`;
-        if (as(had)) continue;
-        // taken back to what stood as the edit began, or to what this device wrote since
-        if (as(seen) || as(raw)) this.theirs.delete(id);
-        else if (seen.has(id)) this.theirs.set(id, p);
-      }
-    }
     this.flush();
-    if (!this.model.inGesture) return this.model.applyRemote(this.stored());
+    const { model } = this;
+    if (!model.inGesture) return model.applyRemote(this.stored());
+    if (model.again) return model.goOn(this.stored());
     this.waiting = this.store.board(this.id);
     const id = this.editing();
     if (!id) return;
-    const mine = R.card(this.model.board, id), now = R.card(this.waiting, id);
-    if (mine?.text !== now?.text || (mine?.notes ?? "") !== (now?.notes ?? "")) this.leave(id);
+    const mine = R.card(model.board, id), now = R.card(this.waiting, id);
+    if (!now || mine?.text !== now.text || (mine.notes ?? "") !== (now.notes ?? "")) return this.leave(id);
+    const raw = this.waiting, was = R.card(model.start!, id);
+    /** The board as others have it, with the card as `c`: not grown by what is typed here, for an undo to go back to. */
+    const before = (c?: Card) => {
+      const b = structuredClone(raw);
+      b.cards = b.cards.flatMap((x) => (x.id !== id ? x : c ? { ...c, x: x.x, y: x.y } : []));
+      this.restack(b);
+      return b;
+    };
+    const around = before(was), began = was ? structuredClone(around) : before({ ...now, text: "" });
+    this.keep(began, raw, id);
+    const b = this.stored(id);
+    // what is typed here pushes on is written once the gesture ends
+    this.seen = { cards: this.seen.cards.map((c) => (c.id !== id && R.card(around, c.id)) || c), lanes: around.lanes };
+    model.goOn(was ? began : around, b);
+    this.under(mine, R.layout(began));
   }
 
   /** After others' holds changed. */
@@ -195,14 +201,32 @@ export class Binding {
     this.blocked(this.stored());
   }
 
-  /** The store's board, stacked, for the model to show. */
-  stored(): Board {
+  /** The store's board, stacked, for the model to show; card `open`, being written, between the cards it is between. */
+  stored(open = ""): Board {
     this.waiting = null;
-    this.theirs.clear();
-    const b = this.store.board(this.id);
+    const raw = this.store.board(this.id), b = structuredClone(raw);
     this.restack(b);
+    // without `open`'s place, which is written when it differs
     this.seen = structuredClone(b);
-    this.raw = this.store.board(this.id);
+    this.keep(b, raw, open);
+    this.raw = raw;
     return b;
+  }
+
+  /** Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`. */
+  private keep(b: Board, raw: Board, open: string) {
+    const was = R.card(this.raw, open), now = R.card(raw, open);
+    // where someone else put it, it stays
+    if (!now || !R.card(b, open) || was && (was.x !== now.x || was.y !== now.y)) return;
+    const c = R.card(b, open)!, l = R.lane(b, this.model.board.lanes.find((l) => R.inLane(l, R.cardRect(c, 0)))?.id ?? "");
+    // written below the others, it may lie past the end the lane has until the edit's
+    if (l && c.y > l.y + l.h - R.GRID) {
+      c.y = l.y + l.h - R.GRID;
+      this.restack(b);
+    }
+    const { board, beside } = this.model;
+    // one made here is below what others were writing then
+    keepPlace(b, raw, { ...board, cards: [...board.cards, ...beside.cards.filter((x) => !R.card(board, x.id))] }, open);
+    this.restack(b);
   }
 }

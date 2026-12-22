@@ -92,6 +92,34 @@ extension Board {
     return rebase(base: base, mine: mine, theirs: now)
   }
 
+  /// Puts card `id`, being written here, where it was in its lane's column in `was`, now that others changed the lane to
+  /// this, stored as `raw`: they stack around it but write no place for it, so where they moved cards past each other, the
+  /// room they left tells where it is for them; else it goes where it changes sides with the fewest cards.
+  mutating func keepPlace(of id: String, raw: Board, was: Board) {
+    guard let index = cardIndex(id), let l = stackedIn(cards[index]) else { return }
+    let c = cards[index].rect(height: 0)
+    func column(_ b: Board) -> [Card] {
+      b.cards.filter { b.stackedIn($0)?.id == l.id && $0.rect(height: 0).sharesColumn(with: c) }.sorted { $0.y < $1.y }
+    }
+    let all = column(self), others = all.filter { $0.id != id }, before = column(was).map(\.id)
+    guard let at = before.firstIndex(of: id) else { return }
+    let sides = others.map { before.firstIndex(of: $0.id) }, known = sides.compactMap { $0 }
+    let moved = zip(known, known.dropFirst()).contains { $0 > $1 }
+    var least = Double.infinity
+    for k in 0...others.count {
+      var from = l.y + Metrics.stackTop, y = from - 1
+      if k > 0 {
+        let prev = others[k - 1], after = all.firstIndex { $0.id == prev.id }! + 1
+        from = raw.card(prev.id)!.y + (after < all.count ? all[after].y - prev.y : 0)
+        y = prev.y + 1
+      }
+      let full = k == others.count || raw.card(others[k].id)!.y - from < 3 * Metrics.grid ? 1.0 : 0
+      let crossed = Double(sides.enumerated().count { n, i in i.map { n < k ? $0 > at : $0 < at } ?? false })
+      let cost = moved ? full * 1e6 + crossed : crossed * 2 + full
+      if cost < least { (least, cards[index].y) = (cost, y) }
+    }
+  }
+
   /// The lane that stacks `c`; its height is not known here, so a loose card hanging far over a lane's end counts too.
   private func stackedIn(_ c: Card) -> Lane? {
     let mid = c.x + c.w / 2

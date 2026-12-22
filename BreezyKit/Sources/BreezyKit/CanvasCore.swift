@@ -218,7 +218,11 @@ public struct Hit: Sendable {
         selection = [c.id]
       }
       let held = board.cards.filter { selection.contains($0.id) }
-      model.begin()
+      model.begin { [weak self] b in
+        guard let self, let d = drag, let p = pointer else { return }
+        drag!.room = Room(base: b.layout(excluding: Set(d.origins.map(\.id))), heightOf: heightOf)
+        if d.moved { b.moveCards(d.origins, dx: p.x - d.start.x, dy: p.y - d.start.y, room: drag!.room) }
+      }
       hold(Set(held.map(\.id)))
       drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
                   room: Room(base: board.layout(excluding: Set(held.map(\.id))), heightOf: heightOf), link: option ? nil : seen.link)

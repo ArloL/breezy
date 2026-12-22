@@ -77,8 +77,10 @@ export class App {
   private tapped: number | null = null;
   /** The cards made with + and the lanes made on this board since it opened: the next goes by the last still there. */
   private made: R.Made[] = [];
-  /** Where everything stood after each number of stretches typed into the open side. */
+  /** Where everything stood after each number of stretches typed into the open side, since others last changed any of it;
+   * for those before, as if nothing had been typed. */
   private layouts: R.Layout[] = [];
+  private began: R.Layout | null = null;
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
@@ -373,10 +375,16 @@ export class App {
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
-      this.stack(b, stepped ? this.layouts[depth] : null);
+      this.stack(b, stepped ? this.layouts[depth] ?? this.began : null);
       this.layouts[depth] = R.layout(b);
     });
     this.revealEditing();
+  }
+
+  /** Others' changes came in under the card being edited, `was` before: typing is taken back to where they left all. */
+  follow(_was: Card, began: R.Layout) {
+    this.layouts = [];
+    this.began = began;
   }
 
   /** Ends the card edit or lane rename in progress, if any. */
