@@ -38,11 +38,12 @@ const drag = (finger: BrowserDevice, { x, y }: Point, dy: number, hold = 16) => 
   [16, "up", [[0, { x, y: y + dy }]]],
 ]);
 
-/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board. */
+/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board. A short one: a native board
+ * coasts by the page's pace, and after 120 points the card at times lay under the top bar, which took the next touch. */
 async function scrolls(page: Page, finger: BrowserDevice, id: string, seen = true) {
   await still(page);
   const was = await drawn(page, id);
-  await drag(finger, was.at, -120);
+  await drag(finger, was.at, -80);
   await still(page);
   const now = await drawn(page, id);
   assert.deepEqual(now.places, was.places);
