@@ -366,3 +366,49 @@ test("+ → Card and + → Lane go to the free place beside what another is writ
     }
   }
 });
+
+test("cards made with + keep the order made below what another is writing under the last one, in a lane and without one, and once theirs is done", () => {
+  for (const l of [[], [{ ...TWO[0]!, h: 240 }], [TWO[0]!]]) for (const text of ["", "one\ntwo\nthree"]) for (const phone of [false, true]) {
+    const { a, over } = beside({ cards: [], lanes: structuredClone(l) }, {}), what = `${l[0]?.h} ${text.length} ${phone}`;
+    if (phone) (a.view as FakeView).screen = PHONE;
+    lookAt(a, 624);
+    const { cards: [first] } = numbered(a, 1, () => "1");
+    const theirs = written(first!.x, first!.y + 72, text);
+    over.set("t", theirs);
+    numbered(a, 1, () => "2");
+    numbered(a, 1, () => "3");
+    const order = () => [...a.view.shown().cards].sort((p, q) => p.y - q.y).map((c) => (c.id === "t" ? "t" : c.text)).join("");
+    const clear = () => {
+      const rs = a.view.shown().cards.map((c) => a.view.rectOf(c));
+      return rs.every((r, i) => rs.slice(i + 1).every((s) => !R.intersects(r, s)));
+    };
+    assert.deepEqual([order(), clear()], ["1t23", true], what);
+    over.clear();
+    a.model.update((b) => {
+      b.cards.push({ id: "t", x: theirs.pos[0]!, y: theirs.pos[1]!, w: 240, text, color: 1 });
+      a.stack(b);
+    });
+    assert.deepEqual([order(), clear(), R.card(a.model.board, "t")!.y], ["1t23", true, theirs.pos[1]], `${what}, done`);
+  }
+});
+
+test("a lane made while another names one goes right of the last made and clear of theirs, and takes the cards though theirs is in the middle, until one pans", () => {
+  const { a, over } = beside({ cards: [], lanes: [] }, {});
+  const add = (title: string) => { a.newLane(); (a.view as FakeView).focused!.type(`${title}\n`); };
+  lookAt(a, 624);
+  add("Mon");
+  const mon = a.model.board.lanes[0]!;
+  over.set("t", { kind: "lane", pos: [mon.x + 312, mon.y], size: [288, 720], title: "" });
+  add("Tue");
+  const tue = a.model.board.lanes[1]!;
+  assert.deepEqual([tue.x, tue.y], [mon.x + 624, mon.y]);
+  // the view goes on just far enough to show it, which leaves theirs in the middle
+  const { x, zoom } = a.view.camera.goal(), middle = (a.view.centre().x - x) / zoom;
+  assert.equal(R.laneUnder(a.view.shown(), { x: middle, y: mon.y + 72, w: 0, h: 0 }), "t");
+  numbered(a, 1);
+  assert.deepEqual(lanes(a), { Mon: "", Tue: "1" });
+  lookAt(a, mon.x + 144);
+  lookAt(a, mon.x + 312 + 144);
+  const { cards: [c] } = numbered(a, 1, () => "2");
+  assert.ok(R.inLane(R.laneRect(R.lane(a.view.shown(), "t")!), R.cardRect(c!, 48)), "in theirs, once one came back to it");
+});
