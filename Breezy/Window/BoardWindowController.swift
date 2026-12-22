@@ -18,6 +18,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   private let people = NSStackView()
   private var shownPeople: [Person]?
   private var restored = false
+  /// Whether its person has scrolled, zoomed, clicked, pressed a key, chosen a menu command or edited since it opened.
+  var touched = false
   /// The board takes in what shows once the view has been still this long, as the web app's once a wheel stops.
   private var resting: DispatchWorkItem?
   private let finder = NSTextFinder()
@@ -90,6 +92,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     finder.findBarContainer = scrollView
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
+    window.onTouch = { [weak self] in self?.touched = true }
+    NotificationCenter.default.addObserver(self, selector: #selector(menuChosen), name: NSMenu.willSendActionNotification, object: nil)
     window.beforeKey = { [weak self] in self?.searchBeforeReturn($0) }
     window.beforePress = { [weak canvas] in canvas?.aim($0) }
     canvas.onBoardChange = { [weak self] in
@@ -145,6 +149,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     guard shownZoom != nil, Library.shared.places[boardID]?.isNear(now) != true else { return }
     Library.shared.places[boardID] = now
   }
+
+  @objc private func menuChosen() { touched = true }
 
   /// Out of sight, the board keeps no card bitmaps: the app is meant to stay open in the
   /// background. They are drawn again when the window shows.
@@ -346,6 +352,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
 /// Scenarios keep their size on a screen smaller than it, so that what a case points at shows.
 final class BoardWindow: NSWindow {
+  /// Called with each event by which a person acts on the board, rather than passes over it.
+  var onTouch: (() -> Void)?
+  private static let touches: Set<NSEvent.EventType> = [
+    .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel, .magnify, .smartMagnify,
+  ]
+
   /// Sees each key press before the window sends it to its first responder.
   var beforeKey: ((NSEvent) -> Void)?
 
@@ -353,6 +365,7 @@ final class BoardWindow: NSWindow {
   var beforePress: ((NSEvent) -> Void)?
 
   override func sendEvent(_ event: NSEvent) {
+    if Self.touches.contains(event.type) { onTouch?() }
     if event.type == .keyDown { beforeKey?(event) }
     if event.type == .leftMouseDown { beforePress?(event) }
     super.sendEvent(event)
