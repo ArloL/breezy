@@ -1188,13 +1188,13 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// The others' badges in the toolbar as drawn (#591): each a whole circle with its initial in the middle, and nothing
-  /// left of them once all have gone; New Lane beside them stays where it is.
+  /// The others' badges in the toolbar as drawn (#591): each a whole circle with its initial in the middle, its person's
+  /// name read with it by VoiceOver, and nothing left of them once all have gone; New Lane beside them stays where it is.
   fileprivate static func people(_ d: Driver) {
     let name = "people"
     skipUnlessVisible(name, d)
     // one of the palette's colours each
-    let all = ["H", "I", "E"].enumerated().map { Person(device: Base64URL.encode(Data([UInt8($0.offset)])), name: $0.element) }
+    let all = ["Hana", "Ida", "Eder"].enumerated().map { Person(device: Base64URL.encode(Data([UInt8($0.offset)])), name: $0.element) }
     let scale = d.window.backingScaleFactor
     /// The toolbar right of the title.
     func bar() -> (w: Int, h: Int, at: (Int, Int) -> [CGFloat]) {
@@ -1209,7 +1209,15 @@ extension SelfTest {
     func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), from x: Int = 0) -> Int {
       (x..<b.w).reduce(0) { n, x in n + (0..<b.h).filter { y in zip(before.at(x, y), b.at(x, y)).contains { abs($0 - $1) > 0.02 } }.count }
     }
+    /// What VoiceOver reads as the help of each text in the window.
+    func helps(_ element: Any) -> [String] {
+      let e = element as AnyObject
+      let own = (e.accessibilityRole?() ?? nil) == .staticText ? [(e.accessibilityHelp?() ?? nil) ?? ""] : []
+      return own + ((e.accessibilityChildren?() ?? nil) ?? []).flatMap(helps)
+    }
     func check(_ n: Int) {
+      let read = helps(d.window), names = all.prefix(n).map(\.name)
+      if read != names { finish(name, "with \(n) others VoiceOver reads the names \(read), want \(names)") }
       let b = bar()
       if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
       // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
