@@ -136,7 +136,12 @@ export class FakeView implements ViewPort {
   shown: () => Board;
   raised = () => [...this.els].filter(([, e]) => e.above).map(([id]) => id);
   // planted, a fake that measures each card 60 lines taller than a browser draws it, for scripts/parity.ts to name
-  heightOf = (id: string) => fakeHeight(R.card(this.shown(), id)?.text) + (planted("tall-fake-cards") ? 60 * 24 : 0);
+  private drawnHeight = (text: string) => fakeHeight(text) + (planted("tall-fake-cards") ? 60 * 24 : 0);
+  /** Of the model's card, as view.ts's: `shown` may copy the whole board. */
+  heightOf = (id: string) => {
+    const c = R.card(this.app.model.board, id);
+    return c ? this.drawnHeight(c.text) : 0;
+  };
 
   constructor(app: App) {
     this.app = app;
@@ -160,7 +165,7 @@ export class FakeView implements ViewPort {
   /** A card's front, or its back once turned, as view.ts sizes it: as wide as the screen lets it, up to BACK_W, and
    * a title and its notes tall, 12 lines at least, which an iPhone 13 mini's board above its keyboard cannot show. */
   rectOf(c: Card): Rect {
-    if (c.id !== this.app.state.turned) return R.cardRect(c, this.heightOf(c.id));
+    if (c.id !== this.app.state.turned) return R.cardRect(c, this.drawnHeight(c.text));
     const w = Math.max(R.CARD_W, Math.min(R.BACK_W, (this.screen.w - 32) / this.cam.zoom));
     const lines = 1 + String(c.notes ?? "").split("\n").length;
     return { x: c.x, y: c.y, w, h: Math.max(R.BACK_MIN_H, (lines + 2) * R.GRID) };
