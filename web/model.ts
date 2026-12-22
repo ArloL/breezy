@@ -1,4 +1,4 @@
-import { rebase } from "./rebase.ts";
+import { stepBack } from "./rebase.ts";
 import type { Board } from "./types.ts";
 
 export const UNDO_LIMIT = 100;
@@ -22,6 +22,8 @@ export class Model {
   redos: Step[];
   start: Board | null;
   onChange: () => void;
+  /** Stacks a board as this device shows it, set by its Binding. */
+  restack: (b: Board) => void;
 
   constructor(board: Board) {
     this.board = board;
@@ -29,6 +31,7 @@ export class Model {
     this.redos = [];
     this.start = null;
     this.onChange = () => {};
+    this.restack = () => {};
   }
 
   get inGesture() {
@@ -90,8 +93,12 @@ export class Model {
   swap(from: Step[], to: Step[]) {
     if (this.inGesture || !from.length) return;
     const step = from.pop()!;
-    to.push({ from: step.to, to: step.from, name: step.name });
-    this.board = rebase(step.from, step.to, this.board);
+    const b = stepBack(step.from, step.to, this.board);
+    // others' changes since may leave gaps; with none, the board is as it was
+    if (!same(step.from, this.board)) this.restack(b);
+    // back again to what shows now, others' cards in their order
+    to.push({ from: structuredClone(b), to: this.board, name: step.name });
+    this.board = b;
     this.onChange();
   }
 

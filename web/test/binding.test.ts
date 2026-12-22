@@ -338,3 +338,84 @@ test("a card another device moved while its lane was made too short for it here 
   assert.deepEqual(R.card(store.board(id), "c")!.x, 960);
   assert.deepEqual(R.card(model.board, "c")!.x, 960);
 });
+
+/** Lane "l" of `cards`, one column stacked, open here; `theirs` merges what another device wrote. */
+function lane(cards: Card[], loose: Card[] = []) {
+  const store = new Store();
+  const id = store.createBoard("B", { cards: [...cards.map((c) => ({ ...c, x: 24 })), ...loose], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "L" }] });
+  settle(store);
+  const restack = (b: Board) => R.gravity(b, (i) => 24 * (1 + R.card(b, i)!.text.split("\n").length));
+  const model = new Model(store.board(id));
+  const binding = new Binding(store, model, id, restack);
+  let version = 1;
+  const theirs = (...cards: Card[]) => {
+    binding.flush();
+    settle(store);
+    store.merge(cards.map((c) => ({ id: c.id, version: ++version, record: { ...cardRecord(c, id, "z"), ...(store.state.records[c.id] && { order: store.state.records[c.id].current.order }) } })));
+    binding.pull();
+  };
+  const places = (b: Board) => b.cards.map((c) => `${c.id} ${c.x} ${c.y}`).sort();
+  /** What this device shows, once written the same as what another one stacks from the store. */
+  const shown = () => {
+    binding.flush();
+    const other = store.board(id);
+    restack(other);
+    assert.deepEqual(places(model.board), places(other), "here against the other device");
+    return places(model.board);
+  };
+  return { model, theirs, shown };
+}
+const at = (id: string, y: number, text = "x"): Card => ({ ...card(id, y, text), x: 24 });
+
+test("an undo or redo in a lane closes up around the card another device made there, as it does on that one", () => {
+  const { model, theirs, shown } = lane([at("a", 72)], [{ ...card("m", 0, "1\n2\n3"), x: 480 }]);
+  model.perform("Move", (b) => Object.assign(R.card(b, "m")!, { x: 24, y: 144 }));
+  theirs(at("n", 264));
+  model.undo();
+  assert.deepEqual(shown(), ["a 24 72", "m 480 0", "n 24 144"]);
+  model.redo();
+  assert.deepEqual(shown(), ["a 24 72", "m 24 144", "n 24 264"]);
+});
+
+test("an undo takes back a card, or its move, that only the lane's stacking has pushed on since", () => {
+  for (const [what, change, back] of [
+    ["New Card", (b: Board) => b.cards.push(at("m", 144)), []],
+    ["Move", (b: Board) => Object.assign(R.card(b, "m")!, { x: 24, y: 144 }), ["m 480 0"]],
+  ] as const) {
+    const { model, theirs, shown } = lane([at("a", 72)], what === "Move" ? [{ ...card("m", 0), x: 480 }] : []);
+    model.perform(what, change);
+    theirs(at("a", 72, "x\ny"));
+    assert.deepEqual(shown(), ["a 24 72", "m 24 168"]);
+    model.undo();
+    assert.deepEqual(shown(), ["a 24 72", ...back], what);
+    model.redo();
+    assert.deepEqual(shown(), ["a 24 72", "m 24 168"], what);
+  }
+});
+
+test("an undo of a new order in a lane keeps to it though another device has pushed the cards far down", () => {
+  const { model, theirs, shown } = lane([at("a", 72), at("b", 144), at("c", 216)]);
+  model.perform("Move", (b) => ([R.card(b, "b")!.y, R.card(b, "c")!.y] = [216, 144]));
+  theirs(at("a", 72, "x" + "\n".repeat(12)), at("c", 432), at("b", 504));
+  assert.deepEqual(shown(), ["a 24 72", "b 24 504", "c 24 432"]);
+  model.undo();
+  assert.deepEqual(shown(), ["a 24 72", "b 24 432", "c 24 504"]);
+});
+
+test("an undo leaves a card where another device moved it, in the lane or out of it", () => {
+  for (const [moved, want] of [[at("m", 60), ["a 24 144", "m 24 72"]], [{ ...card("m", 96), x: 480 }, ["a 24 72", "m 480 96"]]] as const) {
+    const { model, theirs, shown } = lane([at("a", 72)]);
+    model.perform("New Card", (b) => b.cards.push(at("m", 144)));
+    theirs(moved);
+    model.undo();
+    assert.deepEqual(shown(), want);
+  }
+});
+
+test("an undo with nothing changed since puts the board back as it was, a loose card in a lane too", () => {
+  const { model } = lane([at("a", 72), at("b", 240)]);
+  const was = structuredClone(model.board);
+  model.perform("Colour", (b) => R.setColor(b, new Set(["a"]), 3));
+  model.undo();
+  assert.deepEqual(model.board, was);
+});
