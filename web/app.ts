@@ -67,6 +67,8 @@ export class App {
   private revealed = "";
   /** When a key last came, an edit was refused, or the other let go of what was refused. */
   private typed = 0;
+  /** Where everything stood after each number of stretches typed into the open side. */
+  private layouts: R.Layout[] = [];
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
@@ -301,23 +303,26 @@ export class App {
     this.hold([id]);
     const back = this.state.turned === id;
     this.state.editing = { id, back, name };
+    this.layouts = [R.layout(this.model.board)];
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
-    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: () => this.edited(), done: () => this.leaveEditing() });
+    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: (stepped) => this.edited(stepped), done: () => this.leaveEditing() });
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
     if (this.touching && this.view.cam.zoom < 1) this.view.zoomAround(this.view.toScreen({ x: c.x + c.w / 2, y: c.y }), 1, true);
     this.ui.update();
     this.revealEditing();
   }
 
-  edited() {
+  /** Lanes only grow as one types; typing `stepped` back or on puts everything where it stood then. */
+  edited(stepped = false) {
     const e = this.state.editing;
     if (!e) return;
-    const text = this.view.editorOf(e.id, e.back)!.text();
+    const f = this.view.editorOf(e.id, e.back)!, text = f.text(), depth = f.depth();
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
-      R.gravity(b, this.heightOf);
+      R.settle(b, this.heightOf, { base: stepped ? this.layouts[depth] : null });
+      this.layouts[depth] = R.layout(b);
     });
     this.revealEditing();
   }
@@ -345,9 +350,11 @@ export class App {
       s.editing = null;
       this.flight.note("transition", "edit end", { id: e.id, back: e.back });
       this.view.editorOf(e.id, e.back)?.close();
+      const start = this.model.start!;
       this.model.update((b) => {
         R.finishEdit(b, e.id);
-        R.gravity(b, this.heightOf);
+        // a front that ends as it began has moved nothing
+        R.settle(b, this.heightOf, { base: R.card(b, e.id)?.text === R.card(start, e.id)?.text ? R.layout(start) : null });
       });
       this.model.end(e.name);
     }

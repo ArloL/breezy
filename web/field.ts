@@ -247,6 +247,11 @@ export class DomField implements Field {
     this.from = undefined;
   }
 
+  depth() {
+    // what an input method is not done with is the next
+    return this.history.undo.length + Number(this.text() !== this.history.text);
+  }
+
   can(way: Way) {
     // what an input method is not done with counts
     return this.history[way].length > 0 || way === "undo" && this.text() !== this.history.text;
@@ -260,7 +265,7 @@ export class DomField implements Field {
     this.fill(this.history.text);
     const [from, to] = range.map((at): [Node, number] => this.kind === "front" ? frontPoint(this.el, at) : [this.el.firstChild ?? this.el, at]);
     getSelection()!.setBaseAndExtent(...from, ...to);
-    this.on?.input();
+    this.on?.input(true);
   }
 
   /** Focus stays synchronous, so that iOS shows the keyboard. */

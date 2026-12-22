@@ -264,8 +264,8 @@ export function pile(b: Board, id: string, heightOf: HeightOf): string[] {
     .map((x) => x.id);
 }
 
-/** Where everything but cards `excluding` stands, for a drag's room. */
-export function layout(b: Board, excluding: ReadonlySet<string>): Layout {
+/** Where everything but cards `excluding` stands, for a drag's room, or for typing to be taken back to. */
+export function layout(b: Board, excluding: ReadonlySet<string> = new Set()): Layout {
   return {
     cardY: new Map(b.cards.filter((c) => !excluding.has(c.id)).map((c) => [c.id, c.y])),
     laneH: new Map(b.lanes.map((l) => [l.id, l.h])),

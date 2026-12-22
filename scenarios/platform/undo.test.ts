@@ -2,6 +2,7 @@
 // Chromium, Firefox and WebKit with their own keys, clipboard and input method calls.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import type { Page } from "playwright-core";
 import { CARD, demo, doubleClick, ENGINES, ends, still, TEXT } from "./page.ts";
 import { seen, UNDO_CASES, type Op } from "../contracts/undo.ts";
@@ -252,3 +253,70 @@ for (const how of ["a click elsewhere", "a lost focus"]) test(`D5 a word being c
   await page.keyboard.press(UNDO);
   await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [CARD, TEXT] as const);
 }));
+
+/** Where each card and lane is on the board, from the first lane's corner, and how high, whatever the camera. */
+const places = async (page: Page) => (await still(page), page.evaluate(() => {
+  const of = (e: Element) => e.getBoundingClientRect(), lane = of(document.querySelector('[data-id="l-todo"]')!), zoom = lane.width / 288;
+  return Object.fromEntries([...document.querySelectorAll<HTMLElement>(".lanes > [data-id], .cards > [data-id]")].map((e) => {
+    const r = of(e), loose = e.querySelector(".front")?.textContent === "loose";
+    return [loose ? "loose" : e.dataset.id!, [r.x - lane.x, r.y - lane.y, r.height].map((v) => Math.round(v / zoom))];
+  }));
+}));
+
+/** That all comes to stand at `want`, which is drawn some frames after the key. */
+async function stands(page: Page, want: Awaited<ReturnType<typeof places>>, what: string) {
+  let got = await places(page);
+  for (let i = 0; i < 20 && !isDeepStrictEqual(got, want); i++) await page.waitForTimeout(100), (got = await places(page));
+  assert.deepEqual(got, want, what);
+}
+
+for (const engine of ENGINES) for (const touch of [false, true]) {
+  test(`#640 typing that made a lane grow over a loose card, taken back, puts all as it was, and leaves no step, ${touch ? "by touch at 390 × 780" : "by keys at a desktop's size"}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const double = async (x: number, y: number) => {
+      if (touch) await page.touchscreen.tap(x, y), await page.touchscreen.tap(x, y);
+      else await doubleClick(page, { x, y });
+      await page.waitForSelector(".card.editing");
+    };
+    const lane = async () => (await page.locator('[data-id="l-todo"]').boundingBox())!;
+    const press = (way: "undo" | "redo") => touch ? page.tap(`[data-act="${way}"]`) : page.keyboard.press(way === "undo" ? UNDO : REDO);
+    const done = async () => {
+      await (touch ? page.tap('[data-act="key-done"]') : page.keyboard.press("Escape"));
+      await page.waitForFunction(() => !document.querySelector(".card.editing"));
+    };
+    // the lane's end in the middle of the screen, and a card right below it
+    let at = await lane();
+    await page.mouse.move(at.x + at.width / 2, 300);
+    await page.mouse.wheel(0, at.y + at.height - 400);
+    await still(page);
+    at = await lane();
+    await double(at.x + at.width / 2, at.y + at.height + 40);
+    await page.keyboard.type("loose");
+    await done();
+    await page.mouse.wheel(0, (await lane()).y - 100);
+    await still(page);
+    const before = await places(page), first = await middle(page, `[data-id="${CARD}"]`);
+    assert.ok(before.loose![1]! >= 720, `below the lane, ${before.loose}`);
+    await double(first.x, first.y);
+    const lines = "\nline".repeat(14);
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type(lines);
+    let grown = await places(page);
+    for (let i = 0; i < 20 && grown[CARD]![2]! < before[CARD]![2]! + 14 * 24; i++) await page.waitForTimeout(100), (grown = await places(page));
+    assert.ok(grown["l-todo"]![2]! > grown.loose![1]!, `the lane took the loose card in: ${grown["l-todo"]}, ${grown.loose}`);
+    await press("undo");
+    assert.equal(await shows(page), `${TEXT}|`);
+    await stands(page, before, "after ⌘Z");
+    await press("redo");
+    assert.equal(await shows(page), `${TEXT}${lines}|`);
+    await stands(page, grown, "after ⇧⌘Z");
+    await press("undo");
+    await done();
+    await stands(page, before, "once the edit has ended");
+    // the last step is still the one that made the loose card; by the button, as Playwright's key for ⌘ on Linux is not
+    // the one the board takes where WebKit says it is on a Mac
+    await page.click('[data-act="undo"]');
+    const { loose: _, ...rest } = before;
+    await stands(page, rest, "no step of the edit");
+  }, touch ? { viewport: { width: 390, height: 780 }, hasTouch: true } : {}));
+}
