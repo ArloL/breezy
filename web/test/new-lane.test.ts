@@ -62,6 +62,29 @@ test("on a phone whose board is full, the new lane's name is in sight above the 
   assert.ok(at.x >= r.left && at.x + l.w * z <= r.right && at.y >= r.top && at.y + 48 * z <= r.bottom, JSON.stringify({ at, r }));
 });
 
+for (const [how, end] of Object.entries<(view: FakeView) => void>({ Return: (v) => v.focused!.type("\n"), "a blur, as iOS's own ✓": (v) => v.focus(null) })) {
+  test(`a lane named on a phone is deselected after ${how}, new or old, so that + is back, not the bin (#624)`, () => {
+    const { a, view, names } = app();
+    view.screen = PHONE;
+    a.newLane();
+    view.focused!.type("Lidl");
+    end(view);
+    assert.deepEqual([names(), [...a.state.selection]], [["Lidl"], []]);
+    const { id } = a.model.board.lanes[0]!;
+    a.select([id]);
+    a.beginRename(id);
+    end(view);
+    assert.deepEqual([a.typing, [...a.state.selection]], [null, []]);
+  });
+
+  test(`a lane named with a mouse and a keyboard stays selected after ${how}`, () => {
+    const { a, view } = app();
+    a.newLane();
+    end(view);
+    assert.deepEqual([...a.state.selection], [a.model.board.lanes[0]!.id]);
+  });
+}
+
 test("no lane is made in the middle of a drag", () => {
   const { a, names } = app({ cards: [{ id: "a", x: 0, y: 0, w: 240, text: "a", color: 1 }], lanes: [] });
   a.input.beginDrag("move", { kind: "card", id: "a" }, { x: 10, y: 10 }, { x: 60, y: 60 });

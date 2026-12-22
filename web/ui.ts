@@ -228,6 +228,11 @@ export class UI {
     haptic();
   }
 
+  /** Whether fingers are the main pointer, as on a phone; a mouse or trackpad elsewhere, a laptop with a touchscreen too. */
+  phone() {
+    return matchMedia("(pointer: coarse)").matches;
+  }
+
   menuOpen() {
     return this.menus.menu !== null;
   }
