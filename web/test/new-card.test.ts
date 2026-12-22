@@ -88,3 +88,19 @@ test("a double-click in the strip under a full lane's last card: the card is in 
   assert.deepEqual(made({ x: 24, y: 484 }, "corner"), [480, 480]);
   assert.deepEqual(made({ x: 144, y: 496 }, "centre"), [480, 480]);
 });
+
+test("a new card in a lane is fully inside it by finger, mouse and menu, and undone in one step", () => {
+  for (const anchor of ["corner", "centre", "open"] as const) {
+    for (const x of [300, 444, 586]) {
+      const a = app({ cards: [], lanes: [{ ...lane, w: 288 }, { ...lane, id: "m", x: 288, w: 312 }] });
+      const before = structuredClone(a.model.board);
+      a.newCard({ x, y: 300 }, anchor);
+      const c = a.model.board.cards[0];
+      assert.ok(c.x >= 288 && c.x + c.w <= 600 && c.y === 72, `${anchor} at ${x}: ${c.x}, ${c.y}`);
+      a.model.update((b) => R.setText(b, c.id, "word"));
+      a.endEditing();
+      a.model.undo();
+      assert.deepEqual(a.model.board, before, `${anchor} at ${x}, undone`);
+    }
+  }
+});
