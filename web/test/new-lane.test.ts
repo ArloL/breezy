@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { App } from "../app.ts";
+import * as R from "../rules.ts";
 import { sampleBoard } from "../sample.ts";
 import type { Board } from "../types.ts";
 import { fakePorts, FakeView, PHONE } from "./fakes.ts";
@@ -69,4 +70,44 @@ test("no lane is made in the middle of a drag", () => {
   assert.deepEqual(names(), []);
   assert.equal(a.input.drag?.action, "move");
   a.input.dragCancel();
+});
+
+/** A lane made by `make` and named, with the camera's spring under way, as one who types fast makes the next. */
+const named = (a: App, title: string, make: () => void) => {
+  make();
+  (a.view as FakeView).focused!.type(`${title}\n`);
+  return a.model.board.lanes.at(-1)!;
+};
+const places = (a: App) => a.model.board.lanes.map((l) => [l.title, l.x - a.model.board.lanes[0]!.x, l.y - a.model.board.lanes[0]!.y]);
+const WEEK = [["Mon", 0, 0], ["Tue", 312, 0], ["Wed", 624, 0]];
+
+test("lanes made one after another stand from left to right, tops level, by + and by L wherever the pointer is (#630)", () => {
+  for (const at of [[undefined, undefined, undefined], [{ x: 700, y: 400 }, { x: 700, y: 400 }, { x: 700, y: 400 }], [{ x: 700, y: 400 }, { x: 40, y: 90 }, { x: 600, y: 900 }]]) {
+    const { a } = app();
+    for (const [i, title] of ["Mon", "Tue", "Wed"].entries()) named(a, title, () => a.newLane(at[i]));
+    assert.deepEqual(places(a), WEEK, JSON.stringify(at));
+  }
+});
+
+test("on a phone, whose view goes to each new lane, they stand from left to right too", () => {
+  const { a, view } = app();
+  view.screen = PHONE;
+  for (const title of ["Mon", "Tue", "Wed"]) named(a, title, () => a.newLane());
+  assert.deepEqual(places(a), WEEK);
+});
+
+test("with the last lane made undone, out of view or on another board, a new one goes where it is asked for", () => {
+  const { a, view } = app();
+  const at = { x: 700, y: 400 }, first = named(a, "Mon", () => a.newLane(at)), was = [first.x, first.y];
+  a.undo();
+  assert.deepEqual([named(a, "Mon", () => a.newLane(at))].map((l) => [l.x, l.y]), [was]);
+  view.setCamera({ x: 5000, y: 0, zoom: 1 });
+  const p = view.toWorld(view.centre()), l = named(a, "Tue", () => a.newLane());
+  assert.deepEqual([l.x, l.y], [R.snap(p.x - R.LANE_W / 2), R.snap(p.y - R.LANE_H / 2)]);
+  const b = structuredClone(a.model.board);
+  a.load({ cards: [], lanes: [] });
+  a.load(b);
+  const alike = app(structuredClone(b)).a;
+  const [x, y] = [a, alike].map((a) => named(a, "Wed", () => a.newLane(at)));
+  assert.deepEqual([x!.x, x!.y], [y!.x, y!.y]);
 });

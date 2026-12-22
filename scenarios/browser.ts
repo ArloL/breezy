@@ -1037,8 +1037,8 @@ export class BrowserDevice extends Device {
     return this.made(before, "cards");
   }
 
-  /** As a person makes one: L with the pointer there, and Esc to leave it its name; it goes in the nearest space clear of
-   * the rest. */
+  /** As a person makes one: L with the pointer there, and Esc to leave it its name; a world's first goes in the nearest
+   * space clear of the rest, one more right of the last. */
   async addLane(x: number, y: number): Promise<string> {
     const before = await this.scene();
     const p = await this.screen({ x, y });
