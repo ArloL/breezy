@@ -29,15 +29,15 @@ const PHONE = 450, READABLE = 0.5;
 export const cornerOn = (r: { x: number; y: number }, area: Area): Cam => ({ x: area.left + 16 - r.x * 0.75, y: area.top + 16 - r.y * 0.75, zoom: 0.75 });
 
 /** The camera a board opens with that was not left anywhere: all of it at no more than 100 %, 48 pt around it, as the Mac
- * app's `fit`. Where a phone could not read that, or it shows no card, the first card from the top left, with the lane it
- * is in. Null when the board is empty. */
+ * app's `fit`. Where a phone could not read that, or 25 % does not show it all, the first card from the top left, with the
+ * lane it is in. Null when the board is empty. */
 export function fitted(cards: Rect[], lanes: Rect[], area: Area): Cam | null {
   const items = cards.length ? cards : lanes;
   if (!items.length) return null;
   const all = extent([...cards, ...lanes]), w = area.right - area.left, h = area.bottom - area.top;
   const fit = Math.min(1, w / (all.w + 96), h / (all.h + 96)), zoom = Math.max(MIN_ZOOM, fit);
   const cam = { x: area.left + w / 2 - (all.x + all.w / 2) * zoom, y: area.top + h / 2 - (all.y + all.h / 2) * zoom, zoom };
-  if (Math.min(w, h) < PHONE ? fit >= READABLE : inSight(items, cam, area)) return cam;
+  if (Math.min(w, h) < PHONE ? fit >= READABLE : all.w * zoom <= w && all.h * zoom <= h) return cam;
   const first = items.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a)), lane = lanes.find((l) => containsCentre(l, first));
   const whole = lane && cornerOn(lane, area);
   return whole && inSight([first], whole, area) ? whole : cornerOn(first, area);
