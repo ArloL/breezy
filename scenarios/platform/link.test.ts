@@ -110,6 +110,21 @@ for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera
   assert.deepEqual(await opened(1), [{ url: LINK, opener: false, referrer: "" }]);
 }, { hasTouch: true, isMobile: true, viewport: { width: 402, height: 812 } }));
 
+// as iOS scrolls the page under its keyboard, here Search's, which no headless browser has
+for (const engine of ENGINES) test(`a tap on a link opens it while the page is scrolled up under Search's keyboard, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+  const opened = await linked(page);
+  await page.keyboard.press("ControlOrMeta+f");
+  await page.waitForFunction(() => document.activeElement instanceof HTMLInputElement);
+  await page.evaluate(() => void (document.body.style.top = "-60px"));
+  await still(page);
+  const at = await middleOf(page, "second-line");
+  await page.touchscreen.tap(at.x, at.y);
+  assert.deepEqual((await opened(1)).map((o) => o.url), [LINK]);
+  // the board's own point for it, which on the page is beside the link
+  await page.touchscreen.tap(at.x, at.y + 60);
+  assert.deepEqual(await opened(), []);
+}, { hasTouch: true, viewport: { width: 402, height: 812 } }));
+
 // Chromium alone, as Playwright gives no other browser fingers that flick
 test("a tap that stops a native board's flick opens nothing, and the next one the link under it, in chromium", () => open("chromium", "?demo=edit&pan=native", async (page) => {
   const opened = await linked(page), finger = await page.context().newCDPSession(page);

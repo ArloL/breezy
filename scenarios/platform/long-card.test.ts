@@ -145,6 +145,16 @@ for (const engine of ENGINES) test(`a point is counted from the board's top, whi
   assert.equal(text(18).slice(0, at!).split("\n").length - 1, 3);
 }));
 
+for (const engine of ENGINES) test(`a double tap on a tall card puts the caret in the line tapped while the page is scrolled up under a keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 40);
+  await page.evaluate(() => void (document.body.style.top = "-60px"));
+  const p = await middleOf(page, "line 23", ID);
+  await doubleTap(engine, page, p);
+  await page.waitForSelector(".card.editing");
+  await still(page);
+  assert.equal(text(40).slice(0, (await editor(page))!.at).split("\n").length - 1, 13);
+}, { hasTouch: true, viewport: { width: MINI.w, height: MINI.h } }));
+
 for (const engine of ENGINES) test(`a mouse's double-click on a card too tall puts the caret at its end, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await grown(page, 40);
   await doubleClick(page, await middleOf(page, "line 13", ID));
