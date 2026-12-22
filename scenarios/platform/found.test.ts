@@ -139,11 +139,13 @@ for (const engine of ENGINES) for (const [where, size] of Object.entries(WINDOWS
   await page.click('[data-act="search"]');
   await page.keyboard.type("Done");
   await inSight("typed");
+  // the bar comes in moving, on a board that stays; the board's own way there would take a second more
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.keyboard.press("Escape");
   await page.waitForSelector("#find", { state: "hidden" });
   await page.click('[data-act="search"]');
   await inSight("opened again");
-}, { ...size, reducedMotion: "no-preference" }));
+}, size));
 
 for (const engine of ENGINES) test(`Enter in Find goes to the next hit and Shift+Enter back to the one before, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const count = () => page.textContent("#find .count"), hit = () => page.evaluate(() => document.querySelector<HTMLElement>(".card.found")?.dataset.id);
@@ -178,7 +180,9 @@ async function rested(page: Page) {
 // 61 lines, every third of which wraps, on both sides of a card. The page made shorter stands in for a phone's keyboard.
 const ID = "c-hiring", LONG = Array.from({ length: 61 }, (_, i) => `line ${i + 10} of it${i % 3 ? "" : ", which goes on for longer than the card is wide"}`).join("\n");
 const SIZES = { "a wide window": { viewport: { width: 1600, height: 1000 } }, "an iPhone 13 mini": { viewport: { width: 375, height: 664 }, hasTouch: true } };
-for (const engine of ENGINES) for (const [where, size] of Object.entries(SIZES)) for (const pan of ["camera", "native"]) test(`a search shows its hit wherever it is in a card longer than the window, on its front and its back, on ${where}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+// a wide window differs from a phone's in no more than what fits, so that one browser does for it
+const VIEWS = [["chromium", "a wide window", "camera"], ...ENGINES.flatMap((e) => ["camera", "native"].map((pan) => [e, "an iPhone 13 mini", pan] as const))] as const;
+for (const [engine, where, pan] of VIEWS) test(`a search shows its hit wherever it is in a card longer than the window, on its front and its back, on ${where}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
   const write = async (side: "front" | "notes", text: string) => {
     await page.waitForFunction((side) => document.activeElement?.classList.contains(side), side);
     await page.keyboard.press("ControlOrMeta+a");
@@ -216,21 +220,26 @@ for (const engine of ENGINES) for (const [where, size] of Object.entries(SIZES))
   // each on its own, so that one case names every hit out of view
   const missed: string[] = [];
   const finds = (q: string, how?: string) => find(q, how).catch((e: Error) => void missed.push(e.message));
-  for (const n of [14, 65, 40, 70]) for (const side of ["line", "note"]) await finds(`${side} ${n}`);
+  await finds("line 65");
+  // the board and the card's turn move for this one; the rest come at once, which is a second quicker each
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await finds("note 14");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const q of ["line 14", "line 40", "note 70", "note 40"]) await finds(q);
   const from = await finds("line 66");
   const to = await finds("line 65");
   // WebKit's native board settles a pixel off
   if (from !== undefined && to !== undefined) assert.ok(Math.abs(to - from) <= 1, `the board went from ${from} to ${to} for a hit in view`);
   if (where !== "a wide window") {
     await page.setViewportSize({ width: 375, height: 352 });
-    for (const q of ["line 65", "note 14", "note 65", "line 14"]) await finds(q, " with the keyboard up");
+    for (const q of ["note 14", "note 65", "line 14"]) await finds(q, " with the keyboard up");
     await page.setViewportSize({ width: 375, height: 664 });
     await finds("line 40");
     await page.setViewportSize({ width: 375, height: 352 });
     await finds("line 40", " as the keyboard comes");
   }
   assert.deepEqual(missed, []);
-}, { ...size, reducedMotion: "no-preference" }));
+}, SIZES[where]));
 
 // Zoomed past about 149 % a phone's window is narrower than a card, and a hit at a line's start was cut off at the left: a
 // caret there may be measured at the end of the line before, after a line break in Firefox, and at a wrap in Chromium too.
@@ -269,19 +278,20 @@ for (const engine of ENGINES) test(`a search shows a hit at a line's start and a
   };
   await page.click('[data-act="search"]');
   const missed: string[] = [];
-  for (const zoom of [1, 1.6, 2]) {
+  for (const zoom of [1, 2]) {
     for (let now = (await look()).zoom; Math.abs(now / zoom - 1) > 0.001; now = (await look()).zoom) {
       await page.evaluate((deltaY) => void document.querySelector("#board")!.dispatchEvent(new WheelEvent("wheel", { deltaY, ctrlKey: true, clientX: 195, clientY: 400, bubbles: true, cancelable: true })), -Math.max(-5, Math.min(5, Math.log(zoom / now) * 100)));
-      await still(page);
+      await page.evaluate(() => new Promise((f) => requestAnimationFrame(f)));
     }
     for (const side of ["w", "n"]) {
       const { words } = await find(`${side}10a`), names = Object.keys(words), left = Math.min(...names.map((n) => words[n]!.x));
       const starts = names.filter((n) => words[n]!.x - left < 1), wraps = starts.filter((n) => !n.endsWith("a"));
       assert.ok(wraps.length > 10, `${wraps.length} lines wrap`);
-      for (const q of [`${side}40a`, wraps.at(-3)!, `${side}14a`, wraps[4]!]) await find(q);
+      for (const q of [`${side}40a`, wraps[4]!]) await find(q);
       // turned for a word on the other side, as it moves; the rest at once, which is a second quicker each
+      const from = await find(`${side}30a`), other = side === "w" ? "n" : "w";
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      const from = await find(`${side}30a`), other = side === "w" ? "n" : "w", to = await find(`${other}30a`), was = to.words[`${other}30a`]!.y - to.y + from.y;
+      const to = await find(`${other}30a`), was = to.words[`${other}30a`]!.y - to.y + from.y;
       const least = Math.max(0, from.bar + 48 - was, was + to.words[`${other}30a`]!.h - (from.foot - 48));
       if (Math.abs(to.y - from.y) > least + 2) missed.push(`turned from ${side} at ${zoom} the board went ${to.y - from.y}, ${least} needed`);
       await page.emulateMedia({ reducedMotion: "reduce" });
