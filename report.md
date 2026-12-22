@@ -1,1 +1,1 @@
-Seeded a 139-card board; board undo/redo/reload hold so far; now editing in long texts, links, find, clipboard
+Found so far: build broken, double-click on a link opens it, Shift+Enter in find goes forward; chasing double-clicks that make no card in a fast run
