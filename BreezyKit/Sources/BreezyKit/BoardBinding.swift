@@ -30,7 +30,7 @@ public final class BoardBinding {
   public private(set) var waiting: Board?
   private var flushing = false
   private let schedule: Schedule
-  /// The board as the store had it when last taken from it.
+  /// The board as the store had it when last taken from it, but for the places written since.
   private var raw: Board
 
   /// `schedule(0, …)` runs on the next turn.
@@ -83,10 +83,23 @@ public final class BoardBinding {
     let held = taken().subtracting([editing()].compactMap { $0 })
     let mine = changes.filter { !held.contains($0.key) }
     seen = board
-    if !mine.isEmpty { store.apply(mine) }
+    if !mine.isEmpty {
+      store.apply(mine)
+      wrote(mine)
+    }
     // nor shown, once an edit ends
     if mine.count < changes.count { if open != nil { waiting = store.board(id) } else { pull() } }
     return !mine.isEmpty
+  }
+
+  /// Takes the places `changes` wrote into `raw`, as what differs from it was put there by someone else. Only those:
+  /// beside a text written, the store may hold a place merged meanwhile.
+  private func wrote(_ changes: [String: Change]) {
+    let now = store.board(id)
+    for case (let id, .fields(let f)) in changes where f["pos"] != nil {
+      guard let at = now.card(id) else { continue }
+      if let i = raw.cardIndex(id) { (raw.cards[i].x, raw.cards[i].y) = (at.x, at.y) } else { raw.cards.append(at) }
+    }
   }
 
   /// `seen`, but with card `open` as it is now.
@@ -95,8 +108,6 @@ public final class BoardBinding {
     b.cards.removeAll { $0.id == open }
     guard let mine = model.board.card(open) else { return b }
     b.cards.insert(mine, at: min(model.board.cardIndex(open)!, b.cards.count))
-    // written with it
-    if let i = raw.cardIndex(open), seen.card(open).map({ ($0.x, $0.y) != (mine.x, mine.y) }) ?? true { (raw.cards[i].x, raw.cards[i].y) = (mine.x, mine.y) }
     return b
   }
 

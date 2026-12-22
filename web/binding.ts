@@ -36,7 +36,7 @@ export class Binding {
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board) => void;
-  /** The board as the store had it when last taken from it. */
+  /** The board as the store had it when last taken from it, but for the places written since. */
   raw: Board;
 
   constructor(store: BindingStore, model: Model, id: string, restack: (b: Board) => void) {
@@ -94,19 +94,31 @@ export class Binding {
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
     this.seen = structuredClone(board);
     const wrote = Object.keys(c).length > 0;
-    if (wrote) this.store.apply(c);
+    if (wrote) {
+      this.store.apply(c);
+      this.wrote(c);
+    }
     // nor shown, once an edit ends
     if (dropped && open) this.waiting = this.store.board(this.id);
     else if (dropped) this.pull();
     return wrote;
   }
 
+  /** Takes the places `c` wrote into `raw`, as what differs from it was put there by someone else. Only those: beside a
+   * text written, the store may hold a place merged meanwhile. */
+  wrote(c: Edits) {
+    const now = this.store.board(this.id);
+    for (const id in c) {
+      const at = c[id].fields?.pos ? R.card(now, id) : undefined, was = R.card(this.raw, id);
+      if (at && was) [was.x, was.y] = [at.x, at.y];
+      else if (at) this.raw.cards.push(at);
+    }
+  }
+
   /** `seen`, but with card `open` as it is now. */
   typedInto(open: string): Board {
-    const { board } = this.model, [mine, old, was] = [board, this.seen, this.raw].map((b) => R.card(b, open)), cards = this.seen.cards.filter((c) => c.id !== open);
+    const { board } = this.model, mine = R.card(board, open), cards = this.seen.cards.filter((c) => c.id !== open);
     if (mine) cards.splice(board.cards.indexOf(mine), 0, mine);
-    // written with it
-    if (mine && was && (old?.x !== mine.x || old.y !== mine.y)) [was.x, was.y] = [mine.x, mine.y];
     return { cards, lanes: this.seen.lanes };
   }
 
