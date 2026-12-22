@@ -3,6 +3,7 @@ import type { UI } from "./ui.ts";
 import type { Presence } from "./presence.ts";
 import type { Menus } from "./menu.ts";
 import type { App } from "./app.ts";
+import type { Way } from "./history.ts";
 
 /** What a field being edited tells the app. */
 export interface FieldEvents {
@@ -22,6 +23,10 @@ export interface Field {
   text(): string;
   /** Where the caret is in `text()`, or null when it is not in the field. */
   caret(): number | null;
+  /** Whether there is typing to take back, or to bring back. */
+  can(way: Way): boolean;
+  /** Takes back the last stretch of typing, or brings it back, and shows where. */
+  step(way: Way): void;
   /** No more events, though it stays as it is. */
   detach(): void;
   /** No more events, no keyboard, no editing. */

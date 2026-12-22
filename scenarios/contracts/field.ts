@@ -11,6 +11,8 @@ export interface FieldHarness {
   type(text: string): Promise<void>;
   text(): Promise<string>;
   caret(): Promise<number | null>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
   /** Another field takes the keyboard. */
   focusAnother(): Promise<void>;
   close(): Promise<void>;
@@ -52,6 +54,23 @@ export const FIELD_CASES: { name: string; run(h: FieldHarness): Promise<void> }[
       await h.type("\n");
       assert.ok((await h.told()).includes("enter"));
       assert.equal(await h.text(), "Lane");
+    },
+  },
+  {
+    name: "undo and redo go through the typing since it opened, each telling input, and tell nothing with none left",
+    async run(h) {
+      await h.open("front", "T");
+      await h.undo();
+      assert.deepEqual(await h.told(), []);
+      await h.type("ab\nc");
+      for (const [way, text] of [["undo", "T"], ["redo", "Tab\nc"]] as const) {
+        const told = (await h.told()).length;
+        await h[way]();
+        await h[way]();
+        assert.equal(await h.text(), text);
+        assert.equal(await h.caret(), text.length);
+        assert.equal((await h.told()).length, told + 1);
+      }
     },
   },
   {

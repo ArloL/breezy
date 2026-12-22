@@ -31,7 +31,7 @@ after(async () => {
   site.closeAllConnections();
 });
 
-type Window = { f: { open(t: string, on: object): void; text(): string; caret(): number | null; close(): void }; told: string[] };
+type Window = { f: { open(t: string, on: object): void; text(): string; caret(): number | null; step(way: string): void; close(): void }; told: string[] };
 
 function dom(page: Page): FieldHarness {
   return {
@@ -54,6 +54,8 @@ function dom(page: Page): FieldHarness {
     },
     text: () => page.evaluate(() => (window as unknown as Window).f.text()),
     caret: () => page.evaluate(() => (window as unknown as Window).f.caret()),
+    undo: () => page.evaluate(() => (window as unknown as Window).f.step("undo")),
+    redo: () => page.evaluate(() => (window as unknown as Window).f.step("redo")),
     async focusAnother() {
       await page.focus("#other");
     },

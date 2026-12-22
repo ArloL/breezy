@@ -1,4 +1,5 @@
 // The app's ports without a DOM, for running the app's core in Node: what the board shows is its scene.
+import { History, type Way } from "../history.ts";
 import { Camera, clampZoom, revealing } from "../camera.ts";
 import * as R from "../rules.ts";
 import { sceneOf } from "../scene.ts";
@@ -52,6 +53,7 @@ export type { Sight };
 export class FakeField implements Field {
   view: FakeView;
   value = "";
+  history = new History("");
   on: FieldEvents | null = null;
   /** Whether all of it is selected, so that typing replaces it. */
   selected = false;
@@ -62,6 +64,7 @@ export class FakeField implements Field {
 
   open(text: string, on: FieldEvents) {
     this.value = text;
+    this.history = new History(text);
     this.selected = false;
     this.on = on;
     this.view.focus(this);
@@ -91,21 +94,34 @@ export class FakeField implements Field {
         this.on.enter();
         continue;
       }
-      this.value = (this.selected ? "" : this.value) + k;
-      this.selected = false;
-      this.on?.input();
+      this.put((this.selected ? "" : this.value) + k, "insertText");
     }
+  }
+
+  private put(value: string, type: string) {
+    this.value = value;
+    this.history.note(value, value.length, type, this.selected ? 0 : undefined);
+    this.selected = false;
+    this.on?.input();
+  }
+
+  can(way: Way) {
+    return this.history[way].length > 0;
+  }
+
+  step(way: Way) {
+    const range = this.history.step(way);
+    if (!range) return;
+    this.value = this.history.text;
+    this.selected = range[0] === 0 && range[1] === this.value.length && range[1] > 0;
+    this.on?.input();
   }
 
   /** What ⌘C copies, or with `cut` ⌘X: the text when all of it is selected, as ⌘A is the only selection here; else null. */
   copy(cut: boolean) {
     if (!this.selected) return null;
     const text = this.value;
-    if (cut) {
-      this.value = "";
-      this.selected = false;
-      this.on?.input();
-    }
+    if (cut) this.put("", "deleteByCut");
     return text;
   }
 

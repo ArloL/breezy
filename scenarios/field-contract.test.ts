@@ -27,6 +27,12 @@ function fake(): FieldHarness {
     async caret() {
       return field.caret();
     },
+    async undo() {
+      field.step("undo");
+    },
+    async redo() {
+      field.step("redo");
+    },
     async focusAnother() {
       view.focus(view.titleOf("l") as FakeField);
     },
