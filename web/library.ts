@@ -29,6 +29,13 @@ const MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx=
 /** Alike but for the part of a pixel a browser rounds a scroll position by. */
 const same = (a: Cam, b: Cam) => a.zoom === b.zoom && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
 
+/** The invite link the page was opened with or sent to, taken out of its address. */
+function linked(): string | null {
+  const link = location.hash.includes("#join=") ? location.href : null;
+  if (link) history.replaceState(null, "", location.pathname + location.search);
+  return link;
+}
+
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
   static async open(app: App) {
@@ -51,13 +58,14 @@ export class Library {
       spaces = new Spaces(storage, {}, { readOnly: true });
     }
     const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left);
-    const link = location.hash.includes("#join=") ? location.href : null;
-    if (link) history.replaceState(null, "", location.pathname + location.search);
+    const link = linked();
     if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
     if (link) left.open = null;
     lib.showList();
     if (link) lib.join(link);
     else if (left.open) lib.open(left.open);
+    lib.going = false;
+    lib.enter();
     spaces.syncAll();
     return lib;
   }
@@ -85,6 +93,10 @@ export class Library {
   /** Until the open board's first sync is in, or its person touches anything: the camera it opened with, whether that showed
    * any of it, and when its space had last synced. */
   private opened: { cam: Cam; seen: boolean; synced: number } | null = null;
+  /** While the page starts, or the app itself goes back: what shows is not the history's to say. */
+  private going = true;
+  /** An invite link the open page was sent to, asked about once its entry is left. */
+  private link: string | null = null;
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
@@ -135,6 +147,8 @@ export class Library {
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
+    addEventListener("popstate", () => this.wentTo(), { signal });
+    for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, () => this.enter(), { signal, capture: true, passive: true });
     const change = app.model.onChange;
     app.model.onChange = () => {
       change();
@@ -212,7 +226,35 @@ export class Library {
     this.app.ui.updateSync();
   }
 
+  /** Makes the history say what shows: the list's entry and, on it, the open board's. A browser's Back skips what a page
+   * adds with nothing pressed, so an app that starts on a board adds its entry at the first press. */
+  private enter() {
+    if (this.going) return;
+    const at = history.state?.board;
+    if (!this.id && at) {
+      this.going = true;
+      history.back();
+    } else if (this.id && at && at !== this.id) history.replaceState({ board: this.id }, "");
+    else if (this.id && !at && navigator.userActivation?.hasBeenActive !== false) history.pushState({ board: this.id }, "");
+  }
+
+  /** The browser went to another entry: its Back or Forward, the app's own way back to the list, or an invite link. */
+  private wentTo() {
+    if ((this.link = linked() ?? this.link) && !this.going) {
+      this.going = true;
+      return history.back();
+    }
+    const { going, link } = this, id = history.state?.board;
+    this.going = false;
+    this.link = null;
+    if (going) this.enter();
+    else if (id) this.open(id);
+    else this.showList();
+    if (link) void this.join(link);
+  }
+
   open(id: string) {
+    this.app.ui.closeMenu();
     this.keepPlace();
     this.binding?.flush();
     this.binding = null;
@@ -244,6 +286,7 @@ export class Library {
     void group.engine.sync();
     this.updateLive();
     this.showPresence(true);
+    this.enter();
   }
 
   /** The open board's space has synced, or failed to: with its first sync in, a board that opened on nothing, or whose cards
@@ -283,6 +326,7 @@ export class Library {
   }
 
   showList() {
+    this.app.ui.closeMenu();
     this.keepPlace();
     if (this.id) this.left.open = null;
     this.app.endEditing();
@@ -297,6 +341,7 @@ export class Library {
     this.app.ui.updateSync();
     this.updateLive();
     this.showPresence(true);
+    this.enter();
   }
 
   /** A section per group; On this device only when it has boards or the device is in no space. */
