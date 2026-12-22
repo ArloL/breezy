@@ -106,6 +106,19 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS links")
   }
 
+  /// The app's own check of where the notes are written under a title that wraps (#644).
+  func testNotesAreWrittenBelowTheWholeTitle() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [],
+     "cards": [{"id": "one", "x": 0, "y": 0, "w": 240, "text": "Shelf", "notes": "Plugs 8 mm\n60 mm screws", "color": 1},
+               {"id": "two", "x": 288, "y": 0, "w": 240, "text": "Shelf in the hall: buy longer screws, the wall behind the plaster is brick", "notes": "Plugs 8 mm\n60 mm screws", "color": 2},
+               {"id": "four", "x": 576, "y": 0, "w": 240, "text": "Quote from the roofer: 2.340 €, valid until 31 Jan. He wants half in advance; ask Tom whether that is usual, and whether the gutter is in it or extra, and who takes the old tiles away once all is done\nCall him", "notes": "Herr Dachs 0171 555 88 99, best after five in the afternoon or on a Saturday\nhttps://example.org", "color": 3}]}
+    """#, ["-BreezySelfTest", "notes-below-title", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS notes-below-title")
+  }
+
   /// The app's own check of a board closed and opened again.
   func testABoardOpensWhereItWasLeft() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
