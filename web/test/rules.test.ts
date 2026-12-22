@@ -164,11 +164,11 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
   });
 }
 
-type NewCard = { name: string; lanes: [x: number, w: number][]; cards?: number[]; click: [x: number, y: number]; want: [x: number, y: number] };
-/** Lanes 720 high from the top, cards at x 24; StackingTests.swift plays the same. */
+type NewCard = { name: string; lanes: [x: number, w: number, y?: number][]; cards?: number[]; click: [x: number, y: number]; want: [x: number, y: number] };
+/** Lanes 720 high, from the top unless they say, cards at x 24; StackingTests.swift plays the same. */
 for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/new-card.json", import.meta.url), "utf8")) as NewCard[]) {
   test(`a new card ${c.name}`, () => {
-    const b = board((c.cards ?? []).map((y) => card(`${y}`, 24, y)), c.lanes.map(([x, w]) => lane(`l${x}`, x, 0, w)));
+    const b = board((c.cards ?? []).map((y) => card(`${y}`, 24, y)), c.lanes.map(([x, w, y = 0]) => lane(`l${x}`, x, y, w)));
     const id = R.addCard(b, ...c.click);
     R.gravity(b, h48);
     assert.deepEqual([R.card(b, id)!.x, R.card(b, id)!.y], c.want);
