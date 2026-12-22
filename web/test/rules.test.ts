@@ -137,6 +137,13 @@ test("gravity floats lane cards up their own column and leaves the canvas alone"
   assert.deepEqual(ys(b, "a", "b", "side", "free"), [72, 144, 72, 360]);
 });
 
+test("a lane that grows over a loose card below it stacks that card at once", () => {
+  const b = board([card("a", 24, 72), card("b", 24, 120), card("c", 24, 168), card("loose", 24, 230)], [lane("l", 0, 0, 480, 240)]);
+  R.gravity(b, h48);
+  assert.deepEqual(ys(b, "a", "b", "c", "loose"), [72, 144, 216, 288]);
+  assert.equal(b.lanes[0].h, 360);
+});
+
 test("a lane grows to fit its stack and shrinks back", () => {
   const b = stackBoard(240);
   const d = drag(b, ["d"]);
