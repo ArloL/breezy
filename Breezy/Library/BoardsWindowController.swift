@@ -183,6 +183,9 @@ import BreezyKit
       return
     }
     row.group.store.renameBoard(b.id, title)
+    // the list, reloaded by now, has lost the field through which AppKit gives it the keyboard back
+    let byKey = (obj.userInfo?[NSText.movementUserInfoKey] as? Int ?? 0) != NSTextMovement.other.rawValue
+    if byKey { window?.makeFirstResponder(outline) }
   }
 
   @objc private func openClicked() {
@@ -276,6 +279,8 @@ private final class BoardList: NSOutlineView {
     let field = (window?.firstResponder as? NSTextView)?.delegate as? NSTextField
     super.cancelOperation(sender)
     field?.isSelectable = false
+    // the row's layout reads the field, which takes what was typed so far as its value
+    if let field, let b = (item(atRow: row(for: field)) as? BoardsWindowController.Row)?.board { field.stringValue = b.title }
   }
 }
 
