@@ -15,6 +15,8 @@ public final class BoardModel {
   public var onPending: ((Bool) -> Void)?
   /// Called after every change too, undo, redo and `applyRemote` included: a second listener.
   public var onEdit: (() -> Void)?
+  /// Called before a gesture begins, for what is not written yet: others' changes during it bring back the store's board.
+  var onBegin: (() -> Void)?
   /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
   /// Stacks a board as this device shows it, set with its BoardBinding's.
@@ -43,6 +45,7 @@ public final class BoardModel {
 
   public func begin(again: ((inout Board) -> Void)? = nil) {
     guard gestureStart == nil else { return }
+    onBegin?()
     gestureStart = board
     self.again = again
   }

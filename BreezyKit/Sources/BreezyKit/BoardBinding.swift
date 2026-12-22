@@ -58,6 +58,7 @@ public final class BoardBinding {
       self?.changed()
       self?.afterEdit?()
     }
+    model.onBegin = { [weak self] in self?.flush() }
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // at once, as what the click that ended an edit takes is dragged over the board as merged
