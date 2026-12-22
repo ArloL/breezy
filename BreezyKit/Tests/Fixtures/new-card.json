@@ -1,0 +1,19 @@
+[
+  { "name": "in the middle of a lane", "lanes": [[0, 288]], "click": [144, 400], "want": [48, 72] },
+  { "name": "near a lane's left edge", "lanes": [[0, 288]], "click": [2, 400], "want": [0, 72] },
+  { "name": "near a lane's right edge", "lanes": [[0, 288]], "click": [286, 400], "want": [48, 72] },
+  { "name": "where the card fits, it stays", "lanes": [[0, 528]], "click": [240, 400], "want": [240, 72] },
+  { "name": "in the upper half of the gap between two cards", "lanes": [[0, 288]], "cards": [72, 144, 216], "click": [200, 122], "want": [48, 144] },
+  { "name": "in the lower half of the gap between two cards", "lanes": [[0, 288]], "cards": [72, 144, 216], "click": [200, 142], "want": [48, 144] },
+  { "name": "just under the last card", "lanes": [[0, 288]], "cards": [72, 144, 216], "click": [200, 270], "want": [48, 288] },
+  { "name": "at the lane's end", "lanes": [[0, 288]], "click": [200, 715], "want": [48, 72] },
+  { "name": "under a lane: loose, where the pointer is", "lanes": [[0, 288]], "click": [96, 724], "want": [96, 720] },
+  { "name": "right of a lane: loose, where the pointer is", "lanes": [[0, 288]], "click": [310, 400], "want": [312, 408] },
+  { "name": "far left of a lane: loose, where the pointer is", "lanes": [[0, 288]], "click": [-190, 400], "want": [-192, 408] },
+  { "name": "just left of a lane: loose, just far enough out", "lanes": [[0, 288]], "click": [-96, 400], "want": [-144, 408] },
+  { "name": "just above a lane: in it", "lanes": [[0, 288]], "click": [100, -30], "want": [48, 72] },
+  { "name": "between two lanes a grid apart: in the one it lies on", "lanes": [[0, 288], [312, 288]], "click": [292, 400], "want": [312, 72] },
+  { "name": "in a lane narrower than a card: centred on it", "lanes": [[0, 96]], "click": [90, 400], "want": [-72, 72] },
+  { "name": "in both of two overlapping lanes: in the first", "lanes": [[0, 288], [144, 288]], "click": [200, 400], "want": [48, 72] },
+  { "name": "in the second of two overlapping lanes alone", "lanes": [[0, 288], [144, 288]], "click": [300, 400], "want": [192, 72] }
+]

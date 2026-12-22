@@ -48,6 +48,20 @@ struct AtEnd: Decodable {
   }
 }
 
+struct NewCard: Decodable {
+  var name: String, lanes: [[Double]], cards: [Double]?, click: [Double], want: [Double]
+}
+
+/// Lanes 720 high from the top, cards at x 24; rules.test.ts plays the same.
+@Test func aNewCardGoesFullyInsideTheLaneItIsMadeIn() throws {
+  for c in try JSONDecoder().decode([NewCard].self, from: fixture("new-card.json")) {
+    var b = board((c.cards ?? []).map { card("\($0)", 24, $0) }, c.lanes.map { lane("l\($0[0])", $0[0], 0, $0[1]) })
+    let id = b.addCard(x: c.click[0], y: c.click[1])
+    b.gravity(h48)
+    #expect([b.card(id)!.x, b.card(id)!.y] == c.want, "\(c.name)")
+  }
+}
+
 @Test func aHeldCardKeepsAPlaceFreeByItsCentreAndLandsThere() {
   var b = stackBoard()
   let d = drag(b, ["d"])

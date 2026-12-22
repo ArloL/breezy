@@ -18,11 +18,23 @@ public struct Room {
 }
 
 extension Board {
-  /// A new card at the grid point nearest (`x`, `y`), but in the lane that point is in, not below its end.
+  /// A new card at the grid point nearest (`x`, `y`), the pointer, but fully inside the lane that is in, or that takes the
+  /// card there; one made beside a lane goes just far enough out to stay loose, where no other lane takes it.
   @discardableResult
   public mutating func addCard(x: Double, y: Double) -> String {
-    let l = lanes.first { y < $0.y + $0.h && $0.rect.takes(Rect(x: snap(x), y: y, w: Metrics.cardWidth, h: 0)) }
-    let card = Card(id: newID(), x: snap(x), y: l.map { min(snap(y), $0.y + $0.h - Metrics.grid) } ?? snap(y))
+    let w = Metrics.cardWidth, g = Metrics.grid
+    var card = Card(id: newID(), x: snap(x), y: snap(y))
+    var at = card.rect(height: 2 * g)
+    if let l = lanes.first(where: { y < $0.y + $0.h && $0.rect.contains(x, y) }) ?? lanes.first(where: { $0.rect.takes(at) }) {
+      at.x = l.x - w / 2 - g
+      if card.x < l.x && !lanes.contains(where: { $0.rect.takes(at) }) {
+        card.x = at.x
+      } else {
+        card.x = l.w < w ? l.x + (l.w - w) / 2 : min(max(card.x, l.x), l.x + l.w - w)
+        // the line above the pointer: above the card below a gap, and above the lane's end
+        card.y = max(l.y, (y / g).rounded(.down) * g)
+      }
+    }
     cards.append(card)
     return card.id
   }
