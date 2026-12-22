@@ -36,7 +36,7 @@ Shortcuts use ⌘ on Mac and Ctrl elsewhere. They act when no field has focus, e
 
 | Key | Does |
 |---|---|
-| ⌘Z, ⇧⌘Z | undo, redo (also while editing: the edit ends first, as the undo button does) |
+| ⌘Z, ⇧⌘Z | undo, redo (while editing: the typing, stretch by stretch, as the undo button does) |
 | ⌘A | selects all cards |
 | ⌘F | opens find; ⌘G, ⇧⌘G next and previous match; ⌘E finds the selected card's first line |
 | ⌘+ (or ⌘=), ⌘- | zoom by 1.25×, about the view's centre, animated |

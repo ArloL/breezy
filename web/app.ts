@@ -4,6 +4,7 @@ import { Input } from "./input.ts";
 import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
+import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
 import type { Board, Cam, Clip, Lane, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
@@ -471,8 +472,29 @@ export class App {
     return ids;
   }
 
-  /** Ends any edit first; when that recorded nothing, the undo is spent on the edit, not on an earlier step. */
+  /** The card side or lane's title being typed in. */
+  private get field() {
+    const { editing: e, renaming } = this.state;
+    return e ? this.view.editorOf(e.id, e.back) : renaming ? this.view.titleOf(renaming) : null;
+  }
+
+  /** Whether there is something to take back or bring back: in an open card, its typing alone. */
+  can(way: Way) {
+    const m = this.model;
+    return !!this.field?.can(way) || !this.state.editing && (way === "undo" ? m.canUndo || m.inGesture : m.canRedo);
+  }
+
+  /** Has the field take back or bring back its typing first, as on the Mac; → whether that is all: with none left, an open
+   * card stays as it is, and a lane's rename ends. */
+  private typingStep(way: Way) {
+    const f = this.field, can = !!f?.can(way);
+    if (can) f!.step(way);
+    return can || !!this.state.editing;
+  }
+
+  /** After typing, ends a rename first; when that recorded nothing, the undo is spent on it, not on an earlier step. */
   undo() {
+    if (this.typingStep("undo")) return;
     const top = this.model.undos.at(-1);
     const editing = this.typing;
     this.endEditing();
@@ -481,6 +503,7 @@ export class App {
   }
 
   redo() {
+    if (this.typingStep("redo")) return;
     this.endEditing();
     this.model.redo();
   }

@@ -187,7 +187,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 .pill button, #find button, .selection button, .menu button {
   color: var(--ink); border-radius: 999px; transition: background-color 0.15s, opacity 0.15s;
 }
-.pill button:disabled { color: var(--ink3); }
+.pill button:disabled { color: var(--ink3); pointer-events: none; }
 /* As Liquid Glass: the capsule grows and brightens while pressed, and the pressed icon dims. */
 .pill, .selection, #find, .plus { transition: background-color 0.2s var(--ease); }
 .pill.pressed, .selection.pressed, #find.pressed { background: var(--glass-pressed); }

@@ -30,6 +30,10 @@ for (const engine of ENGINES) {
       const title = await middleOf(page, "Plan the offsite"), start = await page.locator(".card.editing .headline").boundingBox();
       await drag(page, word, { x: start!.x + 1, y: title.y });
       assert.match((await editor(page)).text, words);
+      // D5: lifted and dropped is one step, as on the Mac
+      await page.keyboard.press("ControlOrMeta+z");
+      assert.equal((await editor(page)).text, TEXT);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
       assert.match(await ends(page), words);
     }));
 
