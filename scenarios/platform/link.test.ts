@@ -128,7 +128,7 @@ for (const engine of ENGINES) test(`a tap on a link opens it while the page is s
 // Chromium alone, as Playwright gives no other browser fingers that flick
 test("a tap that stops a native board's flick opens nothing, and the next one the link under it, in chromium", () => open("chromium", "?demo=edit&pan=native", async (page) => {
   const opened = await linked(page), finger = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: at.x, y }] });
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number, timestamp = Date.now() / 1000) => finger.send("Input.dispatchTouchEvent", { type, timestamp, touchPoints: y === undefined ? [] : [{ x: at.x, y }] });
   const tap = async () => {
     await touch("touchStart", 400);
     await touch("touchEnd");
@@ -142,18 +142,21 @@ test("a tap that stops a native board's flick opens nothing, and the next one th
   const at = await middleOf(page, "second-line");
   await page.evaluate(() => {
     const board = document.getElementById("board")!;
-    let last = -Infinity;
-    board.addEventListener("scroll", () => (last = performance.now()));
-    addEventListener("pointerdown", () => (document.body.dataset.ran = String(performance.now() - last < 50)), { capture: true });
+    let runs = false;
+    board.addEventListener("scroll", () => (runs = true));
+    board.addEventListener("scrollend", () => (runs = false));
+    addEventListener("pointerdown", () => (document.body.dataset.ran = String(runs)), { capture: true });
   });
-  // again where a busy page made no flick of it, or was done with it
+  // again where the flick was over before the page got the tap
   for (let i = 0, ran = false; !ran; i++) {
     assert.ok(i < 5, "no tap came while the board ran");
     // beside the card, as a selected one's drag moves it
     await page.touchscreen.tap(380, 400);
-    await touch("touchStart", 300);
-    for (let y = 330; y <= 480; y += 30) await touch("touchMove", y);
-    await touch("touchEnd");
+    // stamped for when each is meant: each waits for a frame, and at CI's 21 a second Chromium took the finger as at rest before it lifted
+    const t = Date.now() / 1000;
+    await touch("touchStart", 300, t);
+    for (let i = 1; i <= 6; i++) await touch("touchMove", 300 + 30 * i, t + 0.03 * i);
+    await touch("touchEnd", undefined, t + 0.185);
     await page.waitForTimeout(200);
     await tap();
     ran = await page.evaluate(() => document.body.dataset.ran === "true");
