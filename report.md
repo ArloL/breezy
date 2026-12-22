@@ -10,7 +10,7 @@ Not blocking, for the owner to know:
    - b) B, offline, moves a card onto the place, A pastes, B comes back (5 of 5; old 0 of 4)
    - c) B is still holding a card over the place as A pastes, then drops it (6 of 6; old 0 of 4)
 4. ⌘C, ⌫, ⌘V now also goes back home (3 of 3; old: a block nearby, 1 of 1). The clip does not say whether it was cut, only that the originals are gone. Certain. "Copies stay as they were" read strictly forbids it; lane cards already work this way. **Question to the owner: is that fine?** I would keep it. README and spec say only "cut".
-5. Unchanged, by the rule's wording: a card that hung over a lane's edge, or lay on a card that was not cut, does not go home (5 of 5 and 2 of 2), as its place is not free. One such card in a selection sends all its loose cards away as a block. be12e408 does it too.
+5. Unchanged, by the rule's wording: a card that hung over a lane's edge, or lay on a card that was not cut, does not go home (3 of 3 and 2 of 2; old 1 of 1 each), as its place is not free. One such card in a selection sends all its loose cards away as a block. be12e408 does it too.
 
 Your four questions: (1) yes, in Chromium, Firefox and WebKit, all six situations. (2) findings 3 and 4, nothing else found. (3) the cores agree on the new rule; no disagreement traced to it in 160,000 random boards. (4) yes: 5 of the 10 new cases fail without the change, on both cores; check and all suites pass.
 
