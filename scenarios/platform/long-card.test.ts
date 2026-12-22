@@ -1,0 +1,139 @@
+// A card too tall for a phone's screen, opened by a double tap (#625), in headless Chromium, Firefox and WebKit: its caret
+// goes where one tapped, so that the board stays there. A keyboard is a page made shorter, by as much as the phone's own.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { BrowserDevice } from "../browser.ts";
+import { ANDROID, MINI, type Screen } from "../../web/test/fakes.ts";
+import type { Point } from "../../web/types.ts";
+import { demo, doubleClick, editor, ENGINES, ends, middleOf, still, type Engine } from "./page.ts";
+
+const open = demo();
+const ID = "c-hiring";
+const text = (lines: number) => Array.from({ length: lines }, (_, i) => `line ${i + 10} of it`).join("\n");
+
+/** The caret's line, and what of the screen shows the board. */
+const seen = (page: Page) => page.evaluate(() => {
+  const s = getSelection()!, r = document.createRange();
+  // the letter before or after the caret, as a caret itself has no box everywhere
+  const n = s.focusNode as Text, at = s.focusOffset;
+  r.setStart(n, Math.max(0, at - 1));
+  r.setEnd(n, Math.max(1, at));
+  const line = [...r.getClientRects()].at(-1)!, keys = document.querySelector("#keys")!.getBoundingClientRect();
+  return { top: line.top, bottom: line.bottom, from: document.querySelector("#top")!.getBoundingClientRect().bottom, to: keys.height ? keys.top : innerHeight };
+});
+
+const inView = (s: Awaited<ReturnType<typeof seen>>, when: string) => assert.ok(s.top >= s.from && s.bottom <= s.to, `the caret's line is out of view ${when}: ${JSON.stringify(s)}`);
+
+/** Gives card `ID` `lines` lines, and leaves the board where its first line shows, or line `top` near the top. */
+async function grown(page: Page, lines: number, top = 0) {
+  await doubleClick(page, await middleOf(page, "hiring", ID));
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(text(lines));
+  await page.evaluate((id) => getSelection()!.collapse(document.querySelector(`[data-id="${id}"] .front`)!.firstChild!.firstChild, 0), ID);
+  await still(page);
+  await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+  assert.equal(await ends(page, ID), text(lines));
+  await still(page);
+  if (!top) return;
+  const by = await middleOf(page, `line ${top + 10 - 5}`, ID);
+  await page.mouse.move(by.x, 300);
+  await page.mouse.wheel(0, by.y - 120);
+  await page.waitForTimeout(300);
+  await still(page);
+}
+
+/** The keyboard comes up: the page is as much shorter, and the board shows above its keys bar. */
+async function keyboard(page: Page, s: Screen) {
+  const height = s.h - s.keyboard;
+  await still(page);
+  await page.setViewportSize({ width: s.w, height });
+  await page.waitForFunction((h) => innerHeight === h && document.querySelector("#keys")!.getBoundingClientRect().bottom <= h, height);
+  await still(page);
+}
+
+const doubleTap = (engine: Engine, page: Page, p: Point) => new BrowserDevice(engine, page).gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]);
+
+for (const engine of ENGINES) for (const [phone, s] of [["a Pixel", ANDROID], ["an iPhone 13 mini", MINI]] as const) {
+  const options = { hasTouch: true, viewport: { width: s.w, height: s.h } };
+  // 18 lines fit until the keyboard is up
+  for (const pan of ["camera", "native"]) for (const lines of [40, 18]) {
+    // Chromium's own double tap on a native board then selects the word under the finger, off by what the board moved to
+    // show the card whole
+    if (engine === "chromium" && pan === "native" && lines === 18) continue;
+    test(`a double tap near the top of a card of ${lines} lines leaves the caret and the board there, on ${phone}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+    await grown(page, lines);
+    const p = await middleOf(page, "line 13", ID);
+    await doubleTap(engine, page, p);
+    await page.waitForSelector(".card.editing");
+    await keyboard(page, s);
+    const now = await seen(page), { at } = (await editor(page))!;
+    assert.equal(text(lines).slice(0, at).split("\n").length - 1, 3, `the caret is not in the line tapped, but at ${at}`);
+    inView(now, "once the keyboard is up");
+    // one that fits until then shows whole first; the board zooms from 75 % to 100 %
+    if (lines === 40) assert.ok(Math.abs((now.top + now.bottom) / 2 - p.y) < 2, `the line went from ${p.y} to ${(now.top + now.bottom) / 2}`);
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12");
+    await still(page);
+    inView(await seen(page), "as one types");
+  }, options));
+  }
+
+  test(`a double tap far down a card of 40 lines leaves the line under the finger, on ${phone}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await grown(page, 40, 30);
+    const p = await middleOf(page, "line 38", ID);
+    assert.ok(p.y > 80 && p.y < 260, `the line is at ${p.y}`);
+    await doubleTap(engine, page, p);
+    await page.waitForSelector(".card.editing");
+    await keyboard(page, s);
+    const now = await seen(page);
+    assert.equal(text(40).slice(0, (await editor(page))!.at).split("\n").length - 1, 28);
+    assert.ok(Math.abs((now.top + now.bottom) / 2 - p.y) < 2, `the line went from ${p.y} to ${(now.top + now.bottom) / 2}`);
+  }, options));
+
+  test(`a double tap on a card that fits above the keyboard puts the caret at its end, on ${phone}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await grown(page, 4);
+    await doubleTap(engine, page, await middleOf(page, "line 11", ID));
+    await page.waitForSelector(".card.editing");
+    await keyboard(page, s);
+    assert.equal((await editor(page))!.at, text(4).length);
+    inView(await seen(page), "once the keyboard is up");
+  }, options));
+}
+
+for (const engine of ENGINES) test(`a double tap near the top of a card's long notes leaves the caret and the line there, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const notes = `[data-id="${ID}"] .notes`;
+  await doubleClick(page, await middleOf(page, "hiring", ID));
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction((q) => document.activeElement === document.querySelector(q), notes);
+  await page.keyboard.insertText(text(40));
+  await page.evaluate((q) => getSelection()!.collapse(document.querySelector(q)!.firstChild, 0), notes);
+  await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+  await still(page);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".card.editing"));
+  await still(page);
+  const p = await page.evaluate(([q, at]) => {
+    const r = document.createRange(), n = document.querySelector(q)!.firstChild!;
+    r.setStart(n, at);
+    r.setEnd(n, at + 7);
+    const b = r.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  }, [notes, text(3).length + 1] as const);
+  await doubleTap(engine, page, p);
+  await page.waitForSelector(".card.editing");
+  await keyboard(page, MINI);
+  const now = await seen(page), { at, kind } = (await editor(page))!;
+  assert.deepEqual([kind, text(40).slice(0, at).split("\n").length - 1], ["notes", 3]);
+  assert.ok(Math.abs((now.top + now.bottom) / 2 - p.y) < 2, `the line went from ${p.y} to ${(now.top + now.bottom) / 2}`);
+}, { hasTouch: true, viewport: { width: MINI.w, height: MINI.h } }));
+
+for (const engine of ENGINES) test(`a mouse's double-click on a card too tall puts the caret at its end, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 40);
+  await doubleClick(page, await middleOf(page, "line 13", ID));
+  await page.waitForSelector(".card.editing");
+  await still(page);
+  assert.equal((await editor(page))!.at, text(40).length);
+}));

@@ -11,6 +11,7 @@ export interface FieldHarness {
   type(text: string): Promise<void>;
   text(): Promise<string>;
   caret(): Promise<number | null>;
+  moveTo(at: number): Promise<void>;
   /** Another field takes the keyboard. */
   focusAnother(): Promise<void>;
   close(): Promise<void>;
@@ -25,6 +26,18 @@ export const FIELD_CASES: { name: string; run(h: FieldHarness): Promise<void> }[
       await h.open("front", "Title\nline");
       assert.equal(await h.text(), "Title\nline");
       assert.equal(await h.caret(), 10);
+    },
+  },
+  {
+    name: "the caret moved to an offset is there, and what is typed goes there",
+    async run(h) {
+      for (const [kind, at, want] of [["front", 2, "Tixtle\nline"], ["front", 7, "Title\nlxine"], ["notes", 7, "Title\nlxine"]] as const) {
+        await h.open(kind, "Title\nline");
+        await h.moveTo(at);
+        assert.equal(await h.caret(), at);
+        await h.type("x");
+        assert.equal(await h.text(), want);
+      }
     },
   },
   {

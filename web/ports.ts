@@ -3,6 +3,7 @@ import type { UI } from "./ui.ts";
 import type { Presence } from "./presence.ts";
 import type { Menus } from "./menu.ts";
 import type { App } from "./app.ts";
+import type { Point } from "./types.ts";
 
 /** What a field being edited tells the app. */
 export interface FieldEvents {
@@ -22,6 +23,10 @@ export interface Field {
   text(): string;
   /** Where the caret is in `text()`, or null when it is not in the field. */
   caret(): number | null;
+  /** Where in `text()` screen point `p` falls, or null when it is not on the field. */
+  offsetAt(p: Point): number | null;
+  /** Puts the caret at offset `at` of `text()`. */
+  moveTo(at: number): void;
   /** No more events, though it stays as it is. */
   detach(): void;
   /** No more events, no keyboard, no editing. */

@@ -1,5 +1,6 @@
 import { composingKey } from "./ime.ts";
 import type { Field, FieldEvents } from "./ports.ts";
+import type { Point } from "./types.ts";
 import { planted } from "./sync/plant.ts";
 
 function caretToEnd(el: HTMLElement) {
@@ -262,11 +263,27 @@ export class DomField implements Field {
 
   caret() {
     const sel = getSelection()!;
-    if (!sel.rangeCount || !this.el.contains(sel.focusNode)) return null;
+    return sel.rangeCount ? this.offset(sel.focusNode, sel.focusOffset) : null;
+  }
+
+  private offset(node: Node | null | undefined, at: number) {
+    if (!node || !this.el.contains(node)) return null;
     const r = document.createRange();
     r.selectNodeContents(this.el);
-    r.setEnd(sel.focusNode!, sel.focusOffset);
+    r.setEnd(node, at);
     return unseeded(this.el, r.toString()).length;
+  }
+
+  offsetAt(p: Point) {
+    // an older Safari has only the range
+    const c = document.caretPositionFromPoint?.(p.x, p.y), r = c ? null : document.caretRangeFromPoint?.(p.x, p.y);
+    const at = c ? this.offset(c.offsetNode, c.offset) : r ? this.offset(r.startContainer, r.startOffset) : null;
+    return at === null ? null : Math.min(at, this.text().length);
+  }
+
+  moveTo(at: number) {
+    const [node, offset] = this.kind === "front" ? frontPoint(this.el, at) : [this.el.firstChild ?? this.el, at];
+    getSelection()!.collapse(node, offset);
   }
 
   detach() {

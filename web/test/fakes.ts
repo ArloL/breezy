@@ -48,13 +48,15 @@ const KEYS_H = 44;
 import type { Sight } from "../sight.ts";
 export type { Sight };
 
-/** A field as a string with the caret at its end; typing goes to the one the view says has the keyboard. */
+/** A field as a string with the caret at its end, or where the app moved it; typing goes to the one the view says has the keyboard. */
 export class FakeField implements Field {
   view: FakeView;
   value = "";
   on: FieldEvents | null = null;
   /** Whether all of it is selected, so that typing replaces it. */
   selected = false;
+  /** How much of it is after the caret. */
+  private after = 0;
 
   constructor(view: FakeView) {
     this.view = view;
@@ -62,6 +64,7 @@ export class FakeField implements Field {
 
   open(text: string, on: FieldEvents) {
     this.value = text;
+    this.after = 0;
     this.selected = false;
     this.on = on;
     this.view.focus(this);
@@ -72,7 +75,19 @@ export class FakeField implements Field {
   }
 
   caret() {
-    return this.view.focused === this ? this.value.length : null;
+    return this.view.focused === this ? this.value.length - this.after : null;
+  }
+
+  /** The start of the line of the card being edited that `p` is on. */
+  offsetAt(p: Point) {
+    const e = this.view.app.state.editing, top = e && this.view.topOf(e.id);
+    if (top == null) return null;
+    const line = Math.max(0, Math.floor(((p.y - top) / this.view.cam.zoom - 12) / 24) - (e!.back ? 1 : 0));
+    return Math.min(this.value.length, this.value.split("\n").slice(0, line).join("\n").length + (line ? 1 : 0));
+  }
+
+  moveTo(at: number) {
+    this.after = this.value.length - at;
   }
 
   detach() {
@@ -91,7 +106,9 @@ export class FakeField implements Field {
         this.on.enter();
         continue;
       }
-      this.value = (this.selected ? "" : this.value) + k;
+      if (this.selected) [this.value, this.after] = ["", 0];
+      const at = this.value.length - this.after;
+      this.value = this.value.slice(0, at) + k + this.value.slice(at);
       this.selected = false;
       this.on?.input();
     }
@@ -103,6 +120,7 @@ export class FakeField implements Field {
     const text = this.value;
     if (cut) {
       this.value = "";
+      this.after = 0;
       this.selected = false;
       this.on?.input();
     }
