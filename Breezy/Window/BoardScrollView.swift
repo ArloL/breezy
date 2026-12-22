@@ -68,6 +68,11 @@ final class BoardScrollView: NSScrollView {
 
   override dynamic func magnify(toFit rect: NSRect) { zoom { super.magnify(toFit: rect) } }
 
+  /// Closing Find gives the board the keyboard, which AppKit has just handed to a scroller, wherever it was.
+  override var isFindBarVisible: Bool {
+    didSet { if oldValue, !isFindBarVisible { window?.makeFirstResponder(documentView) } }
+  }
+
   /// Whether the view moves of itself, on a spring.
   var animating: Bool { spring != nil || pan != nil }
 
