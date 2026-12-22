@@ -17,6 +17,8 @@ public final class BoardModel {
   public var onGestureEnd: (() -> Void)?
   /// Stacks a board as this device shows it, set with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
+  /// What others had not finished when a card was made here: it keeps clear of that until they have.
+  public var beside = Beside()
   private var gestureStart: Board?
   private var pending = false
 
@@ -78,6 +80,7 @@ public final class BoardModel {
     let before = self.board, ended = inGesture
     cancelGesture()
     undoManager.removeAllActions()
+    beside = Beside()
     self.board = board
     if board != before { notify(before) }
     if ended { onGestureEnd?() }

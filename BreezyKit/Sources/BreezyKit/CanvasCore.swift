@@ -334,7 +334,7 @@ public struct Hit: Sendable {
     case .lane:
       // a loose card the lane came over now belongs to it: it takes its place now, not at the next change; a click is
       // no change, as on the web, whose click begins no drag (#558)
-      if d.moved { model.update { $0.gravity(heightOf) } }
+      if d.moved { model.update { $0.gravity(heightOf, beside: model.beside) } }
       model.end("Move Lane")
     case .resize:
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
@@ -344,7 +344,7 @@ public struct Hit: Sendable {
           var h = 0.0
           while let now = $0.lane(d.id!)?.h, now > h {
             h = now
-            $0.gravity(heightOf)
+            $0.gravity(heightOf, beside: model.beside)
           }
         }
       }
@@ -422,7 +422,7 @@ public struct Hit: Sendable {
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
     model.update { $0.remove(ids) }
-    model.update { $0.gravity(heightOf) }
+    model.update { $0.gravity(heightOf, beside: model.beside) }
     model.end("Delete")
     selection = []
   }
@@ -441,7 +441,7 @@ public struct Hit: Sendable {
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
     model.update { $0.remove(ids) }
-    model.update { $0.gravity(heightOf) }
+    model.update { $0.gravity(heightOf, beside: model.beside) }
     model.end("Cut")
     selection = []
     flight.note(.transition, "cut", ["ids": .number(Double(ids.count))])

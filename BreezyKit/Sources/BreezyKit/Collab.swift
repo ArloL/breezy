@@ -39,6 +39,7 @@ import Foundation
     let s = Session(self, id, model, binding, caret, items)
     sessions.append(s)
     binding.taken = { [weak group] in group?.live?.taken ?? [] }
+    binding.shown = { model.board.overlaid(s.overlay()) }
     // a gesture's end finishes even after the board closed, as a window closed mid-edit does
     binding.afterEdit = { s.edited() }
     binding.afterGesture = { s.ended() }

@@ -37,11 +37,10 @@ extension CanvasView {
     guard !model.inGesture else { return }
     model.begin()
     var id = ""
-    model.update { b in
-      let v = visibleRect, view = Rect(x: v.minX, y: v.minY, w: v.width, h: v.height)
-      let s = b.laneSpot(near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, after: madeLanes, in: view, heightOf: height)
-      id = b.addLane(x: s.x, y: s.y)
-    }
+    let v = visibleRect, view = Rect(x: v.minX, y: v.minY, w: v.width, h: v.height)
+    let s = shown.laneSpot(near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, after: madeLanes, in: view,
+                           heightOf: { overlayHeights[$0] ?? height($0) })
+    model.update { id = $0.addLane(x: s.x, y: s.y) }
     madeLanes.append(id)
     selection = [id]
     beginRename(id)
