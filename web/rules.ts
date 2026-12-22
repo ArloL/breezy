@@ -204,7 +204,7 @@ export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, las
   if (r && intersects(r, view)) {
     // its top just after the last one's: the lane stacks it next
     if (b.lanes.some((l) => inLane(laneRect(l), r))) return { x: r.x, y: r.y + GRID };
-    return clearFrom(b, { ...r, x: snap(r.x), h: 2 * GRID }, "y", "h", heightOf);
+    return clearFrom(b, { ...r, h: 2 * GRID }, "y", "h", heightOf);
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
   if (b.lanes.some((l) => inLane(laneRect(l), at))) return at;
