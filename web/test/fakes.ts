@@ -49,7 +49,7 @@ const KEYS_H = 44;
 import type { Sight } from "../sight.ts";
 export type { Sight };
 
-/** A field as a string with the caret at its end; typing goes to the one the view says has the keyboard. */
+/** A field as a string with the caret at its end, or where the app moved it; typing goes to the one the view says has the keyboard. */
 export class FakeField implements Field {
   view: FakeView;
   value = "";
@@ -57,6 +57,8 @@ export class FakeField implements Field {
   on: FieldEvents | null = null;
   /** Whether all of it is selected, so that typing replaces it. */
   selected = false;
+  /** How much of it is after the caret. */
+  private after = 0;
 
   constructor(view: FakeView) {
     this.view = view;
@@ -65,6 +67,7 @@ export class FakeField implements Field {
   open(text: string, on: FieldEvents) {
     this.value = text;
     this.history = new History(text);
+    this.after = 0;
     this.selected = false;
     this.on = on;
     this.view.focus(this);
@@ -75,7 +78,19 @@ export class FakeField implements Field {
   }
 
   caret() {
-    return this.view.focused === this ? this.value.length : null;
+    return this.view.focused === this ? this.value.length - this.after : null;
+  }
+
+  /** The start of the line of the card being edited that `p` is on. */
+  offsetAt(p: Point) {
+    const e = this.view.app.state.editing, top = e && this.view.topOf(e.id);
+    if (top == null) return null;
+    const line = Math.max(0, Math.floor(((p.y - top) / this.view.cam.zoom - 12) / 24) - (e!.back ? 1 : 0));
+    return Math.min(this.value.length, this.value.split("\n").slice(0, line).join("\n").length + (line ? 1 : 0));
+  }
+
+  moveTo(at: number) {
+    this.after = this.value.length - at;
   }
 
   detach() {
@@ -94,13 +109,15 @@ export class FakeField implements Field {
         this.on.enter();
         continue;
       }
-      this.put((this.selected ? "" : this.value) + k, "insertText");
+      if (this.selected) this.after = 0;
+      const at = this.value.length - this.after;
+      this.put((this.selected ? "" : this.value.slice(0, at)) + k + this.value.slice(at), "insertText");
     }
   }
 
   private put(value: string, type: string) {
     this.value = value;
-    this.history.note(value, value.length, type, this.selected ? 0 : undefined);
+    this.history.note(value, value.length - this.after, type, this.selected ? 0 : undefined);
     this.selected = false;
     this.on?.input();
   }
@@ -113,6 +130,7 @@ export class FakeField implements Field {
     const range = this.history.step(way);
     if (!range) return;
     this.value = this.history.text;
+    this.after = this.value.length - range[1];
     this.selected = range[0] === 0 && range[1] === this.value.length && range[1] > 0;
     this.on?.input();
   }
@@ -121,7 +139,10 @@ export class FakeField implements Field {
   copy(cut: boolean) {
     if (!this.selected) return null;
     const text = this.value;
-    if (cut) this.put("", "deleteByCut");
+    if (cut) {
+      this.after = 0;
+      this.put("", "deleteByCut");
+    }
     return text;
   }
 
