@@ -263,6 +263,7 @@ class WebDevice {
     };
     binding.editing = () => app.state.editing?.id ?? null;
     binding.blocked = (b) => app.blocked(b);
+    binding.under = (was, began) => app.follow(was, began);
     this.open = { id, app, model, binding, session, mouse: new Mouse(app), gestures: new Gestures(app.input) };
     this.updateLive();
     g.engine.sync();
