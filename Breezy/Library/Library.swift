@@ -24,15 +24,10 @@ extension Notification.Name {
   /// When what gestures hold is let go.
   private let holds = GestureHolds()
   private var collabs: [ObjectIdentifier: Collab] = [:]
-  /// Where this Mac left each board, by its id: in a file of its own, never synced.
-  var places: [String: Place] {
-    didSet { try? PropertyListEncoder().encode(places).write(to: placesFile, options: .atomic) }
-  }
-  private let placesFile: URL
+  var places: Places
 
   init(directory: URL) throws {
-    placesFile = directory.appendingPathComponent("places.plist")
-    places = (try? PropertyListDecoder().decode([String: Place].self, from: Data(contentsOf: placesFile))) ?? [:]
+    places = Places(file: directory.appendingPathComponent("places.plist"))
     let direct: @MainActor () -> PeerTransport = { WebPeerTransport() }
     spaces = try Spaces(directory: directory, me: Self.me(), peerTransport: DebugLaunch.direct ? direct : nil)
     spaces.onChange = { [weak self] group, boards, remote in self?.changed(group, boards, remote: remote) }
@@ -149,7 +144,7 @@ extension Notification.Name {
           if remote && documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
           continue
         }
-        if remote { d.binding.pull() }
+        if remote { d.binding.pull() } else { d.windowController?.touched = true }
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
     }
@@ -168,11 +163,14 @@ extension Notification.Name {
       NSDocumentController.shared.addDocument(doc)
       doc.makeWindowControllers()
       wire(doc)
-      // what came while the app was closed may have moved all away from where the board opened
+      // what came while the app was closed may have moved all away from where the board opened; once its person has
+      // touched it, nothing moves the view under them, as on the web
       if let was = places[id] {
         Task { [weak doc] in
           await group.engine.sync()
-          if let wc = doc?.windowController, places[id] == was, wc.shown(was) == nil { wc.fit() }
+          // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
+          doc?.binding.flush()
+          if let wc = doc?.windowController, !wc.touched, places[id] == was, wc.shown(was) == nil { wc.fit() }
         }
       }
     }
@@ -288,6 +286,7 @@ extension Notification.Name {
     for d in documents where group.store.title(of: d.boardID) != nil { d.close() }
     spaces.leave(group)
     collabs[ObjectIdentifier(group)] = nil
+    if documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BreezyKit
 
@@ -12,4 +13,15 @@ import Testing
   ]
   for (name, place, w, h, want) in cases { #expect(place.shown(w: w, h: h, items: [near])?.rect == want, "\(name)") }
   #expect(Place(x: 0, y: 0, zoom: 1).shown(w: 1200, h: 800, items: []) == nil)
+}
+
+@Test func placesAreReadBackFromTheirFile() throws {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let file = dir.appendingPathComponent("places.plist"), left = Place(x: 700, y: -500, zoom: 0.75)
+  var places = Places(file: file)
+  #expect(places["a"] == nil)
+  places["a"] = left
+  #expect(Places(file: file)["a"] == left)
 }

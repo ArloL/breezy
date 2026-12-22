@@ -34,6 +34,7 @@ enum SelfTest {
     case "zoom-and-state": zoomAndState(d)
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
+    case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
@@ -541,8 +542,8 @@ extension SelfTest {
   }
 
   /// A board closed and opened again shows what was in the middle of its window in the middle, at the zoom it had, also
-  /// when its find bar was open or its window smaller; fitted once its cards lie elsewhere, also when that comes after
-  /// it opened. Deleted on another device, it leaves the Boards window.
+  /// when its find bar was open or its window smaller; fitted once its cards lie elsewhere. The only board open, deleted
+  /// on another device or gone with its space, leaves the Boards window; moved to a space, its own.
   @MainActor fileprivate static func reopens(_ d: Driver) {
     let name = "reopens", store = Library.shared.spaces.local.store
     guard let id = (d.wc.document as? BoardDocument)?.boardID, let card = store.board(id).cards.first?.id else { finish(name, "fixture missing") }
@@ -575,9 +576,11 @@ extension SelfTest {
       steps.append {
         wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.75)
         was = middle(wc)
+        Library.shared.places[id] = nil
         change(wc)
       }
       steps.append {
+        if Library.shared.places[id] == nil { finish(name, "\(what): its place was not kept once it was at rest") }
         wc.close()
         wc = open()
       }
@@ -585,7 +588,8 @@ extension SelfTest {
     }
     steps.append { wc.window?.setContentSize(NSSize(width: 700, height: 500)) }
     steps.append {
-      wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.75)
+      // closed before it has rested there
+      wc.place(origin: NSPoint(x: -200, y: -100), zoom: 0.75)
       was = middle(wc)
       wc.close()
       wc = open()
@@ -598,27 +602,117 @@ extension SelfTest {
     }
     steps.append {
       checkFitted("its card moved while it was closed", wc)
-      wc.close()
-      wc = open()
-      // once it has opened, and before its first sync is done
-      DispatchQueue.main.async {
-        MainActor.assumeIsolated {
-          moveCard(0)
-          (wc.document as? BoardDocument)?.binding.pull()
-        }
-      }
-    }
-    steps.append {
-      checkFitted("its card moved by the first sync", wc)
-      // as the store tells of what another device deleted
-      store.onChange = nil
-      store.deleteBoard(id)
-      Library.shared.changed(Library.shared.spaces.local, [id], remote: true)
+      let boards = BoardsWindowController.shared, space = HeldServer.space()
+      Library.shared.move(id, to: space)
+      if Library.shared.documents.count != 1 { finish(name, "moved to a space, the board has \(Library.shared.documents.count) windows") }
+      if boards.window!.isVisible { finish(name, "a board moved here brought up the Boards window") }
+      Library.shared.leave(space)
+      if !Library.shared.documents.isEmpty { finish(name, "a board stays open without its space") }
+      if !boards.window!.isVisible { finish(name, "the only board open, gone with its space, left no window") }
+      boards.close()
+      let last = store.createBoard(title: "Last")
+      Library.shared.open(last)
+      elsewhere(Library.shared.spaces.local, last) { store.deleteBoard(last) }
       if !Library.shared.documents.isEmpty { finish(name, "a board deleted elsewhere stays open") }
-      finish(name, NSApp.windows.contains { $0.isVisible } ? nil : "the only board open, deleted elsewhere, left no window")
+      finish(name, boards.window!.isVisible ? nil : "the only board open, deleted elsewhere, left no window")
     }
     func next() { d.later(0.5) { steps.removeFirst()(); if !steps.isEmpty { next() } } }
     next()
+  }
+
+  /// `change` to `board` in `group`'s store, told of as another device's.
+  @MainActor private static func elsewhere(_ group: Spaces.Group, _ board: String, _ change: () -> Void) {
+    let told = group.store.onChange
+    group.store.onChange = nil
+    change()
+    group.store.onChange = told
+    Library.shared.changed(group, [board], remote: true)
+  }
+
+  /// A server that answers no request until `release`, which fails them all.
+  private final class HeldServer: URLProtocol {
+    private static var held: [HeldServer] = []
+
+    @MainActor static func space() -> Spaces.Group {
+      URLProtocol.registerClass(self)
+      return Library.shared.spaces.newSpace(server: "https://held.invalid/sync.php", name: "Held")
+    }
+
+    /// Whether any request was waiting.
+    static func release() -> Bool {
+      defer { held = [] }
+      for h in held { h.client?.urlProtocol(h, didFailWithError: URLError(.timedOut)) }
+      return !held.isEmpty
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "held.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { DispatchQueue.main.async { Self.held.append(self) } }
+    override func stopLoading() {}
+  }
+
+  /// A board opened where it was left goes to its cards when they turn out, with its first sync, to have been moved
+  /// away; but once its person has touched it, no sync moves the view.
+  @MainActor fileprivate static func firstSync(_ d: Driver) {
+    let name = "first-sync"
+    func menu(_ d: Driver) {
+      let m = NSMenu()
+      m.addItem(withTitle: "Nothing", action: #selector(NSObject.isProxy), keyEquivalent: "").target = d.canvas
+      m.performActionForItem(at: 0)
+    }
+    let bare = NSPoint(x: 120, y: 300)
+    let touches: [(what: String, touch: ((Driver) -> Void)?)] = [
+      ("untouched", nil),
+      ("scrolled", { d in
+        d.window.sendEvent(NSEvent(cgEvent: CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 5, wheel2: 0, wheel3: 0)!)!)
+      }),
+      ("pinched", { d in for phase: Int64 in [1, 4] { d.window.sendEvent(magnifyEvent(phase, 0, at: d.point(bare), in: d.window)) } }),
+      ("clicked", { d in d.click(bare) }),
+      ("a key pressed", { d in d.key("\u{1b}", code: 53) }),
+      ("a menu command", menu),
+      ("edited by no event", { d in d.model.perform("Colour") { $0.cards[0].color = 3 } }),
+    ]
+    /// A board of cards at each of `xs`, left with the first in sight, opened and at rest before its first sync is done.
+    func opened(_ what: String, _ xs: [Double], then: @escaping @MainActor (Driver, Spaces.Group, String) -> Void) {
+      let space = HeldServer.space()
+      let id = space.store.createBoard(title: what, contents: Board(cards: xs.map { Card(id: newID(), x: $0, y: 0, text: what) }))
+      Library.shared.places[id] = Place(x: 120, y: 24, zoom: 1)
+      guard let wc = Library.shared.open(id) else { finish(name, "the board does not open") }
+      d.later(0.4) { MainActor.assumeIsolated { then(Driver(wc), space, id) } }
+    }
+    /// Lets the first sync end, and says whether a card is in sight then.
+    func synced(_ what: String, _ o: Driver, _ space: Spaces.Group, then: @escaping @MainActor (Bool) -> Void) {
+      if !HeldServer.release() { finish(name, "\(what): no sync was waiting") }
+      d.later(0.4) {
+        MainActor.assumeIsolated {
+          let seen = o.board.cards.contains { o.canvas.showing.intersects(o.canvas.doc(o.canvas.frontRect($0))) }
+          Library.shared.leave(space)
+          then(seen)
+        }
+      }
+    }
+    func deleted() {
+      opened("deleted", [0, 9000]) { o, space, _ in
+        o.click(NSPoint(x: 120, y: 24))
+        o.key("\u{7f}", code: 51)
+        if o.board.cards.count != 1 { finish(name, "deleted: \(o.board.cards.count) cards left") }
+        synced("deleted", o, space) { finish(name, $0 ? "the cards in sight deleted, the view went to the one left" : nil) }
+      }
+    }
+    func next(_ i: Int) {
+      guard i < touches.count else { return deleted() }
+      let (what, touch) = touches[i]
+      opened(what, [0]) { o, space, id in
+        touch?(o)
+        guard let card = o.board.cards.first?.id else { finish(name, "\(what): no card") }
+        elsewhere(space, id) { space.store.apply([card: .fields(["pos": .array([.number(90_000), .number(0)])])]) }
+        synced(what, o, space) { seen in
+          if seen != (touch == nil) { finish(name, "\(what), its card moved elsewhere: \(seen ? "the view went to it" : "opened out of its sight")") }
+          next(i + 1)
+        }
+      }
+    }
+    next(0)
   }
 }
 
