@@ -6,7 +6,7 @@ import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.t
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
 import type { Board, Cam, Card, Clip, Lane, Point, Rect } from "./types.ts";
-import { inside } from "./camera.ts";
+import { inside, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 
@@ -349,12 +349,19 @@ export class App {
   }
 
   /** A merge moved the card being edited from `was`: the camera goes with it, so that the card stays where it is on screen,
-   * and the others spring from where they show. Not while a finger or a wheel, or the coast after, moves the camera. */
+   * and the others spring from where they show. Not while a finger or a wheel, or the coast after, moves the camera.
+   * Out of view, it moves nothing one sees: only a camera on its way to the card goes on to where the card is now. */
   follow(was: Card) {
     const { view, input } = this, { cam, camera } = view, { axes } = camera, c = R.card(this.model.board, was.id)!, by = { x: c.x - was.x, y: c.y - was.y };
     if (!by.x && !by.y || input.drag || input.pinchBase || view.wheeling() || axes?.x?.coast || axes?.y?.coast) return;
     const along = (c: Cam) => inside({ ...c, x: c.x - by.x * c.zoom, y: c.y - by.y * c.zoom }, view.limits(c.zoom));
-    const to = along(cam), goal = axes && along(camera.goal()), x = (cam.x - to.x) / cam.zoom, y = (cam.y - to.y) / cam.zoom;
+    const seen = (at: Cam) => R.intersects(view.rectOf(was), seenFrom(at, view.area())), end = camera.goal();
+    if (!seen(cam)) {
+      if (!axes || !seen(end)) return;
+      view.setCamera(along(end), true);
+      return this.revealEditing();
+    }
+    const to = along(cam), goal = axes && along(end), x = (cam.x - to.x) / cam.zoom, y = (cam.y - to.y) / cam.zoom;
     view.openAt(to);
     if (goal) view.setCamera(goal, true);
     for (const e of view.els.values()) {
