@@ -288,9 +288,13 @@ export class Input {
     this.app.state.float = now ? { x: origin.x + dx - now.x, y: origin.y + dy - now.y } : null;
   }
 
+  /** A finger lets go: the cards it dropped are deselected, as left selected they would move under the next swipe on
+   * them (#629). A mouse's stay selected for the keys. */
   dragEnd(p: Point, v: Point) {
     this.app.flight.note("input", "drag end", { x: Math.round(p.x), y: Math.round(p.y) });
+    const dropped = this.drag?.action === "move";
     this.endDrag(p, v);
+    if (dropped) this.app.select([]);
   }
 
   /** Lands what a drag holds; a finger's notes itself as `dragEnd`, a mouse's as its release (web/mouse.ts). */
