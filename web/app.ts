@@ -344,11 +344,18 @@ export class App {
     // empty, as a new card, so that what is typed is all of the name
     f.open(this.isNew(id) ? "" : l.title, {
       input: () => this.model.update((b) => R.setLaneTitle(b, id, f.text())),
-      done: () => this.endEditing(),
-      enter: () => this.endEditing(),
+      done: () => this.named(),
+      enter: () => this.named(),
     });
     this.ui.update();
     this.revealEditing();
+  }
+
+  /** Ends a lane's rename by Return or a blur, as iOS's ✓. Left selected on a phone, the lane has the bin where + was, and
+   * a tap for its first card deleted it (#624). */
+  private named() {
+    this.endEditing();
+    if (this.ui.phone()) this.select([]);
   }
 
   /** Shows the card being edited, or of one taller than what shows, the caret's line; or a new lane's header. */
