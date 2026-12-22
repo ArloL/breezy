@@ -1769,18 +1769,27 @@ extension SelfTest {
       let b = bar()
       if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
       // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
+      func colour(_ x: Int, _ y: Int) -> CGFloat { let c = b.at(x, y); return c.max()! - c.min()! }
       let columns = (0..<b.w).map { x in
-        let rows = (0..<b.h).filter { let c = b.at(x, $0); return c.max()! - c.min()! > 0.2 }
-        return rows.isEmpty ? nil : (rows.first!, rows.last!, Set(rows.first!...rows.last!).subtracting(rows))
+        let rows = (0..<b.h).filter { colour(x, $0) > 0.2 }
+        return rows.isEmpty ? nil : (rows.first!, rows.last!, Set(rows.first!...rows.last!).subtracting(rows), x)
       }
       let badges = columns.split { $0 == nil }.map { $0.map { $0! } }
       if badges.count != n { finish(name, "\(badges.count) badges for \(n) others") }
       for columns in badges {
         let top = columns.map(\.0).min()!, bottom = columns.map(\.1).max()!, w = CGFloat(columns.count) / scale, h = CGFloat(bottom - top + 1) / scale
         if abs(w - 22) > 1 || abs(h - 22) > 1 { finish(name, "with \(n) others a badge is \(w) × \(h) pt, want 22 × 22") }
-        // a circle fills π/4 of its box
-        let fill = CGFloat(columns.map { $0.1 - $0.0 + 1 }.reduce(0, +)) / scale / scale / w / h
-        if abs(fill - .pi / 4) > 0.04 { finish(name, "with \(n) others a badge fills \(fill) of its box, want a circle's 0.785") }
+        // a circle fills π/4 of 22 × 22 pt. An edge pixel counts for as much as it is coloured: counted whole, at one
+        // pixel a point, a circle's edge is off by more than a cut side
+        let full = columns.flatMap { c in (c.0...c.1).map { colour(c.3, $0) } }.max()!
+        let area = (columns.first!.3 - 1...columns.last!.3 + 1).reduce(CGFloat(0)) { sum, x in
+          let shares = (top - 1...bottom + 1).map { min(colour(x, $0) / full, 1) }
+          // the initial lies between the whole pixels
+          let whole = shares.indices.filter { shares[$0] > 0.9 }
+          return sum + shares.indices.reduce(0) { n, y in n + (y > whole.first ?? .max && y < whole.last ?? 0 ? 1 : shares[y]) }
+        }
+        let fill = area / (22 * scale) / (22 * scale)
+        if abs(fill - .pi / 4) > 0.02 { finish(name, "with \(n) others a badge fills \(fill) of 22 × 22 pt, want a circle's 0.785") }
         let rows = columns.flatMap(\.2), across = columns.indices.filter { !columns[$0].2.isEmpty }
         guard let first = rows.min(), let last = rows.max() else { finish(name, "a badge has no initial") }
         let dx = CGFloat(across.first! + across.last! - columns.count + 1) / 2 / scale, dy = CGFloat(first + last - top - bottom) / 2 / scale
