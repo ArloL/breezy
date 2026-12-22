@@ -496,6 +496,8 @@ test("a click or tap on a link that ends another card's edit or a lane's rename 
       touch(1, 700, 90, t);
       fingers.up(1, 700, 90, t + 80);
     };
+    // the lane's header in sight, so that its rename leaves the board where it is
+    a.view.setCamera({ ...a.view.cam, y: 16 });
     if (what === "rename") a.beginRename("l");
     else {
       a.newCard({ x: 600, y: 400 });
