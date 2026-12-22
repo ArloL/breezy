@@ -47,6 +47,7 @@ enum SelfTest {
     case "bounded-rests": MainActor.assumeIsolated { boundedRests(d) }
     case "fades": MainActor.assumeIsolated { fades(d) }
     case "diagonal-pan": diagonalPan(d)
+    case "people": people(d)
     default: finish(name, "unknown check")
     }
   }
@@ -1462,5 +1463,91 @@ extension SelfTest {
       finish(name, nil)
     }
     d.later(0.5) { run(0) }
+  }
+}
+
+extension SelfTest {
+  /// The others' badges in the toolbar as drawn (#591): each a whole circle with its initial in the middle, its person's
+  /// name read with it by VoiceOver, and nothing left of them once all have gone; New Lane beside them stays where it is.
+  fileprivate static func people(_ d: Driver) {
+    let name = "people"
+    skipUnlessVisible(name, d)
+    // one of the palette's colours each
+    let all = ["Hana", "Ida", "Eder"].enumerated().map { Person(device: Base64URL.encode(Data([UInt8($0.offset)])), name: $0.element) }
+    let scale = d.window.backingScaleFactor
+    /// The toolbar right of the title.
+    func bar() -> (w: Int, h: Int, at: (Int, Int) -> [CGFloat]) {
+      let image = d.image(), left = image.pixelsWide / 2
+      let h = Int((d.window.frame.height - d.window.contentLayoutRect.height) * scale)
+      return (image.pixelsWide - left, h, { x, y in
+        let c = image.colorAt(x: left + x, y: y)!
+        return [c.redComponent, c.greenComponent, c.blueComponent]
+      })
+    }
+    let before = bar()
+    func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), from x: Int = 0) -> Int {
+      (x..<b.w).reduce(0) { n, x in n + (0..<b.h).filter { y in zip(before.at(x, y), b.at(x, y)).contains { abs($0 - $1) > 0.02 } }.count }
+    }
+    /// The texts VoiceOver finds in the window, each with its help; macOS 26 has the item's own label among them.
+    func texts(_ element: Any) -> [(text: String, help: String)] {
+      let e = element as AnyObject
+      let text = (element as? NSAccessibilityProtocol)?.accessibilityValue() as? String ?? (e.accessibilityLabel?() ?? nil) ?? ""
+      let own = (e.accessibilityRole?() ?? nil) == .staticText ? [(text, (e.accessibilityHelp?() ?? nil) ?? "")] : []
+      return own + ((e.accessibilityChildren?() ?? nil) ?? []).flatMap(texts)
+    }
+    func checkTexts(_ n: Int) {
+      let found = texts(d.window), names = all.prefix(n).map(\.name)
+      if found.contains(where: { $0.text.isEmpty }) { finish(name, "with \(n) others VoiceOver finds a text without a name among \(found)") }
+      // a badge's help is its person's name
+      let read = found.filter { n == 0 || $0.text != "People" }.map(\.help)
+      if read != names { finish(name, "with \(n) others VoiceOver reads the names \(read), want \(names)") }
+    }
+    func check(_ n: Int) {
+      checkTexts(n)
+      let b = bar()
+      if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
+      // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
+      func colour(_ x: Int, _ y: Int) -> CGFloat { let c = b.at(x, y); return c.max()! - c.min()! }
+      let columns = (0..<b.w).map { x in
+        let rows = (0..<b.h).filter { colour(x, $0) > 0.2 }
+        return rows.isEmpty ? nil : (rows.first!, rows.last!, Set(rows.first!...rows.last!).subtracting(rows), x)
+      }
+      let badges = columns.split { $0 == nil }.map { $0.map { $0! } }
+      if badges.count != n { finish(name, "\(badges.count) badges for \(n) others") }
+      for columns in badges {
+        let top = columns.map(\.0).min()!, bottom = columns.map(\.1).max()!, w = CGFloat(columns.count) / scale, h = CGFloat(bottom - top + 1) / scale
+        if abs(w - 22) > 1 || abs(h - 22) > 1 { finish(name, "with \(n) others a badge is \(w) × \(h) pt, want 22 × 22") }
+        // a circle fills π/4 of 22 × 22 pt. An edge pixel counts for as much as it is coloured: counted whole, at one
+        // pixel a point, a circle's edge is off by more than a cut side
+        let full = columns.flatMap { c in (c.0...c.1).map { colour(c.3, $0) } }.max()!
+        let area = (columns.first!.3 - 1...columns.last!.3 + 1).reduce(CGFloat(0)) { sum, x in
+          let shares = (top - 1...bottom + 1).map { min(colour(x, $0) / full, 1) }
+          // the initial lies between the whole pixels
+          let whole = shares.indices.filter { shares[$0] > 0.9 }
+          return sum + shares.indices.reduce(0) { n, y in n + (y > whole.first ?? .max && y < whole.last ?? 0 ? 1 : shares[y]) }
+        }
+        let fill = area / (22 * scale) / (22 * scale)
+        if abs(fill - .pi / 4) > 0.05 { finish(name, "with \(n) others a badge fills \(fill) of 22 × 22 pt, want a circle's 0.785") }
+        let rows = columns.flatMap(\.2), across = columns.indices.filter { !columns[$0].2.isEmpty }
+        guard let first = rows.min(), let last = rows.max() else { finish(name, "a badge has no initial") }
+        let dx = CGFloat(across.first! + across.last! - columns.count + 1) / 2 / scale, dy = CGFloat(first + last - top - bottom) / 2 / scale
+        if abs(dx) > 1.5 || abs(dy) > 1.5 { finish(name, "with \(n) others an initial is \(dx), \(dy) pt off its badge's middle") }
+      }
+    }
+    checkTexts(0)
+    d.wc.showPeople([all[0]])
+    d.later(1) {
+      check(1)
+      d.wc.showPeople(all)
+      d.later(1) {
+        check(3)
+        d.wc.showPeople([])
+        d.later(1) {
+          checkTexts(0)
+          let left = changed(bar())
+          finish(name, left == 0 ? nil : "\(left) pixels of the toolbar are not as before anyone came")
+        }
+      }
+    }
   }
 }

@@ -271,7 +271,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     viewMoved()
   }
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .people, .newLane] }
+  // the space keeps New Lane from moving 2 pt as People beside it comes and goes
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .people, .space, .newLane] }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -288,8 +289,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     case .people:
       let item = NSToolbarItem(itemIdentifier: id)
       item.label = "People"
+      // not merely an empty label: macOS 26 shows VoiceOver the label, a text without a name then
+      item.isHidden = people.views.isEmpty
       people.spacing = 4
       item.view = people
+      // no glass behind what isn't a button
+      item.isBordered = false
       return item
     default:
       return nil
@@ -302,17 +307,24 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     shownPeople = list
     people.setViews(list.map { p in
       let f = NSTextField(labelWithString: p.initials)
-      f.font = .systemFont(ofSize: 11, weight: .semibold)
+      f.font = .systemFont(ofSize: p.initials.count > 1 ? 9 : 11, weight: .semibold)
       f.textColor = .white
-      f.alignment = .center
-      f.wantsLayer = true
-      f.layer?.backgroundColor = p.nsColour.cgColor
-      f.layer?.cornerRadius = 11
       f.toolTip = p.name
       f.translatesAutoresizingMaskIntoConstraints = false
-      NSLayoutConstraint.activate([f.widthAnchor.constraint(equalToConstant: 22), f.heightAnchor.constraint(equalToConstant: 22)])
-      return f
+      // the circle is the label's parent: a label's own frame is wider than its constraints say, and its text sits at the top
+      let badge = NSView()
+      badge.wantsLayer = true
+      badge.layer?.backgroundColor = p.nsColour.cgColor
+      badge.layer?.cornerRadius = 11
+      badge.toolTip = p.name
+      badge.addSubview(f)
+      NSLayoutConstraint.activate([
+        badge.widthAnchor.constraint(equalToConstant: 22), badge.heightAnchor.constraint(equalToConstant: 22),
+        f.centerXAnchor.constraint(equalTo: badge.centerXAnchor), f.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+      ])
+      return badge
     }, in: .leading)
+    window?.toolbar?.items.first { $0.itemIdentifier == .people }?.isHidden = list.isEmpty
   }
 }
 
