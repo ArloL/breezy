@@ -266,7 +266,7 @@ test("the first key into a card just made is written at once, as the change that
   assert.equal(store.board(id).cards.find((c) => c.id === "n")?.text, "c7");
 });
 
-test("a drag is written 300 ms after it pauses, not while it moves", (t) => {
+test("a lane's drag is written 300 ms after it pauses, not while it moves", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { store, id, model } = opened([card("a", 0)]);
   model.begin();

@@ -200,7 +200,11 @@ export class Input {
       d.room = { base: R.layout(b, ids), heightOf: app.heightOf };
       s.held = new Set(ids);
       s.lifted = new Set(ids);
-      app.model.begin();
+      app.model.begin((b) => {
+        const w = app.view.toWorld(d.last), measured = (id: string) => { const c = R.card(b, id); return c ? app.view.frontHeight(c.text, c.w) : 0; };
+        d.room = { base: R.layout(b, ids), heightOf: app.heightOf };
+        R.moveCards(b, d.origins!, w.x - d.w0.x, w.y - d.w0.y, { ...d.room, heightOf: measured });
+      });
       app.hold(ids);
     } else if (action === "lane") {
       app.select([h.id!]);

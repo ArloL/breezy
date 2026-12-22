@@ -18,6 +18,8 @@ public final class BoardModel {
   /// Stacks a board as this device shows it, set with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
   private var gestureStart: Board?
+  /// Makes the gesture under way again on a board others changed, if it can.
+  private(set) var again: ((inout Board) -> Void)?
   private var pending = false
 
   public init(board: Board = Board(), undoManager: UndoManager = UndoManager()) {
@@ -37,8 +39,23 @@ public final class BoardModel {
     record(before, name)
   }
 
-  public func begin() {
-    if gestureStart == nil { gestureStart = board }
+  public func begin(again: ((inout Board) -> Void)? = nil) {
+    guard gestureStart == nil else { return }
+    gestureStart = board
+    self.again = again
+  }
+
+  /// Others' changes during a gesture: it goes on as one begun on `start`, with the board as `now`, made again if it can.
+  func goOn(from start: Board, _ now: Board? = nil) {
+    let before = board
+    gestureStart = start
+    board = now ?? start
+    if let again {
+      // measured before the drag makes room by it
+      onChange?(before)
+      again(&board)
+    }
+    if board != before { notify(before) }
   }
 
   /// A step within a gesture: notifies, but registers no undo.
@@ -99,6 +116,7 @@ public final class BoardModel {
 
   private func cancelGesture() {
     gestureStart = nil
+    again = nil
     if pending {
       pending = false
       onPending?(false)

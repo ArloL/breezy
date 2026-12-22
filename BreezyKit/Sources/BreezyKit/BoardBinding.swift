@@ -2,8 +2,9 @@ import Foundation
 
 /// Keeps an open board's model and the store in step. Local edits go into the store field by field,
 /// so they never overwrite a field the other device changed. Changes merged from the server come
-/// back once no gesture is under way, stacked as this device shows them; the restacked positions
-/// stay local, as devices measure text differently and would push each other's layouts forever.
+/// back at once, under a card being written or dragged too, but once any other gesture ends, stacked as this device
+/// shows them; the restacked positions stay local, as devices measure text differently and would push each other's
+/// layouts forever.
 ///
 /// Two people never type in one card: the edit of a card that someone else took, changed or deleted, as they can while
 /// this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here.
@@ -57,7 +58,7 @@ public final class BoardBinding {
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // at once, as what the click that ended an edit takes is dragged over the board as merged
-      if waiting != nil { pull() }
+      if waiting != nil { pull() } else { changed() }
       schedule(0) { self.afterGesture?() }
     }
   }
@@ -74,15 +75,29 @@ public final class BoardBinding {
 
   /// Writes what changed since the store last saw the board; → whether anything did.
   @discardableResult public func flush() -> Bool {
-    guard model.board != seen else { return false }
-    let changes = Records.changes(from: unstacked(), to: model.board, board: id, orders: store.orders(of: id))
+    // where the cards around go is written once the gesture ends, as others may move them meanwhile
+    guard model.again == nil, model.board != seen else { return false }
+    let open = model.inGesture ? editing() : nil, board = open.map(typedInto) ?? model.board
+    guard board != seen else { return false }
+    let changes = Records.changes(from: open == nil ? unstacked() : seen, to: board, board: id, orders: store.orders(of: id))
     let held = taken().subtracting([editing()].compactMap { $0 })
     let mine = changes.filter { !held.contains($0.key) }
-    seen = model.board
+    seen = board
     if !mine.isEmpty { store.apply(mine) }
-    // nor shown
-    if mine.count < changes.count { pull() }
+    // nor shown, once an edit ends
+    if mine.count < changes.count { if open != nil { waiting = store.board(id) } else { pull() } }
     return !mine.isEmpty
+  }
+
+  /// `seen`, but with card `open` as it is now.
+  private func typedInto(_ open: String) -> Board {
+    var b = seen
+    b.cards.removeAll { $0.id == open }
+    guard let mine = model.board.card(open) else { return b }
+    b.cards.insert(mine, at: min(model.board.cardIndex(open)!, b.cards.count))
+    // written with it
+    if let i = raw.cardIndex(open), seen.card(open).map({ ($0.x, $0.y) != (mine.x, mine.y) }) ?? true { (raw.cards[i].x, raw.cards[i].y) = (mine.x, mine.y) }
+    return b
   }
 
   /// `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
@@ -126,11 +141,18 @@ public final class BoardBinding {
   public func pull() {
     flush()
     guard model.inGesture else { return model.applyRemote(stored()) }
+    if model.again != nil { return model.goOn(from: stored()) }
     let theirs = store.board(id)
     waiting = theirs
     guard let open = editing() else { return }
-    let mine = model.board.card(open), now = theirs.card(open)
-    if mine?.text != now?.text || mine?.notes ?? "" != now?.notes ?? "" { leave(open) }
+    guard let mine = model.board.card(open), let now = theirs.card(open), mine.text == now.text, mine.notes ?? "" == now.notes ?? "" else {
+      return leave(open)
+    }
+    let b = stored(open: open), was = model.gestureStartBoard?.card(open)
+    var start = b
+    start.cards = b.cards.compactMap { c in c.id != open ? c : was.map { Card(id: open, x: c.x, y: c.y, w: $0.w, text: $0.text, notes: $0.notes, color: $0.color) } }
+    restack?(&start)
+    model.goOn(from: start, b)
   }
 
   /// After others' holds changed.
@@ -145,13 +167,20 @@ public final class BoardBinding {
     blocked(stored())
   }
 
-  /// The store's board, stacked, for the model to show.
-  private func stored() -> Board {
+  /// The store's board, stacked, for the model to show; card `open`, being written, between the cards it is between.
+  private func stored(open: String? = nil) -> Board {
     waiting = nil
-    var b = store.board(id)
-    restack?(&b)
-    seen = b
+    let was = raw
     raw = store.board(id)
+    var b = raw
+    restack?(&b)
+    // without `open`'s place, which is written when it differs
+    seen = b
+    guard let open, let now = raw.card(open) else { return b }
+    // where someone else put it, it stays
+    if let at = was.card(open), (at.x, at.y) != (now.x, now.y) { return b }
+    b.keepPlace(of: open, raw: raw, was: model.board)
+    restack?(&b)
     return b
   }
 }
