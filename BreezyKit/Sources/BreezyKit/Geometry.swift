@@ -36,6 +36,11 @@ public struct Rect: Equatable, Sendable {
 
   public func intersects(_ o: Rect) -> Bool { x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h }
 
+  /// Whether a person would say they see this in `view`: half its width, or half a card's, and a line of text show.
+  func seen(in view: Rect) -> Bool {
+    min(x + w, view.x + view.w) - max(x, view.x) >= min(w, Metrics.cardWidth) / 2 && min(y + h, view.y + view.h) - max(y, view.y) >= Metrics.grid
+  }
+
   public func contains(_ px: Double, _ py: Double) -> Bool { px >= x && px <= x + w && py >= y && py <= y + h }
 
   /// Whether this lane takes card `c`: by its centre, or at the lane's end by its first two lines, `past` it at most, as

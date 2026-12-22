@@ -104,11 +104,11 @@ extension Board {
     return spots.first { s in !taken.contains { $0.intersects(Rect(x: s.x - g, y: s.y - g, w: w + 2 * g, h: h + 2 * g)) } }!
   }
 
-  /// Where a new lane with its top-left near (`x`, `y`) goes: the first place right of lane `last`, the one made before it,
-  /// tops level and a grid from every card and lane in its way, while any of that shows in `view`; else the nearest open spot.
-  public func laneSpot(near x: Double, _ y: Double, after last: String?, in view: Rect, heightOf: HeightOf) -> (x: Double, y: Double) {
+  /// Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still
+  /// there, tops level and a grid from every card and lane in its way, while that is seen in `view`; else the nearest open spot.
+  public func laneSpot(near x: Double, _ y: Double, after made: [String], in view: Rect, heightOf: HeightOf) -> (x: Double, y: Double) {
     let w = Metrics.laneWidth, h = Metrics.laneHeight, g = Metrics.grid
-    guard let l = last.flatMap(lane), l.rect.intersects(view) else { return openSpot(w: w, h: h, near: x, y, heightOf: heightOf) }
+    guard let l = made.last(where: { lane($0) != nil }).flatMap(lane), l.rect.seen(in: view) else { return openSpot(w: w, h: h, near: x, y, heightOf: heightOf) }
     let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
     var at = l.x
     while let t = taken.first(where: { $0.intersects(Rect(x: at - g, y: l.y, w: w + 2 * g, h: h)) }) {
