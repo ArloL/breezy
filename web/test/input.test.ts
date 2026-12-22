@@ -485,8 +485,8 @@ test("a tap opens the link its finger came down on, not one that came under it s
   assert.deepEqual(opened, ["https://example.org/a"]);
 });
 
-test("a click or tap on a link that ends another card's edit selects the link's card and opens nothing", () => {
-  for (const by of ["mouse", "finger"]) {
+test("a click or tap on a link that ends another card's edit or a lane's rename selects the link's card and opens nothing", () => {
+  for (const by of ["mouse", "finger"]) for (const what of ["edit", "rename"]) {
     const { app: a, mouse, opened, fingers, touch } = linked();
     const press = (t: number) => {
       if (by === "mouse") {
@@ -496,14 +496,17 @@ test("a click or tap on a link that ends another card's edit selects the link's 
       touch(1, 700, 90, t);
       fingers.up(1, 700, 90, t + 80);
     };
-    a.newCard({ x: 600, y: 400 });
-    a.model.update((b) => R.setText(b, a.state.editing!.id, "b"));
+    if (what === "rename") a.beginRename("l");
+    else {
+      a.newCard({ x: 600, y: 400 });
+      a.model.update((b) => R.setText(b, a.state.editing!.id, "b"));
+    }
     mouse.move({ x: 700, y: 90 });
-    assert.equal(mouse.overLink(), false, "a hand over it");
+    assert.equal(mouse.overLink(), false, `a hand over it in the ${what}`);
     press(0);
-    assert.deepEqual([a.state.editing, [...a.state.selection], opened], [null, ["a"], []], by);
+    assert.deepEqual([a.state.editing, a.state.renaming, [...a.state.selection], opened], [null, null, ["a"], []], `${what}, ${by}`);
     press(1000);
-    assert.deepEqual(opened, ["https://example.org/a"], by);
+    assert.deepEqual(opened, ["https://example.org/a"], `${what}, ${by}`);
   }
 });
 
