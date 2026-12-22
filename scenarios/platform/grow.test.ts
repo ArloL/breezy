@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, ENGINES } from "./page.ts";
+import { demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 
@@ -49,4 +49,25 @@ for (const engine of ENGINES) test(`a card's text stays inside it as it grows, i
   await page.keyboard.insertText("\n1\n2\n3\n4\n5\n6\n7\n8\n9");
   await page.waitForTimeout(300);
   inside(await clear(page, ".notes", () => page.keyboard.press("Enter")));
+}, { reducedMotion: "no-preference" }));
+
+// The browser scrolls to a caret past the end of a sheet still as tall as before the text: where the caret was drawn then
+// took the board elsewhere
+for (const engine of ENGINES) test(`text put in a back that is still turning leaves its caret in view, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+  await page.evaluate(() => addEventListener("input", () => {
+    (window as unknown as { during: boolean }).during = !!document.querySelector(".card.editing.turned.turning");
+  }, { once: true, capture: true }));
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText(Array.from({ length: 40 }, (_, i) => `line ${i + 10}`).join("\n"));
+  assert.ok(await page.evaluate(() => (window as unknown as { during: boolean }).during), "the text came once the back had turned");
+  await page.waitForSelector(".card.editing.turned:not(.turning)");
+  await still(page);
+  const line = await page.evaluate(() => {
+    const s = getSelection()!, r = document.createRange();
+    r.setStart(s.focusNode!, s.focusOffset - 1);
+    r.setEnd(s.focusNode!, s.focusOffset);
+    const { top, bottom } = r.getBoundingClientRect();
+    return { top, bottom, height: innerHeight };
+  });
+  assert.ok(line.top >= 0 && line.bottom <= line.height, `the caret's line is out of view: ${JSON.stringify(line)}`);
 }, { reducedMotion: "no-preference" }));
