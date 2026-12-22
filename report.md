@@ -1,1 +1,1 @@
-Hub: orders on both boards agree after Done; some of the other's moves past the open card itself are lost; checking which and since when
+Hub: pairs of moves: the case of question 2 is gone but for swaps right beside the open card; next real pages
