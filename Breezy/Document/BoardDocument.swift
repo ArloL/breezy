@@ -61,13 +61,16 @@ final class BoardDocument: NSDocument {
   }
 }
 
-/// Brings back the board windows open at quit; a window's state holds its board's id.
+/// Brings back the windows open at quit: the Boards window, and each board's, whose state holds its board's id.
 final class BoardRestorer: NSObject, NSWindowRestoration {
+  static let boards = NSUserInterfaceItemIdentifier("boards")
+
   static func restoreWindow(
     withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, Error?) -> Void
   ) {
     let window = MainActor.assumeIsolated {
-      (state.decodeObject(of: NSString.self, forKey: "board") as String?).flatMap { Library.shared.open($0, display: false)?.window }
+      identifier == boards ? BoardsWindowController.shared.window
+        : (state.decodeObject(of: NSString.self, forKey: "board") as String?).flatMap { Library.shared.open($0, display: false)?.window }
     }
     completionHandler(window, window == nil ? CocoaError(.fileNoSuchFile) : nil)
   }
