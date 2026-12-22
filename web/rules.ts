@@ -193,26 +193,45 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   return ids;
 }
 
-/** Where a new empty card with its top-left near (`x`, `y`) goes. Right below card `last`, the one made before it, while
- * any of that shows in `view`: next in its lane, else at the first place clear of the rest. Else there if it joins a
- * lane, as a card let go there does, and the lane stacks it; else the nearest open spot, so that it covers no card. */
-export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, last: string | null, view: Rect) {
-  const c = card(b, last ?? ""), r = c && cardRect(c, heightOf(c.id));
-  if (r && intersects(r, view)) {
-    // its top just after the last one's: the lane stacks it next
-    if (b.lanes.some((l) => inLane(laneRect(l), r))) return { x: r.x, y: r.y + GRID };
-    return clearFrom(b, { ...r, h: 2 * GRID }, "y", "h", heightOf);
+/** A card made with +, or a lane made, and the lane then under the middle of the view. */
+export interface Made {
+  id: string;
+  under?: string;
+}
+
+/** Whether a person would say they see `r` in `view`: half its width, or half a card's, and a line of text show. */
+const seen = (r: Rect, view: Rect) =>
+  Math.min(r.x + r.w, view.x + view.w) - Math.max(r.x, view.x) >= Math.min(r.w, CARD_W) / 2 &&
+  Math.min(r.y + r.h, view.y + view.h) - Math.max(r.y, view.y) >= GRID;
+
+/** The lane under the middle of `view`. */
+export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(l, view.x + view.w / 2, view.y + view.h / 2))?.id;
+
+/** Where a new empty card with its top-left near (`x`, `y`) goes. By the last one `made` that is still there, while that
+ * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
+ * the first place clear of the rest; at the end of a lane. Else there if it joins a lane, as a card let go there does,
+ * and the lane stacks it; else the nearest open spot, so that it covers no card. */
+export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) {
+  const last = made.findLast((m) => card(b, m.id) ?? lane(b, m.id)), c = last && card(b, last.id);
+  const r = c ? cardRect(c, heightOf(c.id)) : last && laneRect(lane(b, last.id)!);
+  if (r && seen(r, view)) {
+    const own = c ? b.lanes.find((l) => inLane(laneRect(l), r)) : lane(b, last!.id);
+    if ([undefined, own?.id, last!.under].includes(laneUnder(b, view))) {
+      if (!c) return { x: column(own!, { ...r, w: CARD_W }), y: r.y + r.h - 2 * GRID };
+      // its top just after the last one's: the lane stacks it next
+      return own ? { x: r.x, y: r.y + GRID } : clearFrom(b, { ...r, h: 2 * GRID }, "y", "h", heightOf);
+    }
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
   if (b.lanes.some((l) => inLane(laneRect(l), at))) return at;
   return openSpot(b, at.w, at.h, x, y, heightOf);
 }
 
-/** Where a new lane with its top-left near (`x`, `y`) goes: the first place right of lane `last`, the one made before it,
- * tops level, while any of that shows in `view`; else the nearest open spot. */
-export function laneSpot(b: Board, x: number, y: number, heightOf: HeightOf, last: string | null, view: Rect) {
-  const l = lane(b, last ?? "");
-  if (l && intersects(l, view)) return clearFrom(b, { x: l.x, y: l.y, w: LANE_W, h: LANE_H }, "x", "w", heightOf);
+/** Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still
+ * there, tops level, while that is seen in `view`; else the nearest open spot. */
+export function laneSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: string[], view: Rect) {
+  const l = made.map((id) => lane(b, id)).findLast((l) => l);
+  if (l && seen(l, view)) return clearFrom(b, { x: l.x, y: l.y, w: LANE_W, h: LANE_H }, "x", "w", heightOf);
   return openSpot(b, LANE_W, LANE_H, x, y, heightOf);
 }
 

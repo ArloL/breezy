@@ -214,3 +214,81 @@ test("with the last card made with + deleted, out of view or on another board, t
     assert.deepEqual([n.x, n.y], [504, 5568], gone);
   }
 });
+
+const TWO: Lane[] = [{ id: "shop", x: 480, y: 24, w: 288, h: 720, title: "Shop" }, { id: "todo", x: 792, y: 24, w: 288, h: 720, title: "Todo" }];
+/** The words of the cards in each lane, top first. */
+const lanes = (a: App) => Object.fromEntries(a.model.board.lanes.map((l) =>
+  [l.title, a.model.board.cards.filter((c) => inLane(a, c, l)).sort((p, q) => p.y - q.y).map((c) => c.text).join(" ")]));
+/** Pans until world x `x` is at the middle of the view. */
+const lookAt = (a: App, x: number) => a.view.setCamera({ ...a.view.cam, x: a.view.centre().x - x * a.view.cam.zoom });
+
+test("+ → Card goes to the lane under the middle of the view, not the last card's, once one pans there, and back", () => {
+  for (const phone of [false, true]) {
+    const a = app({ cards: [], lanes: structuredClone(TWO) });
+    if (phone) (a.view as FakeView).screen = PHONE;
+    lookAt(a, 624);
+    numbered(a, 3);
+    lookAt(a, 936);
+    numbered(a, 2, (i) => `t${i}`);
+    assert.deepEqual(lanes(a), { Shop: "1 2 3", Todo: "t1 t2" });
+    lookAt(a, 624);
+    numbered(a, 1, () => "4");
+    assert.deepEqual(lanes(a), { Shop: "1 2 3 4", Todo: "t1 t2" });
+  }
+});
+
+test("a lane made after the last card takes the next ones, in the order made, wherever the view is on it", () => {
+  for (const phone of [false, true]) for (const before of [0, 2]) {
+    const a = app({ cards: [], lanes: [] });
+    if (phone) (a.view as FakeView).screen = PHONE;
+    const add = (title: string) => { a.newLane(); (a.view as FakeView).focused!.type(`${title}\n`); };
+    add("Shop");
+    numbered(a, before);
+    add("Todo");
+    // one put there by hand meanwhile: the next goes below it
+    const todo = a.model.board.lanes[1]!;
+    a.newCard({ x: todo.x + 144, y: todo.y + 72 });
+    a.model.update((b) => R.setText(b, b.cards.at(-1)!.id, "hand"));
+    a.endEditing();
+    numbered(a, 3, (i) => `t${i}`);
+    assert.deepEqual(lanes(a), { Shop: ["", "", "1 2"][before], Todo: "hand t1 t2 t3" }, `${phone} ${before}`);
+  }
+});
+
+test("with the last card undone, deleted, cut or left blank, the next goes below the one before it, in a lane and without one", () => {
+  for (const gone of ["undone", "deleted", "cut", "left blank", "two undone"]) for (const l of [[], TWO]) {
+    const a = app({ cards: [], lanes: structuredClone(l) });
+    lookAt(a, 624);
+    const { cards } = numbered(a, 6);
+    if (gone === "left blank") {
+      a.newCard(a.view.toWorld(a.view.centre()), "open");
+      a.endEditing();
+    }
+    if (gone.endsWith("undone")) a.undo();
+    if (gone === "two undone") a.undo();
+    if (gone === "deleted") a.removeSelection();
+    if (gone === "cut") a.cutSelection();
+    const { cards: [next] } = numbered(a, 1, () => "NEW");
+    const order = [...a.model.board.cards].sort((p, q) => p.y - q.y).map((c) => c.text).join(" ");
+    assert.equal(order, { "left blank": "1 2 3 4 5 6 NEW", "two undone": "1 2 3 4 NEW" }[gone] ?? "1 2 3 4 5 NEW", gone);
+    assert.equal(next!.x, cards[0]!.x, gone);
+  }
+});
+
+test("the last card counts while half of it shows, not with a sliver left at any edge", () => {
+  // the view is 1280 wide and shows from `top` down to `bottom`; where the card's top left is put, and whether it counts
+  const a0 = app({ cards: [], lanes: [] }), { top, bottom, right } = a0.view.area();
+  const at: [string, number, number, boolean][] = [
+    ["5 px at the left", -235, 300, false], ["5 px at the right", right - 5, 300, false],
+    ["5 px at the top", 480, top - 43, false], ["5 px at the bottom", 480, bottom - 5, false],
+    ["half at the left", -120, 300, true], ["half at the right", right - 120, 300, true],
+    ["half at the top", 480, top - 24, true], ["half at the bottom", 480, bottom - 24, true],
+  ];
+  for (const [where, x, y, counts] of at) {
+    const a = app({ cards: [], lanes: [] });
+    const c = plus(a, { x: 620, y: 300 });
+    a.view.setCamera({ x: x - c.x, y: y - c.y, zoom: 1 });
+    const { cards: [n] } = numbered(a, 1);
+    assert.equal(n!.x === c.x && n!.y === c.y + 72, counts, where);
+  }
+});

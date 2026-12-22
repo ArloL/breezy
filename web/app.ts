@@ -61,8 +61,8 @@ export class App {
   readonly frames: FrameRecorder;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
-  /** The card last made with +, and the lane last made, on this board since it opened: the next goes by it. */
-  private last: { card: string | null; lane: string | null } = { card: null, lane: null };
+  /** The cards made with + and the lanes made on this board since it opened: the next goes by the last still there. */
+  private made: R.Made[] = [];
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
@@ -109,7 +109,7 @@ export class App {
     this.turn(null);
     this.ui.closeFind();
     this.state.selection = new Set();
-    this.last = { card: null, lane: null };
+    this.made = [];
     this.view.ready = false;
     this.model.replace(board);
     this.view.openAt({ x: 16, y: this.ui.area().top + 16, zoom: 0.75 });
@@ -154,7 +154,7 @@ export class App {
     this.ui.update();
   }
 
-  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, below the last one made so, else where one let go there would go or in the open spot nearest it. */
+  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else where one let go there would go or in the open spot nearest it. */
   newCard(w: Point, anchor: "centre" | "corner" | "open" = "centre") {
     this.endEditing();
     this.turn(null);
@@ -162,14 +162,14 @@ export class App {
     let id!: string;
     this.model.update((b) => {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
-      const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf, this.last.card, this.showing()) : at;
+      const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf, this.made, this.showing()) : at;
       // a finger's card goes by where it lies, a pointer's by where the pointer is
       id = anchor === "corner" ? R.addCard(b, s.x, s.y) : R.addCard(b, s.x, R.snap(s.y), s.x + R.CARD_W / 2);
       R.gravity(b, this.heightOf);
     });
-    if (anchor === "open") this.last.card = id;
     this.select([id]);
     this.beginEdit(id, "New Card");
+    if (anchor === "open") this.made.push({ id, under: R.laneUnder(this.model.board, this.showing()) });
   }
 
   /** What of the world shows once the camera gets where it is going. */
@@ -185,13 +185,13 @@ export class App {
     this.model.begin();
     let id!: string;
     this.model.update((b) => {
-      const s = R.laneSpot(b, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, this.heightOf, this.last.lane, this.showing());
+      const s = R.laneSpot(b, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, this.heightOf, this.made.map((m) => m.id), this.showing());
       id = R.addLane(b, s.x, s.y);
       R.gravity(b, this.heightOf);
     });
-    this.last.lane = id;
     this.select([id]);
     this.beginRename(id);
+    this.made.push({ id, under: R.laneUnder(this.model.board, this.showing()) });
   }
 
   /** Whether lane `id` was made in the gesture under way, which names it too, as one undo step. */
