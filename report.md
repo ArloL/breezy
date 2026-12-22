@@ -1,1 +1,1 @@
-started
+reading; installing Swift and browsers
