@@ -4,16 +4,16 @@
 
 "Old" = be12e408, "full review" = 6ab5577b. "Week" = would one of two people meet it in a normal week.
 
-1. **MUST CHANGE. Scrolled to the board's top or bottom while one's card is open, any merge that moves that card throws the view back to it**, 950 to 1980 px. Certain: 10 of 10, Chromium, Firefox, WebKit, both sizes. Full review and old: 0 of 4. Week: yes.
-2. **Same cause: scrolled away but not at an edge, each merge shifts what one is reading in other lanes** by as much as one's card moved (54 to 96 px). Certain: 3 of 3. Full review: no; old: not run. Week: yes. The same line cures it.
+1. **MUST CHANGE. Scrolled to the board's top or bottom while one's card is open, any merge that moves that card throws the view back to it**, 910 to 1980 px. Certain: 10 of 10, Chromium, Firefox, WebKit, both sizes. Full review and old: 0 of 4. Week: yes.
+2. **Same cause: scrolled away but not at an edge, each merge shifts what one is reading in other lanes** by as much as one's card moved (54 or 72 px a merge). Certain: 3 of 3. Full review: no; old: not run. Week: yes. The same line cures it.
 3. `raw` does what it says: card dragged, then written in, the other moves, moves back, deletes above, 15 s cut off: right on 3c3fa19d, wrong on full review and old (once each in real pages). Hub: wrong order in 6 % of the rounds with a clear meaning, 9 % on full review, 16 % on old (web/web).
 4. Boards never ended apart, no text was lost: 0 of about 1,200 random rounds, web/web, web/Swift, Swift/web, Swift/Swift; the same in every real-page run.
 5. Question 2's case is gone: 3 of 3 browsers right, old wrong. Of 125 single moves, 10 still end wrong (old: 25), the same 10 in all four pairings.
 6. Left over, 9 of those 10: dropping a card just across the open one does nothing, it springs back on the mover's own screen. Certain. Full review and old: too. Week: yes, but one sees it and does it again after Done.
 7. Left over, **new since old, from the reviewed part**: A writes in the lane's second-to-last card, B moves the last card two places up; A's card ends one place too high. Certain (hub and pages). Full review: yes; old: no. Week: perhaps once. Not a reason to wait.
-8. Left over: A writes in a card just made, B moves the lane's first card down and back (or undoes it); A's card ends at the lane's top. 3c3fa19d 5 of 5 (one with a cut was right). Full review: yes; old: wrong too, by one place. Week: unlikely.
+8. Left over: A writes in a card just made, B moves the lane's first card down and back (or undoes it); A's card ends at the lane's top. 3c3fa19d 4 of 5 (the one with a cut was right). Full review: yes; old: wrong too, by one place. Week: unlikely.
 9. While a card is held, the mover's screen may show it on the wrong side of a neighbour until Done. Certain. Full review and old: too. Week: yes, harmless.
-10. Phone: a merge within about 0.3 s of opening a card can leave it half under the key bar (24 px of 48), also after a key. 3c3fa19d 5 of 10, full review 2 of 3, old 2 of 2. Week: unlikely.
+10. Phone: a merge that arrives in the half second before a card opens can leave it half under the key bar (24 px of 48), also after a key. 3c3fa19d 6 of 10, full review 2 of 3, old 2 of 2. Week: unlikely.
 11. The camera otherwise: one's own card did not move by a pixel (0 px a frame) in any merge, all three browsers, both sizes, notes and Done included. Full review: up to 90 px each time.
 12. `follow` is nearly minimal: every spring line is needed, shown in real pages. But the tests stay green without the loop over `view.els`; that wants a test. The coast check I could not show in a page, only its unit test needs it.
 13. Trial merge with 9d5b97c1: questions 1 and 2 hold, same figures. **A second conflict, not in your list: `web/binding.ts`, the fields**; keep `under`, `shown` and one `raw`.
@@ -102,11 +102,11 @@ Read once per frame in the page: where every card is on the screen.
 - **Done 0, 60 and 200 ms after a merge:** 0 px, three browsers.
 - **How it looks around:** one's card stands, and the other lanes glide past by the card's move and settle, 10 px a frame at most on the phone size in Chromium. The dots do not jump, since cards move by whole grid steps; that I conclude from the code. Firefox and WebKit dropped frames here (software drawing), so their glide says nothing.
 
-Finding 10 needs the merge between about 0.5 s before and 0.2 s after the tap; the keyboard was simulated.
+Finding 10 came when the merge began to show 0.1 to 0.5 s before the edit opened, not when earlier or later; the keyboard was simulated.
 
 ## 12. Is `follow` the simplest?
 
-Each part left out in a copy:
+Each part left out in a copy; the tests are the six files around it, `follow`'s own included:
 
 | left out | real page | tests |
 |---|---|---|
