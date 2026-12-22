@@ -166,7 +166,7 @@ export class App {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
       const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf) : at;
       // a finger's card goes by where it lies, a pointer's by where the pointer is
-      id = R.addCard(b, s.x, anchor === "corner" ? s.y : R.snap(s.y));
+      id = anchor === "corner" ? R.addCard(b, s.x, s.y) : R.addCard(b, s.x, R.snap(s.y), s.x + R.CARD_W / 2);
       R.gravity(b, this.heightOf);
     });
     this.select([id]);

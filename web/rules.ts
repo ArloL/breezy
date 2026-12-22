@@ -42,10 +42,19 @@ export function newID(): string {
 export const card = (b: Board, id: string) => b.cards.find((c) => c.id === id);
 export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 
-/** A new card at the grid point nearest (`x`, `y`), but in the lane that point is in, not below its end. */
-export function addCard(b: Board, x: number, y: number) {
-  const l = b.lanes.find((l) => y < l.y + l.h && inLane(l, { x: snap(x), y, w: CARD_W, h: 0 }));
-  const c: Card = { id: newID(), x: snap(x), y: l ? Math.min(snap(y), l.y + l.h - GRID) : snap(y), w: CARD_W, text: "", color: 1 };
+/** A new card at the grid point nearest (`x`, `y`), but fully inside the lane the pointer, at `px`, is in, or that takes the
+ * card there; one made beside a lane goes just far enough out to stay loose, where no other lane takes it. */
+export function addCard(b: Board, x: number, y: number, px = x) {
+  const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
+  const at = cardRect(c, 2 * GRID);
+  const l = b.lanes.find((l) => y < l.y + l.h && contains(l, px, y)) ?? b.lanes.find((l) => inLane(l, at));
+  const out = l && { ...at, x: l.x - CARD_W / 2 - GRID };
+  if (l && out && snap(px) < l.x && !b.lanes.some((l) => inLane(l, out))) c.x = out.x;
+  else if (l) {
+    c.x = l.w < CARD_W ? l.x + (l.w - CARD_W) / 2 : Math.min(Math.max(c.x, l.x), l.x + l.w - CARD_W);
+    // the line above the pointer: above the card below a gap, and above the lane's end
+    c.y = Math.max(l.y, Math.floor(y / GRID) * GRID);
+  }
   b.cards.push(c);
   return c.id;
 }
