@@ -30,6 +30,7 @@ enum SelfTest {
     case "close-blank-card": closeBlankCard(d)
     case "turn-and-tab": turnAndTab(d)
     case "zoom-and-state": zoomAndState(d)
+    case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "find-back": findBack(d)
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
@@ -367,6 +368,23 @@ extension SelfTest {
         finish(name, "restored to \(o) at \(sv.magnification)")
       }
       finish(name, nil)
+    }
+  }
+}
+
+extension SelfTest {
+  /// The Boards window, open at the quit, comes back as AppKit asks for it at the next start: by its name, from its class.
+  @MainActor fileprivate static func boardsBack(_ d: Driver) {
+    let name = "boards-back"
+    BoardsWindowController.shared.showWindow(nil)
+    guard let boards = BoardsWindowController.shared.window, boards.isRestorable, let id = boards.identifier, let restorer = boards.restorationClass else {
+      finish(name, "the Boards window has nothing to bring it back")
+    }
+    let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+    archiver.finishEncoding()
+    guard let state = try? NSKeyedUnarchiver(forReadingFrom: archiver.encodedData) else { finish(name, "no state") }
+    restorer.restoreWindow(withIdentifier: id, state: state) { window, _ in
+      finish(name, window === boards ? nil : "brought back \(window?.title ?? "no window")")
     }
   }
 }

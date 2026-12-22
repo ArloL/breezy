@@ -30,6 +30,8 @@ import BreezyKit
     super.init(window: window)
     window.center()
     window.setFrameAutosaveName("Boards")
+    window.identifier = BoardRestorer.boards
+    window.restorationClass = BoardRestorer.self
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("title"))
     outline.addTableColumn(column)
     outline.outlineTableColumn = column

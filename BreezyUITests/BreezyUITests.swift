@@ -30,6 +30,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertTrue(app.windows.firstMatch.title.hasPrefix(url.deletingPathExtension().lastPathComponent))
   }
 
+  /// The app's own check of the Boards window at the next start; a real quit here would leave its windows to the app
+  /// installed on a developer's Mac.
+  func testTheBoardsWindowComesBackAtTheNextStart() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(empty, ["-BreezySelfTest", "boards-back", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS boards-back")
+  }
+
   func testDraggingACardIntoALaneStacksIt() {
     open(#"""
     {"format": 1,
