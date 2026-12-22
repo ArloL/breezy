@@ -88,7 +88,7 @@ for (const engine of ENGINES) {
       const el = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!, front = el.querySelector(".front")!;
       front.nextElementSibling!.remove();
       const all = () => Array.from({ length: front.textContent!.length + 1 }, (_, at) => {
-        const r = View.prototype.caretRect.call({ els: new Map([[id, { el }]]), state: { turned: null } } as never, id, false, at)!;
+        const r = View.prototype.caretRect.call({ els: new Map([[id, { el }]]), state: { turned: null }, cam: { x: 0, y: 0, zoom: 1 } } as never, id, false, at)!;
         return [r.x, r.y, r.h].map(Math.round).join();
       });
       const links = all(), r = front.querySelector(".link")!.getClientRects()[0]!, link = [r.x, r.y, r.height].map(Math.round).join();
