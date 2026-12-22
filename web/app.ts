@@ -92,6 +92,9 @@ export class App {
       this.ui.updateZoom();
       this.presence.place();
       if (this.state.turned) this.view.invalidate();
+      // one who comes back to a lane from another means that lane
+      const l = R.laneUnder(this.model.board, this.showing());
+      if (l) for (const m of this.made) if (m.under !== l) delete m.under;
     };
     this.model.onChange = () => {
       this.view.invalidate();
