@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import type { Frame } from "../device.ts";
+import { readFlight, type Frame } from "../device.ts";
 import type { Point } from "../../web/types.ts";
 import { demo, ENGINES } from "./page.ts";
 
@@ -23,8 +23,8 @@ const drawn = (page: Page, id: string) => page.evaluate(([id, lane]) => {
   };
 }, [id, LANE]);
 
-/** Once the board, a native one's scroll too, and its cards have stood still for 100 ms: a card let go springs to its
- * place, and a finger down on a board still scrolling catches it, whatever it goes on to do. */
+/** Once the board and its cards have stood still for 100 ms, as a card let go springs to its place. Not enough after a
+ * swipe on a native board, whose coast a busy page may see stand for longer. */
 const still = (page: Page) => page.waitForFunction(() => {
   const w = window as unknown as { was?: string; since?: number };
   const now = [...document.querySelectorAll<HTMLElement>(".world, .cards > [data-id]")].map((e) => e.style.transform).join() + document.querySelector(".world")!.getBoundingClientRect().y;
@@ -43,7 +43,14 @@ const drag = (finger: BrowserDevice, { x, y }: Point, dy: number, hold = 16) => 
 async function scrolls(page: Page, finger: BrowserDevice, id: string, seen = true) {
   await still(page);
   const was = await drawn(page, id);
+  // a finger down before the browser's own scroll has ended catches the board, and pans it whatever it goes on to do
+  const coasts = seen && await page.evaluate(() => {
+    const board = document.getElementById("board")!;
+    board.addEventListener("scrollend", () => (board.dataset.ended = ""), { once: true });
+    return board.classList.contains("native");
+  });
   await drag(finger, was.at, -80);
+  if (coasts) await page.waitForFunction(() => "ended" in document.getElementById("board")!.dataset);
   await still(page);
   const now = await drawn(page, id);
   assert.deepEqual(now.places, was.places);
@@ -58,7 +65,8 @@ for (const engine of ENGINES) {
       const was = await drawn(page, ID);
       await drag(finger, was.at, 150, 450);
       await still(page);
-      assert.notEqual((await drawn(page, ID)).places[ID], was.places[ID]);
+      const place = (await drawn(page, ID)).places[ID];
+      if (place === was.places[ID]) assert.fail(`the card stayed at ${place}, held at ${JSON.stringify(was.at)}: ${JSON.stringify((await page.evaluate(readFlight))?.entries.filter(([, kind]) => kind === "input"))}`);
     };
     await carry();
     // WebKit's and Firefox's fingers are pointer events dispatched to the page, which a browser's own panning ignores
