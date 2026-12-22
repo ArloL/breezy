@@ -8,6 +8,7 @@ private struct LiveLane: Decodable, CustomTestStringConvertible {
   var write: String?
   var lines: Int?
   var drag: Double?
+  var dragged: Double?
   var tied: Bool?
   var theirs: [String: [Double]?]
   var want: [String: Double]
@@ -35,6 +36,15 @@ private func whatAnotherDeviceDoesInALaneWhileACardThereIsWrittenOrHeldShows(c: 
   var measured = heights(model.board)
   model.onChange = { [unowned model] _ in measured = heights(model.board) }
   canvas.heightOf = { measured($0) }
+  if let y = c.dragged {
+    model.perform("Move") {
+      $0.cards[$0.cardIndex("e")!].y = y
+      restack(&$0)
+    }
+    binding.flush()
+    settle(store)
+  }
+  let before = store.board(id)
   var open = c.write
   binding.editing = { open }
 
@@ -59,9 +69,13 @@ private func whatAnotherDeviceDoesInALaneWhileACardThereIsWrittenOrHeldShows(c: 
   }
   // as after a pause
   binding.flush()
-  #expect(ys(store.board(id), "a", "b", "d") == [72, 144, 288], "written before the end")
+  #expect(ys(store.board(id), "a", "b", "d") == ys(before, "a", "b", "d"), "written before the end")
 
-  store.merge(c.theirs.map { i, at in
+  if c.theirs["n"] != nil { settle(store) }
+  // typed since, and not written yet
+  if let written { model.update { $0.setText(written, words("typed", c.lines ?? 1) + ",") } }
+  store.merge(c.theirs.map { n, at in
+    let i = n == "n" ? written! : n
     guard let at else { return Incoming(id: i, version: 9, record: .marker("card")) }
     guard var r = store.state.records[i]?.base else {
       return Incoming(id: i, version: 9, record: Records.card(card(i, i == "far" ? 960 : 24, at[0], i), board: id, order: c.tied == true ? store.orders(of: id)[open!]! : "z\(i)"))

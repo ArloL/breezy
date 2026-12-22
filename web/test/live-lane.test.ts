@@ -18,13 +18,15 @@ globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
 
 type Places = { [id: string]: number };
 /** Cards a to e, a line each, in a lane, a's top at 72. `write`s in a card, "n" a new one made between b and c, or
- * `drag`s e by so much, when `theirs` comes: each card's y and lines, or its deletion.
+ * `drag`s e by so much, when `theirs` comes: each card's y and lines, or its deletion. `dragged`: e was just let go at
+ * that y.
  * `tied`: their new cards have the order key of the one made here, and they still hold them. */
 interface LiveLane {
   name: string;
   write?: string;
   lines?: number;
   drag?: number;
+  dragged?: number;
   tied?: boolean;
   theirs: { [id: string]: [y: number, lines?: number] | null };
   want: Places;
@@ -50,6 +52,15 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     binding.blocked = (b) => app.blocked(b);
     app.view.setCamera({ x: 0, y: 0, zoom: 1 });
 
+    if (c.dragged) {
+      model.perform("Move", (b) => {
+        R.card(b, "e")!.y = c.dragged!;
+        restack(b);
+      });
+      binding.flush();
+      settle(store);
+    }
+    const before = store.board(id);
     let open = c.write;
     if (c.write === "n") {
       app.newCard({ x: 24, y: 200 }, "corner");
@@ -66,10 +77,14 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     }
     // as after a pause
     binding.flush();
-    for (const i of ["a", "b", "d"]) assert.equal(R.card(store.board(id), i)!.y, 72 * (1 + "abcde".indexOf(i)), `${i}'s place written before the end`);
+    for (const i of ["a", "b", "d"]) assert.equal(R.card(store.board(id), i)!.y, R.card(before, i)!.y, `${i}'s place written before the end`);
 
     const name = (i: string) => (i === open ? c.write! : i);
-    store.merge(Object.entries(c.theirs).map(([i, at]) => {
+    if (c.theirs.n) settle(store);
+    // typed since, the first key written at once, the second not yet
+    if (open) for (const more of [",", ",,"]) model.update((b) => R.setText(b, open!, text("typed", c.lines) + more));
+    store.merge(Object.entries(c.theirs).map(([n, at]) => {
+      const i = n === "n" ? open! : n;
       const was = store.state.records[i]?.base;
       const record = !at ? { format: 1, kind: "card", deleted: true } : was ? { ...was, pos: [24, at[0]], ...(at[1] && { text: text(i, at[1]) }) } : cardRecord(card(i, at[0]), id, c.tied ? store.orders(id)[open!]! : `z${i}`);
       return { id: i, version: 9, record };
