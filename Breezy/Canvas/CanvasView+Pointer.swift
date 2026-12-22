@@ -24,10 +24,9 @@ extension CanvasView {
     hand = on
   }
 
-  /// What the link drawn at `p` of card `c` opens; nil where there is none, or an editor.
+  /// What the link drawn at `p` of card `c` opens; nil where there is none.
   func link(on c: Card, at p: NSPoint) -> String? {
     let back = turned == c.id
-    guard editingID != c.id else { return nil }
     let side = SearchIndex.Entry(id: c.id, side: back ? .back : .front, range: NSRange())
     return Link.all(in: back ? c.notes ?? "" : c.text).first { l in textRects(side, l.range).contains { $0.contains(p) } }?.url
   }

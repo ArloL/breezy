@@ -175,7 +175,7 @@ board.addEventListener("pointerdown", (e) => {
     board.setPointerCapture(e.pointerId);
     return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey }, e.timeStamp);
   }
-  app.input.touchStart({ x: e.clientX, y: e.clientY });
+  app.input.touchStart({ x: e.clientX, y: e.clientY }, native?.coasting);
   gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
   holdCheck(performance.now() + HOLD_MS + 10, (t) => gestures.tick(t));
 });

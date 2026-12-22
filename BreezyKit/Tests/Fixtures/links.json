@@ -17,5 +17,8 @@
   { "text": "javascript:alert(1) file:///etc/passwd ftp://example.org mailto:a@example.org data:text/html,a", "links": [] },
   { "text": "example.org a@www.example.org awww.example.org xhttps://example.org", "links": [] },
   { "text": "https:// http://. www. www.example www..org https://)", "links": [] },
+  { "text": "https://www.example.org@a.invalid/login https://a.example:b@a.invalid https://www.example.org\u2800\u2800@a.invalid", "links": [] },
+  { "text": "Ask www.anna.meier@example.org, or see https://example.org/@52.5,13.4?m=a@b.example#c@d", "links": [["https://example.org/@52.5,13.4?m=a@b.example#c@d", "https://example.org/@52.5,13.4?m=a@b.example#c@d"]] },
+  { "text": "https://a.invalid:99999/x https://a.invalid:99999999999999999999 www.a.invalid:65536 https://a^b.invalid https://a.example:65535/x", "links": [["https://a.example:65535/x", "https://a.example:65535/x"]] },
   { "text": "", "links": [] }
 ]

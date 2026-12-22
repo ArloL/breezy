@@ -52,6 +52,8 @@ export class Input {
   holdHit: Hit | null;
   /** What the finger went down on, which a hold or drag from it acts on though the board moved under it since. */
   pressHit: Hit | null;
+  /** The link it went down on, which its tap opens. */
+  pressLink: string | null = null;
   scroll: number;
   stoppedCoast: boolean;
   /** The browser pans the board, as a scroll container: a pan drag leaves the camera to it. */
@@ -82,8 +84,9 @@ export class Input {
   }
 
   /** What a click or tap at screen point `p` opens: an address on a card, but not under the corner that turns it, nor on a
-   * card someone else holds. */
+   * card someone else holds, nor during a card's edit, which it only ends. */
   linkAt(p: Point) {
+    if (this.app.state.editing) return null;
     const h = this.hit(p, false);
     return h.kind === "card" && !this.app.state.taken.has(h.id) ? this.app.view.linkAt(h.id, p) : null;
   }
@@ -94,14 +97,15 @@ export class Input {
   }
 
   /**
-   * A touch at screen point `p`. One that stops the camera moving does only that: the tap that follows from it is
-   * ignored.
+   * A touch at screen point `p`. One that stops the camera moving, or the browser `coasting` the board, does only that:
+   * the tap that follows from it is ignored.
    */
-  touchStart(p: Point) {
-    this.stoppedCoast = this.app.view.camera.moving;
+  touchStart(p: Point, coasting = false) {
+    this.stoppedCoast = coasting || this.app.view.camera.moving;
     this.stopCoast();
     this.app.ui.closeMenu();
     this.pressHit = this.hit(p);
+    this.pressLink = this.linkAt(p);
   }
 
   tap(p: Point) {
@@ -109,12 +113,12 @@ export class Input {
     if (this.stoppedCoast) return;
     const app = this.app;
     const s = app.state;
-    const h = this.hit(p), link = this.linkAt(p);
+    const h = this.hit(p);
     if (s.editing && s.editing.id === h.id) return;
     app.endEditing();
     if (s.turned && h.id !== s.turned) app.turn(null);
     app.select(h.kind === "empty" ? [] : [h.id]);
-    if (link) this.openLink(link);
+    if (this.pressLink) this.openLink(this.pressLink);
   }
 
   doubleTap(p: Point) {
