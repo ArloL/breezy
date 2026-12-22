@@ -14,11 +14,18 @@ public struct Link: Equatable, Sendable {
   /// The http and https addresses in `text`, without the stop or the bracket that ends the sentence around one.
   public static func all(in text: String) -> [Link] {
     let ns = text as NSString
-    return address.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
+    return address.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { m in
       var s = ns.substring(with: m.range)
-      func count(_ c: Character) -> Int { s.reduce(0) { $0 + ($1 == c ? 1 : 0) } }
-      while let c = s.last, ".,:;!?'’…".contains(c) || closes[c].map({ count(c) > count($0) }) == true { s.removeLast() }
-      return Link(range: NSRange(location: m.range.location, length: s.utf16.count), url: s.lowercased().hasPrefix("www") ? "https://\(s)" : s)
+      var n: [Character: Int] = [:]
+      for c in s { n[c, default: 0] += 1 }
+      while let c = s.last, ".,:;!?'’…".contains(c) || closes[c].map({ n[c, default: 0] > n[$0, default: 0] }) == true {
+        n[c, default: 0] -= 1
+        s.removeLast()
+      }
+      let url = s.lowercased().hasPrefix("www") ? "https://\(s)" : s
+      // none with a user before its host, as an e-mail address has, or one made to read as another's
+      guard let u = web(url), u.user == nil else { return nil }
+      return Link(range: NSRange(location: m.range.location, length: s.utf16.count), url: url)
     }
   }
 
@@ -28,6 +35,8 @@ public struct Link: Equatable, Sendable {
     let kept = CharacterSet.urlQueryAllowed.union(CharacterSet(charactersIn: "%#[]")), path = url.dropFirst(8).firstIndex { "/?#".contains($0) } ?? url.endIndex
     let whole = url[..<path] + (url[path...].addingPercentEncoding(withAllowedCharacters: kept) ?? "")
     guard let u = URL(string: String(whole)), ["http", "https"].contains(u.scheme?.lowercased()), u.host?.isEmpty == false else { return nil }
+    // URL takes any number for a port
+    if let port = url[..<path].split(separator: ":").dropFirst(2).last, UInt16(port) == nil { return nil }
     return u
   }
 }

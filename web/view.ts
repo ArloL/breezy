@@ -50,7 +50,6 @@ export interface Shown {
 
 const moving = (e: Shown) => [e.mx, e.my, e.ms].some((v) => v?.isAnimating());
 
-/** Draws the board as DOM in a world layer moved by the camera; measures card heights with the same CSS. */
 /** Where offset `at` of `side`'s text falls, however many texts its links split it into: before a link rather than after
  * the text before it, as the link may start a line. */
 function textPoint(side: HTMLElement, at: number): [Text, number] {
@@ -86,6 +85,7 @@ function startRect(side: HTMLElement) {
   return { left: b.left + Number.parseFloat(cs.paddingLeft) * z, top: b.top + Number.parseFloat(cs.paddingTop) * z, height: line * z };
 }
 
+/** Draws the board as DOM in a world layer moved by the camera; measures card heights with the same CSS. */
 export class View {
   root: HTMLElement;
   model: Model;

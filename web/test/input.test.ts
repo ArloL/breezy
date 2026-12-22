@@ -429,12 +429,18 @@ function linked() {
   const { app: a, mouse } = app(), opened: string[] = [];
   (a.view as FakeView).linkAt = (id) => id === "a" ? "https://example.org/a" : null;
   a.input.openLink = (url) => void opened.push(url);
-  return { app: a, mouse, opened, fingers: new Gestures(a.input) };
+  const fingers = new Gestures(a.input);
+  /** A finger down, as main.ts hands it on. */
+  const touch = (id: number, x: number, y: number, t: number, coasting = false) => {
+    a.input.touchStart({ x, y }, coasting);
+    fingers.down(id, x, y, t);
+  };
+  return { app: a, mouse, opened, fingers, touch };
 }
 
 test("a tap on a link selects its card and opens it", () => {
-  const { app: a, opened, fingers } = linked();
-  fingers.down(1, 700, 90, 0);
+  const { app: a, opened, fingers, touch } = linked();
+  touch(1, 700, 90, 0);
   assert.deepEqual(opened, []);
   fingers.up(1, 703, 90, 80);
   assert.deepEqual(opened, ["https://example.org/a"]);
@@ -442,25 +448,63 @@ test("a tap on a link selects its card and opens it", () => {
 });
 
 test("a pan, a hold, a held drag and a pinch on a link open nothing, nor does a tap that stops the board", () => {
-  const { app: a, opened, fingers } = linked();
-  fingers.down(1, 700, 90, 0);
+  const { app: a, opened, fingers, touch } = linked();
+  touch(1, 700, 90, 0);
   fingers.move(1, 730, 90, 50);
   fingers.up(1, 700, 90, 100);
   for (const to of [700, 760]) {
-    fingers.down(1, 700, 90, 1000);
+    touch(1, 700, 90, 1000);
     fingers.tick(1400);
     fingers.move(1, to, 90, 1500);
     fingers.up(1, to, 90, 1600);
   }
   const at = R.card(a.model.board, "a")!, p = a.view.toScreen({ x: at.x + 60, y: at.y + 10 });
-  fingers.down(1, p.x, p.y, 3000);
-  fingers.down(2, p.x + 40, p.y, 3010);
+  touch(1, p.x, p.y, 3000);
+  touch(2, p.x + 40, p.y, 3010);
   fingers.up(2, p.x + 40, p.y, 3050);
   fingers.up(1, p.x, p.y, 3060);
-  a.input.stoppedCoast = true;
-  fingers.down(1, p.x, p.y, 5000);
+  a.view.camera.coast({ x: 0.01, y: 1 });
+  touch(1, p.x, p.y, 5000);
   fingers.up(1, p.x, p.y, 5050);
+  // the browser's own scrolling, which link.test.ts has it do
+  touch(1, p.x, p.y, 7000, true);
+  fingers.up(1, p.x, p.y, 7050);
   assert.deepEqual(opened, []);
+});
+
+test("a tap opens the link its finger came down on, not one that came under it since", () => {
+  const { app: a, opened, fingers, touch } = linked(), view = a.view as FakeView, link = view.linkAt;
+  view.linkAt = () => null;
+  touch(1, 700, 90, 0);
+  view.linkAt = link;
+  fingers.up(1, 700, 90, 80);
+  assert.deepEqual(opened, []);
+  touch(1, 700, 90, 1000);
+  view.linkAt = () => null;
+  fingers.up(1, 700, 90, 1080);
+  assert.deepEqual(opened, ["https://example.org/a"]);
+});
+
+test("a click or tap on a link that ends another card's edit selects the link's card and opens nothing", () => {
+  for (const by of ["mouse", "finger"]) {
+    const { app: a, mouse, opened, fingers, touch } = linked();
+    const press = (t: number) => {
+      if (by === "mouse") {
+        mouse.down({ x: 700, y: 90, shiftKey: false, altKey: false }, t);
+        return mouse.up({ x: 700, y: 90 });
+      }
+      touch(1, 700, 90, t);
+      fingers.up(1, 700, 90, t + 80);
+    };
+    a.newCard({ x: 600, y: 400 });
+    a.model.update((b) => R.setText(b, a.state.editing!.id, "b"));
+    mouse.move({ x: 700, y: 90 });
+    assert.equal(mouse.overLink(), false, "a hand over it");
+    press(0);
+    assert.deepEqual([a.state.editing, [...a.state.selection], opened], [null, ["a"], []], by);
+    press(1000);
+    assert.deepEqual(opened, ["https://example.org/a"], by);
+  }
 });
 
 test("a link is none under its card's corner, nor on a card someone else holds", () => {
