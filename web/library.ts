@@ -82,6 +82,9 @@ export class Library {
   readonly left: Left;
   /** The open board's camera and window as opened or last kept. */
   kept?: { cam: Cam; size: Size };
+  /** Until the open board's first sync is in, or its person touches anything: the camera it opened with, whether that showed
+   * any of it, and when its space had last synced. */
+  private opened: { cam: Cam; seen: boolean; synced: number } | null = null;
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
@@ -108,7 +111,8 @@ export class Library {
     app.library = this;
     app.space = this;
     spaces.onChange = (group, boards, remote) => this.changed(group, boards, remote);
-    spaces.onStatus = () => {
+    spaces.onStatus = (g) => {
+      if (g === this.group) this.arrived();
       this.renderStatus();
       app.ui.updateSync();
     };
@@ -129,6 +133,7 @@ export class Library {
     app.onSelect = () => this.updateLive();
     document.addEventListener("visibilitychange", () => this.updateLive(), { signal });
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
+    for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
     const change = app.model.onChange;
     app.model.onChange = () => {
@@ -223,8 +228,9 @@ export class Library {
     this.app.load(b, at);
     const cam = { ...this.app.view.cam };
     this.kept = { cam, size };
-    if (left && !at) this.left.keepPlace(id, placeOf(cam, size));
-    const binding = this.binding = new Binding(group.store, this.app.model, id, this.restack);
+    this.opened = { cam, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
+    if (this.opened.seen && !at) this.left.keepPlace(id, placeOf(cam, size));
+    this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
     this.binding.blocked = (b) => this.app.blocked(b);
     const s = this.app.state;
@@ -233,13 +239,18 @@ export class Library {
       items: (start, board, mine, id) => floated(liveFields(start, board, mine, id), board, new Set([...s.held].filter((x) => mine.has(x))), s.float),
     });
     this.app.ui.updateSync();
-    // what came while the app was closed may have moved all away from where it opened
-    void group.engine.sync().then(() => {
-      if (!at || this.binding !== binding || !same(this.app.view.cam, cam) || inSight(this.items(this.app.model.board), cam, this.app.view.area())) return;
-      this.app.view.openAt(this.app.corner());
-    });
+    void group.engine.sync();
     this.updateLive();
     this.showPresence(true);
+  }
+
+  /** The open board's space has synced, or failed to: with its first sync in, a board that opened on nothing, or whose cards
+   * have all moved away meanwhile, goes to them. */
+  private arrived() {
+    const o = this.opened, { view } = this.app;
+    if (!o || this.group!.engine.lastCycle === o.synced) return;
+    this.opened = null;
+    if (same(view.cam, o.cam) && !(o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) view.openAt(this.app.opening());
   }
 
   private items(b: Board): Rect[] {

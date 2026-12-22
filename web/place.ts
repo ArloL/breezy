@@ -1,5 +1,6 @@
 // Which board this device had open and where it left each: kept in this browser, never synced.
-import { clampZoom, seenFrom } from "./camera.ts";
+import { clampZoom, extent, MIN_ZOOM, seenFrom } from "./camera.ts";
+import { containsCentre } from "./rules.ts";
 import type { StateStorage } from "./sync/spaces.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Rect } from "./types.ts";
@@ -19,6 +20,27 @@ export function reopenAt(p: Place, s: Size, items: Rect[], area: Area): Cam | nu
 export function inSight(items: Rect[], cam: Cam, area: Area): boolean {
   const v = seenFrom(cam, area);
   return items.some((r) => r.x < v.x + v.w && v.x < r.x + r.w && r.y < v.y + v.h && v.y < r.y + r.h);
+}
+
+/** A phone, either way up, by the shorter side its board shows through; below READABLE its cards are too small to read. */
+const PHONE = 450, READABLE = 0.5;
+
+/** The camera at which `r` begins 16 pt inside `area`, at 75 %. */
+export const cornerOn = (r: { x: number; y: number }, area: Area): Cam => ({ x: area.left + 16 - r.x * 0.75, y: area.top + 16 - r.y * 0.75, zoom: 0.75 });
+
+/** The camera a board opens with that was not left anywhere: all of it at no more than 100 %, 48 pt around it, as the Mac
+ * app's `fit`. Where a phone could not read that, or it shows no card, the first card from the top left, with the lane it
+ * is in. Null when the board is empty. */
+export function fitted(cards: Rect[], lanes: Rect[], area: Area): Cam | null {
+  const items = cards.length ? cards : lanes;
+  if (!items.length) return null;
+  const all = extent([...cards, ...lanes]), w = area.right - area.left, h = area.bottom - area.top;
+  const fit = Math.min(1, w / (all.w + 96), h / (all.h + 96)), zoom = Math.max(MIN_ZOOM, fit);
+  const cam = { x: area.left + w / 2 - (all.x + all.w / 2) * zoom, y: area.top + h / 2 - (all.y + all.h / 2) * zoom, zoom };
+  if (Math.min(w, h) < PHONE ? fit >= READABLE : inSight(items, cam, area)) return cam;
+  const first = items.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a)), lane = lanes.find((l) => containsCentre(l, first));
+  const whole = lane && cornerOn(lane, area);
+  return whole && inSight([first], whole, area) ? whole : cornerOn(first, area);
 }
 
 /** What was open and where, beside the boards in IndexedDB: localStorage lost what was written half a second before
