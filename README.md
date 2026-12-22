@@ -47,6 +47,8 @@ scripts/bench.sh LABEL RUNS BOARD...   # after a Release build; then python3 scr
 node scripts/gate.ts RUN BASELINE...  # fails when a measure of feel.ts's or bench.sh's got worse: its 95 % CI wholly above every baseline's. Nightly runs both against scripts/baselines/, which come from that workflow's artifacts
 ```
 
+Debug builds have a bundle id of their own, `local.breezy.debug`, and never open the installed app's boards by themselves: Xcode's Run keeps its boards in `~/Library/Application Support/Breezy Debug/`, any other start without `-BreezyStore DIR` in a fresh temporary folder. Release builds have the installed app's id, and open its boards.
+
 ## Sync
 
 Each space is a set of boards shared with whoever has its invite; a device can join several and keeps boards of its own under On this device. Everything is encrypted on the devices; the server stores only what it cannot read. See `docs/superpowers/specs/2026-10-08-breezy-sync-design.md` and `docs/superpowers/specs/2026-10-09-breezy-spaces-design.md`.

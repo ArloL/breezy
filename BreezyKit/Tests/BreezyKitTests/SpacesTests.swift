@@ -270,6 +270,18 @@ func onlyTheInstalledAppOpensItsStore(_ bundleID: String?, _ arguments: [String:
   #expect(storePlace(bundleID: bundleID) { arguments[$0] } == place)
 }
 
+@Test func onlyReleaseBuildsHaveTheInstalledAppsID() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  let project = try String(contentsOf: root.appendingPathComponent("project.yml"), encoding: .utf8)
+  let app = try #require(project.components(separatedBy: "\n  Breezy:\n").dropFirst().first?.components(separatedBy: "\n  BreezyReference:\n").first)
+  func id(_ settings: Substring?) -> String? {
+    settings?.split(separator: "\n").first { $0.contains("PRODUCT_BUNDLE_IDENTIFIER: ") }?.components(separatedBy: ": ").last
+  }
+  let debug = try #require(app.range(of: "\n        Debug:\n"))
+  #expect(id(app[..<debug.lowerBound]) == installedBundleID)
+  #expect(id(app[debug.upperBound...]) == "local.breezy.debug")
+}
+
 @MainActor @Test(arguments: [
   (installedBundleID, [:], 1), (installedBundleID, ["ApplePersistenceIgnoreState": "YES"], 1),
   (installedBundleID, ["BreezyStore": "/tmp/s"], 0), (installedBundleID, ["BreezyBoard": "/tmp/b.breezy"], 0),
