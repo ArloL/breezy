@@ -1,7 +1,7 @@
 // Clicks on a card's text (docs/platform-expectations.md, D6 and E6), in headless Chromium, Firefox and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demo, doubleClick, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
+import { demo, doubleClick, editor, ENGINES, ends, middleOf, selected, still, TEXT } from "./page.ts";
 
 const open = demo();
 
@@ -27,6 +27,16 @@ for (const engine of ENGINES) {
     assert.equal((await selected(page)).replace(/\n$/, ""), "Plan the offsite");
     assert.equal(await ends(page), TEXT.replace("dates", "days"));
   }));
+
+  // as iOS scrolls the page to keep an edited card above its keyboard, which no headless browser has
+  test(`a tap on another card selects it while the page is scrolled up under an edit, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await page.evaluate(() => void (document.body.style.top = "-60px"));
+    const at = await middleOf(page, "hiring", "c-hiring");
+    await page.touchscreen.tap(at.x, at.y);
+    await page.waitForFunction(() => !document.querySelector(".card.editing"));
+    await still(page);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.selected")].map((c) => c.dataset.id)), ["c-hiring"]);
+  }, { hasTouch: true }));
 
   // Safari and Firefox zoom the page to the element a trackpad's two-finger double tap hits, and no test can make one
   // headless: what they would zoom to

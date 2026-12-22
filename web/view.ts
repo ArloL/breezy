@@ -365,9 +365,11 @@ export class View {
     return { x: rect.left, y: rect.top, h: rect.height };
   }
 
-  /** What the link of card `id` drawn at screen point `p` opens, null where there is none. */
+  /** What the link of card `id` drawn at screen point `p`, from the board's top, opens, null where there is none. */
   linkAt(id: string, p: Point): string | null {
-    const at = (r: DOMRect) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+    // on the page, where iOS may have scrolled the board up under its keyboard
+    const y = p.y + this.root.getBoundingClientRect().top;
+    const at = (r: DOMRect) => p.x >= r.left && p.x <= r.right && y >= r.top && y <= r.bottom;
     const all = this.els.get(id)?.el.querySelectorAll<HTMLElement>(".link") ?? [];
     return [...all].find((l) => [...l.getClientRects()].some(at))?.dataset.url ?? null;
   }
