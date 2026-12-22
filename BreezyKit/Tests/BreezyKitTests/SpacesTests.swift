@@ -257,12 +257,27 @@ final class Servers {
   #expect(g.live == nil)
 }
 
+private let copyID = "local.breezy.r597"
+
+@Test(arguments: [
+  (installedBundleID, [:], .installed), (installedBundleID, ["ApplePersistenceIgnoreState": "YES"], .installed),
+  (installedBundleID, ["BreezyBoard": "/tmp/b.breezy"], .fresh), (installedBundleID, ["BreezyControl": "18570"], .fresh),
+  (installedBundleID, ["BreezyStore": "/tmp/s", "BreezyControl": "18570"], .given("/tmp/s")),
+  (copyID, [:], .fresh), (copyID, ["ApplePersistenceIgnoreState": "YES"], .fresh), (copyID, ["BreezyDirect": "any"], .fresh),
+  (copyID, ["BreezyStore": "/tmp/s"], .given("/tmp/s")), (nil, [:], .fresh),
+] as [(String?, [String: String], StorePlace)])
+func onlyTheInstalledAppOpensItsStore(_ bundleID: String?, _ arguments: [String: String], _ place: StorePlace) {
+  #expect(storePlace(bundleID: bundleID) { arguments[$0] } == place)
+}
+
 @MainActor @Test(arguments: [
-  ([:], 1), (["ApplePersistenceIgnoreState": "YES"], 1), (["BreezyStore": "/tmp/s"], 0), (["BreezyBoard": "/tmp/b.breezy"], 0),
-  (["BreezyControl": "18570"], 0), (["BreezyStore": "/tmp/s", "BreezyControl": "18570"], 0),
-  (["BreezyStore": "/tmp/s", "BreezyControl": "18570", "BreezyDirect": "any"], 1),
-] as [([String: String], Int)])
-func aScriptedLaunchBuildsNoDirectTransport(_ arguments: [String: String], _ built: Int) async throws {
+  (installedBundleID, [:], 1), (installedBundleID, ["ApplePersistenceIgnoreState": "YES"], 1),
+  (installedBundleID, ["BreezyStore": "/tmp/s"], 0), (installedBundleID, ["BreezyBoard": "/tmp/b.breezy"], 0),
+  (installedBundleID, ["BreezyControl": "18570"], 0), (installedBundleID, ["BreezyStore": "/tmp/s", "BreezyControl": "18570"], 0),
+  (installedBundleID, ["BreezyStore": "/tmp/s", "BreezyControl": "18570", "BreezyDirect": "any"], 1),
+  (copyID, [:], 0), (copyID, ["BreezyStore": "/tmp/s"], 0), (copyID, ["BreezyDirect": "any"], 1),
+] as [(String?, [String: String], Int)])
+func aScriptedLaunchOrACopyBuildsNoDirectTransport(_ bundleID: String?, _ arguments: [String: String], _ built: Int) async throws {
   let servers = Servers(), relay = FakeRelay()
   var made = 0
   let make: @MainActor () -> PeerTransport = {
@@ -271,7 +286,7 @@ func aScriptedLaunchBuildsNoDirectTransport(_ arguments: [String: String], _ bui
   }
   let spaces = try Spaces(
     directory: tempDirectory(), transport: servers.transport, socket: { relay.connect($0) },
-    peerTransport: opensDirectChannels({ arguments[$0] }) ? make : nil)
+    peerTransport: opensDirectChannels(bundleID: bundleID, { arguments[$0] }) ? make : nil)
   let g = spaces.newSpace(server: testServer, name: "Work")
   servers.server(g.space!).relay = "wss://relay.example/"
   await g.engine.sync()
