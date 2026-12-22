@@ -23,6 +23,10 @@ public final class BoardModel {
   /// Makes the gesture under way again on a board others changed, if it can.
   private(set) var again: ((inout Board) -> Void)?
   private var pending = false
+  /// Where everything stood after each number of stretches typed into the open side, since others last changed any of it;
+  /// for those before, `began`, as if nothing had been typed.
+  private var layouts: [Int: Layout] = [:]
+  private var began: Layout?
 
   public init(board: Board = Board(), undoManager: UndoManager = UndoManager()) {
     self.board = board
@@ -48,9 +52,11 @@ public final class BoardModel {
   }
 
   /// Others' changes during a gesture: it goes on as one begun on `start`, with the board as `now`, made again if it can.
-  func goOn(from start: Board, _ now: Board? = nil) {
+  /// Typing is then taken back to where all stands in `began`.
+  func goOn(from start: Board, _ now: Board? = nil, began: Board? = nil) {
     let before = board
     gestureStart = start
+    (layouts, self.began) = ([:], (began ?? start).layout())
     board = now ?? start
     if let again {
       // measured before the drag makes room by it
@@ -70,6 +76,31 @@ public final class BoardModel {
       pending = true
       onPending?(true)
     }
+  }
+
+  /// Begins the typing in one side of a card, in the gesture under way if there is one.
+  public func beginTyping() {
+    begin()
+    (layouts, began) = ([:], board.layout())
+  }
+
+  /// Card `id`'s front reads `text`, `depth` stretches of typing. Lanes only grow as one types; typing `stepped` back or on
+  /// puts everything where it stood then.
+  public func type(_ id: String, _ text: String, depth: Int, stepped: Bool, heightOf: HeightOf) {
+    update {
+      $0.setText(id, text)
+      $0.gravity(heightOf, beside: beside, base: stepped ? layouts[depth] ?? began : nil)
+    }
+    layouts[depth] = board.layout()
+  }
+
+  /// Ends the edit of card `id` in a step named `name`.
+  public func endTyping(_ id: String, _ name: String, heightOf: HeightOf) {
+    update { $0.finishEdit(id) }
+    // a front that ends as it began has moved nothing
+    let start = gestureStart.flatMap { $0.card(id)?.text == board.card(id)?.text ? $0.layout() : nil }
+    update { $0.gravity(heightOf, beside: beside, base: start) }
+    end(name)
   }
 
   public func end(_ name: String) {

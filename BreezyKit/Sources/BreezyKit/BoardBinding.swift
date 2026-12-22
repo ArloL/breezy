@@ -170,10 +170,18 @@ public final class BoardBinding {
     restack?(&start)
     let around = start
     keep(open, in: &start, raw: theirs)
+    var began = start
+    if was == nil {
+      // one made here stands there too, empty
+      began = theirs
+      began.setText(open, "")
+      restack?(&began)
+      keep(open, in: &began, raw: theirs)
+    }
     let b = stored(open: open)
     // what is typed here pushes on is written once the gesture ends
     seen = Board(cards: seen.cards.map { $0.id == open ? $0 : around.card($0.id) ?? $0 }, lanes: around.lanes)
-    model.goOn(from: start, b)
+    model.goOn(from: start, b, began: began)
   }
 
   /// After others' holds changed.

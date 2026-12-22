@@ -17,8 +17,8 @@ public struct Beside {
 }
 
 extension Board {
-  /// Where everything but cards `ids` stands, for a drag's `Room`.
-  public func layout(excluding ids: Set<String>) -> Layout {
+  /// Where everything but cards `ids` stands, for a drag's `Room`, or for typing to be taken back to.
+  public func layout(excluding ids: Set<String> = []) -> Layout {
     Layout(
       cardY: Dictionary(uniqueKeysWithValues: cards.filter { !ids.contains($0.id) }.map { ($0.id, $0.y) }),
       laneH: Dictionary(uniqueKeysWithValues: lanes.map { ($0.id, $0.h) })
@@ -30,14 +30,14 @@ extension Board {
     settle(room.heightOf, held: ids, base: room.base, land: true)
   }
 
-  /// Stacks every lane, around others' unfinished `by` too.
-  public mutating func gravity(_ heightOf: HeightOf, beside by: Beside = Beside()) {
+  /// Stacks every lane, around others' unfinished `by` too; with `base` from where all stood then.
+  public mutating func gravity(_ heightOf: HeightOf, beside by: Beside = Beside(), base: Layout? = nil) {
     let (c, l) = (cards.count, lanes.count)
     let theirs = by.board.cards.filter { card($0.id) == nil }, ids = Set(theirs.map(\.id))
     let fresh = by.board.lanes.filter { lane($0.id) == nil }
     cards += theirs
     lanes += fresh
-    settle({ ids.contains($0) ? by.heights[$0]! : heightOf($0) }, own: c)
+    settle({ ids.contains($0) ? by.heights[$0]! : heightOf($0) }, base: base, own: c)
     cards.removeLast(cards.count - c)
     lanes.removeLast(lanes.count - l)
   }
