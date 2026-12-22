@@ -11,13 +11,21 @@ const CLOSES: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
 /** The http and https addresses in `text`, without the stop or the bracket that ends the sentence around one. */
 export function links(text: string): Link[] {
-  return [...text.matchAll(ADDRESS)].map((m) => {
+  return [...text.matchAll(ADDRESS)].flatMap((m) => {
     let s = m[0];
-    const count = (c: string) => s.split(c).length;
-    for (let c = s.at(-1)!; ".,:;!?'’…".includes(c) || CLOSES[c] && count(c) > count(CLOSES[c]); c = s.at(-1)!) s = s.slice(0, -1);
-    return { start: m.index, end: m.index + s.length, url: /^www/i.test(s) ? `https://${s}` : s };
+    const n: Record<string, number> = {};
+    for (const c of s) n[c] = (n[c] ?? 0) + 1;
+    for (let c = s.at(-1)!; ".,:;!?'’…".includes(c) || CLOSES[c] && n[c]! > (n[CLOSES[c]] ?? 0); c = s.at(-1)!) {
+      n[c]!--;
+      s = s.slice(0, -1);
+    }
+    const url = /^www/i.test(s) ? `https://${s}` : s;
+    return opens(url) ? [{ start: m.index, end: m.index + s.length, url }] : [];
   });
 }
+
+/** Whether a browser takes `url`, and it names no user before its host, as an e-mail address does, or one made to read as another's. */
+const opens = (url: string) => URL.canParse(url) && !new URL(url).username;
 
 /** Underlines the addresses in `el`'s text, each in a span that knows what it opens. */
 export function drawLinks(el: HTMLElement) {
