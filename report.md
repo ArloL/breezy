@@ -1,7 +1,7 @@
 **Done.** All three points and both extras are cured on `find-long-card-2`, head `dcba25bf` (two commits on `b1e82137`; `find-long-card` untouched).
 App code: 24 lines added, 17 removed, net **+7** (`app.ts` +12 −8, `rules.ts` +5 −5, `view.ts` +7 −4).
 Browsers: Chromium (the container's build), Firefox 162.0, WebKit 27.2, headless on Linux, 390 × 780 with touch at 100, 160 and 200 %.
-`npm run check` passes. `scenarios/platform/found.test.ts`: 39 of 39. `npm test`: 1173 of 1175; the other two fail on `b1e82137` too (finding 5).
+`npm run check` passes. `scenarios/platform/found.test.ts`: 39 of 39. `npm test`: 1173 of 1175; the other two are this container's doing and failed on `b1e82137` too (finding 5).
 
 | Point | On `b1e82137` | Now |
 |---|---|---|
@@ -16,7 +16,7 @@ Findings:
 2. New, cured: a turning face is drawn 12 pt lower than it rests, so turning back panned 12 px too far at 100 % (216 for 204). 3 lines in `view.ts`.
 3. The earlier session's odd first turn at 160 % (hit 96 pt off) did not show, in 3 engines and both panning modes. Its cause is unknown.
 4. Changed recording: a card Find turns no longer notes the flight decision `reveal` with path `back`; the `turn` transition is still noted.
-5. The two `npm test` failures: "every escape row is well formed" wants a number for `#PR-NUMBER` (passes with one put in); the AVD test needs `zstd`, not installed here.
+5. The two `npm test` failures: "every escape row is well formed" needs commits a shallow clone lacks, and passes since the history was fetched; the AVD test needs `zstd`, not installed here.
 6. Not cured, from reading only: on a card wider than the window, a right-to-left hit is shown from its first letter on, so its rest, to the left, may be cut off.
 
 Not checked: iPhone, Android, Safari, the Mac app; a coast in Firefox or WebKit; the rest of `scenarios/`. No question is open.
