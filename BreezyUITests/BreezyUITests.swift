@@ -221,6 +221,18 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-back")
   }
 
+  /// The app's own check that the board has the keyboard once Find closes (#651).
+  func testTheBoardHasTheKeyboardOnceFindCloses() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Front", "notes": "a needle here", "color": 1},
+               {"id": "b", "x": 0, "y": 96, "w": 240, "text": "Plain", "color": 2}]}
+    """#, ["-BreezySelfTest", "find-keys", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-keys")
+  }
+
   /// The app's own check that a hit in a lane or card longer than the window is in view.
   func testFindingShowsTheHitInWhatIsLongerThanTheWindow() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
