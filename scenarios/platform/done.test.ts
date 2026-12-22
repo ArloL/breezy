@@ -1,5 +1,5 @@
-// Done on the bar above the keyboard, tapped by a finger or clicked by a mouse, in headless Chromium, Firefox and WebKit
-// (#610): what a swipe begun on the card just written does.
+// An edit's end, by a finger or a mouse, in headless Chromium, Firefox and WebKit (#610): what a swipe begun on the card
+// just written does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -33,14 +33,34 @@ async function write(page: Page, press: (at: Point) => Promise<unknown>, end: ()
   await still(page);
 }
 
+/** The other ends of a finger's edit; "the keyboard put away" is all a page learns of iOS's own ✓. */
+const ENDS: Record<string, (page: Page) => Promise<unknown>> = {
+  "the keyboard put away": (page) => page.evaluate(() => (document.activeElement as HTMLElement).blur()),
+  "the app in the background": (page) => page.evaluate(() => {
+    const hide = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    hide(true);
+    hide(false);
+  }),
+  "Undo": (page) => page.tap('[data-act="undo"]'),
+  "Search": (page) => page.tap('[data-act="search"]'),
+};
+
+type Finger = BrowserDevice;
+const doubleTap = (finger: Finger) => (p: Point) => finger.gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]);
+const swipeUp = (finger: Finger, { x, y }: Point) => finger.gesture([[0, "down", [[0, { x, y }]]], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i): Frame => [16, "move", [[0, { x, y: y - 15 * i }]]]), [16, "up", [[0, { x, y: y - 120 }]]]]);
+const PHONE = { hasTouch: true, viewport: { width: 390, height: 780 } };
+
 for (const engine of ENGINES) {
   for (const pan of ["camera", "native"]) test(`on a phone, a swipe on the card just written scrolls the board after Done, and Undo takes the words back, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
     const finger = new BrowserDevice(engine, page);
-    await write(page, (p) => finger.gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]), () => page.tap(DONE));
-    const was = await drawn(page), { x, y } = was.at;
+    await write(page, doubleTap(finger), () => page.tap(DONE));
+    const was = await drawn(page);
     // not the words themselves: on a native board Chromium's double tap selects one, which the typing replaces
     assert.notEqual(was.text, TEXT);
-    await finger.gesture([[0, "down", [[0, was.at]]], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i): Frame => [16, "move", [[0, { x, y: y - 15 * i }]]]), [16, "up", [[0, { x, y: y - 120 }]]]]);
+    await swipeUp(finger, was.at);
     await still(page);
     const now = await drawn(page);
     assert.deepEqual(now.places, was.places);
@@ -50,7 +70,19 @@ for (const engine of ENGINES) {
     await page.tap('[data-act="undo"]');
     // drawn with the next frame
     await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [ID, TEXT]);
-  }, { hasTouch: true, viewport: { width: 390, height: 780 } }));
+  }, PHONE));
+
+  for (const [name, end] of Object.entries(ENDS)) test(`on a phone, a swipe on the card scrolls the board after its edit ended by ${name}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const finger = new BrowserDevice(engine, page);
+    await write(page, doubleTap(finger), () => end(page));
+    const was = await drawn(page);
+    assert.equal(was.text, name === "Undo" ? TEXT : `${TEXT}!`);
+    await swipeUp(finger, was.at);
+    await still(page);
+    const now = await drawn(page);
+    assert.deepEqual(now.places, was.places);
+    assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
+  }, PHONE));
 
   test(`with a mouse, Done leaves the card selected, as Esc does, in ${engine}`, () => open(engine, "?demo", async (page) => {
     for (const end of [() => page.click(DONE), () => page.keyboard.press("Escape")]) {

@@ -162,10 +162,11 @@ if (pan === "native") for (const type of ["touchstart", "touchmove", "touchend",
   // a pinch lifts the touched content out of the board, to its overlay
   if ((e.target as Element).closest?.("#board, .native-overlay")) app.frames.fingers((e as TouchEvent).touches);
 }, { capture: true, passive: true });
+// before the bars' buttons act on it too
+addEventListener("pointerdown", (e) => { app.touching = touch(e); }, { capture: true, passive: true });
 board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;
-  app.touching = e.pointerType !== "mouse";
   app.library?.pointerAt({ x: e.clientX, y: e.clientY });
   if (e.pointerType === "mouse") {
     if (e.button !== 0) return;
