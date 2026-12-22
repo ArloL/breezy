@@ -18,21 +18,24 @@ public struct Room {
 }
 
 extension Board {
-  /// A new card at the grid point nearest (`x`, `y`), the pointer, but fully inside the lane that is in, or that takes the
-  /// card there; one made beside a lane goes just far enough out to stay loose, where no other lane takes it.
+  /// A new card at the grid point nearest (`x`, `y`), the pointer, but across no lane's edge: fully inside the lane that is
+  /// in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room.
   @discardableResult
   public mutating func addCard(x: Double, y: Double) -> String {
     let w = Metrics.cardWidth, g = Metrics.grid
     var card = Card(id: newID(), x: snap(x), y: snap(y))
-    var at = card.rect(height: 2 * g)
-    if let l = lanes.first(where: { y < $0.y + $0.h && $0.rect.contains(x, y) }) ?? lanes.first(where: { $0.rect.takes(at) }) {
-      at.x = l.x - w / 2 - g
-      if card.x < l.x && !lanes.contains(where: { $0.rect.takes(at) }) {
-        card.x = at.x
+    let at = card.rect(height: 2 * g)
+    func off(_ l: Lane, _ x: Double) -> Double { max(l.x - x, x - l.x - l.w, 0) }
+    if let l = lanes.first(where: { y < $0.y + $0.h && $0.rect.contains(x, y) })
+      ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { off($0, x) < off($1, x) }) {
+      var beside = at
+      beside.x = x < l.x ? l.x - w : l.x + l.w
+      if off(l, card.x) > 0 && !lanes.contains(where: { $0.rect.intersects(beside) }) {
+        card.x = beside.x
       } else {
         card.x = l.w < w ? l.x + (l.w - w) / 2 : min(max(card.x, l.x), l.x + l.w - w)
-        // the line above the pointer: above the card below a gap, and above the lane's end
-        card.y = max(l.y, (y / g).rounded(.down) * g)
+        // the line above the pointer: above the card below a gap, and all of it above the lane's end
+        card.y = max(l.y, min((y / g).rounded(.down) * g, l.y + l.h - at.h))
       }
     }
     cards.append(card)
