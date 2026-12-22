@@ -8,7 +8,9 @@ import * as R from "../rules.ts";
 import { outOfSight } from "../sight.ts";
 import { cardRecord } from "../sync/records.ts";
 import { Store } from "../sync/store.ts";
-import type { Board, Card } from "../types.ts";
+import type { Board, Cam, Card } from "../types.ts";
+import type { Shown } from "../view.ts";
+import { motionValue } from "../motion.ts";
 import { fakeHeight, fakePorts, FakeView, PHONE } from "./fakes.ts";
 import { settle } from "./helpers/store.ts";
 
@@ -114,4 +116,93 @@ test("at the board's edge the camera goes as far as it can, and the card is brou
   assert.notEqual(outOfSight(w.view.sight()), null);
   run(3000);
   assert.equal(outOfSight(w.view.sight()), null);
+});
+
+const AWAY: { [where: string]: Partial<Cam> } = {
+  "above what shows": { y: -400 }, "below it": { y: 750 }, "left of it": { x: -400 }, "right of it": { x: 1250 },
+};
+for (const [where, at] of Object.entries(AWAY)) for (const edge of [false, true]) {
+  test(`a merge leaves the camera alone while the card one writes in is ${where}${edge ? ", at the board's edge" : ""}`, () => {
+    for (const [what, theirs] of Object.entries(CHANGES)) {
+      const w = writing();
+      run(3000);
+      w.view.setCamera({ ...w.view.cam, ...at });
+      const cam = { ...w.view.cam }, y = w.y();
+      if (edge) w.view.limits = () => ({ x0: cam.x, x1: cam.x, y0: cam.y, y1: cam.y });
+      w.theirs(theirs);
+      assert.notEqual(w.y(), y);
+      assert.deepEqual(w.view.cam, cam, `${what}, at once`);
+      run(3000);
+      assert.deepEqual(w.view.cam, cam, `${what}, at rest`);
+    }
+  });
+}
+
+test("a card of which a strip shows, on any side, still stays where it is on the screen", () => {
+  for (const at of [{ y: -260 }, { y: 580 }, { x: -260 }, { x: 1170 }]) {
+    const w = writing();
+    run(3000);
+    w.view.setCamera({ ...w.view.cam, ...at });
+    const top = w.top();
+    w.theirs(CHANGES.adds!);
+    run(3000);
+    assert.ok(Math.abs(w.top() - top) < 0.01, `${JSON.stringify(at)}: ${w.top() - top} pt off`);
+  }
+});
+
+test("a camera on its way to the card, not in sight yet, stays where it is at once and still arrives at the card", () => {
+  const w = writing();
+  run(3000);
+  w.view.setCamera({ x: 10, y: -700, zoom: 0.75 });
+  w.view.setCamera({ x: 10, y: -200, zoom: 1.25 }, true);
+  run(48);
+  const cam = { ...w.view.cam };
+  // 216 pt up, past the top of where the camera was going
+  w.theirs(CHANGES.deletes!);
+  assert.deepEqual(w.view.cam, cam);
+  run(3000);
+  assert.equal(Math.round(w.view.cam.zoom * 100) / 100, 1.25);
+  assert.equal(outOfSight(w.view.sight()), null);
+});
+
+test("a camera on its way elsewhere, the card out of sight, goes where it went", () => {
+  const w = writing();
+  run(3000);
+  w.view.setCamera({ x: 10, y: -700, zoom: 1 });
+  w.view.setCamera({ x: 10, y: -900, zoom: 1 }, true);
+  run(48);
+  w.theirs(CHANGES.deletes!);
+  run(3000);
+  assert.equal(Math.round(w.view.cam.y), -900);
+});
+
+test("a card behind a phone's keyboard is out of sight to a merge, and back in sight at the next key", () => {
+  const w = writing(true);
+  run(3000);
+  // on the screen, below what the keyboard leaves of the board
+  w.view.setCamera({ ...w.view.cam, y: w.view.area().bottom + 60 - w.y() });
+  assert.ok(w.top() > w.view.area().bottom && w.top() < w.view.screen.bottom);
+  const cam = { ...w.view.cam };
+  w.theirs(CHANGES.adds!);
+  run(3000);
+  assert.deepEqual(w.view.cam, cam);
+  w.view.focused!.type("x");
+  run(3000);
+  assert.equal(outOfSight(w.view.sight()), null);
+});
+
+test("the cards drawn stay where they show as the camera goes with the card, and spring from there", () => {
+  const w = writing(false, 0.75);
+  run(3000);
+  const { view } = w, drawn = new Map(["a", "c", "e"].map((id) => {
+    const { x, y } = R.card(w.app.model.board, id)!;
+    return [id, { key: "drawn", to: { x, y, scale: 1 }, mx: motionValue(x), my: motionValue(y) } as unknown as Shown];
+  }));
+  view.els = drawn;
+  const shown = () => [...drawn.values()].map((e) => view.toScreen({ x: e.mx!.get(), y: e.my!.get() })), before = shown(), { y } = view.cam;
+  w.theirs(CHANGES.adds!);
+  assert.notEqual(view.cam.y, y);
+  shown().forEach((p, i) => assert.ok(Math.hypot(p.x - before[i]!.x, p.y - before[i]!.y) < 0.01, `${[...drawn.keys()][i]} jumped ${p.y - before[i]!.y} pt`));
+  // drawn anew, each springs to its place
+  for (const e of drawn.values()) assert.deepEqual([e.key, e.to!.y], ["", NaN]);
 });
