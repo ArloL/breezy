@@ -38,7 +38,11 @@ public struct Rect: Equatable, Sendable {
 
   public func contains(_ px: Double, _ py: Double) -> Bool { px >= x && px <= x + w && py >= y && py <= y + h }
 
-  public func containsCentre(of b: Rect) -> Bool { contains(b.x + b.w / 2, b.y + b.h / 2) }
+  /// Whether this lane takes card `c`: by its centre, or at the lane's end by its first two lines, `past` it at most, as
+  /// a card that grew or was let go there hangs out of the lane until the lane grows.
+  public func takes(_ c: Rect, past: Double = 0) -> Bool {
+    Rect(x: x, y: y, w: w, h: h + past).contains(c.x + c.w / 2, c.y + min(c.h / 2, Metrics.grid)) || contains(c.x + c.w / 2, c.y + c.h / 2)
+  }
 
   /// How far what `area` shows moves, the least, to bring this rect into it `pad` in from its edges, less where `area`
   /// is too small for that, 16 at least; a rect too big for it shows its left edge and its top, or its bottom with
