@@ -282,7 +282,10 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
   .card, .lane, .sheet, button, .menu, .pill, .selection, #find, .plus, #keys { transition: none !important; }
 }
 /* neither, until the boards are read and say which */
-body:not([data-screen="board"]) :is(#board, #top, #bottom, #zoom-level, #find, #keys) { display: none !important; }
+body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #keys) { display: none !important; }
+/* The bar itself stays: each time it appears, iOS colours the strip behind a Home Screen app's clock from the top of the
+   page, be it a card, and keeps that (#655). */
+body:not([data-screen="board"]) #top > * { visibility: hidden; }
 #boards {
   position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px);

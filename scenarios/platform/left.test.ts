@@ -373,6 +373,29 @@ each("a start on a board shows no list before it", async (page, pan) => {
   assert.equal((await frames()).at(-1), "list", "left on the list, it shows");
 });
 
+// what of the strip's colour (#655) a browser without that strip can show
+each("the top bar is there from the first frame, empty but on a board", async (page, pan) => {
+  await start(page, pan);
+  await page.addInitScript(() => {
+    const frames: string[] = ((window as unknown as { frames: string[] }).frames = []);
+    const look = () => {
+      const bar = document.getElementById("top");
+      if (bar) frames.push([document.body.dataset.screen, bar.getClientRects().length, [...bar.querySelectorAll("button")].some((b) => getComputedStyle(b).visibility === "visible")].join());
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.reload();
+  await loaded(page);
+  await page.waitForFunction(() => document.body.dataset.screen === "board");
+  await toList(page);
+  await page.click(".boards-list .open");
+  await page.waitForTimeout(100);
+  const frames = new Set(await page.evaluate(() => (window as unknown as { frames: string[] }).frames));
+  frames.delete("opening,1,false"); // over before the first frame on a fast start
+  assert.deepEqual([...frames].sort(), ["board,1,true", "boards,1,false"]);
+});
+
 // iOS shortens the Home Screen app by the keyboard, 812 pt to 596. Playwright's Firefox is no phone, and its WebKit phone takes no wheel
 test("a board left with a phone's keyboard up opens at the same place without it, in chromium", () => open("chromium", "?demo", async (page) => {
   site(page);
