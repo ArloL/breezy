@@ -1,6 +1,6 @@
-**Done: #628, web only. Branch `back-list`, head `0f7970156d743c459f18743599da49bb3ddf9d7a`, one commit on 2b7792fb. No PR, no comments.**
+**Done: #628, web only. Branch `back-list`, head `4d3a90b12aeb1b638fa088a8716191a6cc6cd20e`, two commits on 2b7792fb. No PR, no comments.**
 App code: 40 lines added, 3 removed (50 with comments), in `web/library.ts` and `web/ui.ts`; that is right at your limit of 40.
-Tests: `scenarios/platform/back.test.ts` (L5), 37 of 37 pass in Chromium, Firefox and WebKit, 4 runs in a row. Before the change all failed but the deleted board's (finding 3).
+Tests: `scenarios/platform/back.test.ts` (L5), 37 of 37 pass in Chromium, Firefox and WebKit, twice in its final form. With the old app code the same tests fail in all three, but for the deleted board's (finding 3).
 `npm run check` passes. Tests around it: 107 fail, the same 107 on the base (no Swift here, keys only macOS has); none is new. `npm test`: 1145 pass, 2 fail for this container (details).
 1. An entry added as the app starts on a board is not enough: the real Back of Firefox and WebKit skipped it and left Breezy. It is now added at the first tap, click or key. Seen with the browsers' own Back in a window (Xvfb), all three engines.
 2. So one case stays: started right on a board and nothing pressed, only a wheel or nothing at all, the toolbar's Back leaves at once. WebKit did so with the entry added at start too; Firefox also skipped it then.
@@ -37,7 +37,7 @@ The list has an entry and the open board has one on top of it, with the board's 
 | deleted board | "a board deleted while it is open…" | passed; fails with the way back removed |
 | invite link | "an invite link asks…" | failed |
 
-"Before" was run on the first nine tests. "a board loaded again", "Forward returns to the board made" and "a tap on a phone" came after the code and were not run on the base; the second fails with its own line of the change removed.
+"Before" is the final tests with `web/` as on 2b7792fb, in all three browsers, in two runs, as failing by timeouts takes longer than the file's deadline. One test, the app's button, at first passed on the old code: its click opened the + menu; the second commit mends the test, no app code. The trial merges were made with the first commit.
 Parts taken out in turn also failed a test: the wait for the app's own way back, taking over an entry, closing the menu, the reload in place of `location.replace`, waiting for a press.
 
 L5 is the lowest level that shows this: `Library` needs a page, and a fake history would only repeat what the code assumes.
