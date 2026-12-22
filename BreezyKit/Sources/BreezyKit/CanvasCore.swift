@@ -181,7 +181,10 @@ public struct Hit: Sendable {
     pointer = p
     let seen = seen ?? hit(at: p)
     let hit = seen.card.flatMap(board.card), handle = seen.lane.flatMap(board.lane)
-    if let id = hit?.id ?? handle?.id, taken().contains(id) { return }
+    if let id = hit?.id ?? handle?.id, taken().contains(id) {
+      if clickCount > 1 { refuse(id, at: ProcessInfo.processInfo.systemUptime) }
+      return
+    }
     if let t = turned, hit?.id != t { turn(nil) }
     if clickCount == 2 {
       guard let c = hit, hitsFold(c, p) else { return onDoubleClick(p) }
@@ -334,6 +337,32 @@ public struct Hit: Sendable {
   public func hover(at p: Point?) { pointer = p }
 
   // MARK: keys
+
+  /// What someone else holds that was double-clicked to edit it: what its person types then goes nowhere.
+  public private(set) var refused: String?
+  /// When a key last came, or the edit was refused.
+  private var typed = 0.0
+
+  func refuse(_ id: String, at t: Double) {
+    (refused, typed) = (id, t)
+    flight.note(.transition, "edit refused", ["id": .string(id)])
+  }
+
+  public func endRefusal() { refused = nil }
+
+  /// Whether key `code`, pressed at `t`, goes nowhere after a refused edit. Esc and the arrows end that, Esc going nowhere
+  /// itself; so does a pause of 2 s once the other has let go, so that a sentence being typed runs no shortcut.
+  public func swallows(code: UInt16, at t: Double) -> Bool {
+    guard let id = refused else { return false }
+    let arrow = (123...126).contains(code)
+    if arrow || !taken().contains(id) && t - typed >= 2 {
+      refused = nil
+      return false
+    }
+    typed = t
+    if code == 53 { refused = nil }
+    return true
+  }
 
   /// What the board's keys L and 1 to 5 type on a Latin layout, where the layout's own letter or digit is another script's,
   /// by their place; else `chars`.

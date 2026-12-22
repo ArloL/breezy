@@ -6,7 +6,7 @@ export type Command =
   | "zoom-in" | "zoom-out" | "zoom-reset" | "end-edit" | "switch-side" | "turn" | "escape" | "delete" | "new-lane" | "looked-off"
   | `colour-${string}`;
 
-export type Typing = "card" | "lane" | "field" | null;
+export type Typing = "card" | "lane" | "field" | "refused" | null;
 
 export type KeyEvent = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing" | "keyCode"> & { repeat?: boolean };
 
@@ -71,6 +71,7 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
     return typing ? null : cmd;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  if (typing === "refused") return k === "Escape" || k.startsWith("Arrow") ? "end-edit" : null;
   if (typing === "card") return k === "Escape" ? "end-edit" : k === "Tab" && !e.shiftKey ? "switch-side" : null;
   if (typing === "lane") return k === "Tab" || k === "Escape" ? "end-edit" : null;
   if (typing) return null;
