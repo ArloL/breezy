@@ -16,8 +16,9 @@ extension Board {
 
   public mutating func gravity(_ heightOf: HeightOf) { settle(heightOf) }
 
-  /// Floats the cards in each lane up their columns in order of their centres; lanes grow to fit.
-  /// Cards `held` in a drag stay where they are but are ordered as a block by their top card and
+  /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
+  /// centre below the next one's; lanes grow to fit.
+  /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
   /// keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
   /// stood when the drag began, so dragging away gives cards back their places.
   mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false) {
@@ -29,9 +30,12 @@ extension Board {
       var index: Int
       var rect: Rect
       var held: Bool
+      /// How far past a lane's end it may begin, for `takes`: a held card right below, but none that is over another lane.
+      var past: Double
     }
     let boxes = cards.indices.map { i in
-      Box(index: i, rect: cards[i].rect(height: heightOf(cards[i].id)), held: held.contains(cards[i].id))
+      let rect = cards[i].rect(height: heightOf(cards[i].id)), h = held.contains(cards[i].id)
+      return Box(index: i, rect: rect, held: h, past: !h ? 0 : lanes.contains { $0.rect.takes(rect, past: -.infinity) } ? -.infinity : Metrics.grid)
     }
     var done = Set<Int>()
     for li in lanes.indices {
@@ -39,12 +43,13 @@ extension Board {
       // again once the lane has grown over a card below it, as every other device stacks from the grown lane
       while true {
         let area = lanes[li].rect
-        let inside = boxes.filter { !done.contains($0.index) && area.containsCentre(of: $0.rect) }
+        let inside = boxes.filter { !done.contains($0.index) && area.takes($0.rect, past: $0.past) }
         if inside.count == members.count { break }
         members = inside
         let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }
         func key(_ b: Box) -> (Double, Int, Double, Int) {
-          b.held ? (top!.rect.y + top!.rect.h / 2, 0, b.rect.y, b.index) : (b.rect.y + b.rect.h / 2, 1, b.rect.y, b.index)
+          guard let top else { return (b.rect.y, 1, b.rect.h, b.index) }
+          return b.held ? (top.rect.y + top.rect.h / 2, 0, b.rect.y, b.index) : (b.rect.y + b.rect.h / 2, 1, b.rect.y, b.index)
         }
         var placed: [Rect] = []
         for b in members.sorted(by: { key($0) < key($1) }) {
@@ -65,10 +70,10 @@ extension Board {
   public func pile(_ id: String, heightOf: HeightOf) -> [String] {
     guard let c = card(id) else { return [] }
     let cr = c.rect(height: heightOf(id))
-    guard let lane = lanes.first(where: { $0.rect.containsCentre(of: cr) }) else { return [id] }
+    guard let lane = lanes.first(where: { $0.rect.takes(cr) }) else { return [id] }
     return cards.filter { x in
       let xr = x.rect(height: heightOf(x.id))
-      return x.id == id || (x.y > c.y && cr.sharesColumn(with: xr) && lane.rect.containsCentre(of: xr))
+      return x.id == id || (x.y > c.y && cr.sharesColumn(with: xr) && lane.rect.takes(xr))
     }.map(\.id)
   }
 }

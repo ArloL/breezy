@@ -148,21 +148,21 @@ extension Board {
     let copies = Dictionary(uniqueKeysWithValues: zip(ids, clip.cards.map(\.h)))
     func heightOf(_ id: String) -> Double { copies[id] ?? measured(id) }
     var free: [(ClipCard, Card)] = []
-    func home(_ r: Rect) -> Lane? { lanes.first { $0.rect.containsCentre(of: r) } }
+    func home(_ r: Rect) -> Lane? { lanes.first { $0.rect.takes(r) } }
     for (k, id) in zip(clip.cards, ids) {
       var copy = Card(id: id, x: k.x, y: k.y, w: k.w, text: k.text, notes: k.notes, color: k.color)
       let o = same ? card(k.id) : nil
       let kr = Rect(x: k.x, y: k.y, w: k.w, h: k.h)
       let l = same && o == nil ? home(kr) : nil
       if let o, home(o.rect(height: heightOf(o.id))) != nil {
-        // Centre just after the original's: settle orders the copy next.
+        // Top just after the original's: settle orders the copy next.
         copy.x = o.x
-        copy.y = o.y + heightOf(o.id) / 2 - k.h / 2 + 1
+        copy.y = o.y + 1
       } else if let l {
-        let n = cards.filter { $0.y >= k.y && l.rect.containsCentre(of: $0.rect(height: heightOf($0.id))) && kr.sharesColumn(with: $0.rect(height: heightOf($0.id))) }
+        let n = cards.filter { $0.y >= k.y && l.rect.takes($0.rect(height: heightOf($0.id))) && kr.sharesColumn(with: $0.rect(height: heightOf($0.id))) }
           .min { $0.y < $1.y }
-        // Centre just before n's.
-        if let n { copy.y = n.y + heightOf(n.id) / 2 - k.h / 2 - 1 }
+        // Top just before n's.
+        if let n { copy.y = n.y - 1 }
       } else {
         free.append((k, copy))
         continue

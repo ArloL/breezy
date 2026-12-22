@@ -452,3 +452,21 @@ test("a change that leaves a lane's order alone writes no place that was never s
   binding.pull();
   assert.deepEqual(store.pending().map((r) => r.id), ["y"]);
 });
+
+test("a long text put at a stroke into a card at a full lane's end is in the lane on both devices, and undone and redone in one step", () => {
+  for (const [id, want] of [["z", ["a 24 72", "y 24 624", "z 24 696"]], ["y", ["a 24 72", "y 24 624", "z 24 960"]]] as const) {
+    const { store, id: b, model, binding, theirs, shown } = lane([at("a", 72, "x" + "\n".repeat(20)), at("y", 624), at("z", 696)]);
+    model.perform("Edit Card", (b) => {
+      R.setText(b, id, "x" + "\n".repeat(11));
+      binding.restack(b);
+    });
+    const end = () => (shown(), [model.board.lanes[0].h, store.board(b).lanes[0].h]);
+    assert.deepEqual([shown(), end()], [want, [1032, 1032]], id);
+    model.undo();
+    assert.deepEqual([shown(), end()], [["a 24 72", "y 24 624", "z 24 696"], [720, 720]], `${id} undone`);
+    model.redo();
+    assert.deepEqual([shown(), end()], [want, [1032, 1032]], `${id} redone`);
+    theirs(at("a", 72, "x" + "\n".repeat(24)));
+    assert.deepEqual([shown(), model.board.lanes[0].h], [want.map((p, i) => (i ? p.replace(/\d+$/, (y) => `${+y + 96}`) : p)), 1128], `${id}, the card above grown there`);
+  }
+});
