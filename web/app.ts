@@ -6,7 +6,7 @@ import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.t
 import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
-import type { Board, Cam, Card, Clip, HeightOf, Point, Rect } from "./types.ts";
+import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
@@ -181,12 +181,12 @@ export class App {
   }
 
   /** The board as drawn, others' live edits over it, and how tall its cards are. */
-  private shown(): [Board, HeightOf] {
+  private shown() {
     const b = this.view.shown();
-    return [b, (id) => {
+    return [b, (id: string) => {
       const c = R.card(b, id);
       return c ? this.view.frontHeight(c.text, c.w) : 0;
-    }];
+    }] as const;
   }
 
   /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else where one let go there would go or in the open spot nearest it. */
