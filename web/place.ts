@@ -1,6 +1,6 @@
 // Which board this device had open and where it left each: kept in this browser, never synced.
 import { clampZoom, extent, MIN_ZOOM, seenFrom } from "./camera.ts";
-import { containsCentre } from "./rules.ts";
+import { inLane } from "./rules.ts";
 import type { StateStorage } from "./sync/spaces.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Rect } from "./types.ts";
@@ -38,7 +38,7 @@ export function fitted(cards: Rect[], lanes: Rect[], area: Area): Cam | null {
   const fit = Math.min(1, w / (all.w + 96), h / (all.h + 96)), zoom = Math.max(MIN_ZOOM, fit);
   const cam = { x: area.left + w / 2 - (all.x + all.w / 2) * zoom, y: area.top + h / 2 - (all.y + all.h / 2) * zoom, zoom };
   if (Math.min(w, h) < PHONE ? fit >= READABLE : all.w * zoom <= w && all.h * zoom <= h) return cam;
-  const first = items.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a)), lane = lanes.find((l) => containsCentre(l, first));
+  const first = items.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a)), lane = lanes.find((l) => inLane(l, first));
   const whole = lane && cornerOn(lane, area);
   return whole && inSight([first], whole, area) ? whole : cornerOn(first, area);
 }

@@ -500,3 +500,24 @@ func anUndoLeavesACardWhereAnotherDeviceMovedIt(x: Double, y: Double, want: [Str
   d.binding.pull()
   #expect(d.store.pending.map(\.id) == ["y"])
 }
+
+@MainActor @Test(arguments: [("z", [624, 696]), ("y", [624, 960])])
+func aLongTextPutAtAStrokeIntoACardAtAFullLanesEndIsInTheLaneOnBothDevicesAndUndoneInOneStep(id: String, want: [Int]) {
+  let d = Shared([card("a", 24, 72, "x" + String(repeating: "\n", count: 20)), card("y", 24, 624, "x"), card("z", 24, 696, "x")])
+  func expect(_ ys: [Int], _ h: Double, _ what: Comment) {
+    #expect(d.shown() == ["a 24 72", "y 24 \(ys[0])", "z 24 \(ys[1])"], what)
+    #expect([d.model.board.lanes[0].h, d.store.board(d.id).lanes[0].h] == [h, h], what)
+  }
+  d.model.perform("Edit Card") {
+    $0.setText(id, "x" + String(repeating: "\n", count: 11))
+    d.binding.restack?(&$0)
+  }
+  expect(want, 1032, "pasted")
+  d.model.undoManager.undo()
+  expect([624, 696], 720, "undone")
+  d.model.undoManager.redo()
+  expect(want, 1032, "redone")
+  d.theirs(card("a", 24, 72, "x" + String(repeating: "\n", count: 24)))
+  #expect(d.shown() == ["a 24 72", "y 24 \(want[0] + 96)", "z 24 \(want[1] + 96)"], "the card above grown there")
+  #expect(d.model.board.lanes[0].h == 1128)
+}

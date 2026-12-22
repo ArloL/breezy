@@ -1,0 +1,17 @@
+[
+  { "name": "12 lines put into the lane's last card at a stroke", "lane": 792, "cards": { "a": [72, 576], "z": [672, 24], "new": [720, 312] }, "want": { "lane": 1056, "a": 72, "z": 672, "new": 720 } },
+  { "name": "one long link put into the lane's last card", "lane": 792, "cards": { "a": [72, 624], "new": [720, 168] }, "want": { "lane": 912, "a": 72, "new": 720 } },
+  { "name": "12 lines put into the card before the last one", "lane": 720, "cards": { "a": [72, 480], "b": [576, 312], "c": [648, 48] }, "want": { "lane": 984, "a": 72, "b": 576, "c": 912 } },
+  { "name": "12 lines put into a card further up keep it before the next", "lane": 720, "cards": { "a": [72, 48], "b": [144, 312], "c": [216, 48], "d": [288, 48] }, "want": { "lane": 720, "a": 72, "b": 144, "c": 480, "d": 552 } },
+  { "name": "a card further up grows, and a long card at the end moves on", "lane": 744, "cards": { "a": [72, 144], "b": [144, 552], "long": [720, 312] }, "want": { "lane": 1152, "a": 72, "b": 240, "long": 816 } },
+  { "name": "a tall card dropped right below the last one", "lane": 720, "cards": { "a": [72, 624], "tall": [0, 312] }, "drop": { "ids": ["tall"], "y": 720 }, "want": { "lane": 1056, "a": 72, "tall": 720 } },
+  { "name": "a tall card dropped with its top in the lane's strip", "lane": 720, "cards": { "a": [72, 624], "tall": [0, 312] }, "drop": { "ids": ["tall"], "y": 696 }, "want": { "lane": 1056, "a": 72, "tall": 720 } },
+  { "name": "two cards dropped right below the last one", "lane": 720, "cards": { "a": [72, 624], "p": [0, 48], "q": [72, 48] }, "drop": { "ids": ["p", "q"], "y": 720 }, "want": { "lane": 864, "a": 72, "p": 720, "q": 792 } },
+  { "name": "a tall card dropped a grid below the lane stays loose", "lane": 720, "cards": { "a": [72, 624], "tall": [0, 312] }, "drop": { "ids": ["tall"], "y": 744 }, "want": { "lane": 720, "a": 72, "tall": 744 } },
+  { "name": "a tall loose card right below the lane, not let go now, stays loose", "lane": 720, "cards": { "a": [72, 624], "tall": [720, 312] }, "want": { "lane": 720, "a": 72, "tall": 720 } },
+  { "name": "a tall card dropped over the strip into the lane below goes there", "lane": 720, "below": 744, "cards": { "a": [72, 624], "tall": [0, 312] }, "drop": { "ids": ["tall"], "y": 696 }, "want": { "lane": 720, "a": 72, "tall": 816 } },
+  { "name": "a card dropped at the top of the lane that begins where this one ends goes there", "lane": 720, "below": 720, "cards": { "a": [72, 624], "p": [0, 48] }, "drop": { "ids": ["p"], "y": 720 }, "want": { "lane": 720, "a": 72, "p": 792 } },
+  { "name": "12 lines put into the lane's last card, over the lane below", "lane": 792, "below": 816, "cards": { "a": [72, 624], "new": [720, 312] }, "want": { "lane": 1056, "a": 72, "new": 720 } },
+  { "name": "a double-click in the lower half of the strip under the last card", "lane": 720, "cards": { "a": [72, 624] }, "click": 712, "want": { "lane": 792, "a": 72, "new": 720 } },
+  { "name": "a double-click under the lane", "lane": 720, "cards": { "a": [72, 624] }, "click": 724, "want": { "lane": 720, "a": 72, "new": 720 } }
+]

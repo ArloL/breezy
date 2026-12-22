@@ -24,7 +24,7 @@ function plus(a: App, at: Point) {
 }
 
 const lane = { id: "l", x: 0, y: 0, w: 480, h: 480, title: "Lane" };
-const inLane = (a: App, c: Card) => R.containsCentre(R.laneRect(lane), R.cardRect(c, a.heightOf(c.id)));
+const inLane = (a: App, c: Card) => R.inLane(R.laneRect(lane), R.cardRect(c, a.heightOf(c.id)));
 const overlaps = (a: App) => {
   const rs = a.model.board.cards.map((c) => R.cardRect(c, a.heightOf(c.id)));
   return rs.flatMap((p, i) => rs.slice(i + 1).filter((q) => R.intersects(p, q)));
@@ -75,4 +75,16 @@ test("on a phone, the demo board's centre over a lane: the card is in sight and 
   const [open, centre] = [await run(true), await run(false)];
   assert.ok(open.sight, "out of sight");
   assert.ok(open.moved <= centre.moved, `the view moved ${open.moved} where it moves ${centre.moved} on main`);
+});
+
+test("a double-click in the strip under a full lane's last card: the card is in the lane; a tap or click below the lane: it is not", () => {
+  const made = (at: Point, anchor: "corner" | "centre") => {
+    const a = app({ cards: [{ id: "k", x: 24, y: 72, w: 240, text: "a" + "\n".repeat(14), color: 1 }], lanes: [{ ...lane, w: 288 }] });
+    a.newCard(at, anchor);
+    return [a.model.board.cards.at(-1)!.y, a.model.board.lanes[0].h];
+  };
+  assert.deepEqual(made({ x: 24, y: 472 }, "corner"), [480, 552]);
+  assert.deepEqual(made({ x: 144, y: 472 }, "centre"), [480, 552]);
+  assert.deepEqual(made({ x: 24, y: 484 }, "corner"), [480, 480]);
+  assert.deepEqual(made({ x: 144, y: 496 }, "centre"), [480, 480]);
 });

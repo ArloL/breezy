@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BreezyKit
 
@@ -16,6 +17,35 @@ private func stackBoard(_ h: Double = 480) -> Board {
   b.gravity(h48)
   #expect(ys(b, "a", "b", "c", "loose") == [72, 144, 216, 288])
   #expect(b.lanes[0].h == 360)
+}
+
+struct AtEnd: Decodable {
+  struct Drop: Decodable { var ids: [String], y: Double }
+  var name: String, lane: Double, below: Double?, cards: [String: [Double]], drop: Drop?, click: Double?, want: [String: Double]
+}
+
+/// A lane from the top to `lane`, its cards at x 24, those to `drop` beside it, another lane from `below`; rules.test.ts plays the same.
+@Test func whatComesToALanesEndIsInTheLane() throws {
+  for c in try JSONDecoder().decode([AtEnd].self, from: fixture("lane-end.json")) {
+    let ids = c.drop?.ids ?? []
+    var b = board(c.cards.map { card($0, ids.contains($0) ? 600 : 24, $1[0]) }, [lane("l", 0, 0, 288, c.lane)] + (c.below.map { [lane("m", 0, $0, 288, 480)] } ?? []))
+    let height: HeightOf = { c.cards[$0]?[1] ?? 48 }
+    if let y = c.click {
+      let id = b.addCard(x: 24, y: y)
+      b.cards[b.cardIndex(id)!].id = "new"
+    }
+    if let drop = c.drop {
+      let room = Room(base: b.layout(excluding: Set(ids)), heightOf: height)
+      b.moveCards(drag(b, ids).origins, dx: -576, dy: drop.y, room: room)
+      b.land(Set(ids), room: room)
+    }
+    for again in ["here", "on the other device"] {
+      b.gravity(height)
+      var got = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, $0.y) })
+      got["lane"] = b.lanes[0].h
+      #expect(got == c.want, "\(c.name), \(again)")
+    }
+  }
 }
 
 @Test func aHeldCardKeepsAPlaceFreeByItsCentreAndLandsThere() {
