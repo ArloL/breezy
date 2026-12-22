@@ -24,6 +24,7 @@ function opened(board: Board) {
   a.model.onChange = () => (shown(), binding.changed());
   binding.editing = () => a.state.editing?.id ?? null;
   binding.blocked = (b) => a.blocked(b);
+  binding.under = (was, began) => a.follow(was, began);
   return { a, store, binding, type: (s: string) => (a.view as FakeView).focused!.type(s), stored: () => (binding.flush(), store.board(id)), text: () => a.model.board.cards[0]?.text };
 }
 const inLane = (): Board => ({ cards: [card("a", 48, "x", "back"), card("b", 120, "y")], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "Lane" }] });

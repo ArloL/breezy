@@ -100,3 +100,27 @@ export function stepBack(from: Board, to: Board, now: Board): Board {
   });
   return rebase(base, mine, now);
 }
+
+/**
+ * Puts card `id`, being written here, where it was in its lane's column in `was`, now that others changed the lane to `b`,
+ * stored as `raw`: they stack around it but write no place for it, so where they moved cards past each other, the room
+ * they left tells where it is for them; else it goes where it changes sides with the fewest cards.
+ */
+export function keepPlace(b: Board, raw: Board, was: Board, id: string) {
+  const c = b.cards.find((x) => x.id === id), l = c && stackedIn(b, c);
+  if (!c || !l) return;
+  const column = (x: Board) => x.cards.filter((d) => stackedIn(x, d)?.id === l.id && sharesColumn({ ...d, h: 0 }, { ...c, h: 0 })).sort((p, q) => p.y - q.y);
+  const all = column(b), others = all.filter((d) => d !== c), before = column(was).map((d) => d.id), at = before.indexOf(id);
+  if (at < 0) return;
+  const stored = new Map(raw.cards.map((d) => [d.id, d.y])), sides = others.map((d) => before.indexOf(d.id)), known = sides.filter((i) => i >= 0);
+  const moved = known.some((i, n) => i < known[n - 1]!);
+  let least = Infinity, y = c.y;
+  for (let k = 0; k <= others.length; k++) {
+    const prev = others[k - 1], next = others[k], after = prev && all[all.indexOf(prev) + 1];
+    const from = prev ? stored.get(prev.id)! + (after ? after.y - prev.y : 0) : l.y + STACK_TOP;
+    const full = !next || stored.get(next.id)! - from < 3 * GRID ? 1 : 0, crossed = sides.filter((i, n) => i >= 0 && (n < k ? i > at : i < at)).length;
+    const cost = moved ? full * 1e6 + crossed : crossed * 2 + full;
+    if (cost < least) [least, y] = [cost, prev ? prev.y + 1 : l.y + STACK_TOP - 1];
+  }
+  c.y = y;
+}

@@ -28,6 +28,8 @@ export class Model {
   onChange: () => void;
   /** Stacks a board as this device shows it, set by its Binding. */
   restack: (b: Board) => void;
+  /** Makes the gesture under way again on a board others changed, if it can. */
+  again: ((b: Board) => void) | null;
 
   constructor(board: Board) {
     this.board = board;
@@ -36,6 +38,7 @@ export class Model {
     this.start = null;
     this.onChange = () => {};
     this.restack = () => {};
+    this.again = null;
   }
 
   get inGesture() {
@@ -60,8 +63,18 @@ export class Model {
     this.onChange();
   }
 
-  begin() {
-    if (!this.start) this.start = structuredClone(this.board);
+  begin(again: ((b: Board) => void) | null = null) {
+    if (this.start) return;
+    this.start = structuredClone(this.board);
+    this.again = again;
+  }
+
+  /** Others' changes during a gesture: it goes on as one begun on `start`, with the board as `now`, made again if it can. */
+  goOn(start: Board, now = structuredClone(start)) {
+    this.start = start;
+    this.board = now;
+    this.again?.(now);
+    this.onChange();
   }
 
   /** A step within a gesture: notifies, but records nothing. */
