@@ -5,6 +5,9 @@ import type { Orders } from "./sync/order-key.ts";
 import * as R from "./rules.ts";
 import type { Board } from "./types.ts";
 
+/** Each card's place and each lane's size, the pairs that a merge takes whole. */
+const pairs = (b: Board) => new Map([...b.cards.map((c) => [c.id, [c.x, c.y]] as const), ...b.lanes.map((l) => [l.id, [l.w, l.h]] as const)]);
+
 /** What `Binding` uses of the store. */
 export interface BindingStore {
   orders(board: string): Orders;
@@ -30,6 +33,8 @@ export class Binding {
   seen: Board;
   /** The store's board after a merge, until the gesture under way ends. */
   waiting: Board | null;
+  /** The places and sizes others gave cards and lanes during the edit under way. */
+  private theirs: ReturnType<typeof pairs> = new Map();
   timer: ReturnType<typeof setTimeout> | undefined;
   throttled: boolean;
   taken: () => ReadonlySet<string>;
@@ -88,7 +93,7 @@ export class Binding {
     this.timer = undefined;
     this.throttled = false;
     if (JSON.stringify(this.seen) === JSON.stringify(this.model.board)) return false;
-    const c = changes(this.unstacked(), this.model.board, this.id, this.store.orders(this.id));
+    const c = changes(this.unstacked(), this.yielding(), this.id, this.store.orders(this.id));
     let dropped = false;
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
     this.seen = structuredClone(this.model.board);
@@ -97,6 +102,18 @@ export class Binding {
     // nor shown
     if (dropped) this.pull();
     return wrote;
+  }
+
+  /** The board as shown, but where typing taken back lets go of a card's place or a lane's height, as others have it by
+   * now; a lane is never lower than they made it. */
+  private yielding(): Board {
+    const b = structuredClone(this.model.board), seen = pairs(this.seen);
+    for (const [id, t] of this.theirs) {
+      const c = R.card(b, id), l = R.lane(b, id), was = seen.get(id)?.[1] ?? 0;
+      if (c && c.y < was) [c.x, c.y] = t as [number, number];
+      if (l && l.h < Math.max(was, t[1]!)) [l.w, l.h] = t as [number, number];
+    }
+    return b;
   }
 
   /** `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
@@ -132,6 +149,10 @@ export class Binding {
 
   /** After the store merged changes for this board. */
   pull() {
+    if (this.model.inGesture && this.editing()) {
+      const seen = pairs(this.seen), raw = pairs(this.raw);
+      for (const [id, p] of pairs(this.store.board(this.id))) if (seen.has(id) && ![seen, raw].some((m) => `${m.get(id)}` === `${p}`)) this.theirs.set(id, p);
+    }
     this.flush();
     if (!this.model.inGesture) return this.model.applyRemote(this.stored());
     this.waiting = this.store.board(this.id);
@@ -170,6 +191,7 @@ export class Binding {
   /** The store's board, stacked, for the model to show. */
   stored(): Board {
     this.waiting = null;
+    this.theirs.clear();
     const b = this.store.board(this.id);
     this.restack(b);
     this.seen = structuredClone(b);

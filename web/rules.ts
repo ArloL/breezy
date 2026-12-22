@@ -334,8 +334,8 @@ export function pile(b: Board, id: string, heightOf: HeightOf): string[] {
     .map((x) => x.id);
 }
 
-/** Where everything but cards `excluding` stands, for a drag's room. */
-export function layout(b: Board, excluding: ReadonlySet<string>): Layout {
+/** Where everything but cards `excluding` stands, for a drag's room, or for typing to be taken back to. */
+export function layout(b: Board, excluding: ReadonlySet<string> = new Set()): Layout {
   return {
     cardY: new Map(b.cards.filter((c) => !excluding.has(c.id)).map((c) => [c.id, c.y])),
     laneH: new Map(b.lanes.map((l) => [l.id, l.h])),
@@ -345,11 +345,11 @@ export function layout(b: Board, excluding: ReadonlySet<string>): Layout {
 /** Ends a drag: the held cards drop into the places kept for them. */
 export const land = (b: Board, ids: ReadonlySet<string>, room: Room) => settle(b, room.heightOf, { held: ids, base: room.base, land: true });
 
-/** Stacks every lane, around others' unfinished `by` too. */
-export function gravity(b: Board, heightOf: HeightOf, by?: Beside) {
+/** Stacks every lane, around others' unfinished `by` too; with `base` from where all stood then. */
+export function gravity(b: Board, heightOf: HeightOf, by?: Beside, base: Layout | null = null) {
   const has = new Set([...b.cards, ...b.lanes].map((x) => x.id));
   const theirs = <T extends { id: string }>(xs: T[] = []) => xs.filter((x) => !has.has(x.id)).map((x) => ({ ...x }));
-  settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length });
+  settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length, base });
 }
 
 interface Box {
