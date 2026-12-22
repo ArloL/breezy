@@ -132,6 +132,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     core.drawnRect = { [unowned self] in drawnRect($0) }
     core.turn = { [unowned self] in turn($0) }
     core.onDoubleClick = { [unowned self] in doubleClick(at: NSPoint(x: $0.x, y: $0.y)) }
+    core.editing = { [unowned self] in editing != nil }
     core.linkAt = { [unowned self] in link(on: $0, at: NSPoint(x: $1.x, y: $1.y)) }
     core.openLink = { if let u = Link.web($0) { NSWorkspace.shared.open(u) } }
     core.hold = { [unowned self] in hold?($0) }

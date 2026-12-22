@@ -100,7 +100,7 @@ final class BreezyUITests: XCTestCase {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"""
     {"format": 1, "lanes": [],
-     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Title\nSee https://example.org/a now", "notes": "https://example.org/b", "color": 1}]}
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Title\nSee https://example.org/a now", "notes": "https://example.org/b", "color": 1}, {"id": "b", "x": 480, "y": 240, "w": 240, "text": "b", "color": 1}]}
     """#, ["-BreezySelfTest", "links", "-BreezySelfTestOut", out.path])
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS links")

@@ -63,6 +63,7 @@ export class NativeSurface implements Surface {
   /** Where the content goes back to from the overlay. */
   private readonly home = document.createComment("native-content");
   private userScrolled = false;
+  private scrolledAt = 0;
   private scrolling = false;
   private readonly resize: ResizeObserver;
   private readonly off = new AbortController();
@@ -89,6 +90,12 @@ export class NativeSurface implements Surface {
   /** Whether the zoom springs back from a pinch past a limit: the browser pans nothing until it rests. */
   get springing() {
     return !!this.pinch?.springing;
+  }
+
+  /** Whether the browser still scrolls the board from a pan of the user's, as after a flick; not for ever where it tells no
+   * `scrollend`, as each tap would then only stop it. */
+  get coasting() {
+    return this.userScrolled && performance.now() - this.scrolledAt < 250;
   }
 
   apply(cam: Cam) {
@@ -232,6 +239,7 @@ export class NativeSurface implements Surface {
     // the app's own move, as a spring's: setting the camera from it would stop the spring
     if (isEcho(at, this.written)) return;
     this.userScrolled = true;
+    this.scrolledAt = performance.now();
     this.written = { x: NaN, y: NaN };
     this.following = true;
     try {

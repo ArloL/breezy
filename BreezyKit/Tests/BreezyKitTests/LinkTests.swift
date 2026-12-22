@@ -13,6 +13,14 @@ private struct LinkCase: Decodable {
   }
 }
 
+/// As in web/test/links.test.ts.
+@Test func anAddressWithManyClosingBracketsIsFoundAtOnce() {
+  var links: [Link] = []
+  let time = ContinuousClock().measure { links = Link.all(in: "https://example.org/(a)" + String(repeating: ")", count: 40_000)) }
+  #expect(links.map(\.url) == ["https://example.org/(a)"])
+  #expect(time < .seconds(2))
+}
+
 @Test func onlyHTTPAndHTTPSOpen() {
   for url in ["javascript:alert(1)", "javascript://example.org/%0aalert(1)", "ftp://example.org", "file:///etc/passwd", "data:text/html,a", "/a", "https://", ""] { #expect(Link.web(url) == nil, "\(url)") }
   #expect(Link.web("HTTPS://example.org/a%20b?c=d#e")?.absoluteString == "HTTPS://example.org/a%20b?c=d#e")
@@ -71,6 +79,17 @@ private let onLink = Point(x: 10, y: 10)
     c.release()
   }
   #expect(opened() == [address])
+}
+
+@MainActor @Test func aClickThatEndsAnEditOpensNothing() {
+  let (c, opened) = linked()
+  c.editing = { true }
+  let aimed = c.hit(at: onLink)
+  c.editing = { false }
+  c.press(at: onLink, on: aimed)
+  c.release()
+  #expect(opened() == [])
+  #expect(c.selection == ["a"])
 }
 
 @MainActor @Test func aLinkIsNoneUnderItsCardsCornerNorOnACardSomeoneElseHolds() {

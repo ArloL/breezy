@@ -78,6 +78,8 @@ public struct Hit: Sendable {
   public var camera: () -> Scene.Camera = { Scene.Camera(x: 0, y: 0, zoom: 1) }
   /// Where card `c` is drawn; a turned card shows its back.
   public var drawnRect: (Card) -> Rect
+  /// Whether a card's editor is open.
+  public var editing: () -> Bool = { false }
   /// What the link drawn at a point of a card opens; nil where there is none.
   public var linkAt: (Card, Point) -> String? = { _, _ in nil }
   public var openLink: (String) -> Void = { _ in }
@@ -156,9 +158,10 @@ public struct Hit: Sendable {
     return h
   }
 
-  /// What a click at `p` opens: an address on a card, but not under the corner that turns it, nor on a card someone else holds.
+  /// What a click at `p` opens: an address on a card, but not under the corner that turns it, nor on a card someone else holds,
+  /// nor during an edit, which it only ends.
   public func link(at p: Point) -> String? {
-    guard let c = card(at: p, in: shown()), !hitsFold(c, p), !taken().contains(c.id) else { return nil }
+    guard !editing(), let c = card(at: p, in: shown()), !hitsFold(c, p), !taken().contains(c.id) else { return nil }
     return linkAt(c, p)
   }
 

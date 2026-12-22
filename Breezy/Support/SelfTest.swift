@@ -810,6 +810,11 @@ extension SelfTest {
       for x in [120.0, 100] { d.mouse(.leftMouseDragged, NSPoint(x: x, y: 48)) }
       d.mouse(.leftMouseUp, link)
     }
+    expect("a click that ends another card's edit", []) {
+      d.canvas.beginEdit("b")
+      d.click(link)
+    }
+    if d.canvas.editing != nil || d.canvas.selection != ["a"] { finish(name, "a click on a link in another card did not end the edit and select its card") }
     expect("a click in the editor", []) {
       d.canvas.beginEdit("a")
       d.click(link)
