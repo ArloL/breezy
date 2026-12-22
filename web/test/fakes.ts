@@ -317,7 +317,7 @@ export class FakeView implements ViewPort {
   }
 
   /** Where offset `at` of card `id`'s side falls on screen: its line, 24 pt each below a 12 pt margin. */
-  caretRect(id: string, back: boolean, at: number) {
+  caretRect(id: string, back: boolean, at: number, _char = false) {
     const c = R.card(this.shown(), id);
     if (!c) return null;
     // a back's notes start below its title
