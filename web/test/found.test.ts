@@ -54,6 +54,11 @@ for (const [where, screen] of Object.entries(WINDOWS)) {
     }
   });
 
+  test(`a search hit on a lane that only just fits the window's width is shown whole across, on ${where}`, () => {
+    const zoom = 1.25, r = shown({ w: (screen.w - 8) / zoom, h: 4800 }, zoom);
+    assert.equal(r.x + r.w / 2, screen.w / 2);
+  });
+
   test(`a search hit on a lane that fits is centred, on ${where}`, () => {
     const r = shown({ w: 288, h: 240 }, 1);
     assert.deepEqual([r.x + r.w / 2, r.y + r.h / 2], [screen.w / 2, (screen.top + screen.bottom) / 2]);
