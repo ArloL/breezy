@@ -521,3 +521,40 @@ func aLongTextPutAtAStrokeIntoACardAtAFullLanesEndIsInTheLaneOnBothDevicesAndUnd
   #expect(d.shown() == ["a 24 72", "y 24 \(want[0] + 96)", "z 24 \(want[1] + 96)"], "the card above grown there")
   #expect(d.model.board.lanes[0].h == 1128)
 }
+
+@MainActor @Test(arguments: [false, true], [false, true])
+func aCardMadeBelowOneAnotherWasWritingClosesUpOnceTheirsIsDroppedAndStaysOnceItIsFinishedButNotWhileTypedInto(finished: Bool, typing: Bool) {
+  let (store, id, model, binding) = opened(board([], [lane("l", 0, 0, 288, 720)]))
+  let theirs = card("t", 24, 72)
+  var writing = true
+  binding.restack = { [unowned model] in $0.gravity(h48, beside: model.beside) }
+  binding.shown = { [unowned model] in
+    var b = model.board
+    if writing && b.card("t") == nil { b.cards.append(theirs) }
+    return b
+  }
+  model.beside = Beside(binding.shown(), over: model.board, heightOf: h48)
+  model.begin()
+  var mine = ""
+  model.update { [unowned model] in mine = $0.placeCard(x: 120, y: 300, heightOf: h48, beside: model.beside) }
+  var y: Double { model.board.card(mine)!.y }
+  if !typing { model.end("New Card") }
+  binding.flush()
+  binding.held()
+  #expect(y == 144)
+  if finished {
+    store.merge([Incoming(id: "t", version: 9, record: Records.card(theirs, board: id, order: "z"))])
+    binding.pull()
+  }
+  writing = false
+  binding.held()
+  if typing {
+    #expect(y == 144, "while typed into")
+    model.end("New Card")
+  }
+  #expect(y == (finished ? 144 : 72))
+  #expect(model.beside.board.cards.isEmpty)
+  var other = store.board(id)
+  other.gravity(h48)
+  #expect(other.card(mine)!.y == y, "as the other device stacks it")
+}

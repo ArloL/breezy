@@ -14,6 +14,8 @@ public final class BoardBinding {
   public var restack: ((inout Board) -> Void)? { didSet { model.restack = restack } }
   /// Items someone else holds: local changes to them are not written, as the holder's are the ones that count.
   public var taken: () -> Set<String> = { [] }
+  /// The board as drawn, others' live edits over it.
+  public var shown: () -> Board
   /// The card being typed in.
   public var editing: () -> String? = { nil }
   /// Ends that edit with the board as given, as someone else has the card.
@@ -50,6 +52,7 @@ public final class BoardBinding {
     seen = model.board
     raw = store.board(id)
     blocked = { model.cancel(to: $0) }
+    shown = { model.board }
     model.onEdit = { [weak self] in
       self?.changed()
       self?.afterEdit?()
@@ -58,6 +61,7 @@ public final class BoardBinding {
       guard let self else { return }
       // at once, as what the click that ended an edit takes is dragged over the board as merged
       if waiting != nil { pull() }
+      parted()
       schedule(0) { self.afterGesture?() }
     }
   }
@@ -136,6 +140,17 @@ public final class BoardBinding {
   /// After others' holds changed.
   public func held() {
     if let open = editing(), taken().contains(open) { leave(open) }
+    parted()
+  }
+
+  /// Stacks the board again once others finished or dropped what a card made here kept clear of, but under no gesture.
+  private func parted() {
+    let all = model.beside.ids
+    guard !all.isEmpty, !model.inGesture else { return }
+    let left = Beside(shown(), over: model.board) { _ in 0 }.ids
+    guard !all.isSubset(of: left) else { return }
+    model.beside.board.remove(all.subtracting(left))
+    pull()
   }
 
   /// Ends the edit of card `open`, what was typed and is not in the card kept in a copy.

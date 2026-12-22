@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Store } from "../sync/store.ts";
 import { Model } from "../model.ts";
 import { Binding } from "../binding.ts";
-import { cardRecord } from "../sync/records.ts";
+import { cardRecord, laneRecord } from "../sync/records.ts";
 import { settle } from "./helpers/store.ts";
 import * as R from "../rules.ts";
 import type { Board, Card } from "../types.ts";
@@ -468,5 +468,41 @@ test("a long text put at a stroke into a card at a full lane's end is in the lan
     assert.deepEqual([shown(), end()], [want, [1032, 1032]], `${id} redone`);
     theirs(at("a", 72, "x" + "\n".repeat(24)));
     assert.deepEqual([shown(), model.board.lanes[0].h], [want.map((p, i) => (i ? p.replace(/\d+$/, (y) => `${+y + 96}`) : p)), 1128], `${id}, the card above grown there`);
+  }
+});
+
+test("a card made below one another was writing closes up once theirs is dropped, and stays below it once it is finished, but not while typed into", () => {
+  for (const ends of ["dropped", "finished"]) {
+    for (const typing of [false, true]) {
+      const { store, id, model, binding } = opened([]);
+      const theirs = card("t", 72), heights = () => 48;
+      let shown: Card[] = [theirs];
+      store.merge([{ id: "l", version: 5, record: laneRecord({ id: "l", x: -24, y: 0, w: 288, h: 720, title: "L" }, id) }]);
+      binding.restack = model.restack = (b) => R.gravity(b, heights, model.beside);
+      binding.shown = () => ({ cards: [...model.board.cards, ...shown.filter((c) => !R.card(model.board, c.id))], lanes: model.board.lanes });
+      binding.pull();
+      model.beside = R.beside(binding.shown(), model.board, heights);
+      model.begin();
+      let mine!: string;
+      model.update((b) => (mine = R.placeCard(b, 0, 300, 120, heights, model.beside)));
+      const y = () => R.card(model.board, mine)!.y;
+      if (!typing) model.end("New Card");
+      binding.flush();
+      binding.held();
+      assert.equal(y(), 144);
+      if (ends === "finished") {
+        store.merge([{ id: "t", version: 9, record: cardRecord(theirs, id, "z") }]);
+        binding.pull();
+      }
+      shown = [];
+      binding.held();
+      if (typing) assert.equal(y(), 144, "while typed into");
+      if (typing) model.end("New Card");
+      assert.equal(y(), ends === "dropped" ? 72 : 144, `${ends}, ${typing}`);
+      assert.deepEqual(model.beside.cards, []);
+      const other = store.board(id);
+      R.gravity(other, heights);
+      assert.equal(R.card(other, mine)!.y, y(), "as the other device stacks it");
+    }
   }
 });
