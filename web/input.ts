@@ -84,9 +84,9 @@ export class Input {
   }
 
   /** What a click or tap at screen point `p` opens: an address on a card, but not under the corner that turns it, nor on a
-   * card someone else holds, nor during a card's edit, which it only ends. */
+   * card someone else holds, nor during a card's edit or a lane's rename, which it only ends. */
   linkAt(p: Point) {
-    if (this.app.state.editing) return null;
+    if (this.app.state.editing || this.app.state.renaming) return null;
     const h = this.hit(p, false);
     return h.kind === "card" && !this.app.state.taken.has(h.id) ? this.app.view.linkAt(h.id, p) : null;
   }
