@@ -9,7 +9,7 @@ import type { Point } from "./types.ts";
 /** What a field being edited tells the app. */
 export interface FieldEvents {
   /** After every change to its text. */
-  input(): void;
+  input(stepped?: boolean): void;
   /** When it loses the keyboard. */
   done(): void;
   /** On Return, for a field that Return ends. */
@@ -24,6 +24,8 @@ export interface Field {
   text(): string;
   /** Where the caret is in `text()`, or null when it is not in the field. */
   caret(): number | null;
+  /** How many stretches of typing there are to take back. */
+  depth(): number;
   /** Whether there is typing to take back, or to bring back. */
   can(way: Way): boolean;
   /** Takes back the last stretch of typing, or brings it back, and shows where. */

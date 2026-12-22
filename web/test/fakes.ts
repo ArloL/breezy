@@ -122,6 +122,10 @@ export class FakeField implements Field {
     this.on?.input();
   }
 
+  depth() {
+    return this.history.undo.length;
+  }
+
   can(way: Way) {
     return this.history[way].length > 0;
   }
@@ -132,7 +136,7 @@ export class FakeField implements Field {
     this.value = this.history.text;
     this.after = this.value.length - range[1];
     this.selected = range[0] === 0 && range[1] === this.value.length && range[1] > 0;
-    this.on?.input();
+    this.on?.input(true);
   }
 
   /** What ⌘C copies, or with `cut` ⌘X: the text when all of it is selected, as ⌘A is the only selection here; else null. */
@@ -149,6 +153,10 @@ export class FakeField implements Field {
   /** A key the field takes before the board, as a browser gives the focused element its keys first; false if not. */
   key(key: string, meta: boolean) {
     if (meta && key === "a") return (this.selected = true);
+    if (!meta && key === "Backspace") {
+      this.put(this.selected ? "" : this.value.slice(0, -1), "deleteContentBackward");
+      return true;
+    }
     if (!meta && key === "Enter" && this.on?.enter) {
       this.type("\n");
       return true;

@@ -6,7 +6,9 @@ import { Binding } from "../binding.ts";
 import { Store } from "../sync/store.ts";
 import { settle } from "./helpers/store.ts";
 import type { Board, Card } from "../types.ts";
-import { fakePorts, FakeView } from "./fakes.ts";
+import * as R from "../rules.ts";
+import { cardRecord, laneRecord } from "../sync/records.ts";
+import { fakeHeight, fakePorts, FakeView } from "./fakes.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
@@ -17,7 +19,7 @@ function opened(board: Board) {
   const store = new Store(), id = store.createBoard("B", board);
   settle(store);
   const a = new App(store.board(id), { ...fakePorts, view: (app) => new FakeView(app) });
-  const binding = new Binding(store, a.model, id, () => {}), shown = a.model.onChange;
+  const binding = new Binding(store, a.model, id, (b) => R.gravity(b, (id) => fakeHeight(R.card(b, id)?.text))), shown = a.model.onChange;
   a.model.onChange = () => (shown(), binding.changed());
   binding.editing = () => a.state.editing?.id ?? null;
   binding.blocked = (b) => a.blocked(b);
@@ -116,4 +118,124 @@ test("what is saved is what shows after each ⌘Z, and what shows is kept when a
   assert.deepEqual([texts(a.model.board), texts(stored())], [["mine", "theirs"], ["mine", "theirs"]]);
   a.undo();
   assert.deepEqual(texts(stored()), ["mine", "theirs"], "the keys typed on do nothing");
+});
+
+/** A lane its two cards nearly fill, and a loose card right below it. */
+const full = (): Board => ({ cards: [card("a", 72, "x", "back"), card("b", 144, "y"), card("loose", 264, "z")], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 216, title: "Lane" }] });
+const LINES = "\n1\n2\n3\n4\n5\n6";
+const layout = (b: Board) => Object.fromEntries([...b.cards.map((c) => [c.id, c.y]), ...b.lanes.map((l) => [l.id, l.h])]);
+
+test("#640 ⌘Z in a card gives the lane its height back, the cards below their places and a loose card its own; ⇧⌘Z brings it all back", () => {
+  const { a, type, stored } = opened(full()), before = structuredClone(a.model.board);
+  a.beginEdit("a");
+  type(LINES);
+  const grown = structuredClone(a.model.board);
+  assert.ok(grown.lanes[0]!.h > 264 && grown.cards[1]!.y > 144 && grown.cards[2]!.y > 264, JSON.stringify(layout(grown)));
+  a.undo();
+  assert.deepEqual(a.model.board, before);
+  a.redo();
+  assert.deepEqual(a.model.board, grown);
+  a.undo();
+  a.endEditing();
+  assert.deepEqual([a.model.board, a.model.undos.length], [before, 0]);
+  assert.deepEqual(layout(stored()), layout(before));
+});
+
+test("#640 ⌘Z goes back to the layout before that stretch, even where the text had been longer still, and ⇧⌘Z to the one after", () => {
+  const { a, type } = opened(full()), f = () => (a.view as FakeView).focused!, seen: object[] = [layout(a.model.board)];
+  a.beginEdit("a");
+  // typed, all of it cut, and typed anew
+  for (const then of [LINES, "", "\n1\n2"]) {
+    if (then) type(then);
+    else f().key("a", true), f().copy(true);
+    seen.push(layout(a.model.board));
+  }
+  const all = (way: "undo" | "redo") => {
+    const got: object[] = [];
+    while (a.can(way)) a[way](), got.push(layout(a.model.board));
+    return got;
+  };
+  assert.deepEqual(seen[2], { ...seen[2], l: (seen[1] as { l: number }).l }, "tall still, as the longer text left it");
+  assert.deepEqual(all("undo"), [seen[2], seen[1], seen[0]]);
+  assert.deepEqual(all("redo"), [seen[1], seen[2], seen[3]]);
+});
+
+test("#640 typing that is not taken back keeps the lane grown, and its step's undo gives it all back", () => {
+  const { a, type } = opened(full()), before = structuredClone(a.model.board);
+  a.beginEdit("a");
+  type(LINES);
+  const grown = structuredClone(a.model.board);
+  a.endEditing();
+  assert.deepEqual([a.model.board, a.model.undos.length], [grown, 1]);
+  a.undo();
+  assert.deepEqual(a.model.board, before);
+});
+
+test("#640 an edit whose text ends as it began leaves no step, by whichever way: ⌫, or a new card left empty; one of the notes alone leaves the lane as it was", () => {
+  const { a, type } = opened(full()), before = structuredClone(a.model.board);
+  a.beginEdit("a");
+  type(LINES);
+  for (const _ of LINES) (a.view as FakeView).focused!.key("Backspace", false);
+  a.endEditing();
+  assert.deepEqual([a.model.board, a.model.undos.length], [before, 0]);
+  a.newCard({ x: 150, y: 200 });
+  type(LINES);
+  a.undo();
+  a.endEditing();
+  assert.deepEqual([a.model.board, a.model.undos.length], [before, 0]);
+  a.beginEdit("a");
+  type(LINES);
+  a.undo();
+  a.switchSide();
+  type("s");
+  a.endEditing();
+  assert.deepEqual([layout(a.model.board), a.model.undos.length], [layout(before), 1]);
+});
+
+/** The lane made `h` high, or a card changed, by another device meanwhile. */
+function theirs({ store, binding }: ReturnType<typeof opened>, ...changes: ({ h: number } | { id: string } & Partial<Card>)[]) {
+  const board = store.boards()[0]!.id, b = store.board(board);
+  store.merge(changes.map((c) => "h" in c
+    ? { id: "l", version: 9, record: laneRecord({ ...b.lanes[0]!, h: c.h }, board) }
+    : { id: c.id, version: 9, record: cardRecord({ ...R.card(b, c.id)!, ...c }, board, store.orders(board)[c.id]!) }));
+  binding.pull();
+}
+
+test("#640 the height another device gave the lane meanwhile stays, and so does the place it gave a card", () => {
+  for (const steps of [["undo"], ["undo", "redo", "undo"]] as const) for (const h of [264, 600, 960]) for (const flushed of [false, true]) {
+    const o = opened(full()), { a, type, stored } = o;
+    a.beginEdit("a");
+    type(LINES);
+    if (flushed) stored();
+    theirs(o, { h }, { id: "loose", x: 600, y: 48 });
+    for (const s of steps) a[s](), stored();
+    a.endEditing();
+    const what = `${steps} ${h} ${flushed}`, end = { a: 72, b: 144, loose: 48, l: h };
+    assert.deepEqual([layout(stored()), a.model.undos.length], [end, 0], what);
+    assert.deepEqual([layout(a.model.board), R.card(a.model.board, "loose")!.x], [end, 600], what);
+  }
+});
+
+test("#640 typing kept leaves a lane as high as another device made it meanwhile", () => {
+  for (const flushed of [false, true]) {
+    const o = opened(full()), { a, type, stored } = o;
+    a.beginEdit("a");
+    type(LINES);
+    if (flushed) stored();
+    theirs(o, { h: 960 });
+    a.endEditing();
+    assert.deepEqual([a.model.board.lanes[0]!.h, layout(stored())], [960, layout(a.model.board)], `flushed ${flushed}`);
+  }
+});
+
+test("#640 a lane both devices grew by a line stays as high as the other's card needs, on both", () => {
+  const o = opened(full()), { a, type, stored } = o;
+  a.beginEdit("a");
+  type("\n1");
+  theirs(o, { h: 240 }, { id: "b", text: "y\n1" });
+  a.undo();
+  a.endEditing();
+  const other = stored();
+  R.gravity(other, (id) => fakeHeight(R.card(other, id)?.text));
+  assert.deepEqual([layout(a.model.board), layout(other)], [{ a: 72, b: 144, loose: 264, l: 240 }, { a: 72, b: 144, loose: 264, l: 240 }]);
 });
