@@ -9,22 +9,33 @@ const open = demo();
 const LINK = "https://example.invalid/a/long/enough/address/to-wrap-onto-a-second-line";
 const WITH = `${TEXT}\nSee ${LINK}.`;
 
-/** Has the demo's open card hold a link, and keeps what the page opens from the network; the addresses opened so far. */
+const LAST = "https://example.invalid/last";
+
+/** Has the demo's open card hold a link, and answers what the page opens. The function given back waits for `expected`
+ * tabs, each however late the browser tells of it, and gives all that opened since it was last asked: a tab the page opens
+ * itself, 300 ms and a frame later by its own clock, comes after them. */
 async function linked(page: Page) {
-  const opened: { url: string; opener: boolean; referrer: string }[] = [], pages: Promise<unknown>[] = [];
+  const tabs: Page[] = [];
   await page.context().route(/example\.invalid/, (r) => r.fulfill({ contentType: "text/html", body: "" }));
-  page.context().on("page", (p) => pages.push(p.waitForLoadState().then(async () => {
-    opened.push({ url: p.url(), ...await p.evaluate(() => ({ opener: !!opener, referrer: document.referrer })) });
+  page.context().on("page", (p) => tabs.push(p));
+  const next = async () => {
+    if (!tabs.length) await page.context().waitForEvent("page", { timeout: 10_000 });
+    const p = tabs.shift()!;
+    await p.waitForURL(/example\.invalid/, { timeout: 10_000 });
+    const tab = { url: p.url(), ...await p.evaluate(() => ({ opener: !!opener, referrer: document.referrer })) };
     await p.close();
-  })));
+    return tab;
+  };
   await page.keyboard.type(`\nSee ${LINK}.`);
   const editing = await page.evaluate(() => document.querySelectorAll(".link").length);
   assert.equal(await ends(page), WITH);
   assert.equal(editing, 0, "no link in an open editor");
-  return async () => {
-    await page.waitForTimeout(300);
-    await Promise.all(pages);
-    return opened.splice(0);
+  return async (expected = 0) => {
+    const opened: Awaited<ReturnType<typeof next>>[] = [];
+    while (opened.length < expected) opened.push(await next());
+    await page.evaluate((url) => void setTimeout(() => requestAnimationFrame(() => window.open(url, "_blank", "noopener,noreferrer")), 300), LAST);
+    for (let tab = await next(); tab.url !== LAST; tab = await next()) opened.push(tab);
+    return opened;
   };
 }
 const selection = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.selected")].map((c) => c.dataset.id));
@@ -48,7 +59,7 @@ for (const engine of ENGINES) {
     const moved = await middleOf(page, "second-line");
     assert.ok(moved.x > at.x + 100, `the card stayed at ${at.x}, ${moved.x}`);
     await page.mouse.click(moved.x, moved.y);
-    assert.deepEqual(await opened(), [{ url: LINK, opener: false, referrer: "" }]);
+    assert.deepEqual(await opened(1), [{ url: LINK, opener: false, referrer: "" }]);
     assert.deepEqual(await selection(page), [CARD]);
   }));
 
@@ -96,7 +107,7 @@ for (const engine of ENGINES) {
 for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera", "native"]) test(`a tap on a link opens it, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
   const opened = await linked(page), at = await middleOf(page, "second-line");
   await page.touchscreen.tap(at.x, at.y);
-  assert.deepEqual(await opened(), [{ url: LINK, opener: false, referrer: "" }]);
+  assert.deepEqual(await opened(1), [{ url: LINK, opener: false, referrer: "" }]);
 }, { hasTouch: true, isMobile: true, viewport: { width: 402, height: 812 } }));
 
 // Chromium alone, as Playwright gives no other browser fingers that flick
@@ -136,7 +147,7 @@ test("a tap that stops a native board's flick opens nothing, and the next one th
     await page.waitForTimeout(500);
   }
   await tap();
-  assert.deepEqual((await opened()).map((o) => o.url), [LINK]);
+  assert.deepEqual((await opened(1)).map((o) => o.url), [LINK]);
 }, { hasTouch: true, isMobile: true, viewport: { width: 402, height: 812 } }));
 
 // headless Firefox tells no scrollend of a wheel, and a tap on a board long still must not be taken for one that stops it
@@ -148,5 +159,5 @@ test("a tap on a link opens it on a native board scrolled a moment ago, in firef
   const at = await middleOf(page, "second-line");
   assert.notEqual(at.y, from.y, "the board did not scroll");
   await page.touchscreen.tap(at.x, at.y);
-  assert.deepEqual((await opened()).map((o) => o.url), [LINK]);
+  assert.deepEqual((await opened(1)).map((o) => o.url), [LINK]);
 }, { hasTouch: true, viewport: { width: 402, height: 812 } }));
