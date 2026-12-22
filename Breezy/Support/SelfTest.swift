@@ -49,8 +49,9 @@ enum SelfTest {
   }
 
   /// A double-click in the Boards window opens the board and leaves its name alone; a slow click on the selected name,
-  /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Its clicks go through the app's queue,
-  /// as AppKit reads the event it is handling.
+  /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
+  /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
+  /// event it is handling.
   @MainActor private static func boardsRename(_ d: Driver) {
     let name = "boards-rename", boards = BoardsWindowController.shared
     boards.showWindow(nil)
@@ -74,6 +75,9 @@ enum SelfTest {
       w.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
         windowNumber: w.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!)
     }
+    func enter(_ text: String) { (w.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    func shown() -> String { (o.view(atColumn: 0, row: 1, makeIfNecessary: false) as? NSTableCellView)?.textField?.stringValue ?? "" }
+    func title() -> String { Library.shared.spaces.local.store.boards.first?.title ?? "" }
     // past the time in which a second click makes it a double-click
     let slow = NSEvent.doubleClickInterval + 0.5, gap = NSEvent.doubleClickInterval * 0.8
     var steps: [(Double, @MainActor () -> Void)] = []
@@ -107,7 +111,39 @@ enum SelfTest {
     }))
     // before a second click would make it a double-click; AppKit edits an editable name of itself then
     steps.append((0.1, { stroke("\u{F700}", 126) }))
-    steps.append((slow, { finish(name, editing() ? "after Esc out of a rename, a click on the name and ↑ at once left a name in editing" : nil) }))
+    steps.append((slow, {
+      if editing() { finish(name, "after Esc out of a rename, a click on the name and ↑ at once left a name in editing") }
+      o.selectRowIndexes([1], byExtendingSelection: false)
+      stroke("\r", 36)
+    }))
+    var stored = ""
+    steps.append((0.3, {
+      stored = title()
+      enter("QQ")
+    }))
+    // the row has been laid out with what was typed
+    steps.append((0.5, { stroke("\u{1b}", 53) }))
+    steps.append((0.3, {
+      if shown() != stored { finish(name, "Esc out of a rename left “\(shown())” showing for “\(stored)”") }
+      stroke("\r", 36)
+    }))
+    steps.append((0.3, {
+      let from = (w.firstResponder as? NSTextView)?.string ?? "nothing"
+      if from != stored { finish(name, "the rename after Esc out of one began from “\(from)”, not “\(stored)”") }
+    }))
+    for (key, chars, code) in [("Return", "\r", 36), ("Tab", "\t", 48)] as [(String, String, UInt16)] {
+      steps.append((0.3, {
+        enter("By " + key)
+        stroke(chars, code)
+      }))
+      steps.append((0.3, {
+        if title() != "By " + key || shown() != title() { finish(name, "a rename by \(key) stored “\(title())” and shows “\(shown())”") }
+        if w.firstResponder !== o { finish(name, "after a rename by \(key) the list has no keyboard") }
+        stroke("\r", 36)
+      }))
+      steps.append((0.3, { if !editing() { finish(name, "Return after a rename by \(key) did not rename again") } }))
+    }
+    steps.append((0, { finish(name, nil) }))
     func next() {
       let (wait, step) = steps.removeFirst()
       d.later(wait) { MainActor.assumeIsolated { step(); if !steps.isEmpty { next() } } }
