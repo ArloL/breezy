@@ -558,3 +558,42 @@ func aCardMadeBelowOneAnotherWasWritingClosesUpOnceTheirsIsDroppedAndStaysOnceIt
   other.gravity(h48)
   #expect(other.card(mine)!.y == y, "as the other device stacks it")
 }
+
+/// What a person goes on with in the event that ends an edit.
+private enum Next: CaseIterable { case press, drag, edit, lane, recolour }
+
+@MainActor @Test(arguments: Next.allCases, [false, true])
+private func whatWasTypedLastIsWrittenAsTheNextGestureBeginsAndKeptWhateverItEndsWith(next: Next, closed: Bool) {
+  let e = Editing(board([card("a", 24, 72, "x"), card("b", 24, 144, "b"), card("n", 24, 216, "n")], [lane("l", 0, 0, 288), lane("m", 480, 0, 288)]))
+  let canvas = CanvasCore(model: e.model)
+  canvas.heightOf = h48
+  e.type("x mine")
+  e.binding.flush()
+  e.type("x mine, all")
+  e.open = nil
+  e.model.end("Edit Card")
+  if next == .recolour { e.model.perform("Colour") { $0.setColor(["a"], 4) } }
+  switch next {
+  case .edit:
+    e.open = "b"
+    e.model.begin()
+  case .lane: canvas.press(at: Point(x: 600, y: 12))
+  default: canvas.press(at: Point(x: 40, y: 160))
+  }
+  if next == .drag { canvas.dragged(to: Point(x: 40, y: 400)) }
+  #expect(e.model.inGesture)
+  // as the app saves when it closes or the Mac sleeps
+  if closed { e.binding.flush() }
+  #expect(e.store.board(e.id).card("a")?.text == "x mine, all")
+  if closed { return }
+  e.store.merge([Incoming(id: "n", version: 2, record: .marker("card"))])
+  e.binding.pull()
+  e.open = nil
+  if next == .edit { e.model.end("Edit Card") } else { canvas.release() }
+  e.binding.flush()
+  for b in [e.model.board, e.store.board(e.id)] {
+    #expect(b.card("a")?.text == "x mine, all")
+    #expect(b.card("a")?.color == (next == .recolour ? 4 : 1))
+    #expect(b.card("n") == nil)
+  }
+}

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
 import { Binding } from "../binding.ts";
+import { Mouse } from "../mouse.ts";
 import * as R from "../rules.ts";
 import { Store } from "../sync/store.ts";
 import { liveFields, overlaid, type Fields } from "../sync/overlay.ts";
@@ -33,13 +34,17 @@ const lines = (s: string) => s.replaceAll("/", "\n");
 function device(store: Store, id: string, others: () => ReturnType<typeof device>[]) {
   const app = new App(store.board(id), { ...fakePorts, view: (a) => new FakeView(a) }), { model } = app;
   const binding = new Binding(store, model, id, (b) => R.gravity(b, (i) => fakeHeight(R.card(b, i)?.text), model.beside)), shown = model.onChange;
-  model.onChange = () => (shown(), binding.changed());
+  // as Collab does at a gesture's end
+  model.onChange = () => (shown(), binding.changed(), model.inGesture || binding.flush());
   const editing = () => app.state.editing?.id ?? null;
   const live = (): [string, Fields][] => (editing() ? Object.entries(liveFields(model.start!, model.board, new Set([editing()!]), id)) : []);
   Object.assign(binding, { editing, blocked: (b: Board) => app.blocked(b), under: app.follow.bind(app), taken: () => new Set(others().map((o) => o.editing())) });
   binding.shown = app.view.shown = () => overlaid(model.board, new Map(others().flatMap((o) => o.live())));
-  return { store, app, model, binding, editing, live, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
+  return { store, app, mouse: new Mouse(app), model, binding, editing, live, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
 }
+
+/** Where a press on card `id` is, and where it goes for the card's top to come to `y`. */
+const grip = (d: ReturnType<typeof device>, id: string, y = R.card(d.model.board, id)!.y) => ({ ...d.app.view.toScreen({ x: 144, y: y + 24 }), shiftKey: false, altKey: false });
 
 for (const c of fixture("both-write.json") as BothWrite[]) {
   test(`${c.name}: all that was written is kept, and the boards end the same`, () => {
@@ -59,24 +64,31 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
     };
     let version = 1;
     for (const step of c.steps) {
-      const [, who, what, on = "", rest = ""] = /^(\w) (\w+) ?(\w*) ?(.*)$/.exec(step)!, d = all[who!]!, card = names.get(on) ?? on, [, y, text] = /^(\d*) ?(.*)$/.exec(rest)!;
-      if (what === "new") {
-        d.app.newCard({ x: 24, y: Number(y) }, "corner");
-        names.set(on, d.editing()!);
-        d.type(text!);
-      } else if (what === "write") {
-        if (!d.editing()) d.app.beginEdit(card);
-        d.type(rest);
-      } else if (what === "done") d.app.endEditing();
-      else if (what === "undo") d.app.undo();
-      else d.model.perform(what!, (b) => {
-        if (what === "delete") R.remove(b, new Set([card]));
-        else R.card(b, card)!.y = Number(rest);
-        d.app.stack(b);
-      });
+      const d = all[step[0]!]!;
+      // `then`: at once
+      for (const one of step.slice(2).split(" then ")) {
+        const [, what, on = "", rest = ""] = /^(\w+) ?(\w*) ?(.*)$/.exec(one)!, card = names.get(on) ?? on, [, y, text] = /^(\d*) ?(.*)$/.exec(rest)!;
+        if (what === "new") {
+          d.app.newCard({ x: 24, y: Number(y) }, "corner");
+          names.set(on, d.editing()!);
+          d.type(text!);
+        } else if (what === "write") {
+          if (!d.editing()) d.app.beginEdit(card);
+          d.type(rest);
+        } else if (what === "done") d.app.endEditing();
+        else if (what === "undo") d.app.undo();
+        else if (what === "press") d.mouse.down(grip(d, card), 0);
+        else if (what === "drag") d.mouse.move(grip(d, card, Number(rest)));
+        else if (what === "release") d.mouse.up(d.mouse.pointer!);
+        else d.model.perform(what!, (b) => {
+          if (what === "delete") R.remove(b, new Set([card]));
+          else R.card(b, card)!.y = Number(rest);
+          d.app.stack(b);
+        });
+      }
       for (const o of Object.values(all)) {
         o.binding.flush();
-        if (o.editing()) continue;
+        if (o.model.inGesture) continue;
         const sent = o.store.pending().map((p) => ({ id: p.id, version: ++version, record: p.record }));
         if (!sent.length) continue;
         for (const p of sent) o.store.accepted(p.id, p.version, p.record);
