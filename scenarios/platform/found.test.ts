@@ -148,6 +148,8 @@ for (const engine of ENGINES) for (const [where, size] of Object.entries(WINDOWS
 for (const engine of ENGINES) test(`Enter in Find goes to the next hit and Shift+Enter back to the one before, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const count = () => page.textContent("#find .count"), hit = () => page.evaluate(() => document.querySelector<HTMLElement>(".card.found")?.dataset.id);
   await page.click('[data-act="search"]');
+  // the iPhone keyboard's Search key reports Shift while the automatic capital is on, and Search went back
+  assert.equal(await page.getAttribute("#find input", "autocapitalize"), "off");
   await page.keyboard.type("the");
   const n = Number((await count())!.split("/")[1]), first = await page.waitForSelector(".card.found").then(hit);
   assert.ok(n > 2, `${n} hits`);
