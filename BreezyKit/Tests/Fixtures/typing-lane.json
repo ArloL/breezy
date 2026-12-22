@@ -1,0 +1,123 @@
+[
+  { "name": "typing that grew a full lane over a loose card, taken back, brought back, taken back and left", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["redo", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "typing in three stretches, taken back one by one and brought back", "undos": 1, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["cut", {"a": 72, "b": 144, "loose": 216, "lane": 432}],
+    ["type a/1/2", {"a": 72, "b": 192, "loose": 264, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 216, "lane": 432}],
+    ["undo", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["redo", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["redo", {"a": 72, "b": 144, "loose": 216, "lane": 432}],
+    ["redo", {"a": 72, "b": 192, "loose": 264, "lane": 432}],
+    ["done", {"a": 72, "b": 192, "loose": 264, "lane": 432}]
+  ] },
+  { "name": "typing begun anew after some was taken back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2", {"a": 72, "b": 192, "loose": 264, "lane": 264}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["redo", {"a": 72, "b": 192, "loose": 264, "lane": 264}],
+    ["done", {"a": 72, "b": 192, "loose": 264, "lane": 264}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "typing kept, and its step undone and redone", "undos": 1, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["done", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["redo", {"a": 72, "b": 288, "loose": 360, "lane": 432}]
+  ] },
+  { "name": "typing erased again by hand, and left", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["erase 12", {"a": 72, "b": 144, "loose": 216, "lane": 432}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "a new card at the lane's end, its typing taken back, and left empty", "undos": 0, "steps": [
+    ["new 200", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 144, "loose": 432, "n": 216, "lane": 504}],
+    ["undo", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["redo", {"a": 72, "b": 144, "loose": 432, "n": 216, "lane": 504}],
+    ["undo", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "another makes the lane less high than the typing had, and moves the loose card, then the typing is taken back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["their lane 264", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["their loose 600", {"a": 72, "b": 288, "loose": 600, "lane": 360}],
+    ["undo", {"a": 72, "b": 144, "loose": 600, "lane": 264}],
+    ["redo", {"a": 72, "b": 288, "loose": 600, "lane": 360}],
+    ["undo", {"a": 72, "b": 144, "loose": 600, "lane": 264}],
+    ["done", {"a": 72, "b": 144, "loose": 600, "lane": 264}]
+  ] },
+  { "name": "another makes the lane higher than the typing had, then it is taken back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["their lane 960", {"a": 72, "b": 288, "loose": 360, "lane": 960}],
+    ["undo", {"a": 72, "b": 144, "loose": 216, "lane": 960}],
+    ["done", {"a": 72, "b": 144, "loose": 216, "lane": 960}]
+  ] },
+  { "name": "another makes the lane higher and as it was again, then the typing is taken back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["their lane 960", {"a": 72, "b": 288, "loose": 360, "lane": 960}],
+    ["their lane 216", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "another makes the lane higher after the typing was taken back, which is then brought back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["their lane 264", {"a": 72, "b": 144, "loose": 264, "lane": 264}],
+    ["redo", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 264}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 264}]
+  ] },
+  { "name": "another takes the card below out of the lane, then the typing is taken back", "undos": 0, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["their b 600", {"a": 72, "b": 600, "loose": 288, "lane": 360}],
+    ["undo", {"a": 72, "b": 600, "loose": 264, "lane": 216}],
+    ["done", {"a": 72, "b": 600, "loose": 264, "lane": 216}]
+  ] },
+  { "name": "another makes the lane higher between two stretches, both taken back", "undos": 1, "steps": [
+    ["open a", {"a": 72, "b": 144, "loose": 264, "lane": 216}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["cut", {"a": 72, "b": 144, "loose": 216, "lane": 432}],
+    ["their lane 264", {"a": 72, "b": 144, "loose": 264, "lane": 264}],
+    ["type a/1/2", {"a": 72, "b": 192, "loose": 264, "lane": 264}],
+    ["undo", {"a": 72, "b": 144, "loose": 264, "lane": 264}],
+    ["undo", {"a": 72, "b": 288, "loose": 360, "lane": 432}],
+    ["done", {"a": 72, "b": 288, "loose": 360, "lane": 432}]
+  ] },
+  { "name": "another makes the lane higher as a new card is typed in, and that is taken back", "undos": 0, "steps": [
+    ["new 200", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 144, "loose": 432, "n": 216, "lane": 504}],
+    ["their lane 264", {"a": 72, "b": 144, "loose": 432, "n": 216, "lane": 504}],
+    ["undo", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["redo", {"a": 72, "b": 144, "loose": 432, "n": 216, "lane": 504}],
+    ["undo", {"a": 72, "b": 144, "loose": 288, "n": 216, "lane": 360}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 264}]
+  ] },
+  { "name": "another makes the lane higher as a new card above another is typed in, and that is taken back", "undos": 0, "steps": [
+    ["new 130", {"a": 72, "b": 216, "loose": 288, "n": 144, "lane": 360}],
+    ["type /1/2/3/4/5/6", {"a": 72, "b": 360, "loose": 432, "n": 144, "lane": 504}],
+    ["their lane 264", {"a": 72, "b": 360, "loose": 432, "n": 144, "lane": 504}],
+    ["undo", {"a": 72, "b": 216, "loose": 288, "n": 144, "lane": 360}],
+    ["redo", {"a": 72, "b": 360, "loose": 432, "n": 144, "lane": 504}],
+    ["undo", {"a": 72, "b": 216, "loose": 288, "n": 144, "lane": 360}],
+    ["done", {"a": 72, "b": 144, "loose": 264, "lane": 264}]
+  ] }
+]
