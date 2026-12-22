@@ -51,10 +51,10 @@ Pictures of 3 and 6: branch `claude/search-03-desk`, `pictures/`.
 
 ## What I did, and what held up
 
-Headless Firefox (Playwright 1.66), 1600×1000, mouse and keyboard, Ctrl for ⌘ as on Linux. A board of 139 cards made by hand in six lanes and loose piles: long texts, addresses, emoji, Arabic, Hebrew, Hindi, Japanese, Russian. I served both builds with a small static server instead of `npm run dev`; main was 87117c8's origin/main. Then the main paths in Chromium.
+Headless Firefox (Playwright 1.66), 1600×1000, mouse and keyboard, Ctrl for ⌘ as on Linux. A board of 139 cards made by hand in six lanes and loose piles: long texts, addresses, emoji, Arabic, Hebrew, Hindi, Japanese, Russian. I served both builds with a small static server instead of `npm run dev`; main was 87117c8. Then the main paths in Chromium.
 
 - **Board undo:** random new cards, edits, deletes, colours, drags, piles, lanes, copies and cuts; 6 runs of 16 to 26 acts in Firefox, 1 in Chromium. All undone gave the start, all redone the end, and a reload the same.
-- **Typing in long texts:** 260 random keys a run against a text model, 2 whole runs in Firefox and 1 in Chromium without a difference; a third Firefox run met find 12's kind of case at key 182. Undo in the card back to the start and forward to the end, every time.
+- **Typing in long texts:** 260 random keys a run against a text model, 2 whole runs in Firefox and 1 in Chromium without a difference; a third Firefox run differed at key 182, typing over a just-made line break, which looks like find 12 but wasn't pinned down. Two runs in a Hebrew card stopped early: my model doesn't know right-to-left arrows. Undo in the card back to the start and forward to the end, every time.
 - **Text:** arrows over wraps and family emoji, double and triple click, dragging a word, copy, cut and paste, paste from a web page, cards pasted as text, both sides with Tab.
 - **Cards and lanes:** copies in lanes and beside them without overlaps, cards to another board, piles between lanes, a card put into a lane, lanes moved, resized, renamed, deleted and brought back.
 - **Many cards at once:** 8 in a row typed right after the double-click, 10 in a lane, none lost.
