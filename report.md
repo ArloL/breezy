@@ -1,1 +1,1 @@
-building, running the suites
+own fuzz comparison of the two cores being built
