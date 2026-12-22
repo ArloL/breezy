@@ -78,7 +78,7 @@ export class SimDevice extends Device {
     const id = (await this.scene()).cards.find((c) => !had.has(c.id))?.id;
     if (!id) throw new Error(`the double tap at ${Math.round(x)},${Math.round(y)} made no card`);
     await this.type("card");
-    // Esc, as Done on the keys bar ends it alike
+    // Esc, which leaves the card selected, as Done on the keys bar does not
     await this.key("Escape");
     await this.still("the keyboard to go and the board to stand still");
     return id;

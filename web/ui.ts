@@ -55,7 +55,7 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-act]")) {
       const menu = MENUS[b.dataset.act!];
       if (menu) this.menus.attach(b, this.$(menu));
-      track(b, { act: () => menu || this.act(b.dataset.act, b) });
+      track(b, { act: (e) => menu || this.act(b.dataset.act, b, e) });
     }
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {
@@ -99,7 +99,7 @@ export class UI {
     status.hidden = !text;
   }
 
-  act(name: string | undefined, b?: HTMLElement) {
+  act(name: string | undefined, b?: HTMLElement, e?: PointerEvent) {
     const app = this.app;
     switch (name) {
       case "boards": return app.library?.showList();
@@ -133,7 +133,11 @@ export class UI {
       case "duplicate": return void (app.duplicateSelection().length && haptic());
       case "delete": return app.removeSelection();
       case "key-turn": return app.switchSide();
-      case "key-done": return app.endEditing();
+      case "key-done":
+        app.endEditing();
+        // left selected, the card would move under the next swipe on it (#610); a mouse's stays selected for the keys, as after Esc
+        if (e && e.pointerType !== "mouse") app.select([]);
+        return;
       case "prev": return this.step(-1);
       case "next": return this.step(1);
       case "close-find": return this.closeFind();
