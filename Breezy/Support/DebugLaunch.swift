@@ -10,7 +10,8 @@ import BreezyKit
 /// -BreezySelfTestOut <file> too, and its steps' captures to -BreezyShots <dir> where it takes them, once -BreezySelfTestGo
 /// <file> exists if given; -BreezyReplay
 /// <stroke> -BreezyReplayOut <json> replays a reference stroke and keeps its recording (Replay); -BreezyControl <port>
-/// takes scenario commands on that port, with no board open, in a fresh store as the others.
+/// takes scenario commands on that port, with no board open, in a fresh store as the others; -BreezyDirect any opens direct
+/// channels to the others on a board, which none of -BreezyBoard, -BreezyControl and -BreezyStore does in a Debug build without it.
 enum DebugLaunch {
   private static let defaults = UserDefaults.standard
   static var board: String? { defaults.string(forKey: "BreezyBoard") }
@@ -23,6 +24,15 @@ enum DebugLaunch {
     #endif
   }
   static var active: Bool { board != nil || control != nil }
+
+  /// Release builds always may.
+  static var direct: Bool {
+    #if DEBUG
+    opensDirectChannels { defaults.string(forKey: $0) }
+    #else
+    true
+    #endif
+  }
 
   /// Where the store lives: -BreezyStore <dir>, a fresh temporary folder for scripted checks, else
   /// Application Support.

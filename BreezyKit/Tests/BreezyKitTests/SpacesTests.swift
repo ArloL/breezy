@@ -257,6 +257,28 @@ final class Servers {
   #expect(g.live == nil)
 }
 
+@MainActor @Test(arguments: [
+  ([:], 1), (["ApplePersistenceIgnoreState": "YES"], 1), (["BreezyStore": "/tmp/s"], 0), (["BreezyBoard": "/tmp/b.breezy"], 0),
+  (["BreezyControl": "18570"], 0), (["BreezyStore": "/tmp/s", "BreezyControl": "18570"], 0),
+  (["BreezyStore": "/tmp/s", "BreezyControl": "18570", "BreezyDirect": "any"], 1),
+] as [([String: String], Int)])
+func aScriptedLaunchBuildsNoDirectTransport(_ arguments: [String: String], _ built: Int) async throws {
+  let servers = Servers(), relay = FakeRelay()
+  var made = 0
+  let make: @MainActor () -> PeerTransport = {
+    made += 1
+    return FakePeerTransport()
+  }
+  let spaces = try Spaces(
+    directory: tempDirectory(), transport: servers.transport, socket: { relay.connect($0) },
+    peerTransport: opensDirectChannels({ arguments[$0] }) ? make : nil)
+  let g = spaces.newSpace(server: testServer, name: "Work")
+  servers.server(g.space!).relay = "wss://relay.example/"
+  await g.engine.sync()
+  #expect(g.live != nil)
+  #expect(made == built)
+}
+
 @MainActor @Test func withoutARelayThereIsNoLiveLayer() async throws {
   let servers = Servers(), relay = FakeRelay()
   let spaces = try liveSpaces(servers, relay)
