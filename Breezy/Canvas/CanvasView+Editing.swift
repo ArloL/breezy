@@ -139,6 +139,10 @@ extension CanvasView {
 
   /// Ends the card edit or lane rename in progress, if any.
   func endEditing() {
+    if core.refused != nil {
+      core.endRefusal()
+      showPresence()
+    }
     if let r = renaming {
       renaming = nil
       r.field.removeFromSuperview()

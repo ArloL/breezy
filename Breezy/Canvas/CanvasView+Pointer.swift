@@ -24,6 +24,7 @@ extension CanvasView {
     window?.makeFirstResponder(self)
     let m = event.modifierFlags
     core.press(at: Point(world(event)), on: aimed, clickCount: event.clickCount, shift: m.contains(.shift), option: m.contains(.option))
+    if core.refused != nil { showPresence() }
   }
 
   override func mouseDragged(with event: NSEvent) {

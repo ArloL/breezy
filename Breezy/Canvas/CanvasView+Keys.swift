@@ -4,6 +4,11 @@ import BreezyKit
 extension CanvasView {
   override func keyDown(with event: NSEvent) {
     let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+    if mods.subtracting(.shift).isEmpty, core.refused != nil {
+      let swallowed = core.swallows(code: event.keyCode, at: event.timestamp)
+      if core.refused == nil { showPresence() }
+      if swallowed { return }
+    }
     // by key position, as ⇧0 types "=" on some layouts
     if event.keyCode == 29 && mods == .shift {
       _ = tryToPerform(#selector(BoardWindowController.actualSize(_:)), with: self)

@@ -78,6 +78,33 @@ import Testing
   #expect(c.selection.isEmpty)
 }
 
+@MainActor @Test func keysTypedAfterARefusedEditGoNowhere() {
+  let c = canvas(board([card("a", 0, 0)]))
+  c.taken = { ["a"] }
+  c.press(at: Point(x: 10, y: 10), clickCount: 2)
+  #expect(c.refused == "a")
+  c.refuse("a", at: 0)
+  // l, space, 3, Return
+  for (i, code) in [37, 49, 20, 36].enumerated() { #expect(c.swallows(code: UInt16(code), at: Double(i * 5))) }
+  #expect(c.swallows(code: 53, at: 20), "Esc goes nowhere itself")
+  #expect(!c.swallows(code: 49, at: 21))
+  c.refuse("a", at: 30)
+  #expect(!c.swallows(code: 123, at: 31), "an arrow scrolls")
+  #expect(!c.swallows(code: 37, at: 32))
+  c.refuse("a", at: 40)
+  c.endRefusal()
+  #expect(!c.swallows(code: 37, at: 41))
+}
+
+@MainActor @Test func theBoardGetsItsKeysBackOnceTheOtherLetsGoAndTheTypingPauses() {
+  let c = canvas(board([card("a", 0, 0)]))
+  c.refuse("a", at: 0)
+  // the other let go mid-sentence
+  for t in [0.5, 1.5, 3, 4.5] { #expect(c.swallows(code: 37, at: t)) }
+  #expect(!c.swallows(code: 37, at: 6.5))
+  #expect(c.refused == nil)
+}
+
 @MainActor @Test func aRefusalPutsTheDragBack() {
   let c = canvas(board([card("a", 0, 0)]))
   c.press(at: Point(x: 10, y: 10))

@@ -246,11 +246,14 @@ const mac = onMac(navigator.userAgent);
 addEventListener("keydown", (e) => {
   if (document.body.dataset.screen === "boards") return;
   const s = app.state;
+  app.keyed(e.timeStamp);
   const typing = app.typing ?? ((e.target as Element).closest?.("input, textarea") ? "field" : null);
   const cmd = command(e, { mac, typing });
   // not each key typed into a card, which would push the rest out of the ring
   const key = keyName(e.key);
   if (cmd || !typing || key !== "char") app.flight.note("decision", "key", { key, typing, command: cmd, selected: s.selection.size, editing: s.editing?.id ?? null });
+  // a space would scroll the board
+  if (typing === "refused" && !cmd && e.key === " ") e.preventDefault();
   if (!cmd) return;
   e.preventDefault();
   perform(app, cmd, mouse);
