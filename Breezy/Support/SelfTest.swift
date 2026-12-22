@@ -482,6 +482,9 @@ extension SelfTest {
     expect("a ⌘-click", ["https://example.org/a"]) { d.click(link, mods: .command) }
     expect("a ⌃-click", []) { d.click(link, mods: .control) }
     expect("a click on the word before it", []) { d.click(word) }
+    // the first line of its two
+    expect("a click on a link's short line", ["https://example.org/address_over_two_lines"]) { d.click(NSPoint(x: 510, y: 24)) }
+    expect("a click right of a link's short line", []) { d.click(NSPoint(x: 696, y: 24)) }
     expect("a drag there and back", []) {
       d.mouse(.leftMouseDown, link)
       for x in [120.0, 100] { d.mouse(.leftMouseDragged, NSPoint(x: x, y: 48)) }

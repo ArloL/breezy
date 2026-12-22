@@ -26,9 +26,15 @@ extension CanvasView {
 
   /// What the link drawn at `p` of card `c` opens; nil where there is none.
   func link(on c: Card, at p: NSPoint) -> String? {
-    let back = turned == c.id
-    let side = SearchIndex.Entry(id: c.id, side: back ? .back : .front, range: NSRange())
-    return Link.all(in: back ? c.notes ?? "" : c.text).first { l in textRects(side, l.range).contains { $0.contains(p) } }?.url
+    let back = turned == c.id, links = Link.all(in: back ? c.notes ?? "" : c.text)
+    guard !links.isEmpty, let (s, width, origin) = textLayout(SearchIndex.Entry(id: c.id, side: back ? .back : .front, range: NSRange())) else { return nil }
+    let (storage, manager, container) = TextMetrics.layout(s, width: width), q = NSPoint(x: p.x - origin.x, y: p.y - origin.y)
+    defer { withExtendedLifetime(storage) {} }
+    let glyph = manager.glyphIndex(for: q, in: container)
+    // the nearest one, where there is none
+    guard manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil).contains(q) else { return nil }
+    let at = manager.characterIndexForGlyph(at: glyph)
+    return links.first { $0.range.contains(at) }?.url
   }
 
   /// Before the window hands a press on, as it ends an edit first.
