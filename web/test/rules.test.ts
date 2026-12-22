@@ -152,10 +152,10 @@ test("search finds fronts, backs and lane titles in reading order, ignoring case
     [{ ...lane("l", 0, 0), title: "Doing" }],
   );
   assert.deepEqual(R.search(b, "DOING"), [
-    { id: "l", side: "title" },
-    { id: "c", side: "front" },
-    { id: "a", side: "front" },
-    { id: "b", side: "back" },
+    { id: "l", side: "title", at: 0 },
+    { id: "c", side: "front", at: 0 },
+    { id: "a", side: "front", at: 5 },
+    { id: "b", side: "back", at: 0 },
   ]);
   assert.deepEqual(R.search(b, "  "), []);
 });
@@ -168,6 +168,11 @@ test("C2 Find matches an accent typed as one character or as two", () => {
   // an accent left out is another letter, as in the Mac's find
   assert.deepEqual(found("cafe"), ["none"]);
   assert.deepEqual(found("\uac00"), ["jamo"]);
+});
+
+test("a search match says where in its text it is, also where the text compared is longer or shorter than the one drawn", () => {
+  const at = (text: string) => R.search(board([card("a", 0, 0, text)]), "hit", "en")[0]!.at;
+  for (const before of ["", "one\ntwo ", "\u00df\ufb03\n".repeat(9), "e\u0301\n".repeat(9), "\u{1f600} "]) assert.equal(at(`${before}Hit, hit`), before.length, JSON.stringify(before));
 });
 
 test("C3 Find folds case as Foundation does, by the person's locale", () => {

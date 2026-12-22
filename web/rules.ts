@@ -316,11 +316,25 @@ export function settle(
 export interface Match {
   id: string;
   side: "title" | "front" | "back";
+  /** Where in that side's text the first of the query starts, 0 when left out. */
+  at?: number;
 }
 
 /** Text as Find compares it, as the Mac's find does: accents composed, and case folded by the person's `locale`, upper as
  * lower case has one letter too many for ß and for a word's last Σ. */
 const folded = (s: string, locale?: string) => s.normalize("NFC").toLocaleUpperCase(locale).normalize("NFC");
+
+/** Where in `text` its first `q` starts, given folded: how much of it folds to no more than what is before that. */
+function startOf(q: string, text: string, locale?: string) {
+  const before = folded(text, locale).indexOf(q);
+  let at = 0;
+  for (let end = text.length; end - at > 1;) {
+    const mid = (at + end) >> 1;
+    if (folded(text.slice(0, mid), locale).length > before) end = mid;
+    else at = mid;
+  }
+  return at;
+}
 
 /** Lane titles, card fronts and card backs containing `query`, in reading order. */
 export function search(b: Board, query: string, locale?: string): Match[] {
@@ -339,5 +353,5 @@ export function search(b: Board, query: string, locale?: string): Match[] {
   return items
     .flatMap((i) => i.parts)
     .filter((p) => folded(p.text, locale).includes(q))
-    .map(({ id, side }) => ({ id, side }));
+    .map(({ id, side, text }) => ({ id, side, at: startOf(q, text, locale) }));
 }
