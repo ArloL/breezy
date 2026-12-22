@@ -1,1 +1,1 @@
-started
+reading done; browsers being installed
