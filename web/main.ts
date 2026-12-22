@@ -187,7 +187,11 @@ board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preve
 board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
 addEventListener("pointermove", (e) => {
   app.library?.pointerAt({ x: e.clientX, y: e.clientY });
-  if (e.pointerType === "mouse") return mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+  if (e.pointerType === "mouse") {
+    mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+    board.style.cursor = mouse.overLink() ? "pointer" : "";
+    return;
+  }
   gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
 addEventListener("pointerup", (e) => {
@@ -201,7 +205,10 @@ addEventListener("pointerout", (e) => {
   mouse.leave();
   app.library?.pointerAt(null);
 });
-board.addEventListener("contextmenu", (e) => editor(e) || e.preventDefault());
+board.addEventListener("contextmenu", (e) => {
+  mouse.menu();
+  if (!editor(e)) e.preventDefault();
+});
 // a tap between the keyboard bar's buttons would take focus from the editor, which ends the edit
 document.getElementById("keys")!.addEventListener("mousedown", (e) => e.preventDefault());
 

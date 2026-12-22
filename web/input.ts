@@ -1,5 +1,6 @@
 import * as R from "./rules.ts";
 import { hitTest, dragAction } from "./policy.ts";
+import { openLink } from "./links.ts";
 import { MIN_ZOOM, MAX_ZOOM } from "./view.ts";
 import { TOUCH_ZOOM_BAND, bandZoom, banded, inside, unbandZoom, unbanded, widened } from "./camera.ts";
 import { EDGE_ZONE, edgeSpeed } from "./physics.ts";
@@ -80,6 +81,18 @@ export class Input {
     return hitTest(view.shown(), view.toWorld(p), { rectOf: (c) => view.rectOf(c), zoom: view.cam.zoom, turned: state.turned, front: this.front(), touch });
   }
 
+  /** What a click or tap at screen point `p` opens: an address on a card, but not under the corner that turns it, nor on a
+   * card someone else holds. */
+  linkAt(p: Point) {
+    const h = this.hit(p, false);
+    return h.kind === "card" && !this.app.state.taken.has(h.id) ? this.app.view.linkAt(h.id, p) : null;
+  }
+
+  openLink(url: string) {
+    this.app.flight.note("input", "link");
+    openLink(url);
+  }
+
   /**
    * A touch at screen point `p`. One that stops the camera moving does only that: the tap that follows from it is
    * ignored.
@@ -96,11 +109,12 @@ export class Input {
     if (this.stoppedCoast) return;
     const app = this.app;
     const s = app.state;
-    const h = this.hit(p);
+    const h = this.hit(p), link = this.linkAt(p);
     if (s.editing && s.editing.id === h.id) return;
     app.endEditing();
     if (s.turned && h.id !== s.turned) app.turn(null);
     app.select(h.kind === "empty" ? [] : [h.id]);
+    if (link) this.openLink(link);
   }
 
   doubleTap(p: Point) {

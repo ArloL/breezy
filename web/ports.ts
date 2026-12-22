@@ -38,7 +38,7 @@ export type ViewPort = Pick<View,
   | "cam" | "camera" | "heightOf" | "frontHeight" | "ready" | "area" | "onCamera" | "onRender" | "shown" | "els" | "raised"
   | "invalidate" | "render" | "setCamera" | "openAt" | "toWorld" | "toScreen" | "rectOf" | "centre" | "zoomAround" | "limits" | "hold" | "takeIn" | "stage" | "wheelPan" | "wheelZoom" | "pinchZoom" | "pinchEnd" | "centreOn"
   | "board" | "shownCam" | "coverTop" | "gridShort" | "onMagnify"
-  | "reveal" | "caretRect" | "topOf" | "editorOf" | "titleOf" | "animateTurn">;
+  | "reveal" | "caretRect" | "linkAt" | "topOf" | "editorOf" | "titleOf" | "animateTurn">;
 
 /** What the app uses of the bars, menus and find around the board. */
 export type UIPort = Pick<UI, "haptic" | "update" | "updateSync" | "updateZoom" | "area" | "menuOpen" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "act">

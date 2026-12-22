@@ -7,7 +7,7 @@ import type { Card, Point } from "../types.ts";
 const card = (id: string, x: number, y: number): Card => ({ id, x, y, w: 240, text: "t", color: 1 });
 
 /** An app whose input and actions record what the mouse asks of them. */
-function fakeApp(hits: Record<string, Hit> = {}) {
+function fakeApp(hits: Record<string, Hit> = {}, links: Record<string, string> = {}) {
   const calls: unknown[][] = [];
   const app = {
     calls,
@@ -24,6 +24,8 @@ function fakeApp(hits: Record<string, Hit> = {}) {
     input: {
       drag: null as { action: DragAction } | null,
       stopCoast: () => {},
+      linkAt: (p: Point) => links[`${p.x},${p.y}`] ?? null,
+      openLink: (url: string) => calls.push(["open", url]),
       hit: (p: Point, touch?: boolean): Hit => { app.fingers.push(touch); return hits[`${p.x},${p.y}`] ?? { kind: "empty" }; },
       beginDrag: (action: DragAction, h: Hit) => { app.input.drag = { action }; calls.push(["drag", action, h.id]); },
       dragMove: () => calls.push(["move"]),
@@ -198,4 +200,76 @@ test("a release away from the last move moves the drag there before it ends", ()
   m.move({ x: 14, y: 10 });
   m.up({ x: 60, y: 10 });
   assert.deepEqual(names(app), ["select", "drag", "move", "end"]);
+});
+
+const URL_A = "https://example.org/a";
+/** An app with a link at 10,10 on card a. */
+const linked = () => fakeApp({ "10,10": { kind: "card", id: "a" }, "12,12": { kind: "card", id: "a" } }, { "10,10": URL_A });
+const opened = (app: ReturnType<typeof fakeApp>) => app.calls.filter((c) => c[0] === "open").map((c) => c[1]);
+
+test("a click on a link selects its card and opens it, on a selected card and within 3 pt too", () => {
+  const app = linked();
+  app.state.selection = new Set(["a", "b"]);
+  const m = new Mouse(app);
+  m.down(at(10, 10), 0);
+  assert.deepEqual(app.calls, []);
+  m.move({ x: 12, y: 12, buttons: 1 });
+  m.up({ x: 12, y: 12 });
+  assert.deepEqual(app.calls, [["select", ["a"]], ["open", URL_A]]);
+});
+
+test("a drag from a link opens nothing, back where it began or its moves unheard too", () => {
+  for (const moves of [[[20, 10]], [[20, 10], [10, 10]], []]) {
+    const app = linked(), m = new Mouse(app);
+    m.down(at(10, 10), 0);
+    for (const [x, y] of moves) m.move({ x: x!, y: y!, buttons: 1 });
+    const [x, y] = moves.at(-1) ?? [20, 10];
+    m.up({ x: x!, y: y! });
+    assert.deepEqual([names(app).includes("drag"), opened(app)], [true, []]);
+  }
+});
+
+test("a press that ends on a link opens nothing", () => {
+  const app = linked(), m = new Mouse(app);
+  m.down(at(0, 0), 0);
+  m.move({ x: 10, y: 10, buttons: 1 });
+  m.up({ x: 10, y: 10 });
+  assert.deepEqual(opened(app), []);
+});
+
+test("⇧ or ⌥ on a link selects and opens nothing", () => {
+  for (const mods of [{ shiftKey: true }, { altKey: true }]) {
+    const app = linked(), m = new Mouse(app);
+    m.down(at(10, 10, mods), 0);
+    m.up({ x: 10, y: 10 });
+    assert.deepEqual(opened(app), [], JSON.stringify(mods));
+  }
+});
+
+test("a right-click, a lost release and a cancel open nothing", () => {
+  for (const end of [(m: Mouse) => (m.menu(), m.up({ x: 10, y: 10 })), (m: Mouse) => m.move({ x: 10, y: 10, buttons: 0 }), (m: Mouse) => m.cancel()]) {
+    const app = linked(), m = new Mouse(app);
+    m.down(at(10, 10), 0);
+    end(m);
+    assert.deepEqual(opened(app), []);
+  }
+});
+
+test("a double-click on a link opens it once", () => {
+  const app = linked(), m = new Mouse(app);
+  for (const t of [0, 100]) {
+    m.down(at(10, 10), t);
+    m.up({ x: 10, y: 10 });
+  }
+  assert.deepEqual(names(app), ["select", "select", "open", "double"]);
+});
+
+test("the pointer shows a hand over a link, but not in a drag", () => {
+  const m = new Mouse(linked()), hand = (x: number, y: number, buttons = 0) => (m.move({ x, y, buttons }), m.overLink());
+  assert.deepEqual([hand(10, 10), hand(12, 12)], [true, false]);
+  m.down(at(10, 10), 0);
+  hand(20, 10, 1);
+  assert.equal(hand(10, 10, 1), false);
+  m.leave();
+  assert.equal(m.overLink(), false);
 });

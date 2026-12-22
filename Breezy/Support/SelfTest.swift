@@ -35,6 +35,7 @@ enum SelfTest {
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
     case "edit-in-place": editInPlace(d)
+    case "links": MainActor.assumeIsolated { links(d) }
     case "frames": MainActor.assumeIsolated { frames(d) }
     case "taken-events": MainActor.assumeIsolated { takenEvents(d) }
     case "replay": MainActor.assumeIsolated { replay(d) }
@@ -437,6 +438,48 @@ extension SelfTest {
 }
 
 extension SelfTest {
+  /// A click opens the link drawn there, on the front and in the notes, and nothing beside it, dragged or in an editor;
+  /// the pointer shows a hand over it. What opens is kept here, and no page loaded.
+  @MainActor fileprivate static func links(_ d: Driver) {
+    let name = "links"
+    var opened: [String] = []
+    d.canvas.core.openLink = { opened.append($0) }
+    func expect(_ what: String, _ want: [String], _ act: () -> Void) {
+      act()
+      if opened != want { finish(name, "\(what) opened \(opened), not \(want)") }
+      opened = []
+    }
+    // on the second line, in the middle of the address and on the word before it
+    let link = NSPoint(x: 100, y: 48), word = NSPoint(x: 24, y: 48)
+    for (p, hand) in [(link, true), (word, false), (link, true), (NSPoint(x: 100, y: 300), false)] {
+      // as its tracking area hands it on, which a made-up event does not reach
+      d.canvas.mouseMoved(with: d.event(.mouseMoved, p))
+      if d.canvas.hand != hand { finish(name, "\(hand ? "no" : "a") hand at \(p)") }
+    }
+    expect("a click", ["https://example.org/a"]) { d.click(link) }
+    expect("a ⌘-click", ["https://example.org/a"]) { d.click(link, mods: .command) }
+    expect("a ⌃-click", []) { d.click(link, mods: .control) }
+    expect("a click on the word before it", []) { d.click(word) }
+    expect("a drag there and back", []) {
+      d.mouse(.leftMouseDown, link)
+      for x in [120.0, 100] { d.mouse(.leftMouseDragged, NSPoint(x: x, y: 48)) }
+      d.mouse(.leftMouseUp, link)
+    }
+    expect("a click in the editor", []) {
+      d.canvas.beginEdit("a")
+      d.click(link)
+    }
+    if d.canvas.editing == nil { finish(name, "a click on the link ended the edit") }
+    d.canvas.endEditing()
+    d.canvas.turn("a")
+    // after the turn's spring
+    d.later(0.9) {
+      expect("a click in the notes", ["https://example.org/b"]) { d.click(NSPoint(x: 60, y: 60)) }
+      expect("a click right of it", []) { d.click(NSPoint(x: 400, y: 60)) }
+      finish(name, nil)
+    }
+  }
+
   /// A card's text stays on the same pixels when its editor opens, on either side, in light and
   /// dark, at zooms that put the card between pixels.
   fileprivate static func editInPlace(_ d: Driver) {
@@ -891,10 +934,13 @@ final class Driver {
   }
 
   func mouse(_ type: NSEvent.EventType, _ p: NSPoint, clicks: Int = 1, mods: NSEvent.ModifierFlags = []) {
-    let e = NSEvent.mouseEvent(
+    window.sendEvent(event(type, p, clicks: clicks, mods: mods))
+  }
+
+  func event(_ type: NSEvent.EventType, _ p: NSPoint, clicks: Int = 1, mods: NSEvent.ModifierFlags = []) -> NSEvent {
+    NSEvent.mouseEvent(
       with: type, location: point(p), modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
       windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!
-    window.sendEvent(e)
   }
 
   func click(_ p: NSPoint, clicks: Int = 1, mods: NSEvent.ModifierFlags = []) {

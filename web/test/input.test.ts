@@ -4,6 +4,7 @@ import { App } from "../app.ts";
 import { Mouse } from "../mouse.ts";
 import * as R from "../rules.ts";
 import { command, perform } from "../keys.ts";
+import { Gestures } from "../gestures.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import { Binding } from "../binding.ts";
 import { boardRecord, cardRecord, laneRecord } from "../sync/records.ts";
@@ -355,4 +356,54 @@ test("a lane let go shorter than its stack, or widened over a loose card, is set
     a.undo();
     assert.deepEqual(a.model.board, before, what);
   }
+});
+
+/** An app whose card a is one link, and what it opens. */
+function linked() {
+  const { app: a, mouse } = app(), opened: string[] = [];
+  (a.view as FakeView).linkAt = (id) => id === "a" ? "https://example.org/a" : null;
+  a.input.openLink = (url) => void opened.push(url);
+  return { app: a, mouse, opened, fingers: new Gestures(a.input) };
+}
+
+test("a tap on a link selects its card and opens it", () => {
+  const { app: a, opened, fingers } = linked();
+  fingers.down(1, 700, 90, 0);
+  assert.deepEqual(opened, []);
+  fingers.up(1, 703, 90, 80);
+  assert.deepEqual(opened, ["https://example.org/a"]);
+  assert.deepEqual([...a.state.selection], ["a"]);
+});
+
+test("a pan, a hold, a held drag and a pinch on a link open nothing, nor does a tap that stops the board", () => {
+  const { app: a, opened, fingers } = linked();
+  fingers.down(1, 700, 90, 0);
+  fingers.move(1, 730, 90, 50);
+  fingers.up(1, 700, 90, 100);
+  for (const to of [700, 760]) {
+    fingers.down(1, 700, 90, 1000);
+    fingers.tick(1400);
+    fingers.move(1, to, 90, 1500);
+    fingers.up(1, to, 90, 1600);
+  }
+  const at = R.card(a.model.board, "a")!, p = a.view.toScreen({ x: at.x + 60, y: at.y + 10 });
+  fingers.down(1, p.x, p.y, 3000);
+  fingers.down(2, p.x + 40, p.y, 3010);
+  fingers.up(2, p.x + 40, p.y, 3050);
+  fingers.up(1, p.x, p.y, 3060);
+  a.input.stoppedCoast = true;
+  fingers.down(1, p.x, p.y, 5000);
+  fingers.up(1, p.x, p.y, 5050);
+  assert.deepEqual(opened, []);
+});
+
+test("a link is none under its card's corner, nor on a card someone else holds", () => {
+  const { app: a } = linked();
+  assert.equal(a.input.linkAt({ x: 700, y: 90 }), "https://example.org/a");
+  // a finger's larger corner leaves it the link
+  assert.equal(a.input.linkAt({ x: 790, y: 90 }), "https://example.org/a");
+  assert.equal(a.input.linkAt({ x: 830, y: 110 }), null);
+  assert.equal(a.input.linkAt({ x: 100, y: 10 }), null);
+  a.state.taken.set("a", { device: "b", name: "Bo", colour: "#000" } as never);
+  assert.equal(a.input.linkAt({ x: 700, y: 90 }), null);
 });
