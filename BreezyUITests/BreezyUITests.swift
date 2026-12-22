@@ -88,6 +88,13 @@ final class BreezyUITests: XCTestCase {
 
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
+  func testADoubleClickInTheBoardsWindowOpensTheBoardWithoutRenamingIt() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(empty, ["-BreezySelfTest", "boards-rename", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS boards-rename")
+  }
+
   func testCreateTypeAndUndoACard() {
     open(empty)
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleClick()
