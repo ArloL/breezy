@@ -64,6 +64,8 @@ export class NativeSurface implements Surface {
   private readonly home = document.createComment("native-content");
   private userScrolled = false;
   private scrolledAt = 0;
+  /** When the page heard that the user's last pan had ended. */
+  private endedAt = -Infinity;
   private scrolling = false;
   private readonly resize: ResizeObserver;
   private readonly off = new AbortController();
@@ -92,10 +94,11 @@ export class NativeSurface implements Surface {
     return !!this.pinch?.springing;
   }
 
-  /** Whether the browser still scrolls the board from a pan of the user's, as after a flick; not for ever where it tells no
-   * `scrollend`, as each tap would then only stop it. */
-  get coasting() {
-    return this.userScrolled && performance.now() - this.scrolledAt < 250;
+  /** Whether the browser still scrolled the board from a pan of the user's, as after a flick, when a finger came down at
+   * `t`: a busy page may hear of the scroll's end before it hears of the finger that ended it. Not for ever where the
+   * browser tells no `scrollend`, as each tap would then only stop it. */
+  coasting(t: number) {
+    return (this.userScrolled || t < this.endedAt) && t - this.scrolledAt < 250;
   }
 
   apply(cam: Cam) {
@@ -256,6 +259,7 @@ export class NativeSurface implements Surface {
     this.flight.note("input", "native scroll end", { at: [r(at.x), r(at.y)] });
     if (!this.userScrolled || this.pinching || planted("native-no-settle")) return;
     this.userScrolled = false;
+    this.endedAt = performance.now();
     this.settle();
   }
 
