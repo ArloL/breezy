@@ -18,9 +18,11 @@ public struct Room {
 }
 
 extension Board {
+  /// A new card at the grid point nearest (`x`, `y`), but in the lane that point is in, not below its end.
   @discardableResult
   public mutating func addCard(x: Double, y: Double) -> String {
-    let card = Card(id: newID(), x: snap(x), y: snap(y))
+    let l = lanes.first { y < $0.y + $0.h && $0.rect.takes(Rect(x: snap(x), y: y, w: Metrics.cardWidth, h: 0)) }
+    let card = Card(id: newID(), x: snap(x), y: l.map { min(snap(y), $0.y + $0.h - Metrics.grid) } ?? snap(y))
     cards.append(card)
     return card.id
   }
@@ -108,7 +110,7 @@ extension Board {
 
   public func cardsInLane(_ id: String, heightOf: HeightOf) -> [Card] {
     guard let lane = lane(id) else { return [] }
-    return cards.filter { lane.rect.containsCentre(of: $0.rect(height: heightOf($0.id))) }
+    return cards.filter { lane.rect.takes($0.rect(height: heightOf($0.id))) }
   }
 
   public func cardsInRect(_ r: Rect, heightOf: HeightOf) -> [Card] {

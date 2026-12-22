@@ -109,7 +109,7 @@ enum SelfTest {
     guard let moved = d.board.card("a") else { finish(name, "card gone") }
     let centre = moved.rect(height: d.canvas.height("a"))
     if moved.y != lane.y + Metrics.stackTop { finish(name, "card at y \(moved.y), want \(lane.y + Metrics.stackTop)") }
-    if !lane.rect.containsCentre(of: centre) { finish(name, "card not in lane: \(moved.x), \(moved.y)") }
+    if !lane.rect.takes(centre) { finish(name, "card not in lane: \(moved.x), \(moved.y)") }
     if !d.model.undoManager.canUndo { finish(name, "no undo step") }
     finish(name, nil)
   }

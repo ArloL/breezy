@@ -23,7 +23,10 @@ export function snap(v: number) {
 
 export const intersects = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 export const contains = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-export const containsCentre = (r: Rect, b: Rect) => contains(r, b.x + b.w / 2, b.y + b.h / 2);
+/** Whether lane `l` takes card `c`: by its centre, or at the lane's end by its first two lines, `past` it at most, as a
+ * card that grew or was let go there hangs out of the lane until the lane grows. */
+export const inLane = (l: Rect, c: Rect, past = 0) =>
+  contains({ ...l, h: l.h + past }, c.x + c.w / 2, c.y + Math.min(c.h / 2, GRID)) || contains(l, c.x + c.w / 2, c.y + c.h / 2);
 /** Whether the two overlap horizontally, as cards in one column of a lane do. */
 export const sharesColumn = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w;
 /** The first grid line at least `ROOM` below `r`. */
@@ -39,8 +42,10 @@ export function newID(): string {
 export const card = (b: Board, id: string) => b.cards.find((c) => c.id === id);
 export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 
+/** A new card at the grid point nearest (`x`, `y`), but in the lane that point is in, not below its end. */
 export function addCard(b: Board, x: number, y: number) {
-  const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
+  const l = b.lanes.find((l) => y < l.y + l.h && inLane(l, { x: snap(x), y, w: CARD_W, h: 0 }));
+  const c: Card = { id: newID(), x: snap(x), y: l ? Math.min(snap(y), l.y + l.h - GRID) : snap(y), w: CARD_W, text: "", color: 1 };
   b.cards.push(c);
   return c.id;
 }
@@ -139,21 +144,21 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   const copies = new Map(ids.map((id, i) => [id, clip.cards[i].h]));
   const heightOf = (id: string) => copies.get(id) ?? measured(id);
   const free: [ClipCard, Card][] = [];
-  const home = (r: Rect) => b.lanes.find((l) => containsCentre(laneRect(l), r));
+  const home = (r: Rect) => b.lanes.find((l) => inLane(laneRect(l), r));
   clip.cards.forEach((k, i) => {
     const copy: Card = { id: ids[i], x: k.x, y: k.y, w: k.w, text: k.text, color: k.color, ...(k.notes ? { notes: k.notes } : {}) };
     const o = same ? card(b, k.id) : undefined;
     const kr = { x: k.x, y: k.y, w: k.w, h: k.h };
     const l = same && !o ? home(kr) : undefined;
     if (o && home(cardRect(o, heightOf(o.id)))) {
-      // Centre just after the original's: settle orders the copy next.
-      b.cards.push({ ...copy, x: o.x, y: o.y + heightOf(o.id) / 2 - k.h / 2 + 1 });
+      // Top just after the original's: settle orders the copy next.
+      b.cards.push({ ...copy, x: o.x, y: o.y + 1 });
     } else if (l) {
       const n = b.cards
-        .filter((c) => c.y >= k.y && containsCentre(laneRect(l), cardRect(c, heightOf(c.id))) && sharesColumn(kr, cardRect(c, heightOf(c.id))))
+        .filter((c) => c.y >= k.y && inLane(laneRect(l), cardRect(c, heightOf(c.id))) && sharesColumn(kr, cardRect(c, heightOf(c.id))))
         .sort((p, q) => p.y - q.y)[0];
-      // Centre just before n's.
-      if (n) copy.y = n.y + heightOf(n.id) / 2 - k.h / 2 - 1;
+      // Top just before n's.
+      if (n) copy.y = n.y - 1;
       b.cards.push(copy);
     } else {
       free.push([k, copy]);
@@ -178,7 +183,7 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
  * and the lane stacks it; else the nearest open spot, so that it covers no card. */
 export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf) {
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
-  if (b.lanes.some((l) => containsCentre(laneRect(l), at))) return at;
+  if (b.lanes.some((l) => inLane(laneRect(l), at))) return at;
   return openSpot(b, at.w, at.h, x, y, heightOf);
 }
 
@@ -222,7 +227,7 @@ export function resizeLane(b: Board, id: string, w: number, h: number) {
 
 export function cardsInLane(b: Board, id: string, heightOf: HeightOf) {
   const l = lane(b, id);
-  return l ? b.cards.filter((c) => containsCentre(l, cardRect(c, heightOf(c.id)))) : [];
+  return l ? b.cards.filter((c) => inLane(l, cardRect(c, heightOf(c.id)))) : [];
 }
 
 export const cardsInRect = (b: Board, r: Rect, heightOf: HeightOf) => b.cards.filter((c) => intersects(r, cardRect(c, heightOf(c.id))));
@@ -232,12 +237,12 @@ export function pile(b: Board, id: string, heightOf: HeightOf): string[] {
   const c = card(b, id);
   if (!c) return [];
   const cr = cardRect(c, heightOf(id));
-  const l = b.lanes.find((x) => containsCentre(laneRect(x), cr));
+  const l = b.lanes.find((x) => inLane(laneRect(x), cr));
   if (!l) return [id];
   return b.cards
     .filter((x) => {
       const xr = cardRect(x, heightOf(x.id));
-      return x.id === id || (x.y > c.y && sharesColumn(cr, xr) && containsCentre(laneRect(l), xr));
+      return x.id === id || (x.y > c.y && sharesColumn(cr, xr) && inLane(laneRect(l), xr));
     })
     .map((x) => x.id);
 }
@@ -259,6 +264,8 @@ interface Box {
   index: number;
   rect: Rect;
   held: boolean;
+  /** How far past a lane's end it may begin, for `inLane`: a held card right below, but none that is over another lane. */
+  past: number;
 }
 
 function compare(a: number[], b: number[]) {
@@ -279,8 +286,9 @@ function column(l: Lane, r: Rect) {
 }
 
 /**
- * Floats the cards in each lane up their columns in order of their centres; lanes grow to fit.
- * Cards `held` in a drag stay where they are but are ordered as a block by their top card and
+ * Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its centre
+ * below the next one's; lanes grow to fit.
+ * Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
  * keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
  * stood when the drag began, so dragging away gives cards back their places.
  */
@@ -293,18 +301,21 @@ export function settle(
     for (const c of b.cards) if (base.cardY.has(c.id)) c.y = base.cardY.get(c.id)!;
     for (const l of b.lanes) if (base.laneH.has(l.id)) l.h = base.laneH.get(l.id)!;
   }
-  const boxes = b.cards.map((c, index) => ({ index, rect: cardRect(c, heightOf(c.id)), held: held.has(c.id) }));
+  const boxes = b.cards.map((c, index): Box => {
+    const rect = cardRect(c, heightOf(c.id)), h = held.has(c.id);
+    return { index, rect, held: h, past: !h ? 0 : b.lanes.some((l) => inLane(l, rect, -Infinity)) ? -Infinity : GRID };
+  });
   const done = new Set<number>();
   for (const l of b.lanes) {
     let members: Box[] = [];
     // again once the lane has grown over a card below it, as every other device stacks from the grown lane
     for (;;) {
-      const inside = boxes.filter((x) => !done.has(x.index) && containsCentre(l, x.rect));
+      const inside = boxes.filter((x) => !done.has(x.index) && inLane(l, x.rect, x.past));
       if (inside.length === members.length) break;
       members = inside;
       const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
       const key = (x: Box) =>
-        x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index];
+        x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : top ? [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index] : [x.rect.y, 1, x.rect.h, x.index];
       members.sort((p, q) => compare(key(p), key(q)));
       const placed: Rect[] = [];
       for (const x of members) {

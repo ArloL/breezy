@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as R from "../rules.ts";
 import type { Board, Card, Lane } from "../types.ts";
 
@@ -143,6 +144,25 @@ test("a lane that grows over a loose card below it stacks that card at once", ()
   assert.deepEqual(ys(b, "a", "b", "c", "loose"), [72, 144, 216, 288]);
   assert.equal(b.lanes[0].h, 360);
 });
+
+type AtEnd = { name: string; lane: number; below?: number; cards: Record<string, [y: number, h: number]>; drop?: { ids: string[]; y: number }; click?: number; want: Record<string, number> };
+/** A lane from the top to `lane`, its cards at x 24, those to `drop` beside it, another lane from `below`; StackingTests.swift plays the same. */
+for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/lane-end.json", import.meta.url), "utf8")) as AtEnd[]) {
+  test(`the lane's end: ${c.name}`, () => {
+    const ids = c.drop?.ids ?? [], b = board(Object.entries(c.cards).map(([id, [y]]) => card(id, ids.includes(id) ? 600 : 24, y)), [lane("l", 0, 0, 288, c.lane), ...(c.below ? [lane("m", 0, c.below, 288, 480)] : [])]);
+    const heightOf = (id: string) => c.cards[id]?.[1] ?? 48;
+    if (c.click !== undefined) R.card(b, R.addCard(b, 24, c.click))!.id = "new";
+    if (c.drop) {
+      const { origins, room } = drag(b, ids);
+      R.moveCards(b, origins, -576, c.drop.y, { ...room, heightOf });
+      R.land(b, new Set(ids), { ...room, heightOf });
+    }
+    for (const again of ["here", "on the other device"]) {
+      R.gravity(b, heightOf);
+      assert.deepEqual({ lane: b.lanes[0].h, ...Object.fromEntries(b.cards.map((k) => [k.id, k.y])) }, c.want, again);
+    }
+  });
+}
 
 test("a lane grows to fit its stack and shrinks back", () => {
   const b = stackBoard(240);
