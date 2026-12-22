@@ -90,8 +90,8 @@ final class BreezyUITests: XCTestCase {
   func testAClickOpensTheLinkDrawnThere() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"""
-    {"format": 1, "lanes": [],
-     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Title\nSee https://example.org/a now", "notes": "https://example.org/b", "color": 1}, {"id": "b", "x": 480, "y": 240, "w": 240, "text": "b", "color": 1}]}
+    {"format": 1, "lanes": [{"id": "l", "x": 0, "y": 240, "w": 288, "h": 240, "title": "Lane"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Title\nSee https://example.org/a now", "notes": "https://example.org/b", "color": 1}, {"id": "b", "x": 480, "y": 240, "w": 240, "text": "b", "color": 1}, {"id": "c", "x": 480, "y": 0, "w": 240, "text": "https://example.org/address_over_two_lines\nEnd", "color": 1}]}
     """#, ["-BreezySelfTest", "links", "-BreezySelfTestOut", out.path])
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS links")
