@@ -1,1 +1,1 @@
-e0a73540 does not start (place.ts imports containsCentre, gone from rules.ts); searching on with that one name swapped in a scratch build
+Seeded a 139-card board; board undo/redo/reload hold so far; now editing in long texts, links, find, clipboard
