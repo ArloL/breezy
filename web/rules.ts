@@ -196,12 +196,35 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   return ids;
 }
 
-/** Where a new empty card with its top-left near (`x`, `y`) goes: there if it joins a lane, as a card let go there does,
- * and the lane stacks it; else the nearest open spot, so that it covers no card. */
-export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf) {
+/** Where a new empty card with its top-left near (`x`, `y`) goes. Right below card `last`, the one made before it, while
+ * any of that shows in `view`: next in its lane, else at the first place clear of the rest. Else there if it joins a
+ * lane, as a card let go there does, and the lane stacks it; else the nearest open spot, so that it covers no card. */
+export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, last: string | null, view: Rect) {
+  const c = card(b, last ?? ""), r = c && cardRect(c, heightOf(c.id));
+  if (r && intersects(r, view)) {
+    // its top just after the last one's: the lane stacks it next
+    if (b.lanes.some((l) => inLane(laneRect(l), r))) return { x: r.x, y: r.y + GRID };
+    return clearFrom(b, { ...r, x: snap(r.x), h: 2 * GRID }, "y", "h", heightOf);
+  }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
   if (b.lanes.some((l) => inLane(laneRect(l), at))) return at;
   return openSpot(b, at.w, at.h, x, y, heightOf);
+}
+
+/** Where a new lane with its top-left near (`x`, `y`) goes: the first place right of lane `last`, the one made before it,
+ * tops level, while any of that shows in `view`; else the nearest open spot. */
+export function laneSpot(b: Board, x: number, y: number, heightOf: HeightOf, last: string | null, view: Rect) {
+  const l = lane(b, last ?? "");
+  if (l && intersects(l, view)) return clearFrom(b, { x: l.x, y: l.y, w: LANE_W, h: LANE_H }, "x", "w", heightOf);
+  return openSpot(b, LANE_W, LANE_H, x, y, heightOf);
+}
+
+/** The first place for `r` from where it is on along one axis, a grid from every card and lane in its way. */
+function clearFrom(b: Board, r: Rect, at: "x" | "y", size: "w" | "h", heightOf: HeightOf) {
+  const taken = [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
+  for (let t; (t = taken.find((t) => intersects(t, { ...r, [at]: r[at] - GRID, [size]: r[size] + 2 * GRID }))); )
+    r = { ...r, [at]: Math.ceil((t[at] + t[size] + GRID) / GRID) * GRID };
+  return r;
 }
 
 /** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane. */

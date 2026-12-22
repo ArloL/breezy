@@ -10,6 +10,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   /// What a press, drag and release do; this view turns events into calls on it and draws what it holds.
   let core: CanvasCore
   var board: Board { model.board }
+  /// The lane last made here since the board opened: the next goes right of it.
+  var lastLane: String?
   /// Called after every board change, for the find bar.
   var onBoardChange: (() -> Void)?
 

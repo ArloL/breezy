@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BreezyKit
 
@@ -124,4 +125,17 @@ import Testing
   #expect([right.x, right.y] == [-24, 0])
   let below = board([card("a", 0, 60)], []).openSpot(w: 240, h: 48, near: 0, 0, heightOf: h48)
   #expect([below.x, below.y] == [0, -24])
+}
+
+struct NewLane: Decodable {
+  var name: String, lanes: [[Double]], cards: [[Double]]?, after: Int?, want: [Double]
+}
+
+/// Made near the top left of a view 1000 × 800, after the lane of that number; rules.test.ts plays the same.
+@Test func aNewLaneGoesRightOfTheLastOneMadeWhileThatShows() throws {
+  for c in try JSONDecoder().decode([NewLane].self, from: fixture("new-lane.json")) {
+    let b = board((c.cards ?? []).enumerated().map { card("c\($0)", $1[0], $1[1]) }, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
+    let s = b.laneSpot(near: 0, 0, after: c.after.map(String.init), in: Rect(x: 0, y: 0, w: 1000, h: 800), heightOf: h48)
+    #expect([s.x, s.y] == c.want, "\(c.name)")
+  }
 }

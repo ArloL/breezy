@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { App } from "../app.ts";
 import * as R from "../rules.ts";
 import { sampleBoard } from "../sample.ts";
-import type { Board, Card, Point } from "../types.ts";
+import type { Board, Card, Lane, Point } from "../types.ts";
 import { fakePorts, FakeView, PHONE } from "./fakes.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
@@ -24,7 +24,7 @@ function plus(a: App, at: Point) {
 }
 
 const lane = { id: "l", x: 0, y: 0, w: 480, h: 480, title: "Lane" };
-const inLane = (a: App, c: Card) => R.inLane(R.laneRect(lane), R.cardRect(c, a.heightOf(c.id)));
+const inLane = (a: App, c: Card, l: Lane = lane) => R.inLane(R.laneRect(l), R.cardRect(c, a.heightOf(c.id)));
 const overlaps = (a: App) => {
   const rs = a.model.board.cards.map((c) => R.cardRect(c, a.heightOf(c.id)));
   return rs.flatMap((p, i) => rs.slice(i + 1).filter((q) => R.intersects(p, q)));
@@ -136,5 +136,81 @@ test("a new card in a lane lines up with one dropped there, by finger, mouse and
         assert.equal(a.model.board.cards[1].x, R.card(a.model.board, "k")!.x, `${anchor} at ${x} of ${w}`);
       }
     }
+  }
+});
+
+/** + → Card `n` times, each given its number, the view's centre where the view is by then; the cards as they stand, top first. */
+function numbered(a: App, n: number, text = (i: number) => `${i}`) {
+  const made: string[] = [];
+  for (let i = 1; i <= n; i++) {
+    a.newCard(a.view.toWorld(a.view.centre()), "open");
+    made.push([...a.state.selection][0]!);
+    a.model.update((b) => R.setText(b, made.at(-1)!, text(i)));
+    a.endEditing();
+  }
+  const cards = made.map((id) => R.card(a.model.board, id)!);
+  return { cards, order: [...cards].sort((p, q) => p.y - q.y).map((c) => c.text[0]).join("") };
+}
+
+test("cards made one after another with + stand in the order made, in a lane and without one, on a phone too (#630)", () => {
+  for (const phone of [false, true]) for (const lanes of [[], [{ ...lane, w: 288, h: 720 }], [{ ...lane, w: 552, h: 720 }]]) {
+    const a = app({ cards: [], lanes });
+    if (phone) (a.view as FakeView).screen = PHONE;
+    const at = a.view.toWorld(a.view.centre());
+    for (const l of a.model.board.lanes) l.x = R.snap(at.x - 144);
+    // of one line and of five
+    const { cards, order } = numbered(a, 7, (i) => i + "\nmore".repeat(i % 2 * 4)), what = `${phone ? "phone" : "desktop"}, lane of ${lanes[0]?.w}`;
+    assert.equal(order, "1234567", what);
+    assert.equal(new Set(cards.map((c) => c.x)).size, 1, what);
+    assert.deepEqual(overlaps(a), [], what);
+    assert.equal(cards.every((c) => a.model.board.lanes.some((l) => inLane(a, c, l))), lanes.length > 0, what);
+  }
+});
+
+test("a card made with + goes right below the last one, before what stood below that, and past a loose card in its way", () => {
+  const k = (id: string, x: number, y: number) => ({ id, x, y, w: 240, text: id, color: 1 });
+  const inA = app({ cards: [k("a", 24, 72), k("b", 24, 144), k("c", 24, 216)], lanes: [{ ...lane, w: 288 }] });
+  plus(inA, { x: 144, y: 170 });
+  plus(inA, { x: 144, y: 440 });
+  const text = [...inA.model.board.cards].sort((p, q) => p.y - q.y).map((c) => c.text).join(" ");
+  assert.equal(text, "a b word word c");
+  const loose = app({ cards: [k("a", 500, 300)], lanes: [] });
+  const first = plus(loose, { x: 620, y: 200 }), second = plus(loose, { x: 620, y: 200 });
+  assert.deepEqual([first.x, second.x, second.y], [504, 504, 384]);
+});
+
+test("a card by a double-click or a double tap goes where one points, after one by + too, and + goes on from its own last", () => {
+  const a = app({ cards: [], lanes: [] });
+  const first = plus(a, { x: 620, y: 200 });
+  for (const anchor of ["corner", "centre"] as const) {
+    a.newCard({ x: 960, y: 480 }, anchor);
+    const c = a.model.board.cards.at(-1)!;
+    assert.deepEqual([c.x, c.y], anchor === "corner" ? [960, 480] : [840, 456]);
+    a.model.update((b) => R.setText(b, c.id, "word"));
+    a.endEditing();
+  }
+  const next = plus(a, { x: 620, y: 600 });
+  assert.deepEqual([next.x, next.y], [first.x, first.y + 72]);
+});
+
+test("with the last card made with + deleted, out of view or on another board, the next goes to the middle of the view", () => {
+  for (const gone of ["deleted", "left blank", "out of view", "another board"]) {
+    const a = app({ cards: [], lanes: [] });
+    const c = plus(a, { x: 620, y: 200 });
+    if (gone === "deleted") a.removeSelection();
+    if (gone === "left blank") {
+      a.model.perform("Edit Card", (b) => {
+        R.setText(b, c.id, "");
+        R.finishEdit(b, c.id);
+      });
+    }
+    if (gone === "out of view") a.view.setCamera({ x: 0, y: -5000, zoom: 1 });
+    if (gone === "another board") {
+      const b = structuredClone(a.model.board);
+      a.load({ cards: [], lanes: [] });
+      a.load(b);
+    }
+    const n = plus(a, { x: 620, y: 5600 });
+    assert.deepEqual([n.x, n.y], [504, 5568], gone);
   }
 });
