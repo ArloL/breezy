@@ -222,8 +222,7 @@ export class MacDevice extends Device {
     return this.made(before, "cards");
   }
 
-  /** The toolbar's New Lane, which puts it in the open spot nearest the middle of the view, wherever (x, y) is, and Esc to
-   * leave it its name. */
+  /** The toolbar's New Lane, which places it itself, wherever (x, y) is, and Esc to leave it its name. */
   async addLane(): Promise<string> {
     const before = await this.scene();
     await this.command({ cmd: "newLane" });
