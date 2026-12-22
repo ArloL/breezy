@@ -1343,10 +1343,11 @@ extension SelfTest {
     BoardsWindowController.shared.showWindow(nil)
     window = BoardsWindowController.shared.window!
     // as if the app were in front: the list edits a name only in the key window, and there is none on a locked screen
-    let key: AnyClass = objc_allocateClassPair(type(of: window), "BreezyKeyWindow", 0)!
-    class_addMethod(key, #selector(getter: NSWindow.isKeyWindow), imp_implementationWithBlock({ _ in true } as @convention(block) (AnyObject) -> Bool), "B@:")
-    objc_registerClassPair(key)
-    object_setClass(window, key)
+    // through the method, not a subclass set on the window: that drops the one KVO gave it, and AppKit throws as another
+    // window becomes main
+    let boards = window, selector = #selector(getter: NSWindow.isKeyWindow), method = class_getInstanceMethod(NSWindow.self, selector)!
+    let original = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (AnyObject, Selector) -> Bool).self)
+    method_setImplementation(method, imp_implementationWithBlock({ $0 === boards || original($0, selector) } as @convention(block) (AnyObject) -> Bool))
     outline = Self.views(in: window.contentView!).lazy.compactMap { $0 as? NSOutlineView }.first!
   }
 
