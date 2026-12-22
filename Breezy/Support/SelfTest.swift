@@ -49,7 +49,8 @@ enum SelfTest {
   }
 
   /// A double-click in the Boards window opens the board and leaves its name alone; a slow click on the selected name,
-  /// or Return, renames. Its clicks go through the app's queue, as AppKit reads the event it is handling.
+  /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Its clicks go through the app's queue,
+  /// as AppKit reads the event it is handling.
   @MainActor private static func boardsRename(_ d: Driver) {
     let name = "boards-rename", boards = BoardsWindowController.shared
     boards.showWindow(nil)
@@ -68,6 +69,10 @@ enum SelfTest {
         NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
           windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!, atStart: false)
       }
+    }
+    func stroke(_ chars: String, _ code: UInt16) {
+      w.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: w.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!)
     }
     // past the time in which a second click makes it a double-click
     let slow = NSEvent.doubleClickInterval + 0.5, gap = NSEvent.doubleClickInterval * 0.8
@@ -90,10 +95,19 @@ enum SelfTest {
     steps.append((slow, {
       if !editing() { finish(name, "a slow click on the selected name did not rename it") }
       w.makeFirstResponder(o)
-      w.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-        windowNumber: w.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!)
+      stroke("\r", 36)
     }))
-    steps.append((0.3, { finish(name, editing() ? nil : "Return did not rename the selected board") }))
+    steps.append((0.3, {
+      if !editing() { finish(name, "Return did not rename the selected board") }
+      stroke("\u{1b}", 53)
+    }))
+    steps.append((slow, {
+      if editing() { finish(name, "Esc did not end the rename") }
+      click()
+    }))
+    // before a second click would make it a double-click; AppKit edits an editable name of itself then
+    steps.append((0.1, { stroke("\u{F700}", 126) }))
+    steps.append((slow, { finish(name, editing() ? "after Esc out of a rename, a click on the name and ↑ at once left a name in editing" : nil) }))
     func next() {
       let (wait, step) = steps.removeFirst()
       d.later(wait) { MainActor.assumeIsolated { step(); if !steps.isEmpty { next() } } }
