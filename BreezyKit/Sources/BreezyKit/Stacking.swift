@@ -35,23 +35,29 @@ extension Board {
     }
     var done = Set<Int>()
     for li in lanes.indices {
-      let area = lanes[li].rect
-      let members = boxes.filter { !done.contains($0.index) && area.containsCentre(of: $0.rect) }
+      var members: [Box] = []
+      // again once the lane has grown over a card below it, as every other device stacks from the grown lane
+      while true {
+        let area = lanes[li].rect
+        let inside = boxes.filter { !done.contains($0.index) && area.containsCentre(of: $0.rect) }
+        if inside.count == members.count { break }
+        members = inside
+        let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }
+        func key(_ b: Box) -> (Double, Int, Double, Int) {
+          b.held ? (top!.rect.y + top!.rect.h / 2, 0, b.rect.y, b.index) : (b.rect.y + b.rect.h / 2, 1, b.rect.y, b.index)
+        }
+        var placed: [Rect] = []
+        for b in members.sorted(by: { key($0) < key($1) }) {
+          let x = b.held ? lanes[li].column(for: b.rect) : b.rect.x
+          var y = lanes[li].y + Metrics.stackTop
+          for p in placed where p.sharesColumn(with: Rect(x: x, y: 0, w: b.rect.w, h: 0)) { y = max(y, p.lineBelow) }
+          let r = Rect(x: x, y: y, w: b.rect.w, h: b.rect.h)
+          placed.append(r)
+          if !b.held || land { (cards[b.index].x, cards[b.index].y) = (x, y) }
+          lanes[li].h = max(lanes[li].h, r.lineBelow - lanes[li].y)
+        }
+      }
       for b in members { done.insert(b.index) }
-      let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }
-      func key(_ b: Box) -> (Double, Int, Double, Int) {
-        b.held ? (top!.rect.y + top!.rect.h / 2, 0, b.rect.y, b.index) : (b.rect.y + b.rect.h / 2, 1, b.rect.y, b.index)
-      }
-      var placed: [Rect] = []
-      for b in members.sorted(by: { key($0) < key($1) }) {
-        let x = b.held ? lanes[li].column(for: b.rect) : b.rect.x
-        var y = lanes[li].y + Metrics.stackTop
-        for p in placed where p.sharesColumn(with: Rect(x: x, y: 0, w: b.rect.w, h: 0)) { y = max(y, p.lineBelow) }
-        let r = Rect(x: x, y: y, w: b.rect.w, h: b.rect.h)
-        placed.append(r)
-        if !b.held || land { (cards[b.index].x, cards[b.index].y) = (x, y) }
-        lanes[li].h = max(lanes[li].h, r.lineBelow - lanes[li].y)
-      }
     }
   }
 

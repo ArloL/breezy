@@ -296,20 +296,26 @@ export function settle(
   const boxes = b.cards.map((c, index) => ({ index, rect: cardRect(c, heightOf(c.id)), held: held.has(c.id) }));
   const done = new Set<number>();
   for (const l of b.lanes) {
-    const members = boxes.filter((x) => !done.has(x.index) && containsCentre(l, x.rect));
-    for (const x of members) done.add(x.index);
-    const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
-    const key = (x: Box) =>
-      x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index];
-    members.sort((p, q) => compare(key(p), key(q)));
-    const placed: Rect[] = [];
-    for (const x of members) {
-      const r = { ...x.rect, x: x.held ? column(l, x.rect) : x.rect.x, y: l.y + STACK_TOP };
-      for (const p of placed) if (sharesColumn(p, r)) r.y = Math.max(r.y, lineBelow(p));
-      placed.push(r);
-      if (!x.held || land) Object.assign(b.cards[x.index], { x: r.x, y: r.y });
-      l.h = Math.max(l.h, lineBelow(r) - l.y);
+    let members: Box[] = [];
+    // again once the lane has grown over a card below it, as every other device stacks from the grown lane
+    for (;;) {
+      const inside = boxes.filter((x) => !done.has(x.index) && containsCentre(l, x.rect));
+      if (inside.length === members.length) break;
+      members = inside;
+      const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
+      const key = (x: Box) =>
+        x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index];
+      members.sort((p, q) => compare(key(p), key(q)));
+      const placed: Rect[] = [];
+      for (const x of members) {
+        const r = { ...x.rect, x: x.held ? column(l, x.rect) : x.rect.x, y: l.y + STACK_TOP };
+        for (const p of placed) if (sharesColumn(p, r)) r.y = Math.max(r.y, lineBelow(p));
+        placed.push(r);
+        if (!x.held || land) Object.assign(b.cards[x.index], { x: r.x, y: r.y });
+        l.h = Math.max(l.h, lineBelow(r) - l.y);
+      }
     }
+    for (const x of members) done.add(x.index);
   }
 }
 
