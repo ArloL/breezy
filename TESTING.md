@@ -101,7 +101,7 @@ Every run keeps what each device's app recorded (`web/flight.ts`, and in the sam
 | B1 | — | plant: tall-fake-cards | plant: reveal-current | — | — | claimed | — | — |
 | B2 | plant: ime-keys | — | — | — | plant: focus-away | claimed | — | — |
 | B3 | plant: lost-release | plant: stale-hover | claimed | — | — | claimed | claimed | — |
-| B4 | plant: merge-local | — | claimed | plant: pushed-skip, merge-local, order-all | — | plant: outage-unsaid | — | — |
+| B4 | plant: merge-local, order-all | — | claimed | plant: pushed-skip, merge-local | — | plant: outage-unsaid | — | — |
 | B5 | plant: half-deploy | — | — | claimed | — | plant: no-snapshot, late-pull | claimed | — |
 | B6 | plant: zoom-slow | — | — | — | — | plant: native-scroll-scale, native-no-settle | plant: uncached-heights, edit-after-push, layout-each-move | — |
 | B7 | — | — | — | — | — | — | — | plant: half-uploaded |
