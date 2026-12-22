@@ -111,12 +111,30 @@ test("a tap by a lane: in its left or right half the card is in it, next to it t
     a.newCard({ x, y: 300 });
     return [a.model.board.cards[0].x, a.model.board.cards[0].y];
   };
-  assert.deepEqual(tap(20, 0), [0, 72]);
-  assert.deepEqual(tap(100, 0), [0, 72]);
-  assert.deepEqual(tap(268, 0), [48, 72]);
+  assert.deepEqual(tap(20, 0), [24, 72]);
+  assert.deepEqual(tap(100, 0), [24, 72]);
+  assert.deepEqual(tap(268, 0), [24, 72]);
   assert.deepEqual(tap(-40, 0), [-240, 288]);
   assert.deepEqual(tap(328, 0), [288, 288]);
   assert.deepEqual(tap(328, 0, 528), [288, 288]);
-  assert.deepEqual(tap(309, 0, 336), [48, 72]);
-  assert.deepEqual(tap(315, 0, 336), [336, 72]);
+  assert.deepEqual(tap(309, 0, 336), [24, 72]);
+  assert.deepEqual(tap(315, 0, 336), [360, 72]);
+});
+
+test("a new card in a lane lines up with one dropped there, by finger, mouse and menu", () => {
+  for (const w of [96, 288, 552, 840]) {
+    for (const anchor of ["corner", "centre", "open"] as const) {
+      for (let x = 30; x < w; x += 60) {
+        const a = app({ cards: [{ id: "k", x: 2000, y: 0, w: 240, text: "a", color: 1 }], lanes: [{ ...lane, w }] });
+        const b = a.model.board, room = { heightOf: a.heightOf, base: R.layout(b, new Set(["k"])) };
+        a.model.update((b) => {
+          R.card(b, "k")!.x = x - R.CARD_W / 2;
+          R.card(b, "k")!.y = 200;
+          R.land(b, new Set(["k"]), room);
+        });
+        a.newCard({ x, y: 300 }, anchor);
+        assert.equal(a.model.board.cards[1].x, R.card(a.model.board, "k")!.x, `${anchor} at ${x} of ${w}`);
+      }
+    }
+  }
 });
