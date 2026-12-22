@@ -1750,15 +1750,22 @@ extension SelfTest {
     func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), from x: Int = 0) -> Int {
       (x..<b.w).reduce(0) { n, x in n + (0..<b.h).filter { y in zip(before.at(x, y), b.at(x, y)).contains { abs($0 - $1) > 0.02 } }.count }
     }
-    /// What VoiceOver reads as the help of each text in the window.
-    func helps(_ element: Any) -> [String] {
+    /// The texts VoiceOver finds in the window, each with its help; macOS 26 has the item's own label among them.
+    func texts(_ element: Any) -> [(text: String, help: String)] {
       let e = element as AnyObject
-      let own = (e.accessibilityRole?() ?? nil) == .staticText ? [(e.accessibilityHelp?() ?? nil) ?? ""] : []
-      return own + ((e.accessibilityChildren?() ?? nil) ?? []).flatMap(helps)
+      let text = (element as? NSAccessibilityProtocol)?.accessibilityValue() as? String ?? (e.accessibilityLabel?() ?? nil) ?? ""
+      let own = (e.accessibilityRole?() ?? nil) == .staticText ? [(text, (e.accessibilityHelp?() ?? nil) ?? "")] : []
+      return own + ((e.accessibilityChildren?() ?? nil) ?? []).flatMap(texts)
+    }
+    func checkTexts(_ n: Int) {
+      let found = texts(d.window), names = all.prefix(n).map(\.name)
+      if found.contains(where: { $0.text.isEmpty }) { finish(name, "with \(n) others VoiceOver finds a text without a name among \(found)") }
+      // a badge's help is its person's name
+      let read = found.filter { n == 0 || $0.text != "People" }.map(\.help)
+      if read != names { finish(name, "with \(n) others VoiceOver reads the names \(read), want \(names)") }
     }
     func check(_ n: Int) {
-      let read = helps(d.window), names = all.prefix(n).map(\.name)
-      if read != names { finish(name, "with \(n) others VoiceOver reads the names \(read), want \(names)") }
+      checkTexts(n)
       let b = bar()
       if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
       // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
@@ -1780,6 +1787,7 @@ extension SelfTest {
         if abs(dx) > 1 || abs(dy) > 1 { finish(name, "with \(n) others an initial is \(dx), \(dy) pt off its badge's middle") }
       }
     }
+    checkTexts(0)
     d.wc.showPeople([all[0]])
     d.later(1) {
       check(1)
@@ -1788,6 +1796,7 @@ extension SelfTest {
         check(3)
         d.wc.showPeople([])
         d.later(1) {
+          checkTexts(0)
           let left = changed(bar())
           finish(name, left == 0 ? nil : "\(left) pixels of the toolbar are not as before anyone came")
         }
