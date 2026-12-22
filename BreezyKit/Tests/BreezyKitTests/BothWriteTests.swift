@@ -26,17 +26,22 @@ private func heights(_ b: Board) -> HeightOf {
   let id: String
   let model: BoardModel
   let binding: BoardBinding
+  let canvas: CanvasCore
   var editing: String?
   var others: () -> [Writer] = { [] }
 
   init(_ store: Store, _ id: String) {
     (self.store, self.id) = (store, id)
     model = BoardModel(board: store.board(id))
+    canvas = CanvasCore(model: model)
     binding = BoardBinding(id: id, model: model, store: store) { _, _ in }
     binding.restack = { [unowned model] in $0.gravity(heights($0), beside: model.beside) }
     binding.editing = { [unowned self] in editing }
     binding.taken = { [unowned self] in Set(others().compactMap(\.editing)) }
     binding.shown = { [unowned self] in shown }
+    var measured = heights(model.board)
+    model.onChange = { [unowned model] _ in measured = heights(model.board) }
+    canvas.heightOf = { measured($0) }
     binding.blocked = { [unowned self] in
       editing = nil
       model.cancel(to: $0)
@@ -63,6 +68,9 @@ private func heights(_ b: Board) -> HeightOf {
       stack(&$0)
     }
   }
+
+  /// Where a press on card `id` is, and where it goes for the card's top to come to `y`.
+  func grip(_ id: String, y: Double? = nil) -> Point { Point(x: 144, y: (y ?? model.board.card(id)!.y) + 24) }
 
   func done() {
     let open = editing!
@@ -91,31 +99,38 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
     for (above, c) in zip(cs, cs.dropFirst()) { #expect(c.y >= above.y + height(above), what) }
   }
   for step in c.steps {
-    let w = step.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-    let d = all[["A", "B", "C"].firstIndex(of: w[0])!], on = w.count > 2 ? names[w[2]] ?? w[2] : ""
-    switch w[1] {
-    case "new":
-      let rest = w[3].split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-      d.new(Double(rest[0])!)
-      names[w[2]] = d.editing!
-      if !rest[1].isEmpty { d.type(rest[1]) }
-    case "write":
-      if d.editing == nil {
-        d.model.begin()
-        d.editing = on
-      }
-      d.type(w[3])
-    case "done": d.done()
-    case "undo": d.model.undoManager.undo()
-    default:
-      d.model.perform(w[1]) {
-        if w[1] == "delete" { $0.remove([on]) } else { $0.cards[$0.cardIndex(on)!].y = Double(w[3])! }
-        d.stack(&$0)
+    let d = all[["A", "B", "C"].firstIndex(of: String(step.prefix(1)))!]
+    // `then`: at once, before anything is written
+    for one in step.dropFirst(2).components(separatedBy: " then ") {
+      let w = one.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+      let on = w.count > 1 ? names[w[1]] ?? w[1] : ""
+      switch w[0] {
+      case "new":
+        let rest = w[2].split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        d.new(Double(rest[0])!)
+        names[w[1]] = d.editing!
+        if !rest[1].isEmpty { d.type(rest[1]) }
+      case "write":
+        if d.editing == nil {
+          d.model.begin()
+          d.editing = on
+        }
+        d.type(w[2])
+      case "done": d.done()
+      case "press": d.canvas.press(at: d.grip(on))
+      case "drag": d.canvas.dragged(to: d.grip(on, y: Double(w[2])!))
+      case "release": d.canvas.release()
+      case "undo": d.model.undoManager.undo()
+      default:
+        d.model.perform(w[0]) {
+          if w[0] == "delete" { $0.remove([on]) } else { $0.cards[$0.cardIndex(on)!].y = Double(w[2])! }
+          d.stack(&$0)
+        }
       }
     }
     for o in all {
       o.binding.flush()
-      if o.editing != nil { continue }
+      if o.model.inGesture { continue }
       let sent = o.store.pending.map { p in
         version += 1
         return Incoming(id: p.id, version: version, record: p.record)
