@@ -22,12 +22,12 @@ export class Model {
   board: Board;
   undos: Step[];
   redos: Step[];
+  /** What others had not finished when a card was made here: it keeps clear of that until they have. */
+  beside = none();
   start: Board | null;
   onChange: () => void;
   /** Stacks a board as this device shows it, set by its Binding. */
   restack: (b: Board) => void;
-  /** What others had not finished when a card was made here: it keeps clear of that until they have. */
-  beside = none();
 
   constructor(board: Board) {
     this.board = board;
