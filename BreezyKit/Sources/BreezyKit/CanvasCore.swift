@@ -340,7 +340,7 @@ public struct Hit: Sendable {
 
   /// What someone else holds that was double-clicked to edit it: what its person types then goes nowhere.
   public private(set) var refused: String?
-  /// When a key last came, or the edit was refused.
+  /// When a key last came, the edit was refused, or the other let go of it.
   private var typed = 0.0
 
   func refuse(_ id: String, at t: Double) {
@@ -349,6 +349,11 @@ public struct Hit: Sendable {
   }
 
   public func endRefusal() { refused = nil }
+
+  /// Someone else let go of `ids` at `t`.
+  public func letGo(_ ids: Set<String>, at t: Double) {
+    if let refused, ids.contains(refused) { typed = t }
+  }
 
   /// Whether key `code`, pressed at `t`, goes nowhere after a refused edit. Esc and the arrows end that, Esc going nowhere
   /// itself; so does a pause of 2 s once the other has let go, so that a sentence being typed runs no shortcut.
