@@ -1091,6 +1091,11 @@ public struct Peer: Equatable, Sendable {
     if connected { frame(["t": .string("release")]) }
   }
 
+  /// Lets others take what this connection holds; the next one asks for it again.
+  func lend() {
+    if connected { frame(["t": .string("release")]) }
+  }
+
   /// What the gesture under way changed of what it holds, and where the held items were when it began (`starts`, as
   /// `[x, y]`); each pipe sends the latest when its gate lets it.
   public func sendLive(board: String, items: [String: LiveFields], caret: Caret?, starts: [String: [Double]] = [:]) {
