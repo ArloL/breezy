@@ -5,7 +5,7 @@ On a phone, getting a few more cards under the one you're on took four steps: se
 ## Goals
 
 - One tap in the selection bar puts copies of the selected cards right where a paste on their own board puts them now: under the original in a lane, else in the nearest clear space.
-- The copies come out deselected, so that a swipe on one scrolls the board (#629); another takes a tap on a card first. They came out selected until 2026-12-22.
+- The copies come out selected, so a second tap makes another. By a finger, a swipe on one scrolls the board, and moving it takes a hold, until it is tapped or something else is selected (#629).
 - Desktop browsers and the Mac app keep copy and paste through the keyboard and the Edit menu, as they are.
 
 ## Non-goals
@@ -27,7 +27,7 @@ On a phone, getting a few more cards under the one you're on took four steps: se
 | | |
 |---|---|
 | Selection bar | Duplicate where Copy stands, shown for any selection with cards; a selection's lanes are left out, as Copy left them (unchanged rule) |
-| A tap | copies of the selected cards on this board, through the rules' same-board paste (`R.clip` then `R.paste`), as one undo step named "Duplicate" (my call), a haptic as Copy had, the copies revealed, and by a finger deselected (#629) |
+| A tap | copies of the selected cards on this board, through the rules' same-board paste (`R.clip` then `R.paste`), as one undo step named "Duplicate" (my call), a haptic as Copy had, the copies selected and revealed; a finger moves them only after a hold (#629) |
 | The clipboard | untouched: Duplicate reads and writes none of it (my call) |
 | + menu | Card and Lane; Paste goes |
 | ⌘C, ⌘X, ⌘V | unchanged in the web app and the Mac app |

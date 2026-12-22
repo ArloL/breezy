@@ -42,6 +42,8 @@ function board(touching = true) {
     /** What a swipe begun on `id` does. */
     swipe: (id: string) => drag(id, 0, { x: 0, y: -48 }),
     carry: (id: string, end?: "cancel" | "second finger") => drag(id, 400, { x: 0, y: 240 }, end),
+    /** A finger that holds `id` and lets go `x` beside where it went down. */
+    stray: (id: string, x: number) => drag(id, 400, { x, y: 0 }),
     /** A finger down on `id` and up again after `ms`. */
     press(id: string, ms: number) {
       const p = at(id);
@@ -84,12 +86,74 @@ test("a swipe on a card a second finger's touch dropped scrolls the board", () =
   assert.equal(b.swipe("a"), "pan");
 });
 
-test("a swipe on a card just duplicated, or on its copy, scrolls the board, and moving the copy takes a hold", () => {
+test("a swipe on a card just duplicated, or on its copy, scrolls the board, the copy staying selected, and moving it takes a hold", () => {
   const b = board();
   b.press("b", 50);
   const [copy] = b.app.duplicateSelection();
-  assert.deepEqual([b.swipe(copy!), b.swipe("b")], ["pan", "pan"]);
+  assert.deepEqual([b.swipe(copy!), b.swipe("b"), b.swipe(copy!)], ["pan", "pan", "pan"]);
+  assert.deepEqual(b.selected(), [copy]);
   assert.equal(b.carry(copy!), "move");
+  assert.deepEqual(b.selected(), []);
+});
+
+test("duplicate again and again makes one more copy each time, a swipe between them or not", () => {
+  const b = board();
+  b.press("b", 50);
+  for (const cards of [3, 4, 5]) {
+    const ids = b.app.duplicateSelection();
+    assert.deepEqual(b.selected(), ids);
+    assert.equal(b.app.model.board.cards.filter((c) => c.text === "b").length, cards - 1);
+    if (cards === 4) assert.equal(b.swipe(ids[0]!), "pan");
+  }
+});
+
+test("a swipe on any of several copies scrolls the board, and one hold moves them all", () => {
+  const b = board();
+  b.press("a", 50);
+  b.press("b", 400);
+  const [first, second] = b.app.duplicateSelection() as [string, string];
+  assert.deepEqual([b.swipe(first), b.swipe(second)], ["pan", "pan"]);
+  const was = [b.item(first).y, b.item(second).y];
+  assert.equal(b.carry(first), "move");
+  assert.deepEqual([b.item(first).y, b.item(second).y], was.map((y) => y + 240));
+});
+
+test("a copy tapped, or selected with another card, moves under the next swipe", () => {
+  const b = board();
+  b.press("b", 50);
+  const [copy] = b.app.duplicateSelection();
+  b.press(copy!, 50);
+  assert.equal(b.swipe(copy!), "move");
+  b.press("b", 50);
+  const [other] = b.app.duplicateSelection();
+  b.press("a", 400);
+  assert.equal(b.swipe(other!), "move");
+});
+
+test("a hold that strays and leaves the card where it was leaves the selection", () => {
+  const b = board();
+  b.press("a", 50);
+  b.press("b", 400);
+  for (const x of [9, -10, 11]) {
+    assert.equal(b.stray("a", x), "move");
+    assert.deepEqual([b.item("a").x, b.item("a").y], [0, 0]);
+    assert.deepEqual(b.selected(), ["a", "b"]);
+  }
+});
+
+test("a hold that strays selects the card it held, as one that stays put does", () => {
+  const b = board();
+  assert.equal(b.stray("a", 10), "move");
+  assert.deepEqual(b.selected(), ["a"]);
+});
+
+test("a copy a hold strayed on still scrolls the board under a swipe", () => {
+  const b = board();
+  b.press("b", 50);
+  const [copy] = b.app.duplicateSelection();
+  b.stray(copy!, 10);
+  assert.deepEqual(b.selected(), [copy]);
+  assert.equal(b.swipe(copy!), "pan");
 });
 
 test("the bar acts on a card just dropped only once it is tapped", () => {

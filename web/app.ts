@@ -50,6 +50,8 @@ export interface Match {
 /** The board, what is selected, turned and being edited, and every action on them. */
 export class App {
   touching: boolean;
+  /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
+  copies: ReadonlySet<string> | null = null;
   state: State;
   model: Model;
   view: ViewPort;
@@ -523,8 +525,8 @@ export class App {
     this.place("Paste", clip, centre);
   }
 
-  /** Copies of the selected cards where a paste on their board puts them, without the clipboard; their ids. A finger's
-   * copies are left deselected, as the cards it drops are (`Input.dragEnd`). */
+  /** Copies of the selected cards where a paste on their board puts them, without the clipboard; their ids. They
+   * stay selected, so that the bar stays under the finger for another tap. */
   duplicateSelection(): string[] {
     this.endEditing();
     if (this.model.inGesture) return [];
@@ -532,7 +534,7 @@ export class App {
     if (!clip) return [];
     this.turn(null);
     const ids = this.place("Duplicate", clip, this.view.toWorld(this.view.centre()));
-    if (this.touching) this.select([]);
+    if (this.touching) this.copies = this.state.selection;
     return ids;
   }
 

@@ -182,7 +182,8 @@ export class Input {
     this.holdHit = null;
     this.pressHit = null;
     // a touch box starts afresh
-    this.beginDrag(dragAction(h, this.app.state.selection, held), h, p0, p, []);
+    const { state: { selection }, copies } = this.app;
+    this.beginDrag(dragAction(h, selection === copies ? new Set() : selection, held), h, p0, p, []);
   }
 
   /** Starts drag `action` on hit `h`, pressed at screen point `p0` and now at `p`. A box adds to selection `base`. */
@@ -289,12 +290,13 @@ export class Input {
   }
 
   /** A finger lets go: the cards it dropped are deselected, as left selected they would move under the next swipe on
-   * them (#629). A mouse's stay selected for the keys. */
+   * them (#629); where the drop changed nothing, as after a hold that strayed, they stay selected. A mouse's stay
+   * selected for the keys. */
   dragEnd(p: Point, v: Point) {
     this.app.flight.note("input", "drag end", { x: Math.round(p.x), y: Math.round(p.y) });
-    const dropped = this.drag?.action === "move";
+    const { undos } = this.app.model, top = undos.at(-1), moving = this.drag?.action === "move";
     this.endDrag(p, v);
-    if (dropped) this.app.select([]);
+    if (moving && undos.at(-1) !== top) this.app.select([]);
   }
 
   /** Lands what a drag holds; a finger's notes itself as `dragEnd`, a mouse's as its release (web/mouse.ts). */
