@@ -104,3 +104,19 @@ test("a new card in a lane is fully inside it by finger, mouse and menu, and und
     }
   }
 });
+
+test("a tap by a lane: in its left or right half the card is in it, next to it the card is beside it, between two too close for a card in the nearer", () => {
+  const tap = (x: number, ...xs: number[]) => {
+    const a = app({ cards: [], lanes: xs.map((x) => ({ ...lane, id: `${x}`, x, w: 288 })) });
+    a.newCard({ x, y: 300 });
+    return [a.model.board.cards[0].x, a.model.board.cards[0].y];
+  };
+  assert.deepEqual(tap(20, 0), [0, 72]);
+  assert.deepEqual(tap(100, 0), [0, 72]);
+  assert.deepEqual(tap(268, 0), [48, 72]);
+  assert.deepEqual(tap(-40, 0), [-240, 288]);
+  assert.deepEqual(tap(328, 0), [288, 288]);
+  assert.deepEqual(tap(328, 0, 528), [288, 288]);
+  assert.deepEqual(tap(309, 0, 336), [48, 72]);
+  assert.deepEqual(tap(315, 0, 336), [336, 72]);
+});
