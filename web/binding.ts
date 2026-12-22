@@ -3,7 +3,7 @@ import type { Model } from "./model.ts";
 import type { Edits } from "./sync/records.ts";
 import type { Orders } from "./sync/order-key.ts";
 import * as R from "./rules.ts";
-import type { Board, Card } from "./types.ts";
+import type { Board } from "./types.ts";
 
 /** What `Binding` uses of the store. */
 export interface BindingStore {
@@ -95,22 +95,33 @@ export class Binding {
     return wrote;
   }
 
-  /** `seen`, but with the stored places of cards that a lane here no longer stacks, as once it is deleted, so that the
-   * places they show are written: merges leave stored places that lie on one another. */
+  /** `seen`, but with the stored places of cards, and heights of lanes, that another device would not stack as they show
+   * here once it has this change, so that they are written with it: merges leave stored places that lie on one another,
+   * and a card's new place is not written while someone else has the card. */
   unstacked(): Board {
-    const { seen, raw, model } = this;
-    if (JSON.stringify(seen.lanes) === JSON.stringify(model.board.lanes)) return seen;
-    const stored = this.store.board(this.id), was = structuredClone(seen), now = structuredClone(model.board);
-    /** Puts `c` back where the store had it, unless it was moved since. */
-    const back = (c: Card) => {
-      const r = R.card(raw, c.id), s = R.card(stored, c.id);
-      if (r && r.x === s?.x && r.y === s.y) [c.x, c.y] = [r.x, r.y];
+    const shown = this.model.board, was = structuredClone(this.seen);
+    const places = (b: Board) => new Map([...b.cards.map((c) => [c.id, `${c.x} ${c.y}`]), ...b.lanes.map((l) => [l.id, `${l.h}`])] as [string, string][]);
+    const [at, before, old, stored] = [shown, was, this.raw, this.store.board(this.id)].map(places);
+    // changed neither here nor by a merge not shown yet
+    let stale = [...at.keys()].filter((id) => old.has(id) && old.get(id) !== at.get(id) && at.get(id) === before.get(id) && old.get(id) === stored.get(id));
+    if (!stale.length) return was;
+    /** Puts items `ids` of `b` back as the store has them. */
+    const back = (b: Board, ids: string[]) => {
+      const put = new Set(ids);
+      for (const c of b.cards) if (put.has(c.id)) [c.x, c.y] = old.get(c.id)!.split(" ").map(Number);
+      for (const l of b.lanes) if (put.has(l.id)) l.h = Number(old.get(l.id));
     };
-    now.cards.forEach(back);
-    this.restack(now);
-    for (const c of now.cards) {
-      const shown = R.card(model.board, c.id)!, old = R.card(was, c.id);
-      if (old && (c.x !== shown.x || c.y !== shown.y)) back(old);
+    const settled = structuredClone(shown);
+    this.restack(settled);
+    // each place written may put another card out of order
+    while (stale.length) {
+      const now = structuredClone(shown);
+      back(now, stale);
+      this.restack(now);
+      if (JSON.stringify(now) === JSON.stringify(settled)) break;
+      const to = places(now), moved = stale.filter((id) => to.get(id) !== at.get(id)), off = new Set(moved.length ? moved : stale);
+      back(was, [...off]);
+      stale = stale.filter((id) => !off.has(id));
     }
     return was;
   }
