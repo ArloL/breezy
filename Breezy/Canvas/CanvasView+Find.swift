@@ -7,13 +7,23 @@ extension CanvasView {
     return board.lane(id)?.rect
   }
 
-  /// Scrolls item `id` into view; a match on a card's back turns the card over.
-  func reveal(_ id: String, back: Bool) {
+  /// Scrolls the item of `e` into view, or as much of it as fits around its text's `local`; a match on a card's back
+  /// turns the card over.
+  func reveal(_ e: SearchIndex.Entry, _ local: NSRange) {
+    let id = e.id, back = e.side == .back
     if board.card(id) != nil {
       if back { turn(id) } else if turned == id { turn(nil) }
     }
     guard let r = rect(of: id) else { return }
-    scrollToVisible(doc(r).insetBy(dx: -48, dy: -48))
+    let whole = Rect(x: r.x - 48, y: r.y - 48, w: r.w + 96, h: r.h + 96)
+    let hit = textRects(e, local).reduce(NSRect.null) { $0.union($1) }
+    let part = hit.isNull ? r : Rect(x: hit.minX, y: hit.minY, w: hit.width, h: hit.height)
+    // the find bar and the scrollers cover the insets
+    let v = visibleRect, i = enclosingScrollView?.contentView.contentInsets ?? NSEdgeInsets()
+    let piece = whole.fitted(v.width - i.left - i.right, v.height - i.top - i.bottom, around: part)
+    scrollToVisible(doc(piece))
+    // else the turn's pan goes on to the back's top
+    if back, piece != whole { (enclosingScrollView as? BoardScrollView)?.springScroll(to: visibleRect.origin) }
   }
 
   func isVisible(_ id: String) -> Bool { rect(of: id).map { doc($0).intersects(visibleRect) } ?? false }
