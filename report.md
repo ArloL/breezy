@@ -1,1 +1,1 @@
-browsers installed; branch's found tests pass on b1e82137 in 3 engines; writing failing tests
+cures in place, unit tests green; probing a hit 96 pt off when a freshly written card turns back
