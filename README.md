@@ -75,7 +75,7 @@ MISE_ENV=android mise install && MISE_ENV=android mise exec -- node scripts/andr
 
 ## Touch prototype
 
-`web/` is a touch version for trying Breezy's interaction on a phone. It keeps its boards in the browser and opens on a list of them; `?stress` loads 500 cards into a board it does not keep. Every push to `main` publishes it at https://breezy.k5d.de/: on iPhone, Safari's Share → Add to Home Screen; on Android, Chrome's ⋮ → Install app. In a desktop browser it takes a mouse, trackpad and keyboard as the Mac app does. Once installed it launches from a local copy of one version, without the network; `web/sw.ts` downloads a new version in the background and switches to it on the next launch, or on coming back after five minutes away. Version in the ⋯ menu says when one is ready.
+`web/` is a touch version for trying Breezy's interaction on a phone. It keeps its boards in the browser and opens on a list of them, or on the board open last; the browser's Back goes from a board to the list; `?stress` loads 500 cards into a board it does not keep. Every push to `main` publishes it at https://breezy.k5d.de/: on iPhone, Safari's Share → Add to Home Screen; on Android, Chrome's ⋮ → Install app. In a desktop browser it takes a mouse, trackpad and keyboard as the Mac app does. Once installed it launches from a local copy of one version, without the network; `web/sw.ts` downloads a new version in the background and switches to it on the next launch, or on coming back after five minutes away. Version in the ⋯ menu says when one is ready.
 
 ```bash
 npm install
