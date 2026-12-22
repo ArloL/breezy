@@ -340,6 +340,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       let f = NSTextField(labelWithString: p.initials)
       f.font = .systemFont(ofSize: p.initials.count > 1 ? 9 : 11, weight: .semibold)
       f.textColor = .white
+      f.toolTip = p.name
       f.translatesAutoresizingMaskIntoConstraints = false
       // the circle is the label's parent: a label's own frame is wider than its constraints say, and its text sits at the top
       let badge = NSView()
