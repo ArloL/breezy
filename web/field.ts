@@ -1,3 +1,4 @@
+import { History, type Way } from "./history.ts";
 import { composingKey } from "./ime.ts";
 import type { Field, FieldEvents } from "./ports.ts";
 import { planted } from "./sync/plant.ts";
@@ -161,30 +162,54 @@ export class DomField implements Field {
   el: HTMLElement;
   /** A card's front, whose first line is its title; its notes; or a lane's title, which Return ends. */
   kind: "front" | "notes" | "title";
-  /** Draws the text again as the app does, once an input method is done with it. */
-  composed: () => void;
+  history = new History("");
+  /** Where what is selected as an edit begins starts, which it replaces. */
+  from: number | undefined;
+  /** The browser's own undo was just asked for. */
+  asked = false;
+  /** Draws the text again as the app does, once an input method is done with it, and notes it for undo. */
+  composed: (ev: Event) => void;
   composing: () => void;
   /** `beforeLastLine` of the edit under way. */
   above: string | null = null;
   editing = (ev: InputEvent) => {
+    if (ev.inputType.startsWith("history")) {
+      // the browser's Edit ▸ Undo or a phone's shake, whose own history is wrong once the app has drawn the text again;
+      // WebKit asks once for each of its commands that one undo takes back
+      ev.preventDefault();
+      if (!this.asked) this.step(ev.inputType === "historyUndo" ? "undo" : "redo");
+      this.asked = true;
+      setTimeout(() => (this.asked = false));
+      return;
+    }
+    if (!ev.isComposing) this.replacing(ev.inputType === "insertReplacementText" ? ev.getTargetRanges()[0] : undefined);
     if (!ev.isComposing || this.above === null) this.above = beforeLastLine(this.el, ev.getTargetRanges()[0]);
+  };
+  /** Keeps where `range`, by default what is selected, begins. */
+  replacing = (range: AbstractRange | undefined = getSelection()!.rangeCount ? getSelection()!.getRangeAt(0) : undefined) => {
+    this.from = range && !range.collapsed && this.el.contains(range.startContainer) ? this.offset(range.startContainer, range.startOffset) : undefined;
   };
   /** Keeps a front's caret off the newline that only draws an empty last line, past the text's end, where Firefox's ↓ and
    * ⌘↓ put it a line below the last. */
   clamp: () => void;
   /** Ends the edit once the page is hidden, which can last hours and would hold the card from other devices. */
   hidden: () => void = () => {};
+  on: FieldEvents | null = null;
 
   constructor(el: HTMLElement, kind: "front" | "notes" | "title") {
     this.el = el;
     this.kind = kind;
-    this.composed = () => {
+    this.composed = (ev) => {
       if (this.above !== null) this.keepLastLine(this.above);
       this.above = null;
       if (kind === "front") redrawFront(el);
       else redrawText(el, kind);
+      this.note((ev as InputEvent).inputType ?? ev.type);
     };
-    this.composing = () => composeInTitle(el);
+    this.composing = () => {
+      this.replacing();
+      if (kind === "front") composeInTitle(el);
+    };
     this.clamp = () => {
       const sel = getSelection()!;
       const at = sel.isCollapsed ? this.caret() : null;
@@ -216,26 +241,48 @@ export class DomField implements Field {
     getSelection()!.collapse(node, at);
   }
 
+  note(type: string) {
+    const text = this.text();
+    this.history.note(text, this.caret(), type, this.from);
+    this.from = undefined;
+  }
+
+  can(way: Way) {
+    // what an input method is not done with counts
+    return this.history[way].length > 0 || way === "undo" && this.text() !== this.history.text;
+  }
+
+  step(way: Way) {
+    this.note("compositionend");
+    const range = this.history.step(way);
+    if (!range) return;
+    this.above = null;
+    this.fill(this.history.text);
+    const [from, to] = range.map((at): [Node, number] => this.kind === "front" ? frontPoint(this.el, at) : [this.el.firstChild ?? this.el, at]);
+    getSelection()!.setBaseAndExtent(...from, ...to);
+    this.on?.input();
+  }
+
   /** Focus stays synchronous, so that iOS shows the keyboard. */
   open(text: string, on: FieldEvents) {
     const el = this.el;
+    this.on = on;
     this.fill(text);
+    this.history = new History(this.text());
     el.classList.remove("placeholder");
     el.contentEditable = "plaintext-only";
     el.oninput = (ev) => {
       // An input method's text is redrawn once it is done with it, and a dragged one once it is dropped: Chromium drops
       // it on the text it was lifted from, and nowhere once that was drawn afresh.
       const { isComposing, inputType } = ev as InputEvent;
-      if (!isComposing && inputType !== "deleteByDrag") this.composed();
+      if (!isComposing && inputType !== "deleteByDrag") this.composed(ev);
       on.input();
     };
     el.addEventListener("beforeinput", this.editing);
     el.addEventListener("compositionend", this.composed);
     el.addEventListener("dragend", this.composed);
-    if (this.kind === "front") {
-      el.addEventListener("compositionstart", this.composing);
-      document.addEventListener("selectionchange", this.clamp);
-    }
+    el.addEventListener("compositionstart", this.composing);
+    if (this.kind === "front") document.addEventListener("selectionchange", this.clamp);
     // Focus that leaves the window, for the emoji picker, another app or a notification, comes back to the editor.
     el.onblur = () => (document.hasFocus() || planted("focus-away")) && on.done();
     this.hidden = () => document.hidden && on.done();
@@ -263,9 +310,14 @@ export class DomField implements Field {
   caret() {
     const sel = getSelection()!;
     if (!sel.rangeCount || !this.el.contains(sel.focusNode)) return null;
+    return this.offset(sel.focusNode!, sel.focusOffset);
+  }
+
+  /** Where a point in the element is in `text()`. */
+  offset(node: Node, at: number) {
     const r = document.createRange();
     r.selectNodeContents(this.el);
-    r.setEnd(sel.focusNode!, sel.focusOffset);
+    r.setEnd(node, at);
     return unseeded(this.el, r.toString()).length;
   }
 

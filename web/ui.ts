@@ -57,6 +57,8 @@ export class UI {
       if (menu) this.menus.attach(b, this.$(menu));
       track(b, { act: () => menu || this.act(b.dataset.act, b) });
     }
+    // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
+    this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {
       this.$("#find .clear").hidden = !field.value;
@@ -153,8 +155,8 @@ export class UI {
     const cards = app.selectedCards();
     const lanes = app.selectedLanes();
     const typing = !!(s.editing || s.renaming);
-    this.$<HTMLButtonElement>('[data-act="undo"]').disabled = !(app.model.canUndo || app.model.inGesture);
-    this.$<HTMLButtonElement>('[data-act="redo"]').disabled = !app.model.canRedo;
+    this.$<HTMLButtonElement>('[data-act="undo"]').disabled = !app.can("undo");
+    this.$<HTMLButtonElement>('[data-act="redo"]').disabled = !app.can("redo");
     swap(this.$("#bottom"), !typing, { y: 120, opacity: 0 });
     const selecting = cards.length + lanes.length > 0;
     // The + and the selection bar morph into one another, as iOS 26's glass does.
