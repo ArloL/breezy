@@ -42,18 +42,22 @@ export function newID(): string {
 export const card = (b: Board, id: string) => b.cards.find((c) => c.id === id);
 export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 
-/** A new card at the grid point nearest (`x`, `y`), but fully inside the lane the pointer, at `px`, is in, or that takes the
- * card there; one made beside a lane goes just far enough out to stay loose, where no other lane takes it. */
+/** A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
+ * is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room. */
 export function addCard(b: Board, x: number, y: number, px = x) {
   const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
   const at = cardRect(c, 2 * GRID);
-  const l = b.lanes.find((l) => y < l.y + l.h && contains(l, px, y)) ?? b.lanes.find((l) => inLane(l, at));
-  const out = l && { ...at, x: l.x - CARD_W / 2 - GRID };
-  if (l && out && snap(px) < l.x && !b.lanes.some((l) => inLane(l, out))) c.x = out.x;
-  else if (l) {
-    c.x = l.w < CARD_W ? l.x + (l.w - CARD_W) / 2 : Math.min(Math.max(c.x, l.x), l.x + l.w - CARD_W);
-    // the line above the pointer: above the card below a gap, and above the lane's end
-    c.y = Math.max(l.y, Math.floor(y / GRID) * GRID);
+  const off = (l: Lane, x: number) => Math.max(l.x - x, x - l.x - l.w, 0);
+  const l = b.lanes.find((l) => y < l.y + l.h && contains(l, px, y))
+    ?? b.lanes.filter((l) => intersects(l, at)).sort((m, n) => off(m, px) - off(n, px))[0];
+  if (l) {
+    const beside = { ...at, x: px < l.x ? l.x - CARD_W : l.x + l.w };
+    if (off(l, snap(px)) && !b.lanes.some((l) => intersects(l, beside))) c.x = beside.x;
+    else {
+      c.x = l.w < CARD_W ? l.x + (l.w - CARD_W) / 2 : Math.min(Math.max(c.x, l.x), l.x + l.w - CARD_W);
+      // the line above the pointer: above the card below a gap, and all of it above the lane's end
+      c.y = Math.max(l.y, Math.min(Math.floor(y / GRID) * GRID, l.y + l.h - at.h));
+    }
   }
   b.cards.push(c);
   return c.id;
