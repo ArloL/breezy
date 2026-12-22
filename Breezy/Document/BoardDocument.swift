@@ -46,10 +46,11 @@ final class BoardDocument: NSDocument {
   override func updateChangeCount(_ change: NSDocument.ChangeType) {}
   override var isDocumentEdited: Bool { false }
 
-  /// A closing window leaves the document before `close()`, so its edit ends here.
+  /// A closing window leaves the document before `close()`, so its edit ends and its place is kept here.
   override func removeWindowController(_ windowController: NSWindowController) {
     (windowController as? BoardWindowController)?.canvas.endEditing()
     (windowController as? BoardWindowController)?.canvas.stopPresence()
+    (windowController as? BoardWindowController)?.keepPlace()
     super.removeWindowController(windowController)
   }
 

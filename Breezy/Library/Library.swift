@@ -24,8 +24,15 @@ extension Notification.Name {
   /// When what gestures hold is let go.
   private let holds = GestureHolds()
   private var collabs: [ObjectIdentifier: Collab] = [:]
+  /// Where this Mac left each board, by its id: in a file of its own, never synced.
+  var places: [String: Place] {
+    didSet { try? PropertyListEncoder().encode(places).write(to: placesFile, options: .atomic) }
+  }
+  private let placesFile: URL
 
   init(directory: URL) throws {
+    placesFile = directory.appendingPathComponent("places.plist")
+    places = (try? PropertyListDecoder().decode([String: Place].self, from: Data(contentsOf: placesFile))) ?? [:]
     spaces = try Spaces(directory: directory, me: Self.me(), peerTransport: { WebPeerTransport() })
     spaces.onChange = { [weak self] group, boards, remote in self?.changed(group, boards, remote: remote) }
     spaces.onStatus = { _ in NotificationCenter.default.post(name: .syncStatusChanged, object: nil) }
@@ -103,6 +110,7 @@ extension Notification.Name {
   func quit() {
     for d in documents {
       d.windowController?.canvas.endEditing()
+      d.windowController?.keepPlace()
       d.binding.flush()
     }
     spaces.saveNow()
@@ -136,6 +144,8 @@ extension Notification.Name {
           closing.insert(d.boardID)
           d.close()
           closing.remove(d.boardID)
+          // deleted on another device: the list, as on the web, rather than no window
+          if remote && documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
           continue
         }
         if remote { d.binding.pull() }
@@ -157,6 +167,13 @@ extension Notification.Name {
       NSDocumentController.shared.addDocument(doc)
       doc.makeWindowControllers()
       wire(doc)
+      // what came while the app was closed may have moved all away from where the board opened
+      if let was = places[id] {
+        Task { [weak doc] in
+          await group.engine.sync()
+          if let wc = doc?.windowController, places[id] == was, wc.shown(was) == nil { wc.fit() }
+        }
+      }
     }
     if let g = spaces.group(of: id) { liveChanged(g) }
     if display { doc.showWindows() }

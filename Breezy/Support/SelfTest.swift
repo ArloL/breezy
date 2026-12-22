@@ -30,6 +30,7 @@ enum SelfTest {
     case "close-blank-card": closeBlankCard(d)
     case "turn-and-tab": turnAndTab(d)
     case "zoom-and-state": zoomAndState(d)
+    case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "find-back": findBack(d)
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
@@ -343,7 +344,7 @@ extension SelfTest {
 
 extension SelfTest {
   /// ⇧0 returns to 100 %; scrolling never edits the document; position and zoom survive window
-  /// restoration.
+  /// restoration, but not out of sight of every card.
   fileprivate static func zoomAndState(_ d: Driver) {
     let name = "zoom-and-state"
     let sv = d.wc.scrollView
@@ -366,8 +367,94 @@ extension SelfTest {
       if abs(sv.magnification - 0.75) > 0.001 || abs(o.x + 300) > 1 || abs(o.y + 200) > 1 {
         finish(name, "restored to \(o) at \(sv.magnification)")
       }
+      d.model.perform("Move") { b in for i in b.cards.indices { b.cards[i].x += 96_000 } }
+      d.wc.window(d.window, didDecodeRestorableState: unarchiver)
+      if !d.canvas.showing.intersects(d.canvas.doc(d.canvas.frontRect(d.board.cards[0]))) { finish(name, "restored out of sight of its cards, at \(d.canvas.showing)") }
       finish(name, nil)
     }
+  }
+}
+
+extension SelfTest {
+  /// A board closed and opened again shows what was in the middle of its window in the middle, at the zoom it had, also
+  /// when its find bar was open or its window smaller; fitted once its cards lie elsewhere, also when that comes after
+  /// it opened. Deleted on another device, it leaves the Boards window.
+  @MainActor fileprivate static func reopens(_ d: Driver) {
+    let name = "reopens", store = Library.shared.spaces.local.store
+    guard let id = (d.wc.document as? BoardDocument)?.boardID, let card = store.board(id).cards.first?.id else { finish(name, "fixture missing") }
+    func open() -> BoardWindowController {
+      guard let wc = Library.shared.open(id) else { finish(name, "the board does not open") }
+      return wc
+    }
+    func middle(_ wc: BoardWindowController) -> NSPoint { NSPoint(x: wc.canvas.showing.midX, y: wc.canvas.showing.midY) }
+    func moveCard(_ x: Double) { store.apply([card: .fields(["pos": .array([.number(x), .number(0)])])]) }
+    func check(_ what: String, _ wc: BoardWindowController, at want: NSPoint) {
+      let m = middle(wc), z = wc.scrollView.magnification
+      if abs(z - 0.75) > 0.001 || abs(m.x - want.x) > 1 || abs(m.y - want.y) > 1 { finish(name, "\(what): opened with \(m) in the middle at \(z), not \(want) at 0.75") }
+    }
+    func checkFitted(_ what: String, _ wc: BoardWindowController) {
+      let c = wc.canvas
+      if !c.showing.contains(c.doc(c.frontRect(c.board.cards[0]))) { finish(name, "\(what): opened at \(c.showing), out of sight of its card") }
+    }
+    let waysToClose: [(String, (BoardWindowController) -> Void)] = [
+      ("the same window", { _ in }),
+      ("closed with the find bar open", { wc in
+        let item = NSMenuItem()
+        item.tag = NSTextFinder.Action.showFindInterface.rawValue
+        wc.performTextFinderAction(item)
+        if !wc.scrollView.isFindBarVisible { finish(name, "no find bar") }
+      }),
+    ]
+    var steps: [() -> Void] = []
+    var wc = d.wc, was = NSPoint.zero
+    for (what, change) in waysToClose {
+      steps.append {
+        wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.75)
+        was = middle(wc)
+        change(wc)
+      }
+      steps.append {
+        wc.close()
+        wc = open()
+      }
+      steps.append { check(what, wc, at: was) }
+    }
+    steps.append { wc.window?.setContentSize(NSSize(width: 700, height: 500)) }
+    steps.append {
+      wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.75)
+      was = middle(wc)
+      wc.close()
+      wc = open()
+    }
+    steps.append {
+      check("closed in a smaller window", wc, at: was)
+      wc.close()
+      moveCard(90_000)
+      wc = open()
+    }
+    steps.append {
+      checkFitted("its card moved while it was closed", wc)
+      wc.close()
+      wc = open()
+      // once it has opened, and before its first sync is done
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+          moveCard(0)
+          (wc.document as? BoardDocument)?.binding.pull()
+        }
+      }
+    }
+    steps.append {
+      checkFitted("its card moved by the first sync", wc)
+      // as the store tells of what another device deleted
+      store.onChange = nil
+      store.deleteBoard(id)
+      Library.shared.changed(Library.shared.spaces.local, [id], remote: true)
+      if !Library.shared.documents.isEmpty { finish(name, "a board deleted elsewhere stays open") }
+      finish(name, NSApp.windows.contains { $0.isVisible } ? nil : "the only board open, deleted elsewhere, left no window")
+    }
+    func next() { d.later(0.5) { steps.removeFirst()(); if !steps.isEmpty { next() } } }
+    next()
   }
 }
 

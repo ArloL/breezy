@@ -102,7 +102,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       // showed, and a row of it read as the zoom's flicker in every replayed stroke
       scrollView.frames = FrameRecorder(scrollView: scrollView, flight: canvas.core.flight)
       scrollView.frames?.fading = { [weak canvas = self.canvas] in Double(canvas?.host.layer?.animationKeys()?.count ?? 0) }
-      if !restored { fit() }
+      if !restored { reopen() }
       // from here on, a new zoom shows
       shownZoom = Self.percent(scrollView.magnification)
     }
@@ -118,6 +118,32 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     clip.scroll(to: canvas.clipPoint(origin))
     scrollView.reflectScrolledClipView(clip)
     viewMoved()
+  }
+
+  /// Opens the board where this Mac left it, what was in the middle of its window in the middle of this one; fitted when
+  /// it was never open here, or with nothing in sight there any more.
+  func reopen() {
+    guard let left = Library.shared.places[boardID], let shown = shown(left) else { return fit() }
+    place(origin: canvas.doc(shown.rect).origin, zoom: shown.zoom)
+  }
+
+  /// What the window shows of the board left at `p`; nil with no card or lane in sight.
+  func shown(_ p: Place) -> (rect: Rect, zoom: Double)? {
+    let s = scrollView.frame.size
+    return p.shown(w: s.width, h: s.height, items: canvas.board.cards.map(canvas.frontRect) + canvas.board.lanes.map(\.rect))
+  }
+
+  /// Where the board is, by the scroll view's size: the clip view's changes as scrollers that take room come and go.
+  private var here: Place {
+    let z = scrollView.magnification, s = scrollView.frame.size, o = canvas.showing.origin
+    return Place(x: o.x + s.width / 2 / z, y: o.y + s.height / 2 / z, zoom: z)
+  }
+
+  /// Keeps where the board is, if it moved since; not before its first placement.
+  func keepPlace() {
+    let now = here
+    guard shownZoom != nil, Library.shared.places[boardID]?.isNear(now) != true else { return }
+    Library.shared.places[boardID] = now
   }
 
   /// Out of sight, the board keeps no card bitmaps: the app is meant to stay open in the
@@ -171,6 +197,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     let stretched = scrollView.frames?.fingersScroll == true && !canvas.bounds.insetBy(dx: -0.5, dy: -0.5).contains(canvas.showing)
     if scrollView.live && (!anyway || stretched) { return restLater(1, anyway: true) }
     canvas.rest()
+    keepPlace()
   }
 
   /// The capsule sits at the top of the board, below the toolbar and any find bar.
@@ -227,6 +254,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     restored = true
     place(origin: NSPoint(x: state.decodeDouble(forKey: "worldX"), y: state.decodeDouble(forKey: "worldY")),
           zoom: state.decodeDouble(forKey: "worldZoom"))
+    if shown(here) == nil { fit() }
   }
 
   /// Return in the find bar searches the text it shows. The bar hands typing to the finder a few ms later, and a Return
