@@ -1,1 +1,1 @@
-set up: worktrees, npm ci; next Swift toolchain, browsers
+Tooling ready; writing hub random-order test
