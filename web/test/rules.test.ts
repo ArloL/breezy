@@ -344,6 +344,15 @@ test("cut lane cards with one between paste back either side of it", () => {
   assert.deepEqual(ys(b, x, "b", y, "d"), [72, 144, 216, 288]);
 });
 
+test("a cut card pastes back where it stood among cards of other heights", () => {
+  for (const [i, cut] of ["a", "b", "c"].entries()) {
+    const b = board([card("a", 24, 72), card("b", 24, 144, "tall"), card("c", 24, 480)], [lane("l", 0, 0)]);
+    const at = ["a", "b", "c"];
+    [at[i]] = cutAndPaste(b, [cut], (id) => (R.card(b, id)?.text === "tall" ? 312 : 48));
+    assert.deepEqual(ys(b, ...at), [72, 144, 480], cut);
+  }
+});
+
 test("a copy of an original that grew taller lands below it", () => {
   const b = stackBoard();
   const c = clipOf(b, "a");
