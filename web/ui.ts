@@ -179,13 +179,13 @@ export class UI {
     this.place();
   }
 
-  /** While the zoom changes, a small capsule shows it, fading a second after it stops, as in Freeform. */
+  /** While the zoom changes, but for a board opening at its own, a small capsule shows it, fading a second after it stops, as in Freeform. */
   updateZoom() {
     const z = Math.round(clampZoom(this.app.view.cam.zoom) * 100);
     if (z === this.zoom) return;
     const first = this.zoom === undefined;
     this.zoom = z;
-    if (first) return;
+    if (first || !this.app.view.ready) return;
     const level = this.$("#zoom-level");
     level.textContent = `${z} %`;
     swap(level, true, { opacity: 0, scale: 0.9 });

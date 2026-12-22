@@ -109,6 +109,7 @@ if (params.has("record")) void import("./record.ts").then((m) => m.install());
 // ?stress, ?demo and ?reference show boards that are not kept, as before
 const reference = referenceStart(location.search);
 const scratch = params.has("stress") ? stressBoard() : params.has("demo") ? sampleBoard() : reference ? referenceBoard(location.search) : null;
+if (scratch) document.body.dataset.screen = "board";
 const board = document.getElementById("board")!;
 let native = null as NativeSurface | null;
 const app = new App(scratch ?? { cards: [], lanes: [] }, {
@@ -126,7 +127,7 @@ const app = new App(scratch ?? { cards: [], lanes: [] }, {
   },
 });
 app.input.native = pan === "native";
-app.view.openAt(reference ?? app.corner());
+app.view.openAt(reference ?? app.opening());
 app.view.render();
 startUpdates(app);
 if (!(globalThis as { __breezyNoFlight?: boolean }).__breezyNoFlight) record(app);
@@ -221,7 +222,7 @@ const doubleTap = new DoubleTap((at) => app.view.zoomAround(at, doubleTapZoom(ap
 // on an element: Firefox zooms the page 1.2 times by a double tap that finds nothing to zoom to, unless an element under
 // it listens to wheels it can prevent, and the window is none
 document.documentElement.addEventListener("wheel", (e) => {
-  if (document.body.dataset.screen === "boards") return;
+  if (document.body.dataset.screen !== "board") return;
   if (doubleTap.take(e)) return e.preventDefault();
   // A native board scrolls itself, and Breezy keeps the zoom. A wheel during the app's own move, as find's glide, stops
   // it and scrolls the board itself: the glide's last write, reaching the browser after it had begun the wheel's scroll,
@@ -244,7 +245,7 @@ document.documentElement.addEventListener("wheel", (e) => {
 
 const mac = onMac(navigator.userAgent);
 addEventListener("keydown", (e) => {
-  if (document.body.dataset.screen === "boards") return;
+  if (document.body.dataset.screen !== "board") return;
   const s = app.state;
   app.keyed(e.timeStamp);
   const typing = (e.target as Element).closest?.("input, textarea") ? "field" : app.typing;
@@ -259,7 +260,7 @@ addEventListener("keydown", (e) => {
   perform(app, cmd, mouse);
 });
 // ⌘C, ⌘X and ⌘V, which keydown leaves to the browser: an editor or a field copies and pastes its text
-const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen !== "boards" && !app.typing && !(e.target as Element).closest?.("input, textarea");
+const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen === "board" && !app.typing && !(e.target as Element).closest?.("input, textarea");
 const put = (e: ClipboardEvent, clip: Clip | null) => {
   if (!clip) return;
   e.clipboardData!.setData("text/plain", clipText(clip));
@@ -340,7 +341,6 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
-  document.body.dataset.screen = "boards";
   const sheet = document.getElementById("sheet")!;
   let waited = false, opened: Promise<Library>;
   const owned = () => {
