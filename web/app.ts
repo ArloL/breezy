@@ -64,7 +64,7 @@ export class App {
   readonly frames: FrameRecorder;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
-  /** When a key last came, or an edit was refused. */
+  /** When a key last came, an edit was refused, or the other let go of what was refused. */
   private typed = 0;
 
   constructor(board: Board, ports: Ports) {
@@ -228,6 +228,13 @@ export class App {
     this.typed = performance.now();
     this.flight.note("transition", "edit refused", { id });
     this.view.invalidate();
+  }
+
+  /** Who else holds what (`taken`), and the colour of whoever has what selected (`seen`), from now on. */
+  others(taken: Map<string, Person>, seen: Map<string, string>) {
+    const s = this.state;
+    if (s.refused && s.taken.has(s.refused) && !taken.has(s.refused)) this.typed = performance.now();
+    [s.taken, s.seen] = [taken, seen];
   }
 
   /** Before a key at `t` does anything: once the other has let go, a pause of 2 s gives the board its keys back, so that a
@@ -520,7 +527,8 @@ export class App {
   undo() {
     if (this.typingStep("undo")) return;
     const top = this.model.undos.at(-1);
-    const editing = this.typing;
+    // a refused edit has nothing to undo
+    const editing = !this.state.refused && this.typing;
     this.endEditing();
     if (editing && this.model.undos.at(-1) === top) return;
     this.model.undo();

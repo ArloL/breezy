@@ -237,7 +237,7 @@ test("keys typed after a refused edit do nothing until a press, Esc, an arrow, o
     "a press": (_, m) => click(m, 900, 600),
     Escape: (a, m, t) => key(a, m, "Escape", t),
     "an arrow": (a, m, t) => key(a, m, "ArrowLeft", t),
-    "the other leaving, then a pause": (a) => void a.state.taken.clear(),
+    "the other leaving, then a pause": (a) => a.others(new Map(), new Map()),
   };
   for (const [what, wake] of Object.entries(wakes)) {
     const { app: a, mouse } = app();
@@ -258,12 +258,37 @@ test("a sentence typed on while the other lets go of the card runs no shortcuts"
   const { app: a } = app();
   a.state.taken = new Map([["l", { device: "b", name: "B", colour: "#000" }]]);
   a.beginRename("l");
-  a.state.taken.clear();
+  a.others(new Map(), new Map());
   const t0 = performance.now();
   for (let t = t0 + 100; t < t0 + 5000; t += 300) {
     a.keyed(t);
     assert.equal(command({ key: "l", code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing }), null);
   }
+});
+
+test("a sentence taken up again after the other let go in a longer pause runs no shortcuts", (t) => {
+  const { app: a } = app();
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  a.others(new Map([["a", { device: "b", name: "B", colour: "#000" }]]), new Map());
+  a.beginEdit("a");
+  a.keyed(1000);
+  now = 6000;
+  a.others(new Map(), new Map());
+  for (const [at, typing] of [[6500, "refused"], [8400, "refused"], [10400, null]] as const) {
+    a.keyed(at);
+    assert.equal(a.typing, typing, `${at}`);
+  }
+});
+
+test("the first undo after a refused edit undoes the last step", () => {
+  const { app: a } = app();
+  a.select(["a"]);
+  a.colour(3);
+  a.state.taken = new Map([["l", { device: "b", name: "B", colour: "#000" }]]);
+  a.beginRename("l");
+  a.undo();
+  assert.deepEqual(a.model.board, board());
 });
 
 test("a lane dropped over a loose card takes it into its stack as it lands, and one undo takes both back", () => {

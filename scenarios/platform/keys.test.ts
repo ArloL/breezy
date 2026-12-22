@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
+import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, selected, still, TEXT } from "./page.ts";
 
 const open = demo({ firefoxUserPrefs: { "accessibility.typeaheadfind": true, "accessibility.typeaheadfind.enablesound": false } });
 const [TITLE, BODY] = TEXT.split("\n") as [string, string];
@@ -133,6 +133,51 @@ for (const engine of ENGINES) {
     // the same listener sees what the app does take
     await press(page, "Meta+f");
     assert.deepEqual(await taken(), ["f"]);
+  }));
+}
+
+/** Double-clicks the sample's first card while someone else has it. */
+async function refused(page: Page) {
+  await page.evaluate(async (id) => {
+    const { App } = (await import("/app.js" as string)) as typeof import("../../web/app.ts"), { endEditing } = App.prototype;
+    // the page keeps its app to itself; the first press ends any edit
+    App.prototype.endEditing = function () {
+      App.prototype.endEditing = endEditing;
+      this.others(new Map([[id, { device: "b", name: "Mia", colour: "#c33" }]]), new Map());
+      endEditing.call(this);
+    };
+  }, CARD);
+  await doubleClick(page, await middleOf(page, TITLE));
+  await page.waitForSelector(`[data-id="${CARD}"][data-who="Mia has it"]`);
+}
+
+for (const engine of ENGINES) {
+  test(`after a refused edit a text field takes its spaces and ⌘Z, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    // a step ⌘Z would undo
+    const other = await middleOf(page, "Arrows between", "c-ideas");
+    await page.mouse.click(other.x, other.y);
+    await press(page, "4");
+    await page.waitForSelector('[data-id="c-ideas"] .sheet.c4');
+    await refused(page);
+    await page.click('[data-act="search"]');
+    await page.keyboard.type("a b c");
+    assert.equal(await page.inputValue("#find input"), "a b c");
+    await press(page, "Meta+z");
+    assert.notEqual(await page.inputValue("#find input"), "a b c");
+    // longer than the board takes to draw
+    await page.waitForTimeout(150);
+    assert.equal(await page.getAttribute('[data-id="c-ideas"] .sheet', "class"), "sheet c4", "the board's step was undone");
+  }));
+
+  test(`⌫ after a refused edit stays on the page, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(`${page.url()}&again`);
+    await page.waitForSelector(".card");
+    await still(page);
+    await refused(page);
+    await press(page, "Backspace");
+    await page.waitForTimeout(500);
+    assert.match(page.url(), /again$/);
+    assert.equal(await page.evaluate((id) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!.dataset.who, CARD), "Mia has it");
   }));
 }
 
