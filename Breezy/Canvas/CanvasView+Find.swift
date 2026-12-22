@@ -19,7 +19,7 @@ extension CanvasView {
   func isVisible(_ id: String) -> Bool { rect(of: id).map { doc($0).intersects(visibleRect) } ?? false }
 
   /// An entry's text laid out as drawn, and the canvas point where its first line starts.
-  private func textLayout(_ e: SearchIndex.Entry) -> (NSAttributedString, CGFloat, NSPoint)? {
+  func textLayout(_ e: SearchIndex.Entry) -> (NSAttributedString, CGFloat, NSPoint)? {
     switch e.side {
     case .front:
       guard let c = board.card(e.id) else { return nil }
