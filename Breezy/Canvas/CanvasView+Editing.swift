@@ -6,7 +6,17 @@ struct CardEditing {
   var back: Bool
   var view: EditorTextView
   var name: String
-  let undo = UndoManager()
+  let undo = TypingUndo()
+}
+
+final class TypingUndo: UndoManager {
+  /// How many stretches of typing there are to take back, which `undoCount` doesn't say while one is made or undone.
+  private(set) var depth = 0
+
+  override func beginUndoGrouping() {
+    if groupingLevel == 0 { depth = undoCount + (isUndoing ? -1 : 1) }
+    super.beginUndoGrouping()
+  }
 }
 
 /// Takes ⌘Z and ⇧⌘Z itself: a field's own undo, once it has no typing left, goes on to the board's in mid-gesture.
@@ -48,7 +58,7 @@ extension CanvasView {
   /// Edits the side of card `id` facing up; the session is one undo step named `name`.
   func beginEdit(_ id: String, name: String = "Edit Card") {
     guard let c = board.card(id), presence.taken[id] == nil else { return }
-    model.begin()
+    model.beginTyping()
     hold?([id])
     let back = turned == id
     // TextKit 1: lighter per keystroke than TextKit 2, and it breaks lines as TextMetrics measures
@@ -124,10 +134,7 @@ extension CanvasView {
         e.view.typingAttributes = e.view.selectedRange().location <= titleEnd ? Typo.titleAttrs : Typo.bodyAttrs
       }
       if let c = board.card(e.id) { heights[e.id] = Double(TextMetrics.frontHeight(text, width: CGFloat(c.w))) }
-      model.update {
-        $0.setText(e.id, text)
-        $0.gravity(height, beside: model.beside)
-      }
+      model.type(e.id, text, depth: e.undo.depth, stepped: e.undo.isUndoing || e.undo.isRedoing, heightOf: height)
     }
     if let c = board.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
     revealEditing()
@@ -155,9 +162,7 @@ extension CanvasView {
     editing = nil
     core.flight.note(.transition, "edit end", ["id": .string(e.id), "back": .bool(e.back)])
     e.view.removeFromSuperview()
-    model.update { $0.finishEdit(e.id) }
-    model.update { $0.gravity(height, beside: model.beside) }
-    model.end(e.name)
+    model.endTyping(e.id, e.name, heightOf: height)
     layoutCards()
   }
 
