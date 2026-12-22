@@ -64,3 +64,59 @@ for (const [where, screen] of Object.entries(WINDOWS)) {
     assert.deepEqual([r.x + r.w / 2, r.y + r.h / 2], [screen.w / 2, (screen.top + screen.bottom) / 2]);
   });
 }
+
+// Of a card taller than the window the middle was shown, wherever in it the hit was (#622).
+const LINES = 120, line = (n: number) => `line ${n + 100}`;
+const TALL = Array.from({ length: LINES }, (_, n) => line(n)).join("\n");
+const SCREENS = { ...WINDOWS, "an iPhone 13 mini with its keyboard up": { ...MINI, up: true } };
+for (const [where, screen] of Object.entries(SCREENS)) for (const side of ["front", "back"] as const) {
+  const card = { id: "c", x: 480, y: 4800, w: 240, color: 1 };
+  const finds = (text: string, zoom: number) => {
+    const app = new App({ cards: [{ ...card, text: "title", [side === "back" ? "notes" : "text"]: text }], lanes: [] }, fakePorts), view = app.view as FakeView;
+    view.screen = screen;
+    view.keyboard = "up" in screen;
+    view.setCamera({ x: 0, y: 0, zoom });
+    /** Where the board goes for the hit `q`, and the hit's line there. */
+    return (q: string) => {
+      const [m] = R.search(app.model.board, q);
+      app.reveal(m!);
+      view.setCamera(view.camera.goal());
+      const l = view.caretRect("c", side === "back", text.indexOf(q))!, a = view.area();
+      return { cam: { ...view.cam }, r: view.rectOf(app.model.board.cards[0]!), top: l.y, bottom: l.y + l.h, x: l.x, a, shows: l.y >= a.top && l.y + l.h <= a.bottom && l.x >= a.left && l.x < a.right };
+    };
+  };
+
+  test(`a search hit anywhere on the ${side} of a card taller than the window is in view, on ${where}`, () => {
+    for (const zoom of [0.5, 1, 2]) for (const n of [0, 4, 60, 115, LINES - 1]) {
+      const at = finds(TALL, zoom)(line(n));
+      assert.ok(at.shows, `line ${n} at ${zoom}: ${JSON.stringify(at)}`);
+    }
+  });
+
+  test(`the board stays for a hit in view already on the ${side} of a tall card, and goes no further than it must, on ${where}`, () => {
+    const find = finds(TALL, 1), first = find(line(60)), next = find(line(61)), far = find(line(90));
+    assert.ok(first.shows && next.shows && far.shows);
+    // the second is a line further, the last far below: it comes in at the bottom
+    assert.ok(Math.abs(next.cam.y - first.cam.y) <= 24, `from ${first.cam.y} to ${next.cam.y}`);
+    assert.equal(far.a.bottom - far.bottom, 48);
+    assert.deepEqual(find(line(89)).cam, far.cam);
+  });
+
+  test(`a search hit on the ${side} of a card that fits is shown with the card centred, on ${where}`, () => {
+    const { r, cam, a } = finds("one\ntwo\nthree", 0.5)("three");
+    assert.deepEqual([(r.x + r.w / 2) * 0.5 + cam.x, (r.y + r.h / 2) * 0.5 + cam.y], [(a.left + a.right) / 2, (a.top + a.bottom) / 2]);
+  });
+}
+
+test("a hit far along a line of a tall card wider than the window is in view", () => {
+  const app = new App({ cards: [{ id: "c", x: 480, y: 4800, w: 240, text: TALL, color: 1 }], lanes: [] }, fakePorts), view = app.view as FakeView;
+  view.screen = MINI;
+  view.setCamera({ x: 0, y: 0, zoom: 2 });
+  // the fake draws every caret at its line's start
+  const drawn = view.caretRect.bind(view);
+  view.caretRect = (...of) => ({ ...drawn(...of)!, x: view.toScreen({ x: 480 + 200, y: 0 }).x });
+  app.reveal(R.search(app.model.board, line(60))[0]!);
+  view.setCamera(view.camera.goal());
+  const { x } = view.toScreen({ x: 480 + 200, y: 0 });
+  assert.ok(x >= 0 && x + 40 <= MINI.w, `the hit is at ${x} of ${MINI.w}`);
+});
