@@ -1,6 +1,7 @@
 import { History, type Way } from "./history.ts";
 import { composingKey } from "./ime.ts";
 import type { Field, FieldEvents } from "./ports.ts";
+import type { Point } from "./types.ts";
 import { planted } from "./sync/plant.ts";
 
 function caretToEnd(el: HTMLElement) {
@@ -187,7 +188,7 @@ export class DomField implements Field {
   };
   /** Keeps where `range`, by default what is selected, begins. */
   replacing = (range: AbstractRange | undefined = getSelection()!.rangeCount ? getSelection()!.getRangeAt(0) : undefined) => {
-    this.from = range && !range.collapsed && this.el.contains(range.startContainer) ? this.offset(range.startContainer, range.startOffset) : undefined;
+    this.from = range && !range.collapsed ? this.offset(range.startContainer, range.startOffset) ?? undefined : undefined;
   };
   /** Keeps a front's caret off the newline that only draws an empty last line, past the text's end, where Firefox's ↓ and
    * ⌘↓ put it a line below the last. */
@@ -309,16 +310,28 @@ export class DomField implements Field {
 
   caret() {
     const sel = getSelection()!;
-    if (!sel.rangeCount || !this.el.contains(sel.focusNode)) return null;
-    return this.offset(sel.focusNode!, sel.focusOffset);
+    return sel.rangeCount ? this.offset(sel.focusNode, sel.focusOffset) : null;
   }
 
-  /** Where a point in the element is in `text()`. */
-  offset(node: Node, at: number) {
+  /** Where a point is in `text()`, or null when it is not in the element. */
+  offset(node: Node | null | undefined, at: number) {
+    if (!node || !this.el.contains(node)) return null;
     const r = document.createRange();
     r.selectNodeContents(this.el);
     r.setEnd(node, at);
     return unseeded(this.el, r.toString()).length;
+  }
+
+  offsetAt(p: Point) {
+    // an older Safari has only the range
+    const c = document.caretPositionFromPoint?.(p.x, p.y), r = c ? null : document.caretRangeFromPoint?.(p.x, p.y);
+    const at = c ? this.offset(c.offsetNode, c.offset) : r ? this.offset(r.startContainer, r.startOffset) : null;
+    return at === null ? null : Math.min(at, this.text().length);
+  }
+
+  moveTo(at: number) {
+    const [node, offset] = this.kind === "front" ? frontPoint(this.el, at) : [this.el.firstChild ?? this.el, at];
+    getSelection()!.collapse(node, offset);
   }
 
   detach() {

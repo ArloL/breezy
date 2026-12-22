@@ -126,7 +126,7 @@ export class Input {
     const app = this.app;
     const h = this.hit(p);
     if (h.kind === "fold") return this.turnByCorner(h.id);
-    if (isCard(h)) return app.beginEdit(h.id);
+    if (isCard(h)) return app.beginEdit(h.id, undefined, p);
     if (h.kind === "header") return app.beginRename(h.id);
     if (h.kind === "empty") app.newCard(app.view.toWorld(p));
   }

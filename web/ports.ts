@@ -4,6 +4,7 @@ import type { Presence } from "./presence.ts";
 import type { Menus } from "./menu.ts";
 import type { App } from "./app.ts";
 import type { Way } from "./history.ts";
+import type { Point } from "./types.ts";
 
 /** What a field being edited tells the app. */
 export interface FieldEvents {
@@ -27,6 +28,10 @@ export interface Field {
   can(way: Way): boolean;
   /** Takes back the last stretch of typing, or brings it back, and shows where. */
   step(way: Way): void;
+  /** Where in `text()` screen point `p` falls, or null when it is not on the field. */
+  offsetAt(p: Point): number | null;
+  /** Puts the caret at offset `at` of `text()`. */
+  moveTo(at: number): void;
   /** No more events, though it stays as it is. */
   detach(): void;
   /** No more events, no keyboard, no editing. */
