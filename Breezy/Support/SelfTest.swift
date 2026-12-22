@@ -812,7 +812,7 @@ extension SelfTest {
       if d.window.contentView?.hitTest(d.window.contentView!.superview!.convert(d.point(p), from: nil)) !== e.view {
         finish(name, "the last line of the \(side) is outside its \(f.height) pt editor")
       }
-      d.click(p)
+      d.clickInText(p)
       if d.canvas.editing == nil { finish(name, "a click on the \(side) ended editing") }
       d.canvas.endEditing()
     }
@@ -885,7 +885,7 @@ extension SelfTest {
     if d.canvas.renaming != nil || d.canvas.selection != ["a"] { finish(name, "a click on a link did not end the rename and select its card") }
     expect("a click in the editor", []) {
       d.canvas.beginEdit("a")
-      d.click(link)
+      d.clickInText(link)
     }
     if d.canvas.editing == nil { finish(name, "a click on the link ended the edit") }
     d.canvas.endEditing()
@@ -1397,6 +1397,14 @@ final class Driver {
   func click(_ p: NSPoint, clicks: Int = 1, mods: NSEvent.ModifierFlags = []) {
     mouse(.leftMouseDown, p, clicks: clicks, mods: mods)
     mouse(.leftMouseUp, p, clicks: clicks, mods: mods)
+  }
+
+  /// A click in an editor, whose text view waits for the mouse-up in the app's queue before it returns from the press.
+  func clickInText(_ p: NSPoint) {
+    NSApp.postEvent(event(.leftMouseUp, p), atStart: true)
+    mouse(.leftMouseDown, p)
+    // still there if the press reached no text view
+    if let up = NSApp.nextEvent(matching: .leftMouseUp, until: nil, inMode: .eventTracking, dequeue: true) { window.sendEvent(up) }
   }
 
   func doubleClick(_ p: NSPoint) {
