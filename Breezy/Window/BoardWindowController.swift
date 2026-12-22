@@ -271,7 +271,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     viewMoved()
   }
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .people, .newLane] }
+  // the space keeps New Lane from moving 2 pt as People beside it comes and goes
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .people, .space, .newLane] }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -287,7 +288,9 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       return item
     case .people:
       let item = NSToolbarItem(itemIdentifier: id)
-      item.label = people.views.isEmpty ? "" : "People"
+      item.label = "People"
+      // not merely an empty label: macOS 26 shows VoiceOver the label, a text without a name then
+      item.isHidden = people.views.isEmpty
       people.spacing = 4
       item.view = people
       // no glass behind what isn't a button
@@ -321,8 +324,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       ])
       return badge
     }, in: .leading)
-    // the empty item stays: hiding it moves New Lane by 2 pt
-    window?.toolbar?.items.first { $0.itemIdentifier == .people }?.label = list.isEmpty ? "" : "People"
+    window?.toolbar?.items.first { $0.itemIdentifier == .people }?.isHidden = list.isEmpty
   }
 }
 
