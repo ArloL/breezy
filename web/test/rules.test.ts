@@ -175,6 +175,24 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
   });
 }
 
+type BesideCase = { name: string; lanes: [x: number, w: number][]; cards?: number[]; theirs: { cards?: [x: number, y: number, h: number][]; lanes?: [x: number, w: number][] }; click: [x: number, y: number]; want: [x: number, y: number]; others?: number[] };
+/** As new-card.json, with what another has not finished: `theirs`; StackingTests.swift plays the same. */
+for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/beside.json", import.meta.url), "utf8")) as BesideCase[]) {
+  test(`a new card while another writes theirs, ${c.name}`, () => {
+    const lanes = (ls: [number, number][] = [], of: string) => ls.map(([x, w]) => lane(`${of}${x}`, x, 0, w));
+    const b = board((c.cards ?? []).map((y) => card(`${y}`, 24, y)), lanes(c.lanes, "l")), theirs = c.theirs.cards ?? [];
+    const shown = { cards: [...b.cards, ...theirs.map(([x, y], i) => card(`t${i}`, x, y))], lanes: [...b.lanes, ...lanes(c.theirs.lanes, "t")] };
+    const by = R.beside(shown, b, (id) => theirs[Number(id.slice(1))][2]);
+    const id = R.placeCard(b, ...c.click, c.click[0], h48, by);
+    for (const again of ["made", "stacked again"]) {
+      assert.deepEqual([R.card(b, id)!.x, R.card(b, id)!.y], c.want, again);
+      assert.deepEqual(b.cards.filter((x) => x.id !== id).map((x) => x.y), c.others ?? c.cards ?? [], again);
+      R.gravity(b, h48, by);
+    }
+    assert.equal(b.lanes.length, c.lanes.length);
+  });
+}
+
 test("a lane grows to fit its stack and shrinks back", () => {
   const b = stackBoard(240);
   const d = drag(b, ["d"]);

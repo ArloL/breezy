@@ -77,7 +77,10 @@ import Foundation
       if o.group.store.title(of: o.id) == nil { return close() }
       if remote { o.binding.pull() }
     }
-    spaces.onLive = { [weak self] g in self?.showLive(g) }
+    spaces.onLive = { [weak self] g in
+      self?.open?.binding.held()
+      self?.showLive(g)
+    }
     every(1000) { [unowned self] in for g in spaces.spaces { collab(g).tick() } }
     every(5000) { [unowned self] in spaces.syncAll(polling: true) }
   }
@@ -196,7 +199,7 @@ import Foundation
       let ids = Set(items(model.board.cards.map(\.id), try o.int("n"), try o.int("count")))
       model.perform("Delete") {
         $0.remove(ids)
-        $0.gravity(heights($0))
+        $0.gravity(heights($0), beside: model.beside)
       }
     case "type":
       let taken = open.group.live?.taken ?? []
@@ -211,10 +214,11 @@ import Foundation
       guard !model.inGesture else { break }
       let (x, y) = (try o.number("x"), try o.number("y"))
       model.begin()
+      let shown = open.binding.shown()
+      model.beside = Beside(shown, over: model.board, heightOf: heights(shown))
       var id = ""
       model.update { b in
-        id = b.addCard(x: x, y: y)
-        b.gravity(heights(b))
+        id = b.placeCard(x: x, y: y, heightOf: heights(b), beside: model.beside)
       }
       open.session.hold([id])
       edit(model, id, try o.string("text"), back: false)
@@ -345,7 +349,7 @@ import Foundation
     for t in [half, text] { model.update { back ? $0.setNotes(id, t) : $0.setText(id, t) } }
     model.update { b in
       b.finishEdit(id)
-      b.gravity(heights(b))
+      b.gravity(heights(b), beside: model.beside)
     }
   }
 
@@ -360,9 +364,9 @@ import Foundation
     b.gravity(heights(b))
     let model = BoardModel(board: b)
     let binding = BoardBinding(id: id, model: model, store: g.store) { [weak self] delay, work in self?.after(delay * 1000, work) }
-    binding.restack = { [weak self] b in
+    binding.restack = { [weak self, unowned model] b in
       guard let self else { return }
-      b.gravity(self.heights(b))
+      b.gravity(self.heights(b), beside: model.beside)
     }
     let session = collab(g).open(id, model: model, binding: binding)
     let canvas = CanvasCore(model: model)
@@ -371,7 +375,7 @@ import Foundation
     model.onChange = { [unowned model, unowned self] _ in heights = self.heights(model.board) }
     canvas.heightOf = { heights($0) }
     canvas.taken = { g.live?.taken ?? [] }
-    canvas.shown = { model.board.overlaid(session.overlay()) }
+    canvas.shown = { binding.shown() }
     canvas.hold = { session.hold($0) }
     open = Open(id: id, group: g, model: model, binding: binding, session: session, canvas: canvas)
     showLive(g)

@@ -131,7 +131,7 @@ export class Library {
     this.restack = (b: Board) => R.gravity(b, (id) => {
       const c = R.card(b, id);
       return c ? app.view.frontHeight(c.text, c.w) : 0;
-    });
+    }, app.model.beside);
     const hide = () => {
       this.binding?.flush();
       spaces.flushAll();

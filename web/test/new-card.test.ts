@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { App } from "../app.ts";
 import * as R from "../rules.ts";
 import { sampleBoard } from "../sample.ts";
+import { overlaid, type Fields } from "../sync/overlay.ts";
 import type { Board, Card, Point } from "../types.ts";
 import { fakePorts, FakeView, PHONE } from "./fakes.ts";
 
@@ -135,6 +136,49 @@ test("a new card in a lane lines up with one dropped there, by finger, mouse and
         a.newCard({ x, y: 300 }, anchor);
         assert.equal(a.model.board.cards[1].x, R.card(a.model.board, "k")!.x, `${anchor} at ${x} of ${w}`);
       }
+    }
+  }
+});
+
+/** An app whose view shows `theirs`, what another writes and has not finished, over its board, as the library sets it. */
+function beside(board: Board, theirs: { [id: string]: Fields }) {
+  const a = app(board), over = new Map(Object.entries(theirs));
+  a.view.shown = () => overlaid(a.model.board, over);
+  return { a, over, last: () => a.model.board.cards.at(-1)! };
+}
+const oneCard = (): Board => ({ cards: [{ id: "k", x: 24, y: 72, w: 240, text: "a", color: 1 }], lanes: [{ ...lane, w: 288 }] });
+const written = (x: number, y: number, text = "") => ({ kind: "card", pos: [x, y], text });
+
+test("a new card below one another is writing stays below it while it is typed into and once it is done, however theirs grows meanwhile", () => {
+  for (const anchor of ["corner", "centre", "open"] as const) {
+    const { a, over, last } = beside(oneCard(), { t: written(24, 144) });
+    a.newCard({ x: 144, y: 230 }, anchor);
+    const at = [last().x, last().y], id = last().id;
+    assert.deepEqual(at, [24, 216], anchor);
+    const type = (text: string) => {
+      (a.view as FakeView).focused!.type(text);
+      return [last().x, last().y];
+    };
+    assert.deepEqual(type("w"), at);
+    over.set("t", written(24, 144, "one\ntwo\nthree"));
+    assert.deepEqual(type("ord"), at, "typing goes on where it began");
+    a.endEditing();
+    assert.deepEqual([R.card(a.model.board, id)!.text, last().y], ["word", 216]);
+    assert.deepEqual(a.model.board.cards.map((c) => c.id), ["k", id], "theirs is not on this board");
+  }
+});
+
+test("+ → Card and + → Lane go to the free place beside what another is writing or naming", () => {
+  for (const theirs of [written(600, 600, "one\ntwo\nthree"), { kind: "lane", pos: [600, 600], size: [288, 720], title: "" }]) {
+    for (const make of ["newCard", "newLane"] as const) {
+      const { a } = beside({ cards: [], lanes: [] }, { t: theirs });
+      if (make === "newCard") a.newCard({ x: 700, y: 640 }, "open");
+      else a.newLane({ x: 700, y: 640 });
+      const { cards: [c], lanes: [l] } = a.model.board, mine = c ? R.cardRect(c, 48) : R.laneRect(l);
+      const t = a.view.shown(), its = t.cards.find((x) => x.id === "t"), r = its ? a.view.rectOf(its) : R.laneRect(t.lanes.find((x) => x.id === "t")!);
+      // a card over a lane joins it
+      if (make === "newCard" && !its) assert.deepEqual([mine.x, mine.y], [624, 672]);
+      else assert.ok(!R.intersects(mine, r), `${make} at ${mine.x}, ${mine.y}`);
     }
   }
 });

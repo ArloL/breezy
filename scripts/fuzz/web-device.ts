@@ -235,7 +235,7 @@ class WebDevice {
   }
 
   restack(b: Board) {
-    R.gravity(b, (id) => heightOf(R.card(b, id)?.text));
+    R.gravity(b, (id) => heightOf(R.card(b, id)?.text), this.open?.model.beside);
   }
 
   openBoard(id: string | null | undefined) {
@@ -253,6 +253,7 @@ class WebDevice {
     const binding = new Binding(g.store, model, id, (x) => this.restack(x));
     binding.taken = () => g.live?.taken() ?? new Set();
     const session = this.collab!.open(id, model, binding);
+    app.view.shown = () => binding.shown();
     app.space = { hold: (ids) => session.hold(new Set(ids)), edited: () => session.edited() };
     const drawn = model.onChange;
     model.onChange = () => {

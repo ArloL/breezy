@@ -5,7 +5,7 @@ import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
-import type { Board, Clip, Lane, Point, Rect } from "./types.ts";
+import type { Board, Clip, HeightOf, Lane, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 
@@ -151,18 +151,34 @@ export class App {
     this.ui.update();
   }
 
+  /** Stacks `b`'s lanes as they show here. */
+  stack(b: Board) {
+    R.gravity(b, this.heightOf, this.model.beside);
+  }
+
+  /** The board as drawn, others' live edits over it, and how tall its cards are. */
+  private shown(): [Board, HeightOf] {
+    const b = this.view.shown();
+    return [b, (id) => {
+      const c = R.card(b, id);
+      return c ? this.view.frontHeight(c.text, c.w) : 0;
+    }];
+  }
+
   /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or where one let go there would go, else in the open spot nearest it. */
   newCard(w: Point, anchor: "centre" | "corner" | "open" = "centre") {
     this.endEditing();
     this.turn(null);
     this.model.begin();
+    const [shown, heightOf] = this.shown();
+    this.model.beside = R.beside(shown, this.model.board, heightOf);
     let id!: string;
     this.model.update((b) => {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
-      const s = anchor === "open" ? R.cardSpot(b, at.x, at.y, this.heightOf) : at;
+      const s = anchor === "open" ? R.cardSpot(shown, at.x, at.y, heightOf) : at;
       // a finger's card goes by where it lies, a pointer's by where the pointer is
-      id = anchor === "corner" ? R.addCard(b, s.x, s.y) : R.addCard(b, s.x, R.snap(s.y), s.x + R.CARD_W / 2);
-      R.gravity(b, this.heightOf);
+      const [y, px] = anchor === "corner" ? [s.y, s.x] : [R.snap(s.y), s.x + R.CARD_W / 2];
+      id = R.placeCard(b, s.x, y, px, this.heightOf, this.model.beside);
     });
     this.select([id]);
     this.beginEdit(id, "New Card");
@@ -173,11 +189,12 @@ export class App {
     this.endEditing();
     if (this.model.inGesture) return;
     this.model.begin();
+    const [shown, heightOf] = this.shown();
     let id!: string;
     this.model.update((b) => {
-      const s = R.openSpot(b, R.LANE_W, R.LANE_H, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, this.heightOf);
+      const s = R.openSpot(shown, R.LANE_W, R.LANE_H, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, heightOf);
       id = R.addLane(b, s.x, s.y);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([id]);
     this.beginRename(id);
@@ -281,7 +298,7 @@ export class App {
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.revealEditing();
   }
@@ -307,7 +324,7 @@ export class App {
       this.view.editorOf(e.id, e.back)?.close();
       this.model.update((b) => {
         R.finishEdit(b, e.id);
-        R.gravity(b, this.heightOf);
+        this.stack(b);
       });
       this.model.end(e.name);
     }
@@ -403,7 +420,7 @@ export class App {
     }
     this.model.perform("Delete", (b) => {
       R.remove(b, ids);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([]);
   }
@@ -426,7 +443,7 @@ export class App {
     if (this.state.turned && ids.has(this.state.turned)) this.turn(null);
     this.model.perform("Cut", (b) => {
       R.remove(b, ids);
-      R.gravity(b, this.heightOf);
+      this.stack(b);
     });
     this.select([]);
     this.flight.note("transition", "cut", { ids: ids.size });

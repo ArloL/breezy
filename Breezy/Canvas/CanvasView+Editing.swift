@@ -30,8 +30,8 @@ extension CanvasView {
     }
     model.begin()
     var id = ""
-    model.update { id = $0.addCard(x: Double(p.x), y: Double(p.y)) }
-    model.update { $0.gravity(height) }
+    model.beside = Beside(shown, over: board) { overlayHeights[$0] ?? height($0) }
+    model.update { id = $0.placeCard(x: Double(p.x), y: Double(p.y), heightOf: height, beside: model.beside) }
     selection = [id]
     beginEdit(id, name: "New Card")
   }
@@ -126,7 +126,7 @@ extension CanvasView {
       if let c = board.card(e.id) { heights[e.id] = Double(TextMetrics.frontHeight(text, width: CGFloat(c.w))) }
       model.update {
         $0.setText(e.id, text)
-        $0.gravity(height)
+        $0.gravity(height, beside: model.beside)
       }
     }
     if let c = board.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
@@ -152,7 +152,7 @@ extension CanvasView {
     core.flight.note(.transition, "edit end", ["id": .string(e.id), "back": .bool(e.back)])
     e.view.removeFromSuperview()
     model.update { $0.finishEdit(e.id) }
-    model.update { $0.gravity(height) }
+    model.update { $0.gravity(height, beside: model.beside) }
     model.end(e.name)
     layoutCards()
   }

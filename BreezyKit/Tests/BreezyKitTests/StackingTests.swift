@@ -62,6 +62,29 @@ struct NewCard: Decodable {
   }
 }
 
+struct BesideCase: Decodable {
+  struct Theirs: Decodable { var cards: [[Double]]?, lanes: [[Double]]? }
+  var name: String, lanes: [[Double]], cards: [Double]?, theirs: Theirs, click: [Double], want: [Double], others: [Double]?
+}
+
+/// As new-card.json, with what another has not finished; rules.test.ts plays the same.
+@Test func aNewCardKeepsClearOfWhatAnotherIsWriting() throws {
+  for c in try JSONDecoder().decode([BesideCase].self, from: fixture("beside.json")) {
+    func lanes(_ ls: [[Double]]?, _ of: String) -> [Lane] { (ls ?? []).map { lane("\(of)\($0[0])", $0[0], 0, $0[1]) } }
+    var b = board((c.cards ?? []).map { card("\($0)", 24, $0) }, lanes(c.lanes, "l"))
+    let theirs = c.theirs.cards ?? []
+    let shown = board(b.cards + theirs.enumerated().map { card("t\($0)", $1[0], $1[1]) }, b.lanes + lanes(c.theirs.lanes, "t"))
+    let by = Beside(shown, over: b) { theirs[Int($0.dropFirst())!][2] }
+    let id = b.placeCard(x: c.click[0], y: c.click[1], heightOf: h48, beside: by)
+    for again in ["made", "stacked again"] {
+      #expect([b.card(id)!.x, b.card(id)!.y] == c.want, "\(c.name), \(again)")
+      #expect(b.cards.filter { $0.id != id }.map(\.y) == c.others ?? c.cards ?? [], "\(c.name), \(again)")
+      b.gravity(h48, beside: by)
+    }
+    #expect(b.lanes.count == c.lanes.count)
+  }
+}
+
 @Test func aHeldCardKeepsAPlaceFreeByItsCentreAndLandsThere() {
   var b = stackBoard()
   let d = drag(b, ["d"])

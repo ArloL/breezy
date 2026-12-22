@@ -3,7 +3,7 @@
 // end the board is pushed at once, then let go. Any other edit, an edit ending a gesture that held nothing included, is
 // pushed at once and, when its push goes now, shown on others' screens ahead of it.
 import type { Board } from "../types.ts";
-import { liveFields, startPositions } from "./overlay.ts";
+import { liveFields, overlaid, startPositions } from "./overlay.ts";
 import type { Caret, Fields, LiveItems } from "./overlay.ts";
 import type { GestureHolds } from "./gesture-holds.ts";
 import { planted } from "./plant.ts";
@@ -22,6 +22,7 @@ export interface SessionBinding {
   flush(): boolean;
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
+  shown: () => Board;
   /** The store's board, while it waits for the gesture under way to end. */
   readonly waiting: Board | null;
 }
@@ -56,6 +57,7 @@ export class Collab {
     const s = new Session(this, id, model, binding, caret, items);
     this.sessions.add(s);
     binding.taken = () => this.group.live?.taken() ?? new Set();
+    binding.shown = () => overlaid(model.board, s.overlay());
     return s;
   }
 

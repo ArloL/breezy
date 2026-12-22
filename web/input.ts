@@ -294,7 +294,7 @@ export class Input {
     }
     if (d.action === "lane") {
       // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
-      app.model.update((b) => R.gravity(b, app.heightOf));
+      app.model.update((b) => app.stack(b));
       app.model.end("Move Lane");
     }
     if (d.action === "resize") {
@@ -304,7 +304,7 @@ export class Input {
         const l = R.lane(b, d.id!)!;
         for (let h = 0; l.h > h;) {
           h = l.h;
-          R.gravity(b, app.heightOf);
+          app.stack(b);
         }
       });
       app.model.end("Resize Lane");

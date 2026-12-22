@@ -32,10 +32,9 @@ extension CanvasView {
     guard !model.inGesture else { return }
     model.begin()
     var id = ""
-    model.update { b in
-      let s = b.openSpot(w: Metrics.laneWidth, h: Metrics.laneHeight, near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, heightOf: height)
-      id = b.addLane(x: s.x, y: s.y)
-    }
+    let s = shown.openSpot(w: Metrics.laneWidth, h: Metrics.laneHeight, near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2,
+                           heightOf: { overlayHeights[$0] ?? height($0) })
+    model.update { id = $0.addLane(x: s.x, y: s.y) }
     selection = [id]
     beginRename(id)
     if let l = board.lane(id) { scrollToVisible(doc(Rect(x: l.x, y: l.y, w: l.w, h: Metrics.laneHeader)).insetBy(dx: -16, dy: -16)) }

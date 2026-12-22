@@ -64,6 +64,34 @@ export function addCard(b: Board, x: number, y: number, px = x) {
   return c.id;
 }
 
+/** Others' cards and lanes that are drawn but not on the board yet, as a card made here found them, and the cards' heights. */
+export interface Beside extends Board {
+  heights: Map<string, number>;
+}
+
+/** What `shown`, a board with others' live edits over it, has and `b` lacks. */
+export function beside(shown: Board, b: Board, heightOf: HeightOf): Beside {
+  const has = new Set([...b.cards, ...b.lanes].map((x) => x.id));
+  const cards = shown.cards.filter((c) => !has.has(c.id)).sort((p, q) => p.y - q.y);
+  return { cards, lanes: shown.lanes.filter((l) => !has.has(l.id)), heights: new Map(cards.map((c) => [c.id, heightOf(c.id)])) };
+}
+
+/** `addCard`, then stacked, as if others' unfinished `by` were on `b`; but in a lane below one it would push down, as
+ * that stays where its writer sees it. */
+export function placeCard(b: Board, x: number, y: number, px: number, heightOf: HeightOf, by: Beside) {
+  const id = addCard({ cards: b.cards, lanes: [...b.lanes, ...by.lanes] }, x, y, px);
+  gravity(b, heightOf, by);
+  const c = card(b, id)!;
+  for (const o of by.cards) {
+    const r = cardRect(o, by.heights.get(o.id)!);
+    if (!intersects(r, cardRect(c, heightOf(id))) || ![...b.lanes, ...by.lanes].some((l) => inLane(l, r))) continue;
+    // just after its top: stacking orders by tops
+    c.y = o.y + 1;
+    gravity(b, heightOf, by);
+  }
+  return id;
+}
+
 export function addLane(b: Board, x: number, y: number) {
   const l: Lane = { id: newID(), x: snap(x), y: snap(y), w: LANE_W, h: LANE_H, title: "Lane" };
   b.lanes.push(l);
@@ -272,7 +300,12 @@ export function layout(b: Board, excluding: ReadonlySet<string>): Layout {
 /** Ends a drag: the held cards drop into the places kept for them. */
 export const land = (b: Board, ids: ReadonlySet<string>, room: Room) => settle(b, room.heightOf, { held: ids, base: room.base, land: true });
 
-export const gravity = (b: Board, heightOf: HeightOf) => settle(b, heightOf);
+/** Stacks every lane, around others' unfinished `by` too. */
+export function gravity(b: Board, heightOf: HeightOf, by?: Beside) {
+  const has = new Set([...b.cards, ...b.lanes].map((x) => x.id));
+  const theirs = <T extends { id: string }>(xs: T[] = []) => xs.filter((x) => !has.has(x.id)).map((x) => ({ ...x }));
+  settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length });
+}
 
 interface Box {
   index: number;
@@ -304,12 +337,13 @@ function column(l: Lane, r: Rect) {
  * below the next one's; lanes grow to fit.
  * Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
  * keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
- * stood when the drag began, so dragging away gives cards back their places.
+ * stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on are others', and do
+ * not float up from where they are.
  */
 export function settle(
   b: Board,
   heightOf: HeightOf,
-  { held = new Set(), base = null, land = false }: { held?: ReadonlySet<string>; base?: Layout | null; land?: boolean } = {},
+  { held = new Set(), base = null, land = false, own = Infinity }: { held?: ReadonlySet<string>; base?: Layout | null; land?: boolean; own?: number } = {},
 ) {
   if (base) {
     for (const c of b.cards) if (base.cardY.has(c.id)) c.y = base.cardY.get(c.id)!;
@@ -333,7 +367,7 @@ export function settle(
       members.sort((p, q) => compare(key(p), key(q)));
       const placed: Rect[] = [];
       for (const x of members) {
-        const r = { ...x.rect, x: x.held ? column(l, x.rect) : x.rect.x, y: l.y + STACK_TOP };
+        const r = { ...x.rect, x: x.held ? column(l, x.rect) : x.rect.x, y: Math.max(l.y + STACK_TOP, x.index < own ? -Infinity : x.rect.y) };
         for (const p of placed) if (sharesColumn(p, r)) r.y = Math.max(r.y, lineBelow(p));
         placed.push(r);
         if (!x.held || land) Object.assign(b.cards[x.index], { x: r.x, y: r.y });
