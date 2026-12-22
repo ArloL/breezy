@@ -30,12 +30,13 @@ function alike(now: Seen, was: Seen, what: string, by = { x: 0, y: 0 }) {
   assert.ok(now.screen === was.screen && near(now.x, was.x, by.x) && near(now.y, was.y, by.y) && near(now.w, was.w), `${what}: ${JSON.stringify(now)}, left as ${JSON.stringify(was)}`);
 }
 
-/** Once the boards are read: the list is drawn first, whichever is shown. */
-const loaded = (page: Page) => page.waitForFunction(() => document.querySelector(".boards-list .new"));
+/** Once the boards are read, the list drawn first, whichever is shown, and a frame has come: a board's cards are drawn in
+ * its first, which WebKit on CI may be long in giving. */
+const loaded = (page: Page) => page.waitForFunction(() => document.querySelector(".boards-list .new") && new Promise((r) => requestAnimationFrame(() => r(true))));
 const toList = (page: Page) => page.click('[data-act="boards"]');
 const pick = async (page: Page, title: string) => {
   await page.locator(".boards-list .open", { hasText: title }).click();
-  await page.waitForFunction(() => document.body.dataset.screen === "board");
+  await page.waitForFunction(() => document.body.dataset.screen === "board" && new Promise((r) => requestAnimationFrame(() => r(true))));
 };
 const reload = async (page: Page) => {
   await page.reload();
