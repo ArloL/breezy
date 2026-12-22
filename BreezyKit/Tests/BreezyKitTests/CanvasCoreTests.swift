@@ -105,6 +105,17 @@ import Testing
   #expect(c.refused == nil)
 }
 
+@MainActor @Test func aSentenceTakenUpAgainAfterTheOtherLetGoRunsNoShortcuts() {
+  let c = canvas(board([card("a", 0, 0)]))
+  c.refuse("a", at: 0)
+  #expect(c.swallows(code: 37, at: 1))
+  c.letGo(["b"], at: 2)
+  c.letGo(["a"], at: 6)
+  #expect(c.swallows(code: 37, at: 6.5))
+  #expect(c.swallows(code: 37, at: 8.4))
+  #expect(!c.swallows(code: 37, at: 10.4))
+}
+
 @MainActor @Test func aRefusalPutsTheDragBack() {
   let c = canvas(board([card("a", 0, 0)]))
   c.press(at: Point(x: 10, y: 10))
