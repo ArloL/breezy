@@ -275,8 +275,10 @@ export class DomField implements Field {
   }
 
   offsetAt(p: Point) {
+    // on the page, where iOS may have scrolled the board up under its keyboard
+    const y = p.y + (this.el.closest("#board")?.getBoundingClientRect().top ?? 0);
     // an older Safari has only the range
-    const c = document.caretPositionFromPoint?.(p.x, p.y), r = c ? null : document.caretRangeFromPoint?.(p.x, p.y);
+    const c = document.caretPositionFromPoint?.(p.x, y), r = c ? null : document.caretRangeFromPoint?.(p.x, y);
     const at = c ? this.offset(c.offsetNode, c.offset) : r ? this.offset(r.startContainer, r.startOffset) : null;
     return at === null ? null : Math.min(at, this.text().length);
   }

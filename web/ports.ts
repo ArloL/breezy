@@ -23,7 +23,7 @@ export interface Field {
   text(): string;
   /** Where the caret is in `text()`, or null when it is not in the field. */
   caret(): number | null;
-  /** Where in `text()` screen point `p` falls, or null when it is not on the field. */
+  /** Where in `text()` screen point `p`, from the board's top, falls, or null when it is not on the field. */
   offsetAt(p: Point): number | null;
   /** Puts the caret at offset `at` of `text()`. */
   moveTo(at: number): void;
