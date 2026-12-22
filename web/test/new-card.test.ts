@@ -255,6 +255,36 @@ test("a lane made after the last card takes the next ones, in the order made, wh
   }
 });
 
+test("a lane made beside the one in the middle takes the cards until another comes under the middle, and not once one is back", () => {
+  const find = (a: App, id: string) => a.reveal({ id, side: "title" });
+  const scroll = (a: App, id: string) => {
+    const from = a.view.toWorld(a.view.centre()).x, to = R.lane(a.model.board, id)!.x + 144;
+    for (let i = 1; i <= 20; i++) lookAt(a, from + (to - from) * i / 20);
+  };
+  const third = { id: "done", x: 168, y: 24, w: 288, h: 720, title: "Done" };
+  const ways: [string, (a: App, made: string) => void, string][] = [
+    ["scrolled to it and back", (a, made) => { scroll(a, made); scroll(a, "shop"); }, "shop"],
+    ["found it and went back", (a, made) => { find(a, made); find(a, "shop"); }, "shop"],
+    ["scrolled past a third and back", (a) => { scroll(a, "done"); scroll(a, "shop"); }, "shop"],
+    ["found a third and went back", (a) => { find(a, "done"); find(a, "shop"); }, "shop"],
+    ["there, back, and the card made there undone", (a, made) => { numbered(a, 1); scroll(a, made); scroll(a, "shop"); a.undo(); }, "shop"],
+    ["scrolled to it", (a, made) => scroll(a, made), "made"],
+    ["scrolled a little", (a) => { lookAt(a, 700); lookAt(a, 600); }, "made"],
+    ["zoomed a little", (a) => { for (const f of [1.1, 1 / 1.1, 1 / 1.1]) (a.view as FakeView).wheelZoom(a.view.centre(), f); }, "made"],
+  ];
+  for (const [way, go, want] of ways) {
+    const a = app({ cards: [], lanes: structuredClone([TWO[0]!, third]) });
+    lookAt(a, 624);
+    a.newLane();
+    (a.view as FakeView).focused!.type("Made\n");
+    const made = a.model.board.lanes.at(-1)!;
+    lookAt(a, 624);
+    go(a, made.id);
+    numbered(a, 2);
+    assert.deepEqual(lanes(a), { Shop: "", Done: "", Made: "", [want === "shop" ? "Shop" : "Made"]: "1 2" }, way);
+  }
+});
+
 test("with the last card undone, deleted, cut or left blank, the next goes below the one before it, in a lane and without one", () => {
   for (const gone of ["undone", "deleted", "cut", "left blank", "two undone"]) for (const l of [[], TWO]) {
     const a = app({ cards: [], lanes: structuredClone(l) });

@@ -196,7 +196,7 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   return ids;
 }
 
-/** A card made with +, or a lane made, and the lane then under the middle of the view. */
+/** A card made with +, or a lane made, and the lane then under the middle of the view, until another comes there. */
 export interface Made {
   id: string;
   under?: string;
