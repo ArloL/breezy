@@ -39,7 +39,7 @@ extension CanvasView {
       guard let c = board.card(e.id) else { return nil }
       let r = doc(drawnRect(c))
       return (NSAttributedString(string: c.notes ?? "", attributes: Typo.notesAttrs), r.width - 2 * Typo.backPad,
-              NSPoint(x: r.minX + Typo.backPad, y: r.minY + Typo.backPad + Typo.line))
+              NSPoint(x: r.minX + Typo.backPad, y: r.minY + Typo.backPad + TextMetrics.headingHeight(c)))
     case .title:
       guard let l = board.lane(e.id) else { return nil }
       let r = doc(l.rect)

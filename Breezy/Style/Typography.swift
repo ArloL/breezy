@@ -103,6 +103,13 @@ enum TextMetrics {
     }
   }
 
+  /// How far down the back's text the notes begin: below the whole title, which may wrap.
+  static func headingHeight(_ card: Card) -> CGFloat {
+    cached("h|\(card.text.prefix { $0 != "\n" })") {
+      (lines(Typo.back(text: card.text, notes: "x", placeholder: false), width: CGFloat(Metrics.backWidth) - 2 * Typo.backPad) - 1) * Typo.line
+    }
+  }
+
   /// Where offset `at` of `s` falls when laid out `width` wide: a caret's rect, from the text's top left.
   static func caret(_ s: NSAttributedString, width: CGFloat, at: Int) -> NSRect {
     let (storage, manager, container) = layout(s, width: width)
