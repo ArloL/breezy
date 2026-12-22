@@ -289,3 +289,26 @@ for (const engine of ENGINES) test(`a search shows a hit at a line's start and a
   }
   assert.deepEqual(missed, []);
 }, { viewport: { width: 390, height: 780 }, hasTouch: true }));
+
+// as iOS scrolls the page under its keyboard, which no headless browser has, and the page made shorter for the keyboard
+for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`a search shows its hit in a long card while the page is scrolled up under its keyboard, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  await doubleClick(page, await middleOf(page, "hiring", ID));
+  await page.waitForFunction(() => document.activeElement?.classList.contains("front"));
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(LONG);
+  await still(page);
+  await ends(page, ID);
+  await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
+  await page.click('[data-act="search"]');
+  await page.setViewportSize({ width: 375, height: 352 });
+  await page.evaluate(() => void (document.body.style.top = "-150px"));
+  const missed: string[] = [];
+  for (const q of ["line 65", "line 14", "line 40"]) {
+    await page.fill("#find input", q);
+    await page.waitForFunction((id) => document.querySelector(`.card.found[data-id="${id}"]`), ID);
+    await rested(page);
+    const { y } = await middleOf(page, q, ID), [bar, foot] = await page.evaluate(() => [document.querySelector("#find")!.getBoundingClientRect().bottom, Math.min(document.querySelector("#bottom")!.getBoundingClientRect().top, innerHeight)]);
+    if (y < bar! + 6 || y > foot! - 6) missed.push(`${q} is at ${y}, between ${bar} and ${foot}`);
+  }
+  assert.deepEqual(missed, []);
+}, { ...SIZES["an iPhone 13 mini"] }));
