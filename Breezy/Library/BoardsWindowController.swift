@@ -126,7 +126,7 @@ import BreezyKit
     for i in 0..<outline.numberOfRows {
       guard let row = outline.item(atRow: i) as? Row, let b = row.board,
             let cell = outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? BoardCell else { continue }
-      cell.people.attributedStringValue = people(on: b.id, in: row.group)
+      cell.initials = people(on: b.id, in: row.group)
     }
   }
 
@@ -163,7 +163,7 @@ import BreezyKit
     cell.addSubview(field)
     cell.textField = field
     let people = cell.people
-    if let b = row.board { people.attributedStringValue = self.people(on: b.id, in: row.group) }
+    if let b = row.board { cell.initials = self.people(on: b.id, in: row.group) }
     people.translatesAutoresizingMaskIntoConstraints = false
     people.setContentCompressionResistancePriority(.required, for: .horizontal)
     cell.addSubview(people)
@@ -291,4 +291,15 @@ private final class BoardList: NSOutlineView {
 /// A row of the Boards window: its title and, for a board, the initials of whoever is on it.
 private final class BoardCell: NSTableCellView {
   let people = NSTextField(labelWithString: "")
+  var initials = NSAttributedString() { didSet { showInitials() } }
+  override var backgroundStyle: NSView.BackgroundStyle { didSet { showInitials() } }
+
+  /// In their colours, or on the selection's in the title's.
+  private func showInitials() {
+    let s = NSMutableAttributedString(attributedString: initials)
+    if backgroundStyle == .emphasized {
+      s.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: NSRange(location: 0, length: s.length))
+    }
+    people.attributedStringValue = s
+  }
 }

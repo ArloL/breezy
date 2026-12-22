@@ -51,6 +51,7 @@ enum SelfTest {
     case "bounded-rests": MainActor.assumeIsolated { boundedRests(d) }
     case "fades": MainActor.assumeIsolated { fades(d) }
     case "diagonal-pan": diagonalPan(d)
+    case "people": people(d)
     default: finish(name, "unknown check")
     }
   }
@@ -1724,5 +1725,65 @@ extension SelfTest {
       finish(name, nil)
     }
     d.later(0.5) { run(0) }
+  }
+}
+
+extension SelfTest {
+  /// The others' badges in the toolbar as drawn (#591): each a whole circle with its initial in the middle, and nothing
+  /// left of them once all have gone; New Lane beside them stays where it is.
+  fileprivate static func people(_ d: Driver) {
+    let name = "people"
+    skipUnlessVisible(name, d)
+    // one of the palette's colours each
+    let all = ["H", "I", "E"].enumerated().map { Person(device: Base64URL.encode(Data([UInt8($0.offset)])), name: $0.element) }
+    let scale = d.window.backingScaleFactor
+    /// The toolbar right of the title.
+    func bar() -> (w: Int, h: Int, at: (Int, Int) -> [CGFloat]) {
+      let image = d.image(), left = image.pixelsWide / 2
+      let h = Int((d.window.frame.height - d.window.contentLayoutRect.height) * scale)
+      return (image.pixelsWide - left, h, { x, y in
+        let c = image.colorAt(x: left + x, y: y)!
+        return [c.redComponent, c.greenComponent, c.blueComponent]
+      })
+    }
+    let before = bar()
+    func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), from x: Int = 0) -> Int {
+      (x..<b.w).reduce(0) { n, x in n + (0..<b.h).filter { y in zip(before.at(x, y), b.at(x, y)).contains { abs($0 - $1) > 0.02 } }.count }
+    }
+    func check(_ n: Int) {
+      let b = bar()
+      if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
+      // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
+      let columns = (0..<b.w).map { x in
+        let rows = (0..<b.h).filter { let c = b.at(x, $0); return c.max()! - c.min()! > 0.2 }
+        return rows.isEmpty ? nil : (rows.first!, rows.last!, Set(rows.first!...rows.last!).subtracting(rows))
+      }
+      let badges = columns.split { $0 == nil }.map { $0.map { $0! } }
+      if badges.count != n { finish(name, "\(badges.count) badges for \(n) others") }
+      for columns in badges {
+        let top = columns.map(\.0).min()!, bottom = columns.map(\.1).max()!, w = CGFloat(columns.count) / scale, h = CGFloat(bottom - top + 1) / scale
+        if abs(w - 22) > 1 || abs(h - 22) > 1 { finish(name, "with \(n) others a badge is \(w) × \(h) pt, want 22 × 22") }
+        // a circle fills π/4 of its box
+        let fill = CGFloat(columns.map { $0.1 - $0.0 + 1 }.reduce(0, +)) / scale / scale / w / h
+        if abs(fill - .pi / 4) > 0.04 { finish(name, "with \(n) others a badge fills \(fill) of its box, want a circle's 0.785") }
+        let rows = columns.flatMap(\.2), across = columns.indices.filter { !columns[$0].2.isEmpty }
+        guard let first = rows.min(), let last = rows.max() else { finish(name, "a badge has no initial") }
+        let dx = CGFloat(across.first! + across.last! - columns.count + 1) / 2 / scale, dy = CGFloat(first + last - top - bottom) / 2 / scale
+        if abs(dx) > 1 || abs(dy) > 1 { finish(name, "with \(n) others an initial is \(dx), \(dy) pt off its badge's middle") }
+      }
+    }
+    d.wc.showPeople([all[0]])
+    d.later(1) {
+      check(1)
+      d.wc.showPeople(all)
+      d.later(1) {
+        check(3)
+        d.wc.showPeople([])
+        d.later(1) {
+          let left = changed(bar())
+          finish(name, left == 0 ? nil : "\(left) pixels of the toolbar are not as before anyone came")
+        }
+      }
+    }
   }
 }

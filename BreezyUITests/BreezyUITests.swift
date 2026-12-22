@@ -136,6 +136,14 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS first-sync")
   }
 
+  /// The app's own check of the others' badges in the toolbar (#591), as drawn, which nobody else has to be here for.
+  func testTheOthersBadgesAreWholeCirclesAndGoWithThem() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(empty, ["-BreezySelfTest", "people", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS people")
+  }
+
   private var empty: String { #"{"format": 1, "cards": [], "lanes": []}"# }
 
   func testADoubleClickInTheBoardsWindowOpensTheBoardWithoutRenamingIt() throws {
