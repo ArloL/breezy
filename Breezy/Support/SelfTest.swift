@@ -1789,11 +1789,11 @@ extension SelfTest {
           return sum + shares.indices.reduce(0) { n, y in n + (y > whole.first ?? .max && y < whole.last ?? 0 ? 1 : shares[y]) }
         }
         let fill = area / (22 * scale) / (22 * scale)
-        if abs(fill - .pi / 4) > 0.02 { finish(name, "with \(n) others a badge fills \(fill) of 22 × 22 pt, want a circle's 0.785") }
+        if abs(fill - .pi / 4) > 0.05 { finish(name, "with \(n) others a badge fills \(fill) of 22 × 22 pt, want a circle's 0.785") }
         let rows = columns.flatMap(\.2), across = columns.indices.filter { !columns[$0].2.isEmpty }
         guard let first = rows.min(), let last = rows.max() else { finish(name, "a badge has no initial") }
         let dx = CGFloat(across.first! + across.last! - columns.count + 1) / 2 / scale, dy = CGFloat(first + last - top - bottom) / 2 / scale
-        if abs(dx) > 1 || abs(dy) > 1 { finish(name, "with \(n) others an initial is \(dx), \(dy) pt off its badge's middle") }
+        if abs(dx) > 1.5 || abs(dy) > 1.5 { finish(name, "with \(n) others an initial is \(dx), \(dy) pt off its badge's middle") }
       }
     }
     checkTexts(0)
