@@ -10,3 +10,4 @@
 - [Firefox native pan axis lock](firefox-native-pan-axis-lock.md) — native panning loses the minor axis to APZ axis lock; deltas never dropped; the "first ~50 ms held" was the poster's cold start
 - [macOS runner capacity](macos-runner-capacity.md) — a job cancelled with no runner is GitHub's arm64 capacity; rerun-unstarted.yaml retries once, don't race it
 - [Coordinating cloud sessions](coordinating-cloud-sessions.md) — review and merge their PRs green with no findings; escalate only what needs the owner; drafts need `gh pr ready`
+- [Cloud containers available](cloud-containers-available.md) — workers can also run in the cloud; plain Linux, so no Mac app, Simulator or display
