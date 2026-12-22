@@ -574,21 +574,25 @@ private struct Theirs: Sendable, CustomTestStringConvertible {
   #expect(core.selection.isEmpty)
 }
 
-/// The edit ends and the app quits, its windows gone: once `quit` is done, or 100 turns later, the process ends, and what
-/// it had not sent by then is lost.
-@MainActor private func quit(_ d: Setup, _ e: Edit) async {
-  e.model.end("Edit Card")
-  d.live.onChange = { d.collab.hide() }
+/// The app runs on until `sending` is done, for 100 turns at most.
+@MainActor private func runOn(_ d: Setup, _ sending: Task<Void, Never>?) async {
   var done = false
-  let quitting = d.collab.quit()
   Task {
-    await quitting.value
+    await sending?.value
     done = true
   }
   for _ in 0..<100 where !done {
     try? await Task.sleep(for: .milliseconds(1))
     if !done { d.relay.run() }
   }
+}
+
+/// The edit ends and the app quits, its windows gone: once `quit` is done, or 100 turns later, the process ends, and what
+/// it had not sent by then is lost.
+@MainActor private func quit(_ d: Setup, _ e: Edit) async {
+  e.model.end("Edit Card")
+  d.live.onChange = { d.collab.hide() }
+  await runOn(d, d.collab.quit())
   d.transport.online = false
   d.relay.queue = []
   d.relay.kick(d.relay.sockets[0], code: 1006)
@@ -612,4 +616,81 @@ func whatWasTypedAsTheAppQuitsIsPushedUnderItsHoldAndToldToOthersBeforeTheProces
   #expect(held == [[C1]])
   #expect(told == [1])
   #expect(d.other.taken.isEmpty)
+}
+
+/// The Mac sleeps once `sleep` is done, or 100 turns later: nothing it sends from then on arrives, though no one is told.
+@MainActor private func sleep(_ d: Setup) async {
+  let socket = d.relay.sockets[0]
+  for b in d.bindings { b.flush() }
+  await runOn(d, d.collab.sleep())
+  d.transport.online = false
+  socket.halfOpen = true
+  d.clock.advance(3600)
+  d.relay.sweep()
+  d.relay.run()
+}
+
+/// The Mac wakes, as the app takes it.
+@MainActor private func wake(_ d: Setup) async {
+  d.transport.online = true
+  d.engine.retryNow()
+  d.live.check(changed: true)
+  d.collab.show()
+  await tick(d, 3)
+}
+
+@MainActor @Test(arguments: [false, true])
+func whatWasTypedAsTheMacSleepsIsPushedAndToldToOthersBeforeItDoesAndTheEditGoesOnWhenItWakes(behindABackOff: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  if behindABackOff {
+    d.transport.online = false
+    await d.engine.sync()
+    d.transport.online = true
+  }
+  var held: [Set<String>] = [], told: [Int] = []
+  d.transport.beforePush = { held.append(d.other.taken) }
+  d.other.onPushed = { _, p in told.append(p?.records.count ?? 0) }
+  e.type("t mine")
+  await sleep(d)
+  #expect(await elsewhere(d) == ["C1 t mine"])
+  #expect(held == [[C1]])
+  #expect(told == [1])
+  #expect(d.other.taken.isEmpty)
+  await wake(d)
+  #expect(!e.ended)
+  #expect(d.other.taken == [C1])
+  let before = d.pushes
+  e.type("t mine on")
+  await d.engine.sync()
+  #expect(d.pushes == before)
+  e.model.end("Edit Card")
+  await d.settle()
+  #expect(await elsewhere(d) == ["C1 t mine on"])
+}
+
+@MainActor @Test(arguments: [false, true])
+func whatWasTypedOfflineAsTheMacSleepsIsStillThereWhenItWakes(taken: Bool) async {
+  let d = await Setup(), e = await Edit(d)
+  d.transport.online = false
+  e.type("t mine")
+  await sleep(d)
+  #expect(await elsewhere(d) { if taken { $0.apply([C1: .fields(["text": .string("theirs")])]) } } == [taken ? "C1 theirs" : "C1 t"])
+  await wake(d)
+  #expect(e.ended == taken)
+  if !taken { e.model.end("Edit Card") }
+  await d.settle()
+  await d.engine.sync()
+  #expect(await elsewhere(d) == (taken ? ["C1 theirs", "copy t mine"] : ["C1 t mine"]))
+}
+
+@MainActor @Test func aCardMadeButNotTypedInStaysHereAsTheMacSleeps() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.begin()
+  var c = ""
+  model.update { c = $0.addCard(x: 960, y: 0) }
+  session.hold([c])
+  await d.settle()
+  await sleep(d)
+  #expect(await elsewhere(d) == ["C1 t"])
 }
