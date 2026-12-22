@@ -23,6 +23,8 @@ enum SelfTest {
     case "drag-into-lane": dragIntoLane(d)
     case "drop-on-top": dropOnTop(d)
     case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
+    case "boards-rename": MainActor.assumeIsolated { boardsRename(d) }
+    case "boards-rename-stays": MainActor.assumeIsolated { boardsRenameStays(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
@@ -46,6 +48,152 @@ enum SelfTest {
     case "diagonal-pan": diagonalPan(d)
     default: finish(name, "unknown check")
     }
+  }
+
+  /// A double-click in the Boards window opens the board and leaves its name alone; a slow click on the selected name,
+  /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
+  /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
+  /// event it is handling.
+  @MainActor private static func boardsRename(_ d: Driver) {
+    let name = "boards-rename", boards = BoardsDriver(), w = boards.window, o = boards.outline
+    let editing = boards.editing, stroke = boards.stroke, enter = boards.enter
+    func click(_ clicks: Int = 1) {
+      let p = o.convert(NSPoint(x: o.frameOfCell(atColumn: 0, row: 1).minX + 14, y: o.rect(ofRow: 1).midY), to: nil)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!, atStart: false)
+      }
+    }
+    func shown() -> String { (o.view(atColumn: 0, row: 1, makeIfNecessary: false) as? NSTableCellView)?.textField?.stringValue ?? "" }
+    func title() -> String { Library.shared.spaces.local.store.boards.first?.title ?? "" }
+    // past the time in which a second click makes it a double-click
+    let slow = NSEvent.doubleClickInterval + 0.5, gap = NSEvent.doubleClickInterval * 0.8
+    var steps: [(Double, @MainActor () -> Void)] = []
+    for selected in [false, true] {
+      steps.append((slow, {
+        w.makeFirstResponder(o)
+        o.deselectAll(nil)
+        if selected { o.selectRowIndexes([1], byExtendingSelection: false) }
+        w.orderFront(nil)
+        click()
+      }))
+      steps.append((gap, { click(2) }))
+      steps.append((slow, {
+        if editing() { finish(name, "a double-click, selected before \(selected), left the name in editing") }
+        if NSApp.orderedWindows.first(where: \.isVisible) !== d.window { finish(name, "a double-click, selected before \(selected), did not bring the board to the front") }
+      }))
+    }
+    steps.append((0, { w.makeFirstResponder(o); click() }))
+    steps.append((slow, {
+      if !editing() { finish(name, "a slow click on the selected name did not rename it") }
+      w.makeFirstResponder(o)
+      stroke("\r", 36)
+    }))
+    steps.append((0.3, {
+      if !editing() { finish(name, "Return did not rename the selected board") }
+      stroke("\u{1b}", 53)
+    }))
+    steps.append((slow, {
+      if editing() { finish(name, "Esc did not end the rename") }
+      click()
+    }))
+    // before a second click would make it a double-click; AppKit edits an editable name of itself then
+    steps.append((0.1, { stroke("\u{F700}", 126) }))
+    steps.append((slow, {
+      if editing() { finish(name, "after Esc out of a rename, a click on the name and ↑ at once left a name in editing") }
+      o.selectRowIndexes([1], byExtendingSelection: false)
+      stroke("\r", 36)
+    }))
+    var stored = ""
+    steps.append((0.3, {
+      stored = title()
+      enter("QQ")
+    }))
+    // the row has been laid out with what was typed
+    steps.append((0.5, { stroke("\u{1b}", 53) }))
+    steps.append((0.3, {
+      if shown() != stored { finish(name, "Esc out of a rename left “\(shown())” showing for “\(stored)”") }
+      stroke("\r", 36)
+    }))
+    steps.append((0.3, {
+      let from = (w.firstResponder as? NSTextView)?.string ?? "nothing"
+      if from != stored { finish(name, "the rename after Esc out of one began from “\(from)”, not “\(stored)”") }
+    }))
+    for (key, chars, code) in [("Return", "\r", 36), ("Tab", "\t", 48)] as [(String, String, UInt16)] {
+      steps.append((0.3, {
+        enter("By " + key)
+        stroke(chars, code)
+      }))
+      steps.append((0.3, {
+        if title() != "By " + key || shown() != title() { finish(name, "a rename by \(key) stored “\(title())” and shows “\(shown())”") }
+        if w.firstResponder !== o { finish(name, "after a rename by \(key) the list has no keyboard") }
+        stroke("\r", 36)
+      }))
+      steps.append((0.3, { if !editing() { finish(name, "Return after a rename by \(key) did not rename again") } }))
+    }
+    steps.append((0, { finish(name, nil) }))
+    func next() {
+      let (wait, step) = steps.removeFirst()
+      d.later(wait) { MainActor.assumeIsolated { step(); if !steps.isEmpty { next() } } }
+    }
+    next()
+  }
+
+  /// What arrives from someone else during a rename in the Boards window leaves it open with what was typed, and shows once
+  /// it ends, by Return or Esc; + and − end it first. Each case is told, not only the first to fail. The others' changes are
+  /// made in the store, as the list hears of theirs and its own alike.
+  @MainActor private static func boardsRenameStays(_ d: Driver) {
+    let boards = BoardsDriver(), o = boards.outline, store = Library.shared.spaces.local.store
+    let mine = store.boards[0].id
+    var failures: [String] = []
+    func open(_ what: String, _ typed: String) {
+      let text = (boards.window.firstResponder as? NSTextView)?.string
+      if !boards.editing() || text != typed { failures.append("\(what) left “\(text ?? "no field")” in editing, not “\(typed)”") }
+    }
+    func ended(_ what: String, names: [String], selected: String?) {
+      let shown = (0..<o.numberOfRows).compactMap { i in
+        (o.item(atRow: i) as? BoardsWindowController.Row)?.board == nil ? nil : (o.view(atColumn: 0, row: i, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue
+      }
+      let chosen = (o.item(atRow: o.selectedRow) as? BoardsWindowController.Row)?.board?.title
+      if store.boards.map(\.title) != names { failures.append("\(what) stored \(store.boards.map(\.title)), not \(names)") }
+      if shown != names { failures.append("\(what) shows \(shown), not \(names)") }
+      if chosen != selected { failures.append("\(what) left “\(chosen ?? "nothing")” selected, not “\(selected ?? "nothing")”") }
+      if boards.window.firstResponder !== o { failures.append("\(what) left the list without the keyboard") }
+    }
+    var steps: [@MainActor () -> Void] = []
+    /// Renames `mine` to `typed`, or leaves the name when nil, and takes `then` in turn.
+    func rename(_ typed: String?, _ then: (@MainActor () -> Void)...) {
+      steps.append {
+        boards.window.makeFirstResponder(o)
+        let i = (0..<o.numberOfRows).first { (o.item(atRow: $0) as? BoardsWindowController.Row)?.board?.id == mine }
+        o.selectRowIndexes([i ?? 0], byExtendingSelection: false)
+        boards.stroke("\r", 36)
+      }
+      if let typed { steps.append { boards.enter(typed) } }
+      steps += then
+    }
+    let enterKey = { @MainActor in boards.stroke("\r", 36) }, esc = { @MainActor in boards.stroke("\u{1b}", 53) }
+    rename("Mi", { store.createBoard(title: "Another") }, { open("a board from someone else", "Mi"); boards.enter("ne") }, enterKey,
+      { ended("Return after a board from someone else", names: ["Another", "Mine"], selected: "Mine") })
+    rename("Mi", { store.renameBoard(mine, "A") }, { open("a rename by someone else", "Mi") }, esc,
+      { ended("Esc after a rename by someone else", names: ["A", "Another"], selected: "A") })
+    rename(nil, { store.renameBoard(mine, "Theirs") }, enterKey,
+      { ended("Return on an untouched name after a rename by someone else", names: ["Another", "Theirs"], selected: "Theirs") })
+    rename("Mine", { store.renameBoard(mine, "B") }, enterKey,
+      { ended("Return after a rename by someone else", names: ["Another", "Mine"], selected: "Mine") })
+    rename("Plus", { boards.press("New Board") }, { ended("+", names: ["Another", "New Board", "Plus"], selected: "New Board") })
+    rename("Minus", { boards.press("Delete Board") }, {
+      ended("−", names: ["Another", "Minus", "New Board"], selected: "Minus")
+      if let sheet = boards.window.attachedSheet { boards.window.endSheet(sheet, returnCode: .cancel) } else { failures.append("− asked nothing") }
+    })
+    rename("Gone", { store.deleteBoard(mine) }, { open("the board’s deletion by someone else", "Gone") }, enterKey,
+      { ended("Return after the board’s deletion by someone else", names: ["Another", "New Board"], selected: nil) })
+    func next() {
+      if steps.isEmpty { finish("boards-rename-stays", failures.isEmpty ? nil : failures.joined(separator: "; ")) }
+      let step = steps.removeFirst()
+      d.later(0.3) { MainActor.assumeIsolated { step(); next() } }
+    }
+    next()
   }
 
   /// A check of pixels needs the window on screen; behind a locked or sleeping screen nothing is drawn to compare.
@@ -949,6 +1097,38 @@ extension SelfTest {
   static func shot(_ d: Driver, _ step: String) {
     guard let shots = UserDefaults.standard.string(forKey: "BreezyShots") else { return }
     try? d.image().representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: shots).appendingPathComponent("\(step).png"))
+  }
+}
+
+/// Sends synthetic events to the Boards window.
+@MainActor private struct BoardsDriver {
+  let window: NSWindow, outline: NSOutlineView
+
+  init() {
+    BoardsWindowController.shared.showWindow(nil)
+    window = BoardsWindowController.shared.window!
+    // as if the app were in front: the list edits a name only in the key window, and there is none on a locked screen
+    let key: AnyClass = objc_allocateClassPair(type(of: window), "BreezyKeyWindow", 0)!
+    class_addMethod(key, #selector(getter: NSWindow.isKeyWindow), imp_implementationWithBlock({ _ in true } as @convention(block) (AnyObject) -> Bool), "B@:")
+    objc_registerClassPair(key)
+    object_setClass(window, key)
+    outline = Self.views(in: window.contentView!).lazy.compactMap { $0 as? NSOutlineView }.first!
+  }
+
+  private static func views(in v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
+
+  func editing() -> Bool { (window.firstResponder as? NSTextView)?.isFieldEditor == true }
+
+  func stroke(_ chars: String, _ code: UInt16) {
+    window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: window.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!)
+  }
+
+  func enter(_ text: String) { (window.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+
+  /// The button whose image is described as `button`.
+  func press(_ button: String) {
+    Self.views(in: window.contentView!).lazy.compactMap { $0 as? NSButton }.first { $0.image?.accessibilityDescription == button }!.performClick(nil)
   }
 }
 

@@ -17,9 +17,11 @@ import BreezyKit
     }
   }
 
-  private let outline = NSOutlineView()
+  private let outline = BoardList()
   let status = NSTextField(labelWithString: "")
   private var rows: [Row] = []
+  /// A reload would take the name's field away; it waits for the end.
+  private var renaming = false { didSet { if !renaming { reload() } } }
 
   init() {
     let window = NSWindow(
@@ -41,6 +43,8 @@ import BreezyKit
     outline.delegate = self
     outline.target = self
     outline.doubleAction = #selector(openClicked)
+    outline.rename = { [weak self] in self?.rename($0) }
+    outline.cancelled = { [weak self] in self?.renaming = false }
     let menu = NSMenu()
     menu.delegate = self
     outline.menu = menu
@@ -82,6 +86,7 @@ import BreezyKit
 
   /// On this device shows only when it has boards or the Mac is in no space.
   func reload() {
+    guard !renaming else { return }
     let spaces = Library.shared.spaces
     let kept = selectedRow.map { ($0.group, $0.board?.id) }
     rows = spaces.groups.filter { $0.space != nil || spaces.spaces.isEmpty || !$0.store.boards.isEmpty }.map { g in
@@ -99,11 +104,16 @@ import BreezyKit
     }
     if i >= 0 { outline.selectRowIndexes([i], byExtendingSelection: false) } else { outline.deselectAll(nil) }
     updateStatus()
+    // AppKit leaves it to the window once the field it would go back through is gone
+    if window?.firstResponder === window { window?.makeFirstResponder(outline) }
   }
 
-  func select(_ group: Spaces.Group) {
-    guard let r = rows.first(where: { $0.group === group }) else { return }
-    let i = outline.row(forItem: r)
+  /// Ends a rename first, which brings the list up to date.
+  func select(_ group: Spaces.Group, board: String? = nil) {
+    window?.makeFirstResponder(outline)
+    let row = rows.first { $0.group === group }
+    guard let row = board == nil ? row : row?.children.first(where: { $0.board?.id == board }) else { return outline.deselectAll(nil) }
+    let i = outline.row(forItem: row)
     guard i >= 0 else { return }
     outline.selectRowIndexes([i], byExtendingSelection: false)
     outline.scrollRowToVisible(i)
@@ -143,7 +153,8 @@ import BreezyKit
     let field = NSTextField(string: row.board?.title ?? row.group.name)
     field.isBordered = false
     field.drawsBackground = false
-    field.isEditable = row.board != nil
+    // editable only once asked: AppKit's own editing began at the first click of a double-click
+    field.isSelectable = false
     field.delegate = self
     field.identifier = row.board.map { NSUserInterfaceItemIdentifier($0.id) }
     field.translatesAutoresizingMaskIntoConstraints = false
@@ -164,15 +175,20 @@ import BreezyKit
     return cell
   }
 
+  private func rename(_ i: Int) {
+    guard (outline.item(atRow: i) as? Row)?.board != nil,
+          let field = (outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField else { return }
+    field.isEditable = true
+    renaming = window?.makeFirstResponder(field) == true
+  }
+
   func controlTextDidEndEditing(_ obj: Notification) {
+    defer { renaming = false }
     guard let field = obj.object as? NSTextField, let id = field.identifier?.rawValue,
           let row = rows.flatMap(\.children).first(where: { $0.board?.id == id }), let b = row.board else { return }
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !title.isEmpty, title != b.title else {
-      field.stringValue = b.title
-      return
-    }
-    row.group.store.renameBoard(b.id, title)
+    // the name as the rename began: one left alone keeps what someone else has made of it since
+    if !title.isEmpty, title != b.title { row.group.store.renameBoard(b.id, title) }
   }
 
   @objc private func openClicked() {
@@ -182,6 +198,7 @@ import BreezyKit
 
   /// Edit → Delete, ⌫ in the list, the − button and the context menu.
   @objc func delete(_ sender: Any?) {
+    window?.makeFirstResponder(outline)
     guard let row = selectedRow, let b = row.board, let window else { return NSSound.beep() }
     let alert = NSAlert()
     alert.messageText = "Delete “\(b.title)”?"
@@ -202,7 +219,7 @@ import BreezyKit
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     guard let row = outline.item(atRow: outline.clickedRow) as? Row else { return }
-    outline.selectRowIndexes([outline.clickedRow], byExtendingSelection: false)
+    select(row.group, board: row.board?.id)
     if let b = row.board {
       let targets = NSMenu()
       for g in Library.shared.spaces.groups where g !== row.group {
@@ -232,6 +249,40 @@ import BreezyKit
 
   override func keyDown(with event: NSEvent) {
     if event.keyCode == 51 || event.keyCode == 117 { delete(nil) } else { super.keyDown(with: event) }
+  }
+}
+
+/// Renames as the Finder does: by Return, or by one click on the selected name once no second click has followed.
+private final class BoardList: NSOutlineView {
+  var rename: (Int) -> Void = { _ in }
+  var cancelled: () -> Void = {}
+  private var pending: DispatchWorkItem?
+
+  override func mouseDown(with event: NSEvent) {
+    pending?.cancel()
+    let p = convert(event.locationInWindow, from: nil), i = row(at: p)
+    let name = (i < 0 ? nil : view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField
+    let again = i == selectedRow && event.clickCount == 1
+      && event.modifierFlags.intersection([.command, .shift, .control]).isEmpty && name.map { $0.bounds.contains($0.convert(p, from: self)) } == true
+    super.mouseDown(with: event)
+    guard again else { return }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, window?.isKeyWindow == true, window?.firstResponder === self, selectedRow == i else { return }
+      rename(i)
+    }
+    pending = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
+  }
+
+  override func keyDown(with event: NSEvent) {
+    pending?.cancel()
+    if event.keyCode == 36 || event.keyCode == 76 { rename(selectedRow) } else { super.keyDown(with: event) }
+  }
+
+  /// Esc out of a rename, whose end AppKit tells no delegate.
+  override func cancelOperation(_ sender: Any?) {
+    super.cancelOperation(sender)
+    cancelled()
   }
 }
 
