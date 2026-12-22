@@ -330,8 +330,9 @@ export class View {
     this.setCamera({ zoom, x: c.x - (r.x + r.w / 2) * zoom, y: c.y - (r.y + r.h / 2) * zoom }, true);
   }
 
-  /** Where offset `at` of card `id`'s front or notes falls on screen, as { x, y, h }; null when that side isn't shown. */
-  caretRect(id: string, back: boolean, at: number) {
+  /** Where offset `at` of card `id`'s front or notes falls on screen, as { x, y, h }; null when that side isn't shown. With
+   * `char`, where the character there does: at a line's start a caret can be measured at the end of the line before. */
+  caretRect(id: string, back: boolean, at: number, char = false) {
     const e = this.els.get(id);
     if (!e || back !== (this.state.turned === id)) return null;
     const side = e.el.querySelector<HTMLElement>(back ? ".notes" : ".front")!;
@@ -346,8 +347,8 @@ export class View {
     const r = document.createRange();
     r.setStart(node, node instanceof Text ? Math.min(offset, node.length) : 0);
     r.collapse(true);
-    let rect: DOMRect | null = r.getClientRects()[0] ?? r.getBoundingClientRect();
-    if (!rect.height) rect = charRect(side, at);
+    let rect: DOMRect | null = char ? null : r.getClientRects()[0] ?? r.getBoundingClientRect();
+    if (!rect?.height) rect = charRect(side, at);
     if (!rect?.height) return null;
     return { x: rect.left, y: rect.top, h: rect.height };
   }

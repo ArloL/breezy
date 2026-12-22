@@ -120,3 +120,63 @@ test("a hit far along a line of a tall card wider than the window is in view", (
   const { x } = view.toScreen({ x: 480 + 200, y: 0 });
   assert.ok(x >= 0 && x + 40 <= MINI.w, `the hit is at ${x} of ${MINI.w}`);
 });
+
+/** A phone on a card as tall as TALL on both sides, line 60 of its `side` shown, and frames run by hand. */
+function onLine60(side: "front" | "back") {
+  const notes = TALL.replaceAll("line", "note"), app = new App({ cards: [{ id: "c", x: 480, y: 4800, w: 240, text: TALL, notes, color: 1 }], lanes: [] }, fakePorts), view = app.view as FakeView;
+  let t = 0, frame: ((t: number) => void) | null = null;
+  Object.assign(view.camera, { now: () => t, raf: (f: (t: number) => void) => (frame = f, 1), caf: () => (frame = null) });
+  const run = (ms = 20_000) => {
+    for (const end = t + ms; frame && t < end;) {
+      const f = frame;
+      frame = null;
+      f(t += 16);
+    }
+  };
+  view.screen = MINI;
+  view.setCamera({ x: 0, y: 0, zoom: 1 });
+  const find = (q: string) => app.reveal(R.search(app.model.board, q)[0]!);
+  find(side === "back" ? "note 160" : line(60));
+  run();
+  // from where it came in, near the foot, to mid screen
+  view.setCamera({ ...view.cam, y: view.cam.y - 200 });
+  return { app, view, find, run };
+}
+
+for (const v of [-3, 3]) test(`a hit shown on a tall card while the board coasts ${v < 0 ? "up" : "down"} stops it, and stays in view`, () => {
+  const { view, find, run } = onLine60("front");
+  view.camera.coast({ x: 0, y: v });
+  run(32);
+  const { y } = view.cam;
+  find(line(60));
+  run();
+  assert.equal(view.cam.y, y);
+});
+
+test("the next hit of a tall card, in view where the board glides to, leaves the glide as it is", () => {
+  const { view, find, run } = onLine60("front");
+  find(line(90));
+  run(100);
+  const { spring } = view.camera.axes!.y!, v = spring!.v;
+  assert.notEqual(v, 0);
+  find(line(89));
+  assert.equal(view.camera.axes!.y!.spring!.v, v);
+});
+
+for (const [side, q] of [["front", "note 160"], ["back", line(60)]] as const) test(`a tall card turned from its ${side} for a hit already in view there moves the board no further up or down`, () => {
+  const { app, view, find, run } = onLine60(side), { y } = view.cam;
+  find(q);
+  assert.equal(app.state.turned, side === "front" ? "c" : null);
+  run();
+  assert.ok(Math.abs(view.cam.y - y) <= 24, `from ${y} to ${view.cam.y}`);
+});
+
+test("a step to a hit after the text before it changed shows where the hit is now", () => {
+  const { app, view, run } = onLine60("front"), [m] = R.search(app.model.board, line(60));
+  const { cards: [c] } = app.model.board, text = `${"new\n".repeat(60)}${TALL}`;
+  app.model.replace({ cards: [{ ...c!, text }], lanes: [] });
+  app.reveal(m!);
+  run();
+  const l = view.caretRect("c", false, text.indexOf(line(60)))!, a = view.area();
+  assert.ok(l.y >= a.top && l.y + l.h <= a.bottom, `the hit is at ${l.y}, the board from ${a.top} to ${a.bottom}`);
+});

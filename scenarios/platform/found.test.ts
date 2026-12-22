@@ -226,3 +226,51 @@ for (const engine of ENGINES) for (const [where, size] of Object.entries(SIZES))
   }
   assert.deepEqual(missed, []);
 }, { ...size, reducedMotion: "no-preference" }));
+
+// Each line's start and, as a word too long for the rest of that line comes between, the start of a wrapped one. A caret
+// there can be measured at the end of the line before.
+const starts = (row: string, wrap: string, m: number) => Array.from({ length: 41 }, (_, i) => `${row} ${i + 10} ${"m".repeat(m)} ${wrap} ${i + 10}`).join("\n");
+for (const engine of ENGINES) for (const zoom of [1, 1.6, 2]) test(`a hit at the start of a line of a tall card is shown whole, on a phone at ${zoom * 100} %, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await doubleClick(page, await middleOf(page, "hiring", ID));
+  for (const side of ["front", "notes"]) {
+    if (side === "notes") await page.keyboard.press("Tab");
+    await page.waitForFunction((side) => document.activeElement?.classList.contains(side), side);
+    // typed in a card still turning, Chromium and Firefox scroll its sheet, and what is in it is measured off by that
+    await page.waitForFunction(() => !document.querySelector(".turning"));
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(side === "front" ? starts("row", "wrap", 12) : starts("nor", "fold", zoom === 1 ? 18 : 12));
+  }
+  await ends(page, ID);
+  await still(page);
+  // a wheel zooms e^(-d / 100) times, for a d up to 25
+  await page.evaluate((zoom) => {
+    const from = Number(/scale\((.+?)\)/.exec(document.querySelector<HTMLElement>(".world")!.style.transform)![1]);
+    for (let left = Math.log(zoom / from) * 100; left > 1e-9; left -= 20) document.querySelector("#board")!.dispatchEvent(new WheelEvent("wheel", { deltaY: -Math.min(20, left), ctrlKey: true, clientX: 195, clientY: 390, bubbles: true, cancelable: true }));
+  }, zoom);
+  await still(page);
+  await page.click('[data-act="search"]');
+  const missed: string[] = [];
+  // the 30s turn the card, whose faces are drawn up to 12 off as it begins to: of those only that they show
+  for (const q of ["row 30", "row 11", "row 40", "wrap 20", "wrap 40", "nor 30", "nor 11", "nor 40", "fold 20", "fold 40"]) {
+    await page.fill("#find input", q);
+    await page.waitForFunction((back) => document.querySelector(".card.found")?.classList.contains("turned") === back, /nor|fold/.test(q));
+    await page.waitForFunction(() => !document.querySelector(".turning") && document.querySelector("#find")!.getAnimations().length === 0);
+    await still(page);
+    const at = await page.evaluate((q) => {
+      const side = document.querySelector(".card.found.turned .notes, .card.found:not(.turned) .front")!, walk = document.createTreeWalker(side, NodeFilter.SHOW_TEXT), r = document.createRange();
+      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+        const i = n.data.indexOf(q);
+        if (i < 0) continue;
+        r.setStart(n, i);
+        r.setEnd(n, i + q.length);
+      }
+      const hit = r.getBoundingClientRect(), box = document.querySelector(".card.found")!.getBoundingClientRect(), foot = document.querySelector("#bottom")!.getBoundingClientRect().top;
+      const zoom = Number(/scale\((.+?)\)/.exec(document.querySelector<HTMLElement>(".world")!.style.transform)![1]);
+      return { left: hit.left, right: innerWidth - hit.right, above: hit.top - document.querySelector("#find")!.getBoundingClientRect().bottom, below: foot - hit.bottom, h: hit.height, inset: hit.left - box.left, zoom };
+    }, q);
+    assert.ok(Math.abs(at.zoom - zoom) < 0.001, `the board is at ${at.zoom}`);
+    assert.ok(at.inset < 32 * zoom, `${q} does not start its line: ${JSON.stringify(at)}`);
+    if (at.left < -0.5 || at.right < 0 || Math.min(at.above, at.below) < (q.endsWith("30") ? 0 : 40)) missed.push(`${q}: ${JSON.stringify(at)}`);
+  }
+  assert.deepEqual(missed, []);
+}, { viewport: { width: 390, height: 780 }, hasTouch: true }));

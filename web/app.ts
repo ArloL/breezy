@@ -41,8 +41,8 @@ export interface State {
 export interface Match {
   id: string;
   side?: string;
-  /** Where in that side's text it starts, 0 when left out. */
-  at?: number;
+  /** What to find in that side's text, folded; its start when left out. */
+  q?: string;
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
@@ -495,8 +495,11 @@ export class App {
     if (!again && s.selection.size) this.select([]);
     const b = this.model.board;
     s.found = m.id;
-    const c = R.card(b, m.id);
+    const c = R.card(b, m.id), { camera } = this.view, from = camera.goal(), { turned } = s;
     this.turn(m.side === "back" ? m.id : null);
+    // the least movement counts from what one was looking at, not from where the turn went to show the whole back; and a
+    // coast would carry the hit out of view, where a glide ends at `from`
+    if (c && (s.turned !== turned || !camera.axes?.y?.spring)) this.view.setCamera(from, true);
     const l = !c && R.lane(b, m.id);
     if (c && !this.revealLine(c, m)) this.view.centreOn(this.view.rectOf(c));
     if (l) {
@@ -513,7 +516,8 @@ export class App {
   private revealLine(c: Card, m: Match) {
     const r = this.view.rectOf(c), a = this.view.area(), { zoom } = this.view.cam, to = this.view.camera.goal().zoom;
     if (r.h * to + 32 <= a.bottom - a.top) return false;
-    const line = this.view.caretRect(c.id, m.side === "back", m.at ?? 0), top = this.view.topOf(c.id);
+    const at = m.q ? R.startOf(m.q, (m.side === "back" ? c.notes : c.text) ?? "") : 0;
+    const line = this.view.caretRect(c.id, m.side === "back", at, true), top = this.view.topOf(c.id);
     if (!line || top == null) return false;
     // of a card too wide as well, from the match on
     const x = r.w * to + 32 > a.right - a.left ? this.view.toWorld(line).x : r.x;
