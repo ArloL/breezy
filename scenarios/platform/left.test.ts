@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, ENGINES } from "./page.ts";
+import { demo, doubleClick, ENGINES } from "./page.ts";
 
 const open = demo();
 const CARD = "Plan the offsite";
@@ -200,6 +200,18 @@ async function shows(page: Page) {
     was = JSON.stringify(now);
   }
 }
+/** Where each lane and card is on the screen, from the left, once they stand still for 150 ms. */
+async function lies(page: Page) {
+  const look = () => page.evaluate(() => [...document.querySelectorAll(".lanes > .lane, .cards > .card")].map((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.x, r.y, r.width].map(Math.round) as [number, number, number];
+  }).sort((a, b) => a[0] - b[0]));
+  for (let was = ""; ; await page.waitForTimeout(150)) {
+    const now = await look();
+    if (JSON.stringify(now) === was) return now;
+    was = JSON.stringify(now);
+  }
+}
 const FAR: Item[] = [[6000, -4000], [6000, -3856], [6264, -4000]];
 
 each("a board first opened, or with nothing where it was left, shows its cards wherever they are, with no server too", async (page, pan) => {
@@ -215,6 +227,51 @@ each("a board first opened, or with nothing where it was left, shows its cards w
   }
 });
 
+async function twoLanes(page: Page) {
+  for (let i = 1; i <= 2; i++) {
+    await page.click('[data-act="add"]');
+    await page.click('[data-act="new-lane"]');
+    await page.keyboard.type(`Lane ${i}`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((n) => document.querySelectorAll(".lanes > .lane").length === n, i);
+  }
+}
+async function oneCard(page: Page) {
+  await doubleClick(page, { x: 400, y: 400 });
+  await page.keyboard.type("Card");
+  await page.keyboard.press("Escape");
+}
+const listAndBack = async (page: Page) => {
+  await toList(page);
+  await pick(page, "Kept");
+};
+each("a board filled where it opened empty opens there again, after the list and after a reload", async (page, pan) => {
+  // the last was left before where its cards have since been deleted
+  for (const [fill, again, place] of [[twoLanes, reload], [oneCard, listAndBack], [twoLanes, listAndBack, { x: 50000, y: 50000, zoom: 1 }]] as const) {
+    await keeping(page, pan, [], place);
+    await pick(page, "Kept");
+    await fill(page);
+    const left = await lies(page);
+    assert.ok(left.length);
+    await again(page);
+    assert.deepEqual(await lies(page), left, `${fill.name}, ${again.name}, left before at ${JSON.stringify(place)}`);
+  }
+});
+
+each("a board opened empty and left before its cards came opens on all of them", async (page, pan) => {
+  await keeping(page, pan, []);
+  await slowSync(page, [[0, 0], [3000, 0]]);
+  await pick(page, "Kept");
+  await shows(page);
+  await toList(page);
+  await arrive(page);
+  await page.waitForTimeout(100);
+  await pick(page, "Kept");
+  const now = await shows(page);
+  assert.deepEqual([now.shown, now.of], [2, 2]);
+});
+
 each("cards that come with the first sync are shown, once", async (page, pan) => {
   for (const failing of [false, true]) {
     await keeping(page, pan, []);
@@ -224,6 +281,7 @@ each("cards that come with the first sync are shown, once", async (page, pan) =>
     await arrive(page);
     await page.waitForSelector(".cards > .card");
     const now = await shows(page);
+    assert.ok(await page.locator("#zoom-level").isHidden(), "the zoom it goes to is no change to show");
     assert.deepEqual([now.shown, now.of], [3, 3], `the first sync failing: ${failing}`);
   }
 });
