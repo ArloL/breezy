@@ -28,7 +28,7 @@ export interface Field {
   can(way: Way): boolean;
   /** Takes back the last stretch of typing, or brings it back, and shows where. */
   step(way: Way): void;
-  /** Where in `text()` screen point `p` falls, or null when it is not on the field. */
+  /** Where in `text()` screen point `p`, from the board's top, falls, or null when it is not on the field. */
   offsetAt(p: Point): number | null;
   /** Puts the caret at offset `at` of `text()`. */
   moveTo(at: number): void;
