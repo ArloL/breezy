@@ -467,3 +467,36 @@ func anUndoLeavesACardWhereAnotherDeviceMovedIt(x: Double, y: Double, want: [Str
   d.model.undoManager.undo()
   #expect(d.model.board == was)
 }
+
+/// Card q was typed in on the other device while x above it was taken out of the lane here, so its new place is not stored.
+@MainActor private func stale() -> Shared {
+  let d = Shared([card("x", 24, 72, "1\n2\n3"), card("y", 24, 192, "x"), card("q", 24, 264, "x"), card("new", 860, 72, "x")])
+  d.binding.taken = { ["q"] }
+  d.model.perform("Move") { b in
+    put(&b, "x", 640, 72)
+    d.binding.restack?(&b)
+  }
+  #expect(d.shown() == ["new 860 72", "q 24 144", "x 640 72", "y 24 72"])
+  #expect(d.store.board(d.id).card("q")?.y == 264, "not written while someone else has the card")
+  d.binding.taken = { [] }
+  settle(d.store)
+  return d
+}
+
+@MainActor @Test func aCardDroppedUnderOneWhosePlaceInTheLaneWasNeverStoredLiesThereOnTheOtherDeviceToo() {
+  let d = stale()
+  d.model.perform("Move") { b in
+    put(&b, "new", 24, 216)
+    d.binding.restack?(&b)
+  }
+  #expect(d.shown() == ["new 24 216", "q 24 144", "x 640 72", "y 24 72"])
+  #expect(d.store.pending.map(\.id).sorted() == ["new", "q"], "and nothing else is written")
+}
+
+@MainActor @Test func aChangeThatLeavesALanesOrderAloneWritesNoPlaceThatWasNeverStored() {
+  let d = stale()
+  d.model.perform("Colour") { $0.setColor(["y"], 3) }
+  _ = d.shown()
+  d.binding.pull()
+  #expect(d.store.pending.map(\.id) == ["y"])
+}
