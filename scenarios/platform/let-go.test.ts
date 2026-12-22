@@ -73,5 +73,38 @@ for (const engine of ENGINES) {
     await page.waitForFunction((n) => document.querySelectorAll(".cards > [data-id]").length > n, Object.keys(places).length);
     const copy = Object.keys((await drawn(page, ID)).places).find((id) => !(id in places))!;
     await scrolls(page, finger, copy);
+    assert.ok(await page.isVisible('[data-act="duplicate"]'));
   }, PHONE));
+
+  for (const under of [true, false]) for (const [pace, ms] of [["quickly", 0], ["slowly", 700]] as const) test(`on a phone, Duplicate tapped two and three times ${pace} makes a copy each time, ${under ? "a" : "no"} card under the button, in ${engine}`, async () => {
+    for (const taps of [2, 3]) await open(engine, "?demo&pan=camera", async (page) => {
+      const finger = new BrowserDevice(engine, page);
+      const card = await drawn(page, ID);
+      await page.touchscreen.tap(card.at.x, card.at.y);
+      const r = (await (await page.waitForSelector('[data-act="duplicate"]', { state: "visible" })).boundingBox())!;
+      const button = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      // from between two lanes: the lane's last card to under the button, where each copy's room brings the next one up
+      if (under) {
+        const last = (await drawn(page, "c-dentist")).at, from = { x: 250, y: 380 }, to = { x: from.x + 100, y: from.y + button.y - last.y };
+        await finger.gesture([[0, "down", [[0, from]]], [16, "move", [[0, to]]], [300, "up", [[0, to]]]]);
+      }
+      await still(page);
+      const seen = () => page.evaluate(({ x, y }) => ({
+        under: document.elementsFromPoint(x, y).map((e) => e.closest<HTMLElement>(".cards > [data-id]")?.dataset.id).find((id) => id) ?? null,
+        cards: Object.fromEntries([...document.querySelectorAll<HTMLElement>(".cards > [data-id]")].map((c) => [c.dataset.id!, c.querySelector(".front")!.textContent!])),
+        selected: [...document.querySelectorAll<HTMLElement>(".cards > .selected")].map((c) => c.querySelector(".front")!.textContent!),
+      }), button);
+      const was = await seen();
+      assert.equal(was.under, under ? "c-dentist" : null);
+      for (let i = 0; i < taps; i++) {
+        if (i) await page.waitForTimeout(ms);
+        await page.touchscreen.tap(button.x, button.y);
+      }
+      await still(page);
+      const now = await seen(), text = was.cards[ID]!;
+      assert.deepEqual(Object.entries(now.cards).filter(([id]) => !(id in was.cards)).map(([, t]) => t), Array(taps).fill(text));
+      assert.deepEqual(Object.keys(was.cards).filter((id) => !(id in now.cards)), []);
+      assert.deepEqual(now.selected, [text]);
+    }, PHONE);
+  });
 }

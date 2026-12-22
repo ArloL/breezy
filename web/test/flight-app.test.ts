@@ -220,8 +220,8 @@ test("paste turns a turned card back and reveals the copies", () => {
   assert.ok(r.y > 2000 && y >= area.top && y + r.h * cam.zoom <= area.bottom, `the copy at ${r.y} shows at ${y}, the view ${area.top}–${area.bottom}`);
 });
 
-/** A card `c0` standing in lane `l`, with a mouse, whose copies come out selected. */
-const inLane = () => Object.assign(new App({ cards: [{ id: "c0", x: 24, y: 72, w: 240, text: "card", color: 1 }], lanes: [{ id: "l", x: 0, y: 0, w: 360, h: 200, title: "lane" }] }, fakePorts), { touching: false });
+/** A card `c0` standing in lane `l`. */
+const inLane = () => new App({ cards: [{ id: "c0", x: 24, y: 72, w: 240, text: "card", color: 1 }], lanes: [{ id: "l", x: 0, y: 0, w: 360, h: 200, title: "lane" }] }, fakePorts);
 
 test("duplicate puts a lane card's copy right below it, selected, as one undo step named Duplicate", () => {
   const app = inLane();
