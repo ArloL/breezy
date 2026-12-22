@@ -121,3 +121,41 @@ for (const engine of ENGINES) test(`a card dragged over the hit, earlier in the 
   assert.ok(z[0]! > z[1]!, `the dragged card's z-index ${z[0]} is over the hit's ${z[1]}`);
   await page.mouse.up();
 }));
+
+// The demo's lanes are 720 tall, longer than either window shows.
+const WINDOWS = { "a wide window": { viewport: { width: 1600, height: 600 } }, "an iPhone 13 mini's size": { viewport: { width: 375, height: 629 } } };
+for (const engine of ENGINES) for (const [where, size] of Object.entries(WINDOWS)) test(`a search for a long lane's name shows it under Find's bar, also as the bar comes in on the last search, on ${where} in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const inSight = async (how: string) => {
+    await page.waitForSelector('.lane.found[data-id="l-done"]');
+    await still(page);
+    await page.waitForFunction(() => document.querySelector("#find")!.getAnimations().length === 0);
+    const at = await page.evaluate(() => {
+      const box = (q: string) => document.querySelector(q)!.getBoundingClientRect(), name = box(".lane.found .title"), lane = box(".lane.found");
+      return { name: { left: name.left, right: name.right, top: name.top, bottom: name.bottom }, lane: { top: lane.top, h: lane.height }, bar: box("#find").bottom, foot: box("#bottom").top, w: innerWidth };
+    });
+    assert.ok(at.lane.h > at.foot - at.bar, `the lane is longer than what shows: ${JSON.stringify(at)}`);
+    assert.ok(at.lane.top >= at.bar && at.name.bottom <= at.foot && at.name.left >= 0 && at.name.right <= at.w, `${how}: ${JSON.stringify(at)}`);
+  };
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("Done");
+  await inSight("typed");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#find", { state: "hidden" });
+  await page.click('[data-act="search"]');
+  await inSight("opened again");
+}, { ...size, reducedMotion: "no-preference" }));
+
+for (const engine of ENGINES) test(`Enter in Find goes to the next hit and Shift+Enter back to the one before, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const count = () => page.textContent("#find .count"), hit = () => page.evaluate(() => document.querySelector<HTMLElement>(".card.found")?.dataset.id);
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("the");
+  const n = Number((await count())!.split("/")[1]), first = await page.waitForSelector(".card.found").then(hit);
+  assert.ok(n > 2, `${n} hits`);
+  await page.keyboard.press("Enter");
+  assert.equal(await count(), `2/${n}`);
+  await page.keyboard.press("Shift+Enter");
+  assert.equal(await count(), `1/${n}`);
+  await page.waitForFunction((id) => document.querySelector<HTMLElement>(".card.found")?.dataset.id === id, first);
+  await page.keyboard.press("Shift+Enter");
+  assert.equal(await count(), `${n}/${n}`, "back from the first is the last");
+}));

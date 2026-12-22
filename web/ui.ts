@@ -70,7 +70,7 @@ export class UI {
       }
       if (e.key !== "Enter") return;
       e.preventDefault();
-      this.step(1);
+      this.step(e.shiftKey ? -1 : 1);
     });
     visualViewport!.addEventListener("resize", () => {
       this.place();

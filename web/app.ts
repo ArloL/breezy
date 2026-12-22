@@ -5,7 +5,7 @@ import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
-import type { Board, Cam, Clip, Lane, Point, Rect } from "./types.ts";
+import type { Board, Cam, Clip, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 
@@ -496,7 +496,14 @@ export class App {
     const c = R.card(b, m.id);
     this.turn(m.side === "back" ? m.id : null);
     const l = !c && R.lane(b, m.id);
-    if (c || l) this.view.centreOn(c ? this.view.rectOf(c) : R.laneRect(l as Lane));
+    if (c) this.view.centreOn(this.view.rectOf(c));
+    if (l) {
+      // of a lane too big to show whole, the top left, where its name is: 48 in, as Find's bar is measured up to 25 too
+      // high while it comes in
+      const a = this.view.area(), { zoom } = this.view.cam;
+      const part = (size: number, room: number) => size * zoom + 32 > room ? (room - 96) / zoom : size;
+      this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left), h: part(l.h, a.bottom - a.top) });
+    }
     this.view.invalidate();
   }
 }
