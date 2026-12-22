@@ -38,6 +38,7 @@ enum SelfTest {
     case "find-back": findBack(d)
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
+    case "find-keys": findKeys(d)
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
@@ -764,6 +765,53 @@ extension SelfTest {
 }
 
 extension SelfTest {
+  /// The board has the keyboard once Find closes, by Esc or Done, wherever the keyboard was.
+  fileprivate static func findKeys(_ d: Driver) {
+    let name = "find-keys"
+    // typing in the find field writes it
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    func views(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
+    func buttons() -> [NSButton] { d.wc.scrollView.findBarView.map(views)?.compactMap { $0 as? NSButton } ?? [] }
+    func close(_ how: String) {
+      if how.hasPrefix("Esc") { return d.key("\u{1b}", code: 53) }
+      guard let button = buttons().first(where: { $0.title == "Done" }) else { done("no Done among \(buttons().map(\.title))") }
+      button.performClick(nil)
+    }
+    var ways = ["Esc", "Esc after a search", "Done", "Done after a click on the board", "Done while a card is written"]
+    func next() {
+      guard !ways.isEmpty else { done(nil) }
+      let how = ways.removeFirst()
+      d.click(NSPoint(x: 120, y: 120))
+      d.key("f", code: 3, mods: .command)
+      d.later(0.5) {
+        guard d.window.firstResponder is NSTextView else { done("\(how): ⌘F did not focus a find field") }
+        if how.hasSuffix("search") { d.type("needle") }
+        if how.hasSuffix("board") { d.click(NSPoint(x: 120, y: 120)) }
+        if how.hasSuffix("written") { d.doubleClick(NSPoint(x: 120, y: 120)) }
+        d.later(0.5) {
+          close(how)
+          d.later(0.5) {
+            if d.wc.scrollView.isFindBarVisible { done("\(how) left Find open") }
+            let has = d.window.firstResponder
+            if has !== d.canvas { done("\(how): the keyboard is with \(has.map { "\(type(of: $0))" } ?? "nothing"), not the board") }
+            // the card under the pointer or the selected one, over or back
+            let turned = d.canvas.turned
+            d.key(" ", code: 49)
+            if d.canvas.turned == turned { done("\(how): Space turned no card") }
+            d.canvas.turn(nil)
+            next()
+          }
+        }
+      }
+    }
+    next()
+  }
+
   /// A board's window closed after Find, ended by Esc or Done or still open, goes with its controller, canvas and finder,
   /// and the app lives on, with another board open; opened again, it is searched again (#657: the finder outlived its client).
   @MainActor fileprivate static func findClosed(_ d: Driver) {
