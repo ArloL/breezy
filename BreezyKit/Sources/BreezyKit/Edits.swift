@@ -49,12 +49,13 @@ extension Board {
   public mutating func placeCard(x: Double, y: Double, heightOf: HeightOf, beside by: Beside) -> String {
     let own = lanes.count
     lanes += by.board.lanes
-    let all = lanes, id = addCard(x: x, y: y)
-    lanes.removeLast(all.count - own)
+    let id = addCard(x: x, y: y)
+    lanes.removeLast(lanes.count - own)
     gravity(heightOf, beside: by)
     for o in by.board.cards {
+      // the lanes as stacked by now: a full one has grown to take theirs
       let r = o.rect(height: by.heights[o.id]!)
-      guard let i = cardIndex(id), r.intersects(cards[i].rect(height: heightOf(id))), all.contains(where: { $0.rect.takes(r) }) else { continue }
+      guard let i = cardIndex(id), r.intersects(cards[i].rect(height: heightOf(id))), (lanes + by.board.lanes).contains(where: { $0.rect.takes(r) }) else { continue }
       // just after its top: stacking orders by tops
       cards[i].y = o.y + 1
       gravity(heightOf, beside: by)
