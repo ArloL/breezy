@@ -1,0 +1,100 @@
+// Links in a card's text (web/links.ts), in headless Chromium, Firefox and WebKit: where they are drawn, what opens, and
+// that a card with one is drawn as without. No page is loaded: every address but the app's is answered here.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, TEXT } from "./page.ts";
+
+const open = demo();
+const LINK = "https://example.invalid/a/long/enough/address/to-wrap-onto-a-second-line";
+const WITH = `${TEXT}\nSee ${LINK}.`;
+
+/** Has the demo's open card hold a link, and keeps what the page opens from the network; the addresses opened so far. */
+async function linked(page: Page) {
+  const opened: { url: string; opener: boolean; referrer: string }[] = [], pages: Promise<unknown>[] = [];
+  await page.context().route(/example\.invalid/, (r) => r.fulfill({ contentType: "text/html", body: "" }));
+  page.context().on("page", (p) => pages.push(p.waitForLoadState().then(async () => {
+    opened.push({ url: p.url(), ...await p.evaluate(() => ({ opener: !!opener, referrer: document.referrer })) });
+    await p.close();
+  })));
+  await page.keyboard.type(`\nSee ${LINK}.`);
+  const editing = await page.evaluate(() => document.querySelectorAll(".link").length);
+  assert.equal(await ends(page), WITH);
+  assert.equal(editing, 0, "no link in an open editor");
+  return async () => {
+    await page.waitForTimeout(300);
+    await Promise.all(pages);
+    return opened.splice(0);
+  };
+}
+const selection = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.selected")].map((c) => c.dataset.id));
+const cursor = (page: Page) => page.evaluate(() => getComputedStyle(document.getElementById("board")!).cursor);
+
+for (const engine of ENGINES) {
+  for (const pan of ["camera", "native"]) test(`a click on a link opens it in a tab that knows nothing of the board, and a drag moves the card, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
+    const opened = await linked(page), at = await middleOf(page, "second-line"), other = await middleOf(page, "See");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".link")].map((l) => l.textContent)), [LINK]);
+    await page.mouse.move(at.x, at.y);
+    assert.equal(await cursor(page), "pointer");
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    await page.mouse.move(other.x, other.y);
+    assert.notEqual(await cursor(page), "pointer");
+    await page.mouse.click(other.x, other.y);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 200, at.y + 300, { steps: 5 });
+    await page.mouse.up();
+    assert.deepEqual(await opened(), []);
+    const moved = await middleOf(page, "second-line");
+    assert.ok(moved.x > at.x + 100, `the card stayed at ${at.x}, ${moved.x}`);
+    await page.mouse.click(moved.x, moved.y);
+    assert.deepEqual(await opened(), [{ url: LINK, opener: false, referrer: "" }]);
+    assert.deepEqual(await selection(page), [CARD]);
+  }));
+
+  test(`a double-click beside a link edits the card's text as it was, a click in it setting the caret, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    const opened = await linked(page);
+    await doubleClick(page, await middleOf(page, "See"));
+    assert.deepEqual(await editor(page), { text: WITH, at: WITH.length, kind: "front", editing: true });
+    const at = await middleOf(page, "second-line");
+    await page.mouse.click(at.x, at.y);
+    const caret = (await editor(page)).at!;
+    assert.ok(caret > WITH.indexOf("second-line") && caret < WITH.length - 1, `the caret is at ${caret}`);
+    assert.deepEqual(await opened(), []);
+  }));
+
+  test(`a link takes no more room than its text, and another's caret stands where it would without, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    await linked(page);
+    const boxes = await page.evaluate(() => {
+      const front = document.querySelector<HTMLElement>(".front:has(.link)")!, plain = front.cloneNode(true) as HTMLElement;
+      for (const l of plain.querySelectorAll(".link")) l.replaceWith(l.textContent!);
+      front.after(plain);
+      return [front, plain].map((e) => [e.offsetWidth, e.offsetHeight]);
+    });
+    assert.deepEqual(boxes[0], boxes[1]);
+    const carets = await page.evaluate(async (id) => {
+      const { View } = (await import("/view.js" as string)) as typeof import("../../web/view.ts");
+      const el = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!, front = el.querySelector(".front")!;
+      front.nextElementSibling!.remove();
+      const all = () => Array.from({ length: front.textContent!.length + 1 }, (_, at) => {
+        const r = View.prototype.caretRect.call({ els: new Map([[id, { el }]]), state: { turned: null } } as never, id, false, at)!;
+        return [r.x, r.y, r.h].map(Math.round).join();
+      });
+      const links = all(), r = front.querySelector(".link")!.getClientRects()[0]!, link = [r.x, r.y, r.height].map(Math.round).join();
+      for (const l of front.querySelectorAll(".link")) l.replaceWith(l.textContent!);
+      front.normalize();
+      return { texts: [links, all()], link };
+    }, CARD);
+    // where the link starts a line of its own, Chromium puts the text's caret at the end of the line above
+    const at = WITH.indexOf(LINK), [start] = carets.texts[0]!.splice(at, 1);
+    carets.texts[1]!.splice(at, 1);
+    assert.deepEqual(carets.texts[0], carets.texts[1]);
+    assert.equal(start, carets.link, "the caret before the link is at its start");
+  }));
+}
+
+for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera", "native"]) test(`a tap on a link opens it, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
+  const opened = await linked(page), at = await middleOf(page, "second-line");
+  await page.touchscreen.tap(at.x, at.y);
+  assert.deepEqual(await opened(), [{ url: LINK, opener: false, referrer: "" }]);
+}, { hasTouch: true, isMobile: true, viewport: { width: 402, height: 812 } }));

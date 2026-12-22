@@ -8,12 +8,28 @@ extension Point {
 extension CanvasView {
   override func mouseMoved(with event: NSEvent) {
     core.hover(at: Point(world(event)))
+    showHand(core.link(at: Point(world(event))) != nil)
     onPointer?(world(event))
   }
 
   override func mouseExited(with event: NSEvent) {
     core.hover(at: nil)
+    showHand(false)
     onPointer?(nil)
+  }
+
+  /// Set at each move, as AppKit puts the arrow back by itself; off a link, only once, as an editor there has its own.
+  private func showHand(_ on: Bool) {
+    if on { NSCursor.pointingHand.set() } else if hand { NSCursor.arrow.set() }
+    hand = on
+  }
+
+  /// What the link drawn at `p` of card `c` opens; nil where there is none, or an editor.
+  func link(on c: Card, at p: NSPoint) -> String? {
+    let back = turned == c.id
+    guard editingID != c.id else { return nil }
+    let side = SearchIndex.Entry(id: c.id, side: back ? .back : .front, range: NSRange())
+    return Link.all(in: back ? c.notes ?? "" : c.text).first { l in textRects(side, l.range).contains { $0.contains(p) } }?.url
   }
 
   /// Before the window hands a press on, as it ends an edit first.
@@ -23,6 +39,8 @@ extension CanvasView {
     endEditing()
     window?.makeFirstResponder(self)
     let m = event.modifierFlags
+    // ⌃-click asks for a menu
+    if m.contains(.control) { aimed?.link = nil }
     core.press(at: Point(world(event)), on: aimed, clickCount: event.clickCount, shift: m.contains(.shift), option: m.contains(.option))
   }
 
@@ -31,6 +49,7 @@ extension CanvasView {
     guard drag != nil else { return }
     dragPoint = event.locationInWindow
     dragged()
+    if drag?.moved == true { showHand(false) }
     edgeScroll()
   }
 

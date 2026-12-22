@@ -4,6 +4,7 @@ import { CAMERA_SPRING, Camera, revealing } from "./camera.ts";
 import { BoardCamera } from "./board-camera.ts";
 import { animate, motionValue } from "./motion.ts";
 import { DomField, fillFront, frontPoint } from "./field.ts";
+import { drawLinks } from "./links.ts";
 import { Grid } from "./grid.ts";
 import { CameraSurface } from "./surface.ts";
 import { WheelPan } from "./wheel.ts";
@@ -50,6 +51,18 @@ export interface Shown {
 const moving = (e: Shown) => [e.mx, e.my, e.ms].some((v) => v?.isAnimating());
 
 /** Draws the board as DOM in a world layer moved by the camera; measures card heights with the same CSS. */
+/** Where offset `at` of `side`'s text falls, however many texts its links split it into: before a link rather than after
+ * the text before it, as the link may start a line. */
+function textPoint(side: HTMLElement, at: number): [Text, number] {
+  const walk = document.createTreeWalker(side, NodeFilter.SHOW_TEXT);
+  let n = walk.nextNode() as Text;
+  for (let next; (next = walk.nextNode() as Text | null); n = next) {
+    if (at < n.length || at === n.length && !/^[^\n]/.test(next.data)) break;
+    at -= n.length;
+  }
+  return [n, at];
+}
+
 /** Where the character at offset `at` of `side`'s text is drawn: on an empty line, the newline ending it, where a caret
  * draws nothing to measure. */
 function charRect(side: HTMLElement, at: number) {
@@ -341,7 +354,7 @@ export class View {
       const r = startRect(side);
       return { x: r.left, y: r.top, h: r.height };
     }
-    const [node, offset] = back ? [side.firstChild, at] : frontPoint(side, at);
+    const [node, offset] = side.querySelector(".link") ? textPoint(side, at) : back ? [side.firstChild, at] : frontPoint(side, at);
     if (!node || back && !(node instanceof Text)) return null;
     const r = document.createRange();
     r.setStart(node, node instanceof Text ? Math.min(offset, node.length) : 0);
@@ -350,6 +363,13 @@ export class View {
     if (!rect.height) rect = charRect(side, at);
     if (!rect?.height) return null;
     return { x: rect.left, y: rect.top, h: rect.height };
+  }
+
+  /** What the link of card `id` drawn at screen point `p` opens, null where there is none. */
+  linkAt(id: string, p: Point): string | null {
+    const at = (r: DOMRect) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+    const all = this.els.get(id)?.el.querySelectorAll<HTMLElement>(".link") ?? [];
+    return [...all].find((l) => [...l.getClientRects()].some(at))?.dataset.url ?? null;
   }
 
   /** Where card `id`'s top is drawn, as caretRect counts, or null when it is not. */
@@ -495,11 +515,15 @@ export class View {
     front.style.transform = t ? `translate(${8 * p}px, ${12 * p}px)` : "";
     back.style.transform = t ? `translate(${-8 * (1 - p)}px, ${-12 * (1 - p)}px)` : "";
     const [heading, notes] = back.children;
-    if (!editing || editing.back) fillFront(front as HTMLElement, c.text);
+    if (!editing || editing.back) {
+      fillFront(front as HTMLElement, c.text);
+      drawLinks(front);
+    }
     heading.textContent = c.text.split("\n")[0];
     if (!editing || !editing.back) {
       notes.textContent = c.notes || PLACEHOLDER;
       notes.classList.toggle("placeholder", !c.notes);
+      drawLinks(notes as HTMLElement);
     }
   }
 

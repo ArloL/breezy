@@ -39,6 +39,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var aimed: Hit?
   /// Where the pointer is during a drag, in window coordinates.
   var dragPoint: NSPoint?
+  /// Whether the pointer shows the hand it has over a link.
+  var hand = false
   var edgeScrolling: (link: CADisplayLink, since: CFTimeInterval, last: CFTimeInterval)?
   /// Each card turning: how far it is from its front, 0, to its back, 1, and how fast it goes there; with reduced motion
   /// only its faces fade.
@@ -130,6 +132,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     core.drawnRect = { [unowned self] in drawnRect($0) }
     core.turn = { [unowned self] in turn($0) }
     core.onDoubleClick = { [unowned self] in doubleClick(at: NSPoint(x: $0.x, y: $0.y)) }
+    core.linkAt = { [unowned self] in link(on: $0, at: NSPoint(x: $1.x, y: $1.y)) }
+    core.openLink = { if let u = Link.web($0) { NSWorkspace.shared.open(u) } }
     core.hold = { [unowned self] in hold?($0) }
     core.onSelection = { [unowned self] in
       for (id, v) in laneViews { v.selected = selection.contains(id) }

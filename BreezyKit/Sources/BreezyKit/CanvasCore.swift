@@ -45,6 +45,8 @@ public struct Drag {
   public var size = Vector.zero
   public var base: Set<String> = []
   public var room: Room?
+  /// What its click opens.
+  public var link: String?
   public var moved = false
 }
 
@@ -53,6 +55,7 @@ public struct Hit: Sendable {
   public var card: String?
   public var lane: String?
   public var corner = false
+  public var link: String?
   /// Where each card showed, from where a drag takes it.
   var places: [String: Origin] = [:]
 }
@@ -75,6 +78,9 @@ public struct Hit: Sendable {
   public var camera: () -> Scene.Camera = { Scene.Camera(x: 0, y: 0, zoom: 1) }
   /// Where card `c` is drawn; a turned card shows its back.
   public var drawnRect: (Card) -> Rect
+  /// What the link drawn at a point of a card opens; nil where there is none.
+  public var linkAt: (Card, Point) -> String? = { _, _ in nil }
+  public var openLink: (String) -> Void = { _ in }
   /// Turns a card over, or puts it back with nil; the app animates it.
   public var turn: (String?) -> Void
   public var onDoubleClick: (Point) -> Void = { _ in }
@@ -142,11 +148,18 @@ public struct Hit: Sendable {
   public func hit(at p: Point) -> Hit {
     let b = shown()
     var h = Hit(card: card(at: p, in: b)?.id, places: Dictionary(b.cards.map { ($0.id, Origin(id: $0.id, x: $0.x, y: $0.y)) }) { $1 })
+    h.link = link(at: p)
     // a lane by its corner or header, top first, as its body is the board's and hides no lane under it
     if h.card == nil, let l = b.lanes.last(where: { $0.rect.contains(p.x, p.y) && (Self.hitsCorner($0, p) || p.y < $0.y + Metrics.laneHeader) }) {
       (h.lane, h.corner) = (l.id, Self.hitsCorner(l, p))
     }
     return h
+  }
+
+  /// What a click at `p` opens: an address on a card, but not under the corner that turns it, nor on a card someone else holds.
+  public func link(at p: Point) -> String? {
+    guard let c = card(at: p, in: shown()), !hitsFold(c, p), !taken().contains(c.id) else { return nil }
+    return linkAt(c, p)
   }
 
   public func lane(at p: Point) -> Lane? { board.lanes.last { $0.rect.contains(p.x, p.y) } }
@@ -202,7 +215,7 @@ public struct Hit: Sendable {
       model.begin()
       hold(Set(held.map(\.id)))
       drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
-                  room: Room(base: board.layout(excluding: Set(held.map(\.id))), heightOf: heightOf))
+                  room: Room(base: board.layout(excluding: Set(held.map(\.id))), heightOf: heightOf), link: option ? nil : seen.link)
       return
     }
     if let l = handle {
@@ -308,6 +321,10 @@ public struct Hit: Sendable {
         selection = [id]
       }
       model.end("Move")
+      if !d.moved, let link = d.link {
+        flight.note(.input, "link")
+        openLink(link)
+      }
     case .lane:
       // a loose card the lane came over now belongs to it: it takes its place now, not at the next change; a click is
       // no change, as on the web, whose click begins no drag (#558)
