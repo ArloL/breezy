@@ -208,6 +208,19 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-back")
   }
 
+  /// The app's own check that a hit in a lane or card longer than the window is in view.
+  func testFindingShowsTheHitInWhatIsLongerThanTheWindow() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    func rows(_ hit: String) -> String { (0..<200).map { $0 == 120 ? hit : "row \($0)" }.joined(separator: "\\n") }
+    open("""
+    {"format": 1,
+     "lanes": [{"id": "t", "x": 480, "y": 0, "w": 288, "h": 4800, "title": "Tallname"}, {"id": "w", "x": 1200, "y": 0, "w": 4800, "h": 480, "title": "Widename"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "\(rows("front needle"))", "notes": "\(rows("back needle"))", "color": 1}]}
+    """, ["-BreezySelfTest", "find-long", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-long")
+  }
+
   /// The knobs measure the board its cards make, not the document, so dragging one and clicking a track scroll over that
   /// board: the knob dragged to the right end shows the board's right edge, and a click in the track left of it pages back.
   func testTheScrollersScrollTheBoard() {

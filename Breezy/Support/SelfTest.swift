@@ -36,6 +36,7 @@ enum SelfTest {
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
+    case "find-long": findLong(d)
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
@@ -754,6 +755,43 @@ extension SelfTest {
         d.later(3) {
           done("the match on the back did not turn card a (\(first)) \(looked) ms after Return, the find field holding \"\(field)\", \(sight); 3 s on, \(turns())")
         }
+      }
+    }
+  }
+}
+
+extension SelfTest {
+  /// What the finder asks to see of a lane or card longer than the window is in view, whichever end the board showed: the
+  /// lane's name, and a line far down a card, on either side (#622).
+  fileprivate static func findLong(_ d: Driver) {
+    let name = "find-long"
+    let client = BoardFinderClient(canvas: d.canvas), text = client.string as NSString
+    d.wc.actualSize(nil)
+    d.key("f", code: 3, mods: .command)
+    func find(_ word: String, from: NSPoint) {
+      d.wc.place(origin: from, zoom: 1)
+      client.scrollRangeToVisible(text.range(of: word))
+    }
+    func check(_ word: String, _ how: String) {
+      guard let hit = client.rects(forCharacterRange: text.range(of: word))?.first?.rectValue else { finish(name, "no place for \(word)") }
+      // less what the find bar and the scrollers cover
+      let v = d.canvas.visibleRect, i = d.wc.scrollView.contentView.contentInsets
+      let shown = NSRect(x: v.minX + i.left, y: v.minY + i.top, width: v.width - i.left - i.right, height: v.height - i.top - i.bottom)
+      if !shown.contains(hit) { finish(name, "\(word), found \(how), is at \(hit), out of \(shown)") }
+    }
+    d.later(1) {
+      for word in ["Tallname", "Widename", "front needle", "back needle", "Tallname"] {
+        for from in [NSPoint(x: 2400, y: -900), NSPoint(x: 2400, y: 2400), NSPoint(x: 480, y: 4300)] {
+          find(word, from: from)
+          check(word, "from \(from)")
+        }
+      }
+      // the turn pans too, to the back's top
+      d.canvas.turn(nil)
+      find("back needle", from: NSPoint(x: 2400, y: -900))
+      d.later(1.5) {
+        check("back needle", "with the card's front up")
+        finish(name, nil)
       }
     }
   }
