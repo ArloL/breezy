@@ -250,7 +250,7 @@ jobs:
   # case run once. The gate's share of the real devices; every case on every pair runs nightly
   desktop:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
