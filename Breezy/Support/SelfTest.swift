@@ -442,6 +442,20 @@ extension SelfTest {
   /// the pointer shows a hand over it. What opens is kept here, and no page loaded.
   @MainActor fileprivate static func links(_ d: Driver) {
     let name = "links"
+    // in front, as a click that brings the window there opens nothing
+    NSApp.activate(ignoringOtherApps: true)
+    d.window.makeKeyAndOrderFront(nil)
+    d.later(0.5) {
+      guard d.window.isKeyWindow else {
+        print("SKIP \(name): the window does not come to the front")
+        fflush(stdout)
+        exit(2)
+      }
+      clicksOnLinks(d, name)
+    }
+  }
+
+  @MainActor private static func clicksOnLinks(_ d: Driver, _ name: String) {
     var opened: [String] = []
     d.canvas.core.openLink = { opened.append($0) }
     func expect(_ what: String, _ want: [String], _ act: () -> Void) {
@@ -456,6 +470,14 @@ extension SelfTest {
       d.canvas.mouseMoved(with: d.event(.mouseMoved, p))
       if d.canvas.hand != hand { finish(name, "\(hand ? "no" : "a") hand at \(p)") }
     }
+    // another window in front of the board's
+    let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .titled, backing: .buffered, defer: false)
+    other.isReleasedWhenClosed = false
+    other.makeKeyAndOrderFront(nil)
+    if !other.isKeyWindow { finish(name, "the other window did not come to the front") }
+    expect("a click that brings the window forward", []) { d.click(link) }
+    if !d.window.isKeyWindow || d.canvas.selection != ["a"] { finish(name, "a click on a link did not bring the window forward and select its card") }
+    other.close()
     expect("a click", ["https://example.org/a"]) { d.click(link) }
     expect("a ⌘-click", ["https://example.org/a"]) { d.click(link, mods: .command) }
     expect("a ⌃-click", []) { d.click(link, mods: .control) }
@@ -470,6 +492,11 @@ extension SelfTest {
       d.click(link)
     }
     if d.canvas.editing != nil || d.canvas.selection != ["a"] { finish(name, "a click on a link in another card did not end the edit and select its card") }
+    expect("a click that ends a lane's rename", []) {
+      d.canvas.beginRename("l")
+      d.click(link)
+    }
+    if d.canvas.renaming != nil || d.canvas.selection != ["a"] { finish(name, "a click on a link did not end the rename and select its card") }
     expect("a click in the editor", []) {
       d.canvas.beginEdit("a")
       d.click(link)

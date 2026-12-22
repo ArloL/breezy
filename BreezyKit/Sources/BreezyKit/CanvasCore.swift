@@ -78,7 +78,7 @@ public struct Hit: Sendable {
   public var camera: () -> Scene.Camera = { Scene.Camera(x: 0, y: 0, zoom: 1) }
   /// Where card `c` is drawn; a turned card shows its back.
   public var drawnRect: (Card) -> Rect
-  /// Whether a card's editor is open.
+  /// Whether a card's editor is open, or a lane being renamed.
   public var editing: () -> Bool = { false }
   /// What the link drawn at a point of a card opens; nil where there is none.
   public var linkAt: (Card, Point) -> String? = { _, _ in nil }
