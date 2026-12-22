@@ -39,10 +39,10 @@ extension CanvasView {
     var id = ""
     model.update { b in
       let v = visibleRect, view = Rect(x: v.minX, y: v.minY, w: v.width, h: v.height)
-      let s = b.laneSpot(near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, after: lastLane, in: view, heightOf: height)
+      let s = b.laneSpot(near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, after: madeLanes, in: view, heightOf: height)
       id = b.addLane(x: s.x, y: s.y)
     }
-    lastLane = id
+    madeLanes.append(id)
     selection = [id]
     beginRename(id)
     if let l = board.lane(id) { scrollToVisible(doc(Rect(x: l.x, y: l.y, w: l.w, h: Metrics.laneHeader)).insetBy(dx: -16, dy: -16)) }

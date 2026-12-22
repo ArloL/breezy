@@ -175,12 +175,12 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
   });
 }
 
-type NewLane = { name: string; lanes: [x: number, y: number, w: number, h: number][]; cards?: [x: number, y: number][]; after?: number; want: [x: number, y: number] };
-/** Made near the top left of a view 1000 × 800, after the lane of that number; EditsTests.swift plays the same. */
+type NewLane = { name: string; lanes: [x: number, y: number, w: number, h: number][]; cards?: [x: number, y: number][]; after?: number[]; want: [x: number, y: number] };
+/** Made near the top left of a view 1000 × 800, after the lanes of those numbers, the last made last; EditsTests.swift plays the same. */
 for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/new-lane.json", import.meta.url), "utf8")) as NewLane[]) {
   test(`a new lane ${c.name}`, () => {
     const b = board((c.cards ?? []).map(([x, y], i) => card(`c${i}`, x, y)), c.lanes.map((l, i) => lane(`${i}`, ...l)));
-    const s = R.laneSpot(b, 0, 0, h48, `${c.after}`, { x: 0, y: 0, w: 1000, h: 800 });
+    const s = R.laneSpot(b, 0, 0, h48, (c.after ?? []).map(String), { x: 0, y: 0, w: 1000, h: 800 });
     assert.deepEqual([s.x, s.y], c.want);
   });
 }
