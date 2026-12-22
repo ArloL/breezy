@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixture } from "./helpers/fixture.ts";
+import { Left, placeOf, reopenAt } from "../place.ts";
+import { seenFrom } from "../camera.ts";
+
+type V = [number, number, number, number];
+const r = ([x, y, w, h]: V) => ({ x, y, w, h });
+const all = ([w, h]: [number, number]) => ({ top: 0, left: 0, right: w, bottom: h });
+
+test("a board opens where it was left", () => {
+  type Case = { name: string; place: [number, number]; zoom: number; size: [number, number]; cards: V[]; shown: V | null };
+  for (const c of (fixture("place.json") as { cases: Case[] }).cases) {
+    const cam = reopenAt({ x: c.place[0], y: c.place[1], zoom: c.zoom }, { w: c.size[0], h: c.size[1] }, c.cards.map(r), all(c.size));
+    assert.deepEqual(cam && seenFrom(cam, all(c.size)), c.shown && r(c.shown), c.name);
+  }
+});
+
+test("a card under a bar alone is not in sight", () => {
+  const at = { x: 0, y: 0, zoom: 1 }, size = { w: 400, h: 800 }, card = { x: 0, y: -400, w: 240, h: 48 };
+  assert.ok(reopenAt(at, size, [card], all([400, 800])));
+  assert.equal(reopenAt(at, size, [card], { ...all([400, 800]), top: 58 }), null);
+});
+
+test("a place kept and opened again in the same window is the same camera", () => {
+  const cam = { x: -340, y: 125, zoom: 0.5 }, size = { w: 401, h: 813 };
+  assert.deepEqual(reopenAt(placeOf(cam, size), size, [{ x: 700, y: 0, w: 240, h: 96 }], all([401, 813])), cam);
+});
+
+function memory() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
+}
+/** A page of `tab` loaded on a device that keeps `disk`. */
+const load = (disk: { [key: string]: unknown }, tab = memory()) => {
+  Object.assign(globalThis, { sessionStorage: tab });
+  return new Left({ ...disk }, async (k, v) => void (disk[k] = v));
+};
+
+test("each tab opens on its own board, and a new one on the last opened on the device", () => {
+  const disk = {}, one = memory(), two = memory();
+  const a = load(disk, one);
+  assert.equal(a.open, null, "nothing opened yet");
+  a.open = "a";
+  const b = load(disk, two);
+  assert.equal(b.open, "a", "a new tab, or the app launched again");
+  b.open = "b";
+  assert.equal(load(disk, one).open, "a", "the first tab loaded again");
+  assert.equal(load(disk).open, "b", "a third tab");
+  load(disk, two).open = null;
+  assert.equal(load(disk, two).open, null, "the list was open");
+  assert.equal(load(disk).open, null);
+});
+
+test("a tab restored after its browser was killed, with an older board of its own, opens on the last", () => {
+  const disk = {}, tab = memory();
+  load(disk, tab).open = "a";
+  const older = tab.getItem("breezy.tab")!;
+  load(disk, tab).open = "b";
+  tab.setItem("breezy.tab", older);
+  assert.equal(load(disk, tab).open, "b");
+});
+
+test("a place is kept by board, and with storage refused the app goes on", async () => {
+  const disk = {}, p = { x: 1, y: 2, zoom: 0.5 };
+  load(disk).keepPlace("a", p);
+  assert.deepEqual([load(disk).place("a"), load(disk).place("b")], [p, undefined]);
+  const refuse = () => { throw new Error("denied"); };
+  Object.assign(globalThis, { sessionStorage: { getItem: refuse, setItem: refuse } });
+  const left = new Left({}, async () => refuse());
+  left.open = "a";
+  left.keepPlace("a", p);
+  assert.equal(left.open, "a");
+  assert.deepEqual(left.place("a"), p);
+});

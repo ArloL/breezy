@@ -5,7 +5,7 @@ import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Library } from "./library.ts";
-import type { Board, Clip, Lane, Point, Rect } from "./types.ts";
+import type { Board, Cam, Clip, Lane, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 
@@ -101,15 +101,20 @@ export class App {
     return this.view.heightOf;
   }
 
-  /** Shows `board` in place of the one shown, with no undo history. */
-  load(board: Board) {
+  /** Where a board never opened here opens: its corner under the top bar. */
+  corner(): Cam {
+    return { x: 16, y: this.ui.area().top + 16, zoom: 0.75 };
+  }
+
+  /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default its corner. */
+  load(board: Board, cam?: Cam | null) {
     this.endEditing();
     this.turn(null);
     this.ui.closeFind();
     this.state.selection = new Set();
     this.view.ready = false;
     this.model.replace(board);
-    this.view.openAt({ x: 16, y: this.ui.area().top + 16, zoom: 0.75 });
+    this.view.openAt(cam ?? this.corner());
   }
 
   selectedCards() {

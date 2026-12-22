@@ -878,7 +878,8 @@ export class BrowserDevice extends Device {
     }
     this.note("launches again");
     await this.page.goto(`http://localhost:${WEB}/`);
-    await openBoard(this.page);
+    // the app opens on the board it had open
+    await this.page.waitForSelector('body[data-screen="board"] .boards-list', { state: "attached" });
     // what it had, and what came while it was away: the card the other device made then arrived before the first look,
     // and a board that had to show exactly what it had never did
     await until(`${this.kind} to show its board again`, async () => {

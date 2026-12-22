@@ -26,13 +26,14 @@ test.after(() => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
-/** The app's own boards, as it keeps them: the sample one open. */
-async function board(context: BrowserContext) {
+/** The app's own boards, as it keeps them: the sample one open, from the list on a first launch alone. */
+async function board(context: BrowserContext, first = false) {
   const page = context.pages()[0] ?? await context.newPage();
   page.setDefaultTimeout(15_000);
   await page.goto(url);
-  await page.click(".boards-list .open");
-  await page.waitForSelector(".card");
+  await page.waitForFunction(() => document.querySelector(".boards-list .open"));
+  if (first) await page.click(".boards-list .open");
+  await page.waitForSelector(".cards .card");
   return page;
 }
 
@@ -40,7 +41,7 @@ for (const type of [chromium, firefox, webkit]) test(`F3 what was typed is there
   const profile = join(dir, type.name());
   const first = await type.launchPersistentContext(profile, { viewport: { width: 1200, height: 800 } });
   try {
-    const page = await board(first);
+    const page = await board(first, true);
     const title = (await page.locator(".headline", { hasText: "Plan the offsite" }).boundingBox())!;
     await doubleClick(page, { x: title.x + title.width / 2, y: title.y + title.height / 2 });
     await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);

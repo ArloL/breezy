@@ -15,21 +15,26 @@ import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
+import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
 import type { Person } from "./presence.ts";
-import type { Board, Point } from "./types.ts";
+import type { Size } from "./place.ts";
+import type { Board, Cam, Point, Rect } from "./types.ts";
 
 type Group = ReturnType<Spaces["groups"]>[number];
 type Session = ReturnType<Collab["open"]>;
 
 const MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
 
+/** Alike but for the part of a pixel a browser rounds a scroll position by. */
+const same = (a: Cam, b: Cam) => a.zoom === b.zoom && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
+
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
   static async open(app: App) {
-    let spaces: Spaces;
+    let spaces: Spaces, saved = {};
     try {
-      spaces = await orSilent(Spaces.open(storage), {
+      spaces = await orSilent(Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }), {
         flight: app.flight,
         opened: isOpen,
         again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
@@ -45,12 +50,14 @@ export class Library {
       console.warn("boards not loaded", error);
       spaces = new Spaces(storage, {}, { readOnly: true });
     }
-    const lib = new Library(app, spaces);
+    const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left);
     const link = location.hash.includes("#join=") ? location.href : null;
     if (link) history.replaceState(null, "", location.pathname + location.search);
     if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
+    if (link) left.open = null;
     lib.showList();
     if (link) lib.join(link);
+    else if (left.open) lib.open(left.open);
     spaces.syncAll();
     return lib;
   }
@@ -72,11 +79,15 @@ export class Library {
   overlaySize?: number;
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
+  readonly left: Left;
+  /** The open board's camera and window as opened or last kept. */
+  kept?: { cam: Cam; size: Size };
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
-  constructor(app: App, spaces: Spaces) {
+  constructor(app: App, spaces: Spaces, left: Left) {
     this.app = app;
+    this.left = left;
     this.spaces = spaces;
     this.ended = new AbortController();
     this.reporter = new Reporter(async () => {
@@ -133,6 +144,7 @@ export class Library {
       return c ? app.view.frontHeight(c.text, c.w) : 0;
     });
     const hide = () => {
+      this.keepPlace();
       this.binding?.flush();
       spaces.flushAll();
     };
@@ -165,19 +177,14 @@ export class Library {
 
   /** A Library read again from storage, as another tab had the boards and may have written, showing the board this one
    * showed, where it was; this one ends. */
-  async reopen(): Promise<Library> {
-    const { id } = this, camera = { ...this.app.view.cam };
+  reopen(): Promise<Library> {
     this.end();
-    const lib = await Library.open(this.app);
-    if (id && lib.spaces.groupOf(id)) {
-      lib.open(id);
-      this.app.view.openAt(camera);
-    }
-    return lib;
+    return Library.open(this.app);
   }
 
   /** Stops for good: saves, syncs and draws nothing more. */
   end() {
+    this.keepPlace();
     this.spaces.pause();
     this.app.endEditing();
     this.session?.close();
@@ -199,6 +206,7 @@ export class Library {
   }
 
   open(id: string) {
+    this.keepPlace();
     this.binding?.flush();
     this.binding = null;
     this.session?.close();
@@ -210,8 +218,13 @@ export class Library {
     const b = group.store.board(id);
     this.restack(b);
     document.body.dataset.screen = "board";
-    this.app.load(b);
-    this.binding = new Binding(group.store, this.app.model, id, this.restack);
+    this.left.open = id;
+    const size = this.size(), left = this.left.place(id), at = left && reopenAt(left, size, this.items(b), this.app.view.area());
+    this.app.load(b, at);
+    const cam = { ...this.app.view.cam };
+    this.kept = { cam, size };
+    if (left && !at) this.left.keepPlace(id, placeOf(cam, size));
+    const binding = this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
     this.binding.blocked = (b) => this.app.blocked(b);
     const s = this.app.state;
@@ -220,12 +233,38 @@ export class Library {
       items: (start, board, mine, id) => floated(liveFields(start, board, mine, id), board, new Set([...s.held].filter((x) => mine.has(x))), s.float),
     });
     this.app.ui.updateSync();
-    group.engine.sync();
+    // what came while the app was closed may have moved all away from where it opened
+    void group.engine.sync().then(() => {
+      if (!at || this.binding !== binding || !same(this.app.view.cam, cam) || inSight(this.items(this.app.model.board), cam, this.app.view.area())) return;
+      this.app.view.openAt(this.app.corner());
+    });
     this.updateLive();
     this.showPresence(true);
   }
 
+  private items(b: Board): Rect[] {
+    return [...b.cards.map((c) => this.app.view.rectOf(c)), ...b.lanes];
+  }
+
+  /** The board's size on screen. A phone's keyboard shortens the page in the Home Screen app, and hides the board's end
+   * rather than moving it: there, the tallest seen at this width. */
+  private size(): Size {
+    const { clientWidth: w, clientHeight: h } = document.getElementById("board")!, was = this.kept?.size;
+    return was?.w === w && was.h > h && matchMedia("(pointer: coarse)").matches ? was : { w, h };
+  }
+
+  /** Keeps where the open board is, if it moved: as it is left, and each second, as an app may be killed unasked. */
+  private keepPlace() {
+    if (!this.id || !this.kept) return;
+    const cam = { ...this.app.view.cam }, size = this.size(), was = this.kept;
+    if (same(cam, was.cam) && size.w === was.size.w && size.h === was.size.h) return;
+    this.kept = { cam, size };
+    this.left.keepPlace(this.id, placeOf(cam, size));
+  }
+
   showList() {
+    this.keepPlace();
+    if (this.id) this.left.open = null;
     this.app.endEditing();
     this.binding?.flush();
     this.binding = null;
@@ -385,6 +424,7 @@ export class Library {
 
   /** About once a second, each space's Collab tick. */
   tick() {
+    this.keepPlace();
     for (const g of this.spaces.spaces) this.collab(g).tick();
   }
 
