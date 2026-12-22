@@ -55,7 +55,19 @@ test("a hold that ends an edit stays one as the page scrolls back under it, and 
     if (id === 2) g.move(id, 140, 240, t + 420);
     g.up(id, 140, id === 2 ? 240 : 222, t + 500);
   }
-  assert.deepEqual(log.slice(0, 4), [["hold", P(140, 400)], ["holdEnd", P(140, 400)], ["hold", P(140, 400)], ["dragStart", P(140, 400), P(140, 240), true]]);
+  assert.deepEqual(log.slice(0, 4), [["hold", P(140, 400)], ["holdEnd", P(140, 400)], ["hold", P(140, 400)], ["dragStart", P(140, 400), P(140, 420), true, P(140, 240)]]);
+});
+
+test("a pinch is where the board is as its second finger comes down, though the page scrolled since its first", () => {
+  const { h, log } = setup();
+  let top = 0;
+  const g = new Gestures(h, () => top);
+  g.down(1, 140, 220, 0);
+  top = -154;
+  g.down(2, 140, 320, 200);
+  g.move(1, 140, 200, 216);
+  g.move(2, 140, 340, 216);
+  assert.deepEqual(log, [["pinchStart", P(140, 424)], ["pinch", P(140, 414), 1], ["pinch", P(140, 424), 1]]);
 });
 
 test("taps too far apart in time or space are separate taps", () => {
@@ -93,7 +105,7 @@ test("moving 8 pt or more is a drag, reported with where it started", () => {
   g.move(1, 10, 0, 20);
   g.move(1, 20, 0, 30);
   g.up(1, 20, 0, 40);
-  assert.deepEqual(log.slice(0, 2), [["dragStart", P(0, 0), P(10, 0), false], ["dragMove", P(20, 0)]]);
+  assert.deepEqual(log.slice(0, 2), [["dragStart", P(0, 0), P(10, 0), false, P(10, 0)], ["dragMove", P(20, 0), P(20, 0)]]);
   assert.equal(log[2][0], "dragEnd");
   assert.deepEqual(log[2][1], P(20, 0));
 });
@@ -120,7 +132,7 @@ test("a drag after a hold says so", () => {
   g.down(1, 0, 0, 0);
   g.tick(HOLD_MS);
   g.move(1, 20, 0, 400);
-  assert.deepEqual(log, [["hold", P(0, 0)], ["dragStart", P(0, 0), P(20, 0), true]]);
+  assert.deepEqual(log, [["hold", P(0, 0)], ["dragStart", P(0, 0), P(20, 0), true, P(20, 0)]]);
 });
 
 test("a move from before a hold's time that a busy page hands over after it undoes the hold: it was a drag", () => {
@@ -129,7 +141,7 @@ test("a move from before a hold's time that a busy page hands over after it undo
   g.tick(500);
   g.move(1, 3, 0, 30);
   g.move(1, 20, 0, 40);
-  assert.deepEqual(log, [["hold", P(0, 0)], ["holdCancel"], ["dragStart", P(0, 0), P(20, 0), false]]);
+  assert.deepEqual(log, [["hold", P(0, 0)], ["holdCancel"], ["dragStart", P(0, 0), P(20, 0), false, P(20, 0)]]);
 });
 
 test("a lift from before a hold's time that a busy page hands over after it undoes the hold: it was a tap", () => {
@@ -144,7 +156,7 @@ test("a drag starting after 300 ms counts as held even if no timer fired", () =>
   const { g, log } = setup();
   g.down(1, 0, 0, 0);
   g.move(1, 20, 0, 350);
-  assert.deepEqual(log, [["hold", P(0, 0)], ["dragStart", P(0, 0), P(20, 0), true]]);
+  assert.deepEqual(log, [["hold", P(0, 0)], ["dragStart", P(0, 0), P(20, 0), true, P(20, 0)]]);
 });
 
 test("a second finger starts a pinch; the finger left after it is ignored", () => {
