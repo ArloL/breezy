@@ -125,8 +125,9 @@ for (const engine of ENGINES) test(`a tap on a link opens it while the page is s
   assert.deepEqual(await opened(), []);
 }, { hasTouch: true, viewport: { width: 402, height: 812 } }));
 
-// Chromium alone, as Playwright gives no other browser fingers that flick
-test("a tap that stops a native board's flick opens nothing, and the next one the link under it, in chromium", () => open("chromium", "?demo=edit&pan=native", async (page) => {
+// Chromium alone, as Playwright gives no other browser fingers that flick; a busy page may be told that the flick ended before
+// it is told of the finger that ended it
+for (const first of ["the tap", "the flick's end"]) test(`a tap that stops a native board's flick opens nothing, and the next one the link under it, the page told of ${first} first, in chromium`, () => open("chromium", "?demo=edit&pan=native", async (page) => {
   const opened = await linked(page), finger = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number, timestamp = Date.now() / 1000) => finger.send("Input.dispatchTouchEvent", { type, timestamp, touchPoints: y === undefined ? [] : [{ x: at.x, y }] });
   const tap = async () => {
@@ -140,13 +141,16 @@ test("a tap that stops a native board's flick opens nothing, and the next one th
   await ends(page);
   await still(page);
   const at = await middleOf(page, "second-line");
-  await page.evaluate(() => {
+  await page.evaluate((endFirst) => {
     const board = document.getElementById("board")!;
-    let runs = false;
+    let runs = false, ended = -Infinity;
     board.addEventListener("scroll", () => (runs = true));
-    board.addEventListener("scrollend", () => (runs = false));
-    addEventListener("pointerdown", () => (document.body.dataset.ran = String(runs)), { capture: true });
-  });
+    board.addEventListener("scrollend", () => ([runs, ended] = [false, performance.now()]));
+    addEventListener("pointerdown", (e) => {
+      document.body.dataset.ran = String(runs || e.timeStamp < ended);
+      if (runs && endFirst) board.dispatchEvent(new Event("scrollend"));
+    }, { capture: true });
+  }, first === "the flick's end");
   // again where the flick was over before the page got the tap
   for (let i = 0, ran = false; !ran; i++) {
     assert.ok(i < 5, "no tap came while the board ran");
