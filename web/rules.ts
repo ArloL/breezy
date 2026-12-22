@@ -54,7 +54,8 @@ export function addCard(b: Board, x: number, y: number, px = x) {
     const beside = { ...at, x: px < l.x ? l.x - CARD_W : l.x + l.w };
     if (off(l, snap(px)) && !b.lanes.some((l) => intersects(l, beside))) c.x = beside.x;
     else {
-      c.x = l.w < CARD_W ? l.x + (l.w - CARD_W) / 2 : Math.min(Math.max(c.x, l.x), l.x + l.w - CARD_W);
+      // as a card dropped there, by the column under the pointer
+      c.x = column(l, { ...at, x: px - CARD_W / 2 });
       // the line above the pointer: above the card below a gap, and all of it above the lane's end
       c.y = Math.max(l.y, Math.min(Math.floor(y / GRID) * GRID, l.y + l.h - at.h));
     }

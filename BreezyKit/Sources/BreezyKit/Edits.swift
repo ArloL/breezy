@@ -33,7 +33,8 @@ extension Board {
       if off(l, card.x) > 0 && !lanes.contains(where: { $0.rect.intersects(beside) }) {
         card.x = beside.x
       } else {
-        card.x = l.w < w ? l.x + (l.w - w) / 2 : min(max(card.x, l.x), l.x + l.w - w)
+        // as a card dropped there, by the column under the pointer
+        card.x = l.column(for: Rect(x: x - w / 2, y: at.y, w: w, h: at.h))
         // the line above the pointer: above the card below a gap, and all of it above the lane's end
         card.y = max(l.y, min((y / g).rounded(.down) * g, l.y + l.h - at.h))
       }
