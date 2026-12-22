@@ -1,1 +1,1 @@
-Found so far: build broken, double-click on a link opens it, Shift+Enter in find goes forward; chasing double-clicks that make no card in a fast run
+Also: find centres a long lane so its title is off screen; cut and paste of scattered cards lands 1000 pt away; quick Ctrl +/- loses steps. Now a misc round and main comparisons
