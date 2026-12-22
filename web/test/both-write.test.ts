@@ -1,0 +1,98 @@
+// People writing in one lane at once, one a new card and one an old, while another moves, deletes and undoes there: the
+// cases of BreezyKit/Tests/Fixtures/both-write.json, which BreezyKit's BothWriteTests play too. Each has a store, and
+// sees the others' open cards live; what each step wrote reaches the others before the next, an open card at its end.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { App } from "../app.ts";
+import { Binding } from "../binding.ts";
+import * as R from "../rules.ts";
+import { Store } from "../sync/store.ts";
+import { liveFields, overlaid, type Fields } from "../sync/overlay.ts";
+import type { Board } from "../types.ts";
+import { fakeHeight, fakePorts, FakeView } from "./fakes.ts";
+import { fixture } from "./helpers/fixture.ts";
+import { settle } from "./helpers/store.ts";
+
+globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
+globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+
+/** `want`: the lane's cards from the top, each with its text; "/" is a line's end. The lane is `from` high and ends `to`; card
+ * `loose` lies right under it. */
+interface BothWrite {
+  name: string;
+  steps: string[];
+  want: string[];
+  from?: number;
+  to?: number;
+  loose?: number;
+}
+
+const lines = (s: string) => s.replaceAll("/", "\n");
+
+/** A device with the board open. */
+function device(store: Store, id: string, others: () => ReturnType<typeof device>[]) {
+  const app = new App(store.board(id), { ...fakePorts, view: (a) => new FakeView(a) }), { model } = app;
+  const binding = new Binding(store, model, id, (b) => R.gravity(b, (i) => fakeHeight(R.card(b, i)?.text), model.beside)), shown = model.onChange;
+  model.onChange = () => (shown(), binding.changed());
+  const editing = () => app.state.editing?.id ?? null;
+  const live = (): [string, Fields][] => (editing() ? Object.entries(liveFields(model.start!, model.board, new Set([editing()!]), id)) : []);
+  Object.assign(binding, { editing, blocked: (b: Board) => app.blocked(b), under: app.follow.bind(app), taken: () => new Set(others().map((o) => o.editing())) });
+  binding.shown = app.view.shown = () => overlaid(model.board, new Map(others().flatMap((o) => o.live())));
+  return { store, app, model, binding, editing, live, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
+}
+
+for (const c of fixture("both-write.json") as BothWrite[]) {
+  test(`${c.name}: all that was written is kept, and the boards end the same`, () => {
+    const first = new Store(), places = [..."abcde"].map((i, n): [string, number] => [i, 72 + 72 * n]);
+    if (c.loose) places.push(["loose", c.loose]);
+    const id = first.createBoard("B", { cards: places.map(([i, y]) => ({ id: i, x: 24, y, w: 240, text: i, color: 1 })), lanes: [{ id: "l", x: 0, y: 0, w: 288, h: c.from ?? 720, title: "L" }] });
+    settle(first);
+    const all: { [who: string]: ReturnType<typeof device> } = {}, names = new Map<string, string>();
+    for (const who of "ABC") {
+      const store = who === "A" ? first : new Store(structuredClone(first.state));
+      all[who] = device(store, id, () => Object.values(all).filter((o) => o.store !== store));
+    }
+    const name = (i: string) => [...names].find(([, x]) => x === i)?.[0] ?? i, column = (b: Board) => [...b.cards].sort((p, q) => p.y - q.y).map((x) => [name(x.id), x.y, x.text]);
+    const clear = (b: Board, what: string) => {
+      const rs = [...b.cards].sort((p, q) => p.y - q.y);
+      for (const [n, r] of rs.slice(1).entries()) assert.ok(r.y >= rs[n]!.y + fakeHeight(rs[n]!.text), `${what}: ${name(r.id)} on ${name(rs[n]!.id)}, ${JSON.stringify(column(b))}`);
+    };
+    let version = 1;
+    for (const step of c.steps) {
+      const [, who, what, on = "", rest = ""] = /^(\w) (\w+) ?(\w*) ?(.*)$/.exec(step)!, d = all[who!]!, card = names.get(on) ?? on, [, y, text] = /^(\d*) ?(.*)$/.exec(rest)!;
+      if (what === "new") {
+        d.app.newCard({ x: 24, y: Number(y) }, "corner");
+        names.set(on, d.editing()!);
+        d.type(text!);
+      } else if (what === "write") {
+        if (!d.editing()) d.app.beginEdit(card);
+        d.type(rest);
+      } else if (what === "done") d.app.endEditing();
+      else if (what === "undo") d.app.undo();
+      else d.model.perform(what!, (b) => {
+        if (what === "delete") R.remove(b, new Set([card]));
+        else R.card(b, card)!.y = Number(rest);
+        d.app.stack(b);
+      });
+      for (const o of Object.values(all)) {
+        o.binding.flush();
+        if (o.editing()) continue;
+        const sent = o.store.pending().map((p) => ({ id: p.id, version: ++version, record: p.record }));
+        if (!sent.length) continue;
+        for (const p of sent) o.store.accepted(p.id, p.version, p.record);
+        for (const x of Object.values(all)) if (x !== o) x.store.merge(sent), x.binding.pull();
+      }
+      for (const o of Object.values(all)) o.binding.held();
+      for (const [n, o] of Object.entries(all)) clear(o.model.board, `${n} after "${step}"`);
+    }
+    for (const [n, o] of Object.entries(all)) {
+      assert.deepEqual(column(o.model.board).map(([i, , t]) => `${i} ${t}`), c.want.map(lines), n);
+      assert.deepEqual([column(o.model.board), o.model.board.lanes[0]!.h], [column(all.A!.model.board), c.to ?? c.from ?? 720], `${n} as A`);
+      const stored = o.store.board(id);
+      assert.equal(stored.lanes[0]!.h, o.model.board.lanes[0]!.h, `${n}'s lane stored`);
+      o.binding.restack(stored);
+      assert.deepEqual(column(stored), column(o.model.board), `${n}'s stored`);
+      clear(o.app.view.shown(), n);
+    }
+  });
+}
