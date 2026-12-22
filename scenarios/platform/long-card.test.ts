@@ -130,6 +130,20 @@ for (const engine of ENGINES) test(`a double tap near the top of a card's long n
   assert.ok(Math.abs((now.top + now.bottom) / 2 - p.y) < 2, `the line went from ${p.y} to ${(now.top + now.bottom) / 2}`);
 }, { hasTouch: true, viewport: { width: MINI.w, height: MINI.h } }));
 
+for (const engine of ENGINES) test(`a point is counted from the board's top, which iOS scrolls up under its keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 18);
+  await doubleClick(page, await middleOf(page, "line 13", ID));
+  await page.waitForSelector(".card.editing");
+  await still(page);
+  await page.evaluate(() => { document.querySelector<HTMLElement>("#board")!.style.translate = "0 -60px"; });
+  const p = await middleOf(page, "line 13", ID);
+  const at = await page.evaluate(async ([id, x, y]) => {
+    const { DomField } = await import("/field.js" as string) as typeof import("../../web/field.ts");
+    return new DomField(document.querySelector<HTMLElement>(`[data-id="${id}"] .front`)!, "front").offsetAt({ x, y });
+  }, [ID, p.x, p.y + 60] as const);
+  assert.equal(text(18).slice(0, at!).split("\n").length - 1, 3);
+}));
+
 for (const engine of ENGINES) test(`a mouse's double-click on a card too tall puts the caret at its end, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await grown(page, 40);
   await doubleClick(page, await middleOf(page, "line 13", ID));
