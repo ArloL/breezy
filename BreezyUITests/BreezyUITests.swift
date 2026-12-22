@@ -221,6 +221,17 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-back")
   }
 
+  /// The app's own check that a board's window closes after Find (#657), which crashed the app a turn or more later.
+  func testAWindowClosesAfterFind() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Front", "notes": "a needle here", "color": 1}]}
+    """#, ["-BreezySelfTest", "find-closed", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-closed")
+  }
+
   /// The app's own check that a hit in a lane or card longer than the window is in view.
   func testFindingShowsTheHitInWhatIsLongerThanTheWindow() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")

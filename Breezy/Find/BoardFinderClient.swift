@@ -1,6 +1,12 @@
 import AppKit
 import BreezyKit
 
+/// Keeps its client as long as itself, as NSTextFinder doesn't: AppKit's shared finder still asks for it while a closed
+/// window's views go, after the window's controller (#657).
+final class BoardFinder: NSTextFinder {
+  var boardClient: BoardFinderClient? { didSet { client = boardClient } }
+}
+
 /// Lets the system find bar search the board: the text comes from BreezyKit's SearchIndex, and
 /// found ranges map back to cards and lanes on the canvas.
 final class BoardFinderClient: NSObject, NSTextFinderClient {
