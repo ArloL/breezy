@@ -136,7 +136,8 @@ extension Board {
 
   /// Adds copies of the clip's cards and returns their ids, in clip order. On the clip's board a copy
   /// of a card in a lane goes right below its original, or, the original gone, before the first card
-  /// of that lane's column at or below where it stood; the rest move as a block to the clear space
+  /// of that lane's column at or below where it stood; the rest, their originals gone, go where those
+  /// stood if no card or lane is on any of these places, else they move as a block to the clear space
   /// nearest their originals, or on another board nearest `centre`. Lane copies go one at a time, the
   /// board settled after each, so that a run of cut cards finds its places among those put back. As
   /// the web app's `paste`.
@@ -174,7 +175,11 @@ extension Board {
       let x0 = free.map(\.0.x).min()!, y0 = free.map(\.0.y).min()!
       let w = free.map { $0.0.x + $0.0.w }.max()! - x0, h = free.map { $0.0.y + $0.0.h }.max()! - y0
       let at = same ? Point(x: x0, y: y0) : Point(x: centre.x - w / 2, y: centre.y - h / 2)
-      let s = openSpot(w: w, h: h, near: at.x, at.y, heightOf: heightOf)
+      let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
+      let back = same && free.allSatisfy { k, _ in
+        card(k.id) == nil && !taken.contains { $0.intersects(Rect(x: k.x, y: k.y, w: k.w, h: k.h)) }
+      }
+      let s = back ? (x: x0, y: y0) : openSpot(w: w, h: h, near: at.x, at.y, heightOf: heightOf)
       for (k, var c) in free {
         c.x = k.x + s.x - x0
         c.y = k.y + s.y - y0
