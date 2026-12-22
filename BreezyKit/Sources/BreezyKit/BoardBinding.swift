@@ -11,7 +11,7 @@ public final class BoardBinding {
   public let id: String
   public let model: BoardModel
   public let store: Store
-  public var restack: ((inout Board) -> Void)?
+  public var restack: ((inout Board) -> Void)? { didSet { model.restack = restack } }
   /// Items someone else holds: local changes to them are not written, as the holder's are the ones that count.
   public var taken: () -> Set<String> = { [] }
   /// The card being typed in.

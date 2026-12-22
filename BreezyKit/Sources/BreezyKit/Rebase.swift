@@ -64,6 +64,40 @@ extension Board {
     return Board(cards: cardOrder.map { cards[$0]! }, lanes: laneOrder.map { lanes[$0]! })
   }
 
+  /// An undo or redo of the step `from` → `to` on the board as it is `now`: `rebase`, but a card that kept its lane, its
+  /// column and its order there was only pushed on by the lane's stacking, which is no change another device made to it.
+  static func stepBack(from: Board, to: Board, now: Board) -> Board {
+    func stacked(_ b: Board) -> [String: (c: Card, l: Lane?)] {
+      Dictionary(b.cards.map { ($0.id, ($0, b.stackedIn($0))) }, uniquingKeysWith: { a, _ in a })
+    }
+    func column(_ c: Card) -> Rect { c.rect(height: 0) }
+    let was = stacked(from), present = stacked(now)
+    var base = from, mine = to
+    for i in from.cards.indices {
+      let c = from.cards[i]
+      guard let l = was[c.id]?.l, let (n, at) = present[c.id], let nl = at, n.x == c.x, n.y != c.y, (nl.id, nl.x, nl.y) == (l.id, l.x, l.y) else { continue }
+      let kept = from.cards.allSatisfy { d in
+        guard d.id != c.id, was[d.id]?.l?.id == l.id, let (e, at) = present[d.id], let el = at, el.id == l.id,
+          column(d).sharesColumn(with: column(c)), column(e).sharesColumn(with: column(n))
+        else { return true }
+        return (d.y < c.y) == (e.y < n.y)
+      }
+      guard kept else { continue }
+      // where the step has it in the same column, as far on as it was pushed
+      if let j = to.cards.firstIndex(where: { $0.id == c.id }), let tl = to.stackedIn(to.cards[j]), tl.id == l.id, to.cards[j].x - tl.x == c.x - l.x {
+        mine.cards[j].y += n.y - c.y
+      }
+      base.cards[i].y = n.y
+    }
+    return rebase(base: base, mine: mine, theirs: now)
+  }
+
+  /// The lane that stacks `c`; its height is not known here, so a loose card hanging far over a lane's end counts too.
+  private func stackedIn(_ c: Card) -> Lane? {
+    let mid = c.x + c.w / 2
+    return lanes.first { $0.x < mid && mid < $0.x + $0.w && c.y >= $0.y + Metrics.stackTop && c.y + 3 * Metrics.grid <= $0.y + $0.h }
+  }
+
   /// `keep` in `primary`'s order; the rest follow what came before them in `other`.
   static func arrange(_ keep: Set<String>, primary: [String], other: [String]) -> [String] {
     var out = primary.filter(keep.contains)

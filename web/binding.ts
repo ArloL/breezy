@@ -43,6 +43,7 @@ export class Binding {
     this.model = model;
     this.id = id;
     this.restack = restack;
+    model.restack = restack;
     /** The board as last given to or taken from the store, stacked as shown. */
     this.seen = structuredClone(model.board);
     this.waiting = null;

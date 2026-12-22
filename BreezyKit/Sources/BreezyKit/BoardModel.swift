@@ -15,6 +15,8 @@ public final class BoardModel {
   public var onEdit: (() -> Void)?
   /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
+  /// Stacks a board as this device shows it, set with its BoardBinding's.
+  var restack: ((inout Board) -> Void)?
   private var gestureStart: Board?
   private var pending = false
 
@@ -118,9 +120,13 @@ public final class BoardModel {
     let now = board
     let settled = gestureStart ?? now, ended = inGesture
     cancelGesture()
-    undoManager.registerUndo(withTarget: self) { $0.restore(from: to, to: from, name) }
+    var b = Board.stepBack(from: from, to: to, now: settled)
+    // others' changes since may leave gaps; with none, the board is as it was
+    if settled != from { restack?(&b) }
+    // back again to what shows now, others' cards in their order
+    undoManager.registerUndo(withTarget: self) { [b] in $0.restore(from: b, to: settled, name) }
     undoManager.setActionName(name)
-    board = Board.rebase(base: from, mine: to, theirs: settled)
+    board = b
     notify(now)
     if ended { onGestureEnd?() }
   }

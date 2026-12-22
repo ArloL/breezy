@@ -369,3 +369,101 @@ func cardsStayWhereALaneStackedThemOnceItNoLongerDoesOnEveryDevice(deleted: Bool
   #expect(d.store.board(d.id).card("c")?.x == 960)
   #expect(d.model.board.card("c")?.x == 960)
 }
+
+/// Lane "l" of a stack of cards, open here; `theirs` merges what another device wrote.
+@MainActor private final class Shared {
+  let store = Store(), id: String, model: BoardModel, binding: BoardBinding
+  private var version = 1
+
+  init(_ cards: [Card]) {
+    id = store.createBoard(title: "B", contents: Board(cards: cards, lanes: [Lane(id: "l", x: 0, y: 0, w: 288, h: 720)]))
+    settle(store)
+    model = BoardModel(board: store.board(id))
+    binding = BoardBinding(id: id, model: model, store: store)
+    binding.restack = Self.restack
+  }
+
+  private static func restack(_ b: inout Board) {
+    let heights = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, Double(24 * (1 + $0.text.components(separatedBy: "\n").count))) })
+    b.gravity { heights[$0]! }
+  }
+
+  func theirs(_ cards: Card...) {
+    binding.flush()
+    settle(store)
+    store.merge(cards.map { c in
+      version += 1
+      var r = Records.card(c, board: id, order: "z")
+      if let order = store.state.records[c.id]?.current["order"] { r["order"] = order }
+      return Incoming(id: c.id, version: version, record: r)
+    })
+    binding.pull()
+  }
+
+  /// What this device shows, once written the same as what another one stacks from the store.
+  func shown() -> [String] {
+    binding.flush()
+    var other = store.board(id)
+    Self.restack(&other)
+    #expect(places(model.board) == places(other), "here against the other device")
+    return places(model.board)
+  }
+
+  private func places(_ b: Board) -> [String] { b.cards.map { "\($0.id) \(Int($0.x)) \(Int($0.y))" }.sorted() }
+}
+
+private func put(_ b: inout Board, _ id: String, _ x: Double, _ y: Double) {
+  let i = b.cards.firstIndex { $0.id == id }!
+  (b.cards[i].x, b.cards[i].y) = (x, y)
+}
+
+@MainActor @Test func anUndoOrRedoInALaneClosesUpAroundTheCardAnotherDeviceMadeThere() {
+  let d = Shared([card("a", 24, 72, "x"), card("m", 480, 0, "1\n2\n3")])
+  d.model.perform("Move") { put(&$0, "m", 24, 144) }
+  d.theirs(card("n", 24, 264, "x"))
+  d.model.undoManager.undo()
+  #expect(d.shown() == ["a 24 72", "m 480 0", "n 24 144"])
+  d.model.undoManager.redo()
+  #expect(d.shown() == ["a 24 72", "m 24 144", "n 24 264"])
+}
+
+@MainActor @Test(arguments: [false, true])
+func anUndoTakesBackACardOrItsMoveThatOnlyTheLanesStackingHasPushedOnSince(moved: Bool) {
+  let d = Shared([card("a", 24, 72, "x")] + (moved ? [card("m", 480, 0, "x")] : []))
+  d.model.perform("Change") { if moved { put(&$0, "m", 24, 144) } else { $0.cards.append(card("m", 24, 144, "x")) } }
+  d.theirs(card("a", 24, 72, "x\ny"))
+  #expect(d.shown() == ["a 24 72", "m 24 168"])
+  d.model.undoManager.undo()
+  #expect(d.shown() == ["a 24 72"] + (moved ? ["m 480 0"] : []))
+  d.model.undoManager.redo()
+  #expect(d.shown() == ["a 24 72", "m 24 168"])
+}
+
+@MainActor @Test func anUndoOfANewOrderInALaneKeepsToItThoughAnotherDeviceHasPushedTheCardsFarDown() {
+  let d = Shared([card("a", 24, 72, "x"), card("b", 24, 144, "x"), card("c", 24, 216, "x")])
+  d.model.perform("Move") {
+    put(&$0, "b", 24, 216)
+    put(&$0, "c", 24, 144)
+  }
+  d.theirs(card("a", 24, 72, "x" + String(repeating: "\n", count: 12)), card("c", 24, 432, "x"), card("b", 24, 504, "x"))
+  #expect(d.shown() == ["a 24 72", "b 24 504", "c 24 432"])
+  d.model.undoManager.undo()
+  #expect(d.shown() == ["a 24 72", "b 24 432", "c 24 504"])
+}
+
+@MainActor @Test(arguments: [(24.0, 60.0, ["a 24 144", "m 24 72"]), (480.0, 96.0, ["a 24 72", "m 480 96"])])
+func anUndoLeavesACardWhereAnotherDeviceMovedIt(x: Double, y: Double, want: [String]) {
+  let d = Shared([card("a", 24, 72, "x")])
+  d.model.perform("New Card") { $0.cards.append(card("m", 24, 144, "x")) }
+  d.theirs(card("m", x, y, "x"))
+  d.model.undoManager.undo()
+  #expect(d.shown() == want)
+}
+
+@MainActor @Test func anUndoWithNothingChangedSincePutsTheBoardBackAsItWasALooseCardInALaneToo() {
+  let d = Shared([card("a", 24, 72, "x"), card("b", 24, 240, "x")])
+  let was = d.model.board
+  d.model.perform("Colour") { $0.setColor(["a"], 3) }
+  d.model.undoManager.undo()
+  #expect(d.model.board == was)
+}

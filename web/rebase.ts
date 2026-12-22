@@ -1,6 +1,7 @@
 // `mine`'s changes since `base`, made to `theirs` field by field, as BreezyKit's Board.rebase; where `theirs` changed a
 // field too, `theirs` wins. Undo uses it so that a step back leaves changes from another device alone.
 
+import { GRID, STACK_TOP, sharesColumn } from "./rules.ts";
 import type { Board, Card, Lane } from "./types.ts";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,4 +71,32 @@ export function rebase(base: Board, mine: Board, theirs: Board): Board {
   const lanes = merged(base.lanes, mine.lanes, theirs.lanes, lane);
   const laneOrder = arrange(new Set(lanes.keys()), ids(theirs.lanes), ids(mine.lanes));
   return structuredClone({ cards: cardOrder.map((id) => cards.get(id)!), lanes: laneOrder.map((id) => lanes.get(id)!) });
+}
+
+/** The lane that stacks `c`; its height is not known here, so a loose card hanging far over a lane's end counts too. */
+const stackedIn = (b: Board, c: Card) =>
+  b.lanes.find((l) => l.x < c.x + c.w / 2 && c.x + c.w / 2 < l.x + l.w && c.y >= l.y + STACK_TOP && c.y + 3 * GRID <= l.y + l.h);
+
+/**
+ * An undo or redo of the step `from` → `to` on the board as it is `now`: `rebase`, but a card that kept its lane, its
+ * column and its order there was only pushed on by the lane's stacking, which is no change another device made to it.
+ */
+export function stepBack(from: Board, to: Board, now: Board): Board {
+  const [base, mine] = structuredClone([from, to]);
+  const [was, is] = [from, now].map((b) => new Map(b.cards.map((c) => [c.id, { c, l: stackedIn(b, c) }] as const)));
+  base.cards.forEach((c, i) => {
+    const a = was.get(c.id)!, b = is.get(c.id);
+    if (!b || !a.l || !b.l || b.c.x !== a.c.x || b.c.y === a.c.y || a.l.id !== b.l.id || a.l.x !== b.l.x || a.l.y !== b.l.y) return;
+    const kept = from.cards.every((d) => {
+      const p = was.get(d.id)!, q = is.get(d.id);
+      if (d.id === c.id || p.l !== a.l || q?.l !== b.l || !sharesColumn({ ...p.c, h: 0 }, { ...a.c, h: 0 }) || !sharesColumn({ ...q!.c, h: 0 }, { ...b.c, h: 0 })) return true;
+      return p.c.y < a.c.y === q!.c.y < b.c.y;
+    });
+    if (!kept) return;
+    const m = mine.cards.find((x) => x.id === c.id), l = m && stackedIn(to, m);
+    // where the step has it in the same column, as far on as it was pushed
+    if (l?.id === a.l.id && m!.x - l.x === a.c.x - a.l.x) m!.y += b.c.y - a.c.y;
+    base.cards[i].y = b.c.y;
+  });
+  return rebase(base, mine, now);
 }
