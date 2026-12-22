@@ -536,7 +536,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       PresenceView.Mark(key: "cursor " + $0.key, kind: .cursor, person: $0.person, rect: NSRect(x: $0.x, y: $0.y, width: 0, height: 0))
     }
     let s = shown
-    for (id, person) in presence.taken {
+    for (id, holder) in presence.taken {
+      var person = holder
+      if id == core.refused { person.name += " has it" }
       guard let r = s.card(id).map(drawnRect) ?? s.lane(id)?.rect else { continue }
       let d = doc(r)
       marks.append(PresenceView.Mark(key: "label " + id, kind: .label, person: person, rect: NSRect(x: d.minX - 4, y: d.minY - 6, width: 0, height: 0)))
