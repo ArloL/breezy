@@ -303,7 +303,7 @@ export class App {
     this.state.editing = { id, back, name };
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
-    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: () => this.edited(), done: () => this.endEditing() });
+    this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: () => this.edited(), done: () => this.leaveEditing() });
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
     if (this.touching && this.view.cam.zoom < 1) this.view.zoomAround(this.view.toScreen({ x: c.x + c.w / 2, y: c.y }), 1, true);
     this.ui.update();
@@ -352,6 +352,14 @@ export class App {
       this.model.end(e.name);
     }
     this.ui.update();
+  }
+
+  /** Ends the edit or rename by the bars or as the keyboard goes. A finger's card is then deselected: left selected, it
+   * would move under the next swipe on it (#610). A mouse's stays selected for the keys, as after Esc. */
+  leaveEditing() {
+    const card = this.state.editing;
+    this.endEditing();
+    if (card && this.touching) this.select([]);
   }
 
   /** Turn while editing: turns the card and goes on editing the other side, in the same undo step. */
@@ -532,7 +540,7 @@ export class App {
     const top = this.model.undos.at(-1);
     // a refused edit has nothing to undo
     const editing = !this.state.refused && this.typing;
-    this.endEditing();
+    this.leaveEditing();
     if (editing && this.model.undos.at(-1) === top) return;
     this.model.undo();
   }
