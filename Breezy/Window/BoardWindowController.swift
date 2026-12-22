@@ -191,7 +191,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   /// ~/Library/Application Support/Breezy/looked-off, and sends it to its space's diag.php when it is in one.
   @objc func thatLookedOff(_ sender: Any?) {
     let r = canvas.core.flight.recording()
-    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Breezy/looked-off")
+    let dir = DebugLaunch.lookedOffDirectory
     let file = try? LookedOff.keep(r, in: dir)
     let invite = (document as? BoardDocument).flatMap { Library.shared.spaces.group(of: $0.boardID) }?.store.invite
     let alert = NSAlert()
