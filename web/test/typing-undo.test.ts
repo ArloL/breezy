@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { App } from "../app.ts";
 import { Binding } from "../binding.ts";
 import { Store } from "../sync/store.ts";
+import { overlaid, type Fields } from "../sync/overlay.ts";
 import { settle } from "./helpers/store.ts";
 import type { Board, Card } from "../types.ts";
 import * as R from "../rules.ts";
@@ -275,4 +276,50 @@ test("#640 a lane both devices grew by a line stays as high as the other's card 
   const other = stored();
   R.gravity(other, (id) => fakeHeight(R.card(other, id)?.text));
   assert.deepEqual([layout(a.model.board), layout(other)], [{ a: 72, b: 144, loose: 264, l: 240 }, { a: 72, b: 144, loose: 264, l: 240 }]);
+});
+
+test("#640 ⌘Z while another writes a new card in the lane leaves theirs, the cards and the lane as if nothing had been typed, whenever theirs is done", () => {
+  /** Edits a card that stood there, one made below theirs, or the first after making one there; → what shows and is stored as it goes. */
+  const play = (h: number, mine: "stood" | "made" | "stood, one made", done: "before ⌘Z" | "after ⌘Z" | "after the edit", typed: boolean) => {
+    const o = opened({ cards: full().cards.slice(0, 2), lanes: [{ ...full().lanes[0]!, h }] }), { a, store, binding, type, stored } = o, over = new Map<string, Fields>(), board = store.boards()[0]!.id;
+    binding.shown = a.view.shown = () => overlaid(a.model.board, over);
+    binding.restack = a.model.restack = (b) => R.gravity(b, (id) => fakeHeight(R.card(b, id)?.text), a.model.beside);
+    const t = card("t", 216, "t");
+    over.set("t", { kind: "card", pos: [t.x, t.y], text: "t" });
+    const finish = () => {
+      over.clear();
+      store.merge([{ id: "t", version: ++version, record: cardRecord(t, board, "zz") }]);
+      binding.pull();
+      binding.held();
+    };
+    const seen: object[] = [], look = () => {
+      const b = a.view.shown(), rs = b.cards.map((c) => a.view.rectOf(c));
+      const name = (id: string) => (id.length === 1 ? id : "m");
+      seen.push({
+        shown: Object.fromEntries([...b.cards.map((c) => [name(c.id), c.y] as const), ["lane", b.lanes[0]!.h]].sort()),
+        stored: Object.fromEntries([...stored().cards.map((c) => [name(c.id), c.y] as const), ["lane", stored().lanes[0]!.h]].sort()),
+        clear: rs.every((r, i) => rs.slice(i + 1).every((q) => !R.intersects(r, q))),
+      });
+    };
+    if (mine !== "stood") a.newCard({ x: 144, y: 200 });
+    if (mine === "stood, one made") type("m"), a.endEditing();
+    if (mine !== "made") a.beginEdit("a");
+    look();
+    if (typed) type(LINES);
+    stored();
+    if (done === "before ⌘Z") finish();
+    if (typed) a.undo();
+    look();
+    if (mine === "made") type("m");
+    if (done === "after ⌘Z") finish();
+    a.endEditing();
+    if (done === "after the edit") look(), finish();
+    look();
+    return seen;
+  };
+  for (const h of [216, 720]) for (const mine of ["stood", "made", "stood, one made"] as const) for (const done of ["before ⌘Z", "after ⌘Z", "after the edit"] as const) {
+    const what = `${h}, ${mine}, theirs done ${done}`, got = play(h, mine, done, true);
+    assert.deepEqual(got, play(h, mine, done, false), what);
+    assert.ok((got.at(-1) as { clear: boolean }).clear, `${what}: ${JSON.stringify(got)}`);
+  }
 });
