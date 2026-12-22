@@ -1,0 +1,12 @@
+[
+  { "name": "two cut with one between: back where they stood", "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0] }, "clip": ["a", "c"], "cut": true, "want": [[0, 0], [528, 0]] },
+  { "name": "one cut that touched another and lay half a grid under a third: back where it stood", "cards": { "a": [0, 60], "b": [240, 60], "c": [0, 0] }, "clip": ["a"], "cut": true, "want": [[0, 60]] },
+  { "name": "two cut that lay on each other beside a lane: back where they stood", "lanes": [[-288, 0]], "cards": { "a": [0, 0], "b": [24, 24] }, "clip": ["a", "b"], "cut": true, "want": [[0, 0], [24, 24]] },
+  { "name": "cut with a card from a lane: each back where it stood", "lanes": [[-312, 0]], "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0], "l": [-288, 72] }, "clip": ["a", "c", "l"], "cut": true, "want": [[0, 0], [528, 0], [-288, 72]] },
+  { "name": "two cut, a card since on one's place: as a block in clear space", "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0] }, "clip": ["a", "c"], "cut": true, "then": { "d": [600, 24] }, "want": [[0, -72], [528, -72]] },
+  { "name": "one cut, a lane since over its edge: in clear space", "cards": { "a": [0, 0] }, "clip": ["a"], "cut": true, "thenLanes": [[216, 0]], "want": [[-48, 0]] },
+  { "name": "two cut and pasted twice: the second time as a block in clear space", "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0] }, "clip": ["a", "c"], "cut": true, "times": 2, "want": [[0, -72], [528, -72]] },
+  { "name": "two copied: as a block in clear space", "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0] }, "clip": ["a", "c"], "want": [[0, -72], [528, -72]] },
+  { "name": "two copied, then moved away: as a block in clear space", "cards": { "a": [0, 0], "b": [264, 0], "c": [528, 0] }, "clip": ["a", "c"], "then": { "a": [0, 960], "c": [528, 960] }, "want": [[0, -72], [528, -72]] },
+  { "name": "two cut, pasted on another board: as a block in the middle of the view", "cards": { "a": [0, 0], "c": [528, 0] }, "clip": ["a", "c"], "cut": true, "on": "other", "want": [[2616, 2976], [3144, 2976]] }
+]

@@ -147,7 +147,8 @@ export function clip(b: Board, board: string, ids: ReadonlySet<string>, heightOf
 /**
  * Adds copies of the clip's cards and returns their ids, in clip order. On the clip's board a copy
  * of a card in a lane goes right below its original, or, the original gone, before the first card
- * of that lane's column at or below where it stood; the rest move as a block to the clear space
+ * of that lane's column at or below where it stood; the rest, their originals gone, go where those
+ * stood if no card or lane is on any of these places, else they move as a block to the clear space
  * nearest their originals, or on another board nearest `here.centre`. Lane copies go one at a time,
  * the board settled after each, so that a run of cut cards finds its places among those put back.
  */
@@ -186,7 +187,9 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
     const w = Math.max(...free.map(([k]) => k.x + k.w)) - x0;
     const h = Math.max(...free.map(([k]) => k.y + k.h)) - y0;
     const at = same ? { x: x0, y: y0 } : { x: here.centre.x - w / 2, y: here.centre.y - h / 2 };
-    const s = openSpot(b, w, h, at.x, at.y, heightOf);
+    const taken = [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
+    const back = same && free.every(([k]) => !card(b, k.id) && !taken.some((r) => intersects(r, k)));
+    const s = back ? at : openSpot(b, w, h, at.x, at.y, heightOf);
     for (const [k, copy] of free) b.cards.push({ ...copy, x: k.x + s.x - x0, y: k.y + s.y - y0 });
   }
   gravity(b, heightOf);
