@@ -33,6 +33,9 @@ function fake(): FieldHarness {
     async redo() {
       field.step("redo");
     },
+    async moveTo(at) {
+      field.moveTo(at);
+    },
     async focusAnother() {
       view.focus(view.titleOf("l") as FakeField);
     },

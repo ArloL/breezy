@@ -6,7 +6,7 @@ import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.t
 import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
-import type { Board, Cam, Clip, Point, Rect } from "./types.ts";
+import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
@@ -67,6 +67,10 @@ export class App {
   private revealed = "";
   /** When a key last came, an edit was refused, or the other let go of what was refused. */
   private typed = 0;
+  /** Where in its text a finger opened the card being edited, until it is typed in or its caret moved: the caret goes
+   * there once the card does not fit, which may be only once the keyboard is up; at the text's end, as on a card that
+   * fits, it took the board there (#625). */
+  private tapped: number | null = null;
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
@@ -291,8 +295,9 @@ export class App {
     return e && at != null ? { id: e.id, back: e.back, at } : null;
   }
 
-  /** Edits the side of card `id` facing up; focus stays synchronous so iOS shows the keyboard. */
-  beginEdit(id: string, name = "Edit Card") {
+  /** Edits the side of card `id` facing up; focus stays synchronous so iOS shows the keyboard.
+   * `tap` is where a finger opened it. */
+  beginEdit(id: string, name = "Edit Card", tap?: Point) {
     const c = R.card(this.model.board, id);
     if (!c) return;
     if (this.state.taken.has(id)) return this.refuse(id);
@@ -304,8 +309,14 @@ export class App {
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
     this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: () => this.edited(), done: () => this.leaveEditing() });
+    this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
-    if (this.touching && this.view.cam.zoom < 1) this.view.zoomAround(this.view.toScreen({ x: c.x + c.w / 2, y: c.y }), 1, true);
+    if (this.touching && this.view.cam.zoom < 1) {
+      const about = this.view.toScreen({ x: c.x + c.w / 2, y: c.y });
+      // about its top, a line far down a tall card would go as far from the finger
+      if (tap && this.tooTall(c, 1)) about.y = tap.y;
+      this.view.zoomAround(about, 1, true);
+    }
     this.ui.update();
     this.revealEditing();
   }
@@ -314,6 +325,7 @@ export class App {
     const e = this.state.editing;
     if (!e) return;
     const text = this.view.editorOf(e.id, e.back)!.text();
+    this.tapped = null;
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
@@ -402,6 +414,12 @@ export class App {
     if (this.ui.phone()) this.select([]);
   }
 
+  /** Whether what shows is too short for card `c` at `zoom`. */
+  private tooTall(c: Card, zoom: number) {
+    const a = this.view.area();
+    return this.view.rectOf(c).h * zoom + 32 > a.bottom - a.top;
+  }
+
   /** Shows the card being edited, or of one taller than what shows, the caret's line; or the header of a lane being
    * named: a new one, or an old one a finger opened, which a phone's keyboard would cover (#580). */
   revealEditing() {
@@ -414,8 +432,14 @@ export class App {
     if (!c) return;
     // too tall at the zoom the camera is going to; the caret is drawn at the zoom it is at
     const r = this.view.rectOf(c), a = this.view.area(), { zoom } = this.view.cam;
-    const tall = r.h * this.view.camera.goal().zoom + 32 > a.bottom - a.top;
-    const at = tall ? this.view.editorOf(e.id, e.back)?.caret() : null;
+    const tall = this.tooTall(c, this.view.camera.goal().zoom);
+    const field = this.view.editorOf(e.id, e.back);
+    if (this.tapped !== null && field) {
+      const moved = field.caret() !== field.text().length;
+      if (tall && !moved) field.moveTo(this.tapped);
+      if (tall || moved) this.tapped = null;
+    }
+    const at = tall ? field?.caret() : null;
     const caret = at == null ? null : this.view.caretRect(e.id, e.back, at);
     const top = caret && this.view.topOf(e.id);
     const why = !tall ? "fits" : !caret ? "no caret" : top == null ? "no top" : "too tall";
