@@ -1,0 +1,61 @@
+// Done on the bar above the keyboard, tapped by a finger or clicked by a mouse, in headless Chromium, Firefox and WebKit
+// (#610): what a swipe begun on the card just written does.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { BrowserDevice } from "../browser.ts";
+import type { Frame } from "../device.ts";
+import type { Point } from "../../web/types.ts";
+import { demo, doubleClick, ENGINES, still } from "./page.ts";
+
+const open = demo();
+const ID = "c-hiring", TEXT = "Review the hiring loop", DONE = '[data-act="key-done"]';
+
+/** Where the board is on the screen, by a lane of it, and each card in it: a native board's camera is its scroll. */
+const drawn = (page: Page) => page.evaluate((id) => {
+  const board = document.querySelector('[data-id="l-todo"]')!.getBoundingClientRect(), card = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!, r = card.getBoundingClientRect();
+  return {
+    board: board.y, selected: card.classList.contains("selected"), text: card.querySelector(".front")!.textContent,
+    places: [...document.querySelectorAll<HTMLElement>(".cards > [data-id]")].map((c) => `${c.dataset.id} ${c.style.transform}`),
+    // by its left end, clear of its corner
+    at: { x: r.x + 40, y: r.y + r.height / 2 },
+  };
+}, ID);
+
+/** The card opened by `press` and written in, then the edit ended by `end`, the board at rest. */
+async function write(page: Page, press: (at: Point) => Promise<unknown>, end: () => Promise<unknown>) {
+  await press((await drawn(page)).at);
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.type("!");
+  await still(page);
+  await end();
+  await page.waitForFunction(() => !document.querySelector(".card.editing"));
+  await still(page);
+}
+
+for (const engine of ENGINES) {
+  for (const pan of ["camera", "native"]) test(`on a phone, a swipe on the card just written scrolls the board after Done, and Undo takes the words back, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+    const finger = new BrowserDevice(engine, page);
+    await write(page, (p) => finger.gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]), () => page.tap(DONE));
+    const was = await drawn(page), { x, y } = was.at;
+    // not the words themselves: on a native board Chromium's double tap selects one, which the typing replaces
+    assert.notEqual(was.text, TEXT);
+    await finger.gesture([[0, "down", [[0, was.at]]], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i): Frame => [16, "move", [[0, { x, y: y - 15 * i }]]]), [16, "up", [[0, { x, y: y - 120 }]]]]);
+    await still(page);
+    const now = await drawn(page);
+    assert.deepEqual(now.places, was.places);
+    // WebKit's and Firefox's fingers are pointer events dispatched to the page, which a browser's own panning ignores
+    if (pan === "camera" || engine === "chromium") assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
+    assert.equal(now.text, was.text);
+    await page.tap('[data-act="undo"]');
+    // drawn with the next frame
+    await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [ID, TEXT]);
+  }, { hasTouch: true, viewport: { width: 390, height: 780 } }));
+
+  test(`with a mouse, Done leaves the card selected, as Esc does, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    for (const end of [() => page.click(DONE), () => page.keyboard.press("Escape")]) {
+      await write(page, (p) => doubleClick(page, p), end);
+      assert.equal((await drawn(page)).selected, true);
+    }
+  }));
+}
