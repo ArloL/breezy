@@ -54,6 +54,15 @@ public struct Rect: Equatable, Sendable {
     return s
   }
 
+  /// This rect where it fits in `w` by `h`; in a direction it is too big for, as much of it as fits, with `part` as near
+  /// its middle as this rect's ends allow.
+  public func fitted(_ w: Double, _ h: Double, around part: Rect) -> Rect {
+    var r = self
+    if self.w > w { r.x = min(max(x, part.x + part.w / 2 - w / 2), x + self.w - w); r.w = w }
+    if self.h > h { r.y = min(max(y, part.y + part.h / 2 - h / 2), y + self.h - h); r.h = h }
+    return r
+  }
+
   /// Whether the two overlap horizontally, as cards in one column of a lane do.
   public func sharesColumn(with o: Rect) -> Bool { x < o.x + o.w && o.x < x + w }
 
