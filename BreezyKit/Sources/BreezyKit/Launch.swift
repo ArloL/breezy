@@ -1,6 +1,6 @@
 import Foundation
 
-/// The installed app's bundle id. Xcode's Run builds have it too.
+/// The installed app's bundle id, which only Release builds have (project.yml).
 public let installedBundleID = "local.breezy.app"
 
 /// Where a launch keeps its boards.

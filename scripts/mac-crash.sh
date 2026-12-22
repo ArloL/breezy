@@ -9,7 +9,7 @@ mkdir -p "$out/reports"
 sleep "${REPORT_WAIT:-10}"
 find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -type f -mmin "-${2:-20}" -exec cp {} "$out/reports/" \; 2> "$out/reports.err"
 log show --last "${2:-20}m" --info --style compact \
-  --predicate 'process == "Breezy" OR eventMessage CONTAINS "local.breezy.app" OR process == "ReportCrash"' \
+  --predicate 'process == "Breezy" OR eventMessage CONTAINS "local.breezy.debug" OR process == "ReportCrash"' \
   2> "$out/log.err" | gzip > "$out/app.log.gz"
 for r in build/Logs/Test/*.xcresult; do
   [ -d "$r" ] || continue

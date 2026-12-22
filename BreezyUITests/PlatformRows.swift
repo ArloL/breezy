@@ -214,9 +214,10 @@ extension BreezyUITests {
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleClick()
     app.typeText("Kept while typing")
     Thread.sleep(forTimeInterval: 1)
-    // the app built beside this runner, not an installed one, which has the same id
+    // the app built beside this runner, not another Debug build, which has the same id
     let built = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Breezy.app").resolvingSymlinksInPath().path
-    let running = NSRunningApplication.runningApplications(withBundleIdentifier: "local.breezy.app").filter { $0.bundleURL?.resolvingSymlinksInPath().path == built }
+    let id = try XCTUnwrap(Bundle(path: built)?.bundleIdentifier)
+    let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0.bundleURL?.resolvingSymlinksInPath().path == built }
     guard running.count == 1 else { return XCTFail("\(running.count) running from \(built)") }
     XCTAssertTrue(running[0].forceTerminate())
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
