@@ -363,7 +363,9 @@ export class View {
     let rect: DOMRect | null = r.getClientRects()[0] ?? r.getBoundingClientRect();
     if (char || !rect.height) rect = charRect(side, at);
     if (!rect?.height) return null;
-    return { x: rect.left, y: rect.top, h: rect.height };
+    // a face turning is drawn aside from where it comes to rest
+    const by = new DOMMatrix(char ? side.closest<HTMLElement>(".front, .back")!.style.transform : ""), { zoom } = this.cam;
+    return { x: rect.left - by.e * zoom, y: rect.top - by.f * zoom, h: rect.height };
   }
 
   /** What the link of card `id` drawn at screen point `p`, from the board's top, opens, null where there is none. */
