@@ -55,6 +55,9 @@ export type Op =
   | { op: "delete"; n: number; count: number }
   | { op: "type"; n: number; text: string; back?: boolean }
   | { op: "newCard"; x: number; y: number; text: string }
+  /** `edit` opens card `n`, unless a card is open, and types `text` on at its end; the edit stays open until `done`. */
+  | { op: "edit"; n: number; text: string }
+  | { op: "done" }
   | { op: "laneTitle"; n: number; text: string }
   | { op: "resize"; n: number; dw: number; dh: number }
   | { op: "press"; n: number; count: number; lane: boolean; empty?: boolean }
