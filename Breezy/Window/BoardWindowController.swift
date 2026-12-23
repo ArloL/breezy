@@ -77,6 +77,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     window.contentView = root
     grid.frame = root.bounds
     scrollView.frame = root.bounds
+    // the board's margin is the view's, which it has from here on
+    canvas.fitBoard()
     scrollView.contentView.postsBoundsChangedNotifications = true
     NotificationCenter.default.addObserver(
       self, selector: #selector(viewMoved), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
