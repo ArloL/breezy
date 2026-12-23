@@ -44,7 +44,7 @@ export interface Shown {
   my?: MotionValue;
   ms?: MotionValue;
   to?: { x: number; y: number; scale: number };
-  /** Lifted, or let go and not at rest yet: drawn over the others. */
+  /** Lifted, held by someone else, or let go and not at rest yet: drawn over the others. */
   above?: boolean;
 }
 
@@ -472,7 +472,7 @@ export class View {
     return e;
   }
 
-  /** The ids drawn over the resting cards because they are lifted or still moving after a drop. */
+  /** The ids drawn over the resting cards because they are lifted, held by someone else or still moving after a drop. */
   raised() {
     return [...this.els].filter(([, e]) => e.above).map(([id]) => id);
   }
@@ -489,16 +489,17 @@ export class View {
       s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen"].filter(Boolean).join(" ");
     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
     const e = this.element(c.id, this.cardsEl, SHEET);
-    const lifted = s.lifted.has(c.id);
+    // what the other person holds lies over the resting cards as on their screen (#647), under what is lifted here
+    const lifted = s.lifted.has(c.id), up = lifted || !!who;
     const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, s.refused === c.id, p]);
-    if (e.key === key && (!e.above || lifted || moving(e))) return;
+    if (e.key === key && (!e.above || up || moving(e))) return;
     e.key = key;
     const el = e.el;
     el.className = r.h > Number.parseFloat(el.style.height) ? `${flags} grew` : flags;
     el.style.setProperty("--who", mark);
     el.dataset.who = who ? s.refused === c.id ? `${who.name} has it` : who.name : "";
     this.place(e, c.x + f.x, c.y + f.y, s.held.has(c.id) || s.taken.has(c.id), lifted ? 1.05 : 1);
-    e.above = lifted || e.above && moving(e);
+    e.above = up || e.above && moving(e);
     el.style.width = `${r.w}px`;
     el.style.height = `${r.h}px`;
     // the search's hit is drawn over the resting cards on this screen alone, whatever its place in the board's order; what is
