@@ -3,6 +3,8 @@ import Foundation
 /// The board being edited, with undo. A change goes through `perform`, or through a gesture
 /// (`begin`, `update`…, `end`) such as a drag or an edit session; either registers one undo
 /// step, and only when the board changed. A step undoes field by field, so changes from another device made since stay.
+/// Each step leaves the board stacked, whatever made it: `perform`, `end`, undo and redo stack it themselves, as
+/// operations that had to remember to left lanes as no other device showed them (#528, #560, #586).
 public final class BoardModel {
   public private(set) var board: Board
   public let undoManager: UndoManager
@@ -19,7 +21,7 @@ public final class BoardModel {
   var onBegin: (() -> Void)?
   /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
-  /// Stacks a board as this device shows it, set with its BoardBinding's.
+  /// Stacks a board as this device shows it, set by its CanvasCore and with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
   private var gestureStart: Board?
   /// Makes the gesture under way again on a board others changed, if it can.
@@ -44,6 +46,8 @@ public final class BoardModel {
   public func perform(_ name: String, _ change: (inout Board) -> Void) {
     let before = board
     change(&board)
+    // within a gesture, its end does
+    if board != before && !inGesture { restack?(&board) }
     guard board != before else { return }
     notify(before)
     record(before, name)
@@ -103,13 +107,16 @@ public final class BoardModel {
   public func endTyping(_ id: String, _ name: String, heightOf: HeightOf) {
     update { $0.finishEdit(id) }
     // a front that ends as it began has moved nothing
-    let start = gestureStart.flatMap { $0.card(id)?.text == board.card(id)?.text ? $0.layout() : nil }
-    update { $0.gravity(heightOf, beside: beside, base: start) }
+    if let start = gestureStart, start.card(id)?.text == board.card(id)?.text {
+      update { $0.gravity(heightOf, beside: beside, base: start.layout()) }
+    }
     end(name)
   }
 
   public func end(_ name: String) {
     guard let start = gestureStart else { return }
+    // a click changed nothing, and stacks nothing (#558)
+    if board != start { update { restack?(&$0) } }
     cancelGesture()
     record(start, name)
     onGestureEnd?()
