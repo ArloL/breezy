@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { command, onMac } from "../web/keys.ts";
-import { chord } from "./chord.ts";
+import { chord, chordOf } from "./chord.ts";
 
 const WEBKIT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15";
 const CHROMIUM_LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
@@ -31,4 +31,19 @@ test("off the Mac, ⌘C, ⌘X and ⌘V are the OS's Ctrl+C, Ctrl+X and Ctrl+V, w
     assert.equal(chord(k, { meta: true }, { macOS: false, pageMac: true }), `Control+${k}`);
     assert.equal(chord(k, { meta: true }, { macOS: true, pageMac: true }), `Meta+${k}`);
   }
+});
+
+test("off the Mac, ⌥ by a word is the OS's Ctrl, and ⌘⌫ its Ctrl+⇧⌫, whatever the page says it is on", () => {
+  assert.equal(chordOf("Alt+Shift+ArrowLeft", { macOS: false, pageMac: true }), "Control+Shift+ArrowLeft");
+  assert.equal(chordOf("Alt+Backspace", { macOS: false, pageMac: false }), "Control+Backspace");
+  assert.equal(chordOf("Meta+Backspace", { macOS: false, pageMac: true }), "Control+Shift+Backspace");
+  assert.equal(chordOf("Alt+Delete", { macOS: true, pageMac: true }), "Alt+Delete");
+  assert.equal(chordOf("Meta+Backspace", { macOS: true, pageMac: true }), "Meta+Backspace");
+});
+
+test("a key without ⌘ or ⌥ is pressed as it is, and ⌥⌘L as the page takes it", () => {
+  assert.equal(chordOf("Shift+Tab", { macOS: false, pageMac: false }), "Shift+Tab");
+  assert.equal(chordOf("Control+z", { macOS: false, pageMac: true }), "Control+z");
+  assert.equal(chordOf("Meta+Alt+l", { macOS: false, pageMac: false }), "Control+Alt+l");
+  assert.equal(chordOf("Meta+f", { macOS: false, pageMac: true }), "Meta+f");
 });

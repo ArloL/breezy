@@ -1,16 +1,17 @@
 // What the keys do in a card and on the board (docs/platform-expectations.md, D1, D3, D9, D10 and D13), in headless
-// Chromium, Firefox and WebKit on macOS, with the keys' own editing as Playwright has each browser do it.
+// Chromium, Firefox and WebKit, with the keys' own editing as Playwright has each browser do it: written as a Mac's and
+// pressed as the machine's own (page.ts's `press`), on Linux Ctrl+←, Home, Ctrl+Home, Ctrl+⌫ and Ctrl+⇧⌫.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, selected, still, TEXT } from "./page.ts";
+import { onMac } from "../../web/keys.ts";
+import { CARD, demo, doubleClick, editor, ENGINES, ends, MACOS, middleOf, needsMac, press, selected, still, TEXT } from "./page.ts";
 
 const open = demo({ firefoxUserPrefs: { "accessibility.typeaheadfind": true, "accessibility.typeaheadfind.enablesound": false } });
 const [TITLE, BODY] = TEXT.split("\n") as [string, string];
 
-async function press(page: Page, ...keys: string[]) {
-  for (const key of keys) await page.keyboard.press(key);
-}
+// WebKit deletes to a line's start by ⌘⌫ on macOS alone: off it no key of its does, where Chromium and Firefox take Ctrl+⇧⌫
+const lineStartKey = (engine: string) => needsMac("WebKit has no key that deletes to a line's start elsewhere", engine === "webkit");
 
 for (const engine of ENGINES) {
   test(`D1 ⌥, ⌘ and their ⇧ move and select by word, line and document, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
@@ -23,16 +24,16 @@ for (const engine of ENGINES) {
       ["Meta+ArrowRight", TITLE.length],
       ["Meta+ArrowDown", TEXT.length],
     ] as const) {
-      await page.keyboard.press(key);
+      await press(page, key);
       assert.equal((await editor(page)).at, at, key);
     }
     for (const [key, text] of [["Alt+Shift+ArrowLeft", "budget"], ["Meta+Shift+ArrowLeft", BODY], ["Meta+Shift+ArrowUp", TEXT]] as const) {
-      await page.keyboard.press(key);
+      await press(page, key);
       assert.equal(await selected(page), text, key);
     }
   }));
 
-  test(`D3 ⌥⌫, ⌘⌫, ⌥⌦ and ⌦ delete a word, a line's start, a word and a character ahead, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+  test(`D3 ⌥⌫, ⌘⌫, ⌥⌦ and ⌦ delete a word, a line's start, a word and a character ahead, in ${engine}`, lineStartKey(engine), () => open(engine, "?demo=edit", async (page) => {
     await press(page, "Alt+Backspace");
     assert.equal((await editor(page)).text, `${TITLE}\nVenue, dates, `);
     await press(page, "Meta+ArrowUp", "Delete", "Alt+Delete");
@@ -51,7 +52,7 @@ for (const engine of ENGINES) {
     ["a cut", ["Meta+Shift+ArrowLeft", "Meta+x"]],
     ["typing over it", ["Meta+Shift+ArrowLeft"]],
   ] as const) {
-    test(`D3 the last line of a card and of notes stays a line of its own after ${what}, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+    test(`D3 the last line of a card and of notes stays a line of its own after ${what}, in ${engine}`, what === "⌘⌫" ? lineStartKey(engine) : {}, () => open(engine, "?demo=edit", async (page) => {
       for (const above of [TITLE, `${TITLE}\nVenue`, "notes"]) {
         if (above === "notes") await press(page, "Tab");
         await press(page, "Meta+a");
@@ -117,13 +118,16 @@ for (const engine of ENGINES) {
     });
     const taken = () => page.evaluate(() => (window as unknown as { taken: string[] }).taken.splice(0));
     // made in the page, so that none closes it: a new, reopened and closed tab or window, the address bar, reload,
-    // history, bookmark, print, save, open, quit, hide, minimize, a tab by its number and the developer tools
-    const send = () => page.evaluate(() => {
-      for (const key of ["t", "T", "w", "W", "n", "N", "l", "r", "R", "y", "[", "]", "d", "p", "s", "o", "q", "h", "m", "1", "5", "9", "ArrowLeft", "ArrowRight"])
-        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : "", metaKey: true, shiftKey: /^[A-Z]$/.test(key), bubbles: true, cancelable: true }));
-      for (const key of ["i", "j", "c", "u"]) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, code: `Key${key.toUpperCase()}`, metaKey: true, altKey: true, bubbles: true, cancelable: true }));
+    // history, bookmark, print, save, open, quit, hide, minimize, a tab by its number and the developer tools; with the
+    // key the page takes its commands by, ⌘ where it says it is on a Mac and Ctrl elsewhere, where Ctrl+Y is no
+    // browser's history but Windows' redo, which the app takes
+    const mod = onMac(await page.evaluate(() => navigator.userAgent)) ? "metaKey" : "ctrlKey";
+    const send = () => page.evaluate((mod) => {
+      for (const key of ["t", "T", "w", "W", "n", "N", "l", "r", "R", ...mod === "metaKey" ? ["y"] : [], "[", "]", "d", "p", "s", "o", "q", "h", "m", "1", "5", "9", "ArrowLeft", "ArrowRight"])
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : "", [mod]: true, shiftKey: /^[A-Z]$/.test(key), bubbles: true, cancelable: true }));
+      for (const key of ["i", "j", "c", "u"]) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, code: `Key${key.toUpperCase()}`, [mod]: true, altKey: true, bubbles: true, cancelable: true }));
       for (const key of ["F5", "F11", "F12"]) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true }));
-    });
+    }, mod);
     await send();
     assert.deepEqual(await taken(), [], "in an editor");
     await ends(page);
@@ -162,7 +166,8 @@ for (const engine of ENGINES) {
     await page.click('[data-act="search"]');
     await page.keyboard.type("a b c");
     assert.equal(await page.inputValue("#find input"), "a b c");
-    await press(page, "Meta+z");
+    // the field's own undo, which the browser does by its machine's key, whatever the page says it is on
+    await page.keyboard.press("ControlOrMeta+z");
     assert.notEqual(await page.inputValue("#find input"), "a b c");
     // longer than the board takes to draw
     await page.waitForTimeout(150);

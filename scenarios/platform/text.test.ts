@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, editor, ENGINES, ends, ink, linesGoTheirWay, still } from "./page.ts";
+import { CARD, demo, editor, ENGINES, ends, ink, linesGoTheirWay, press, still } from "./page.ts";
 
 const open = demo();
 
@@ -45,7 +45,7 @@ for (const engine of ENGINES) {
         await page.keyboard.press("ArrowRight");
         await page.keyboard.press("Backspace");
         assert.equal((await editor(page)).at, end - emoji.length, `Backspace after ${emoji} in the ${on}`);
-        if (on === "body") for (const key of ["Meta+ArrowUp", "Meta+ArrowRight"]) await page.keyboard.press(key);
+        if (on === "body") await press(page, "Meta+ArrowUp", "Meta+ArrowRight");
       }
       assert.equal((await editor(page)).text, "Plan \nbody ");
     }

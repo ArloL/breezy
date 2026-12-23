@@ -4,11 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Page } from "playwright-core";
-import { CARD, demo, doubleClick, ENGINES, ends, still, TEXT } from "./page.ts";
+import { CARD, demo, doubleClick, ENGINES, ends, press, still, TEXT } from "./page.ts";
 import { seen, UNDO_CASES, type Op } from "../contracts/undo.ts";
 
 const open = demo();
-const UNDO = "ControlOrMeta+z", REDO = "ControlOrMeta+Shift+z";
+// as a Mac's, pressed as the machine's browser and its page take them (page.ts's `press`)
+const UNDO = "Meta+z", REDO = "Meta+Shift+z";
 
 /** The open field's text with its caret or selection, as the app reads it. */
 const shows = async (page: Page) => {
@@ -46,9 +47,9 @@ const middle = async (page: Page, of: string) => {
 async function act(page: Page, op: Op) {
   const k = page.keyboard;
   if (op === "Backspace" || op === "Delete") return k.press(op);
-  if (op === "deleteWord") return k.press("Alt+Backspace");
+  if (op === "deleteWord") return press(page, "Alt+Backspace");
   if (op === "cut") return k.press("ControlOrMeta+x");
-  if (op === "undo" || op === "redo") return k.press(op === "undo" ? UNDO : REDO);
+  if (op === "undo" || op === "redo") return press(page, op === "undo" ? UNDO : REDO);
   if (op === "leftAndBack") return void (await k.press("ArrowLeft"), await k.press("ArrowRight"));
   if ("select" in op) return select(page, ...op.select);
   if ("type" in op) return k.type(op.type);
@@ -76,7 +77,7 @@ const plain = (s: string) => s.replace(/[|[\]]/g, "");
 /** Presses `key` once for each of `times`, and what shows after each. */
 async function presses(page: Page, key: string, times: number) {
   const got: string[] = [];
-  for (let i = 0; i < times; i++) await page.keyboard.press(key), got.push(await shows(page));
+  for (let i = 0; i < times; i++) await press(page, key), got.push(await shows(page));
   return got;
 }
 
@@ -98,30 +99,30 @@ for (const engine of ENGINES) for (const back of [false, true]) {
 for (const engine of ENGINES) {
   test(`D5 once the edit has ended ⌘Z takes it all back, and an edit undone to nothing is no step, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await page.keyboard.type(" one");
-    await page.keyboard.press("ControlOrMeta+ArrowUp");
+    await press(page, "Meta+ArrowUp");
     await page.keyboard.type("two ");
     assert.equal(await ends(page), `two ${TEXT} one`);
-    await page.keyboard.press(UNDO);
+    await press(page, UNDO);
     await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [CARD, TEXT] as const);
     assert.ok(await page.locator('[data-act="undo"]').isDisabled(), "one step");
     await doubleClick(page, await middle(page, `[data-id="${CARD}"]`));
     await page.waitForSelector(".card.editing");
     await page.keyboard.type("x\ny");
-    await page.keyboard.press(UNDO);
+    await press(page, UNDO);
     assert.equal(await ends(page), TEXT);
     assert.ok(await page.locator('[data-act="undo"]').isDisabled(), "no step");
   }));
 
   test(`D5 the undo buttons do as the keys while a card is open, and leave it open, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
-    const button = (act: string) => page.locator(`[data-act="${act}"]`), press = async (act: string) => { const p = await middle(page, `[data-act="${act}"]`); await page.mouse.click(p.x, p.y); };
+    const button = (act: string) => page.locator(`[data-act="${act}"]`), step = async (act: string) => { const p = await middle(page, `[data-act="${act}"]`); await page.mouse.click(p.x, p.y); };
     assert.ok(await button("undo").isDisabled(), "nothing typed yet");
-    await press("undo");
+    await step("undo");
     assert.equal(await shows(page), `${TEXT}|`, "a press on a grey button leaves the card open");
     await page.keyboard.type(" one");
-    await press("undo");
+    await step("undo");
     assert.equal(await shows(page), `${TEXT}|`);
     assert.ok(await button("undo").isDisabled(), "nothing left");
-    await press("redo");
+    await step("redo");
     assert.equal(await shows(page), `${TEXT} one|`);
     assert.ok(await button("redo").isDisabled(), "nothing left to bring back");
     assert.equal(await ends(page), `${TEXT} one`);
@@ -141,15 +142,15 @@ for (const engine of ENGINES) {
     const box = (await title.boundingBox())!;
     await doubleClick(page, { x: box.x + 10, y: box.y + box.height / 2 });
     await page.waitForSelector('[data-id="l-todo"].renaming');
-    await page.keyboard.press("ControlOrMeta+ArrowRight");
+    await press(page, "Meta+ArrowRight");
     await page.keyboard.type(" one");
     await page.keyboard.press("Home");
-    await page.keyboard.press("ControlOrMeta+ArrowLeft");
+    await press(page, "Meta+ArrowLeft");
     await page.keyboard.type("two ");
     assert.deepEqual(await presses(page, UNDO, 2), [`|${name} one`, `${name}|`]);
     assert.deepEqual(await presses(page, REDO, 1), [`${name} one|`]);
-    await page.keyboard.press(UNDO);
-    await page.keyboard.press(UNDO);
+    await press(page, UNDO);
+    await press(page, UNDO);
     await page.waitForFunction(() => !document.querySelector(".renaming"));
     assert.equal(await title.textContent(), name);
     assert.ok(await page.locator('[data-act="undo"]').isDisabled(), "no step");
@@ -243,14 +244,14 @@ for (const how of ["a click elsewhere", "a lost focus"]) test(`D5 a word being c
   const ime = await composer(page), front = () => page.evaluate((id) => document.querySelector(`[data-id="${id}"] .front`)!.textContent, CARD);
   await start(page, "");
   await page.keyboard.type("gone");
-  await page.keyboard.press(UNDO);
+  await press(page, UNDO);
   await ime.compose("日本");
   if (how === "a lost focus") await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing .front")!.blur());
   else await page.mouse.click(700, 700);
   await page.waitForFunction(() => !document.querySelector(".card.editing"));
   await still(page);
   assert.equal(await front(), "日本");
-  await page.keyboard.press(UNDO);
+  await press(page, UNDO);
   await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [CARD, TEXT] as const);
 }));
 
@@ -278,7 +279,7 @@ for (const engine of ENGINES) for (const touch of [false, true]) {
       await page.waitForSelector(".card.editing");
     };
     const lane = async () => (await page.locator('[data-id="l-todo"]').boundingBox())!;
-    const press = (way: "undo" | "redo") => touch ? page.tap(`[data-act="${way}"]`) : page.keyboard.press(way === "undo" ? UNDO : REDO);
+    const step = (way: "undo" | "redo") => touch ? page.tap(`[data-act="${way}"]`) : press(page, way === "undo" ? UNDO : REDO);
     const done = async () => {
       await (touch ? page.tap('[data-act="key-done"]') : page.keyboard.press("Escape"));
       await page.waitForFunction(() => !document.querySelector(".card.editing"));
@@ -304,13 +305,13 @@ for (const engine of ENGINES) for (const touch of [false, true]) {
     let grown = await places(page);
     for (let i = 0; i < 20 && grown[CARD]![2]! < before[CARD]![2]! + 14 * 24; i++) await page.waitForTimeout(100), (grown = await places(page));
     assert.ok(grown["l-todo"]![2]! > grown.loose![1]!, `the lane took the loose card in: ${grown["l-todo"]}, ${grown.loose}`);
-    await press("undo");
+    await step("undo");
     assert.equal(await shows(page), `${TEXT}|`);
     await stands(page, before, "after ⌘Z");
-    await press("redo");
+    await step("redo");
     assert.equal(await shows(page), `${TEXT}${lines}|`);
     await stands(page, grown, "after ⇧⌘Z");
-    await press("undo");
+    await step("undo");
     await done();
     await stands(page, before, "once the edit has ended");
     // the last step is still the one that made the loose card; by the button, as Playwright's key for ⌘ on Linux is not
