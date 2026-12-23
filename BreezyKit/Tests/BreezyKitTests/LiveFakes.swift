@@ -178,9 +178,9 @@ import Foundation
       s.holds = Array(Set(s.holds + ids)).sorted()
       announce()
     case "release":
-      guard !s.holds.isEmpty else { return }
-      s.holds = []
-      announce()
+      let had = s.holds.count, ids = m["ids"] as? [String]
+      s.holds = ids.map { ids in s.holds.filter { !ids.contains($0) } } ?? []
+      if had > s.holds.count { announce() }
     default:
       guard let body = m["body"] as? String else { return }
       forward(s, bytes: nil, text: body, to: m["to"] as? String)

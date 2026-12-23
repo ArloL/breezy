@@ -1,9 +1,9 @@
 import Foundation
 
 /// When what a space's gestures hold is let go. A gesture's finish writes its changes to the store and pushes them,
-/// then lets go, so that others have the push before the release; only the space's latest finish lets go, and only
-/// when none of the space's boards is in a gesture by then. Once a second, `sweep` lets go of holds that neither a
-/// gesture nor a finish explains, as when a finish never ran.
+/// then lets go, so that others have the push before the release; only the space's latest finish lets go, of all but
+/// what the gestures open by then hold (#704). Once a second, `sweep` lets go of holds that neither a gesture nor a
+/// finish explains, as when a finish never ran.
 @MainActor public final class GestureHolds {
   private var latest: [String: Int] = [:]
   private var running: [String: Int] = [:]
@@ -11,12 +11,13 @@ import Foundation
 
   public init() {}
 
-  /// A gesture of `space` ended or was cancelled: `flush` now, then `sync`, then `release` unless a later finish of
-  /// the space came meanwhile or `busy` says one of its boards is in a gesture.
+  /// Whether a finish of `space` is under way.
+  public func finishing(_ space: String) -> Bool { running[space, default: 0] > 0 }
+
+  /// A gesture of `space` ended or was cancelled: `flush` now, then `sync`, then `release`, which keeps what the
+  /// gestures still open hold, unless a later finish of the space came meanwhile.
   @discardableResult
-  public func finish(
-    _ space: String, flush: () -> Void, sync: @escaping () async -> Void, busy: @escaping () -> Bool, release: @escaping () -> Void
-  ) -> Task<Void, Never> {
+  public func finish(_ space: String, flush: () -> Void, sync: @escaping () async -> Void, release: @escaping () -> Void) -> Task<Void, Never> {
     flush()
     let n = latest[space, default: 0] + 1
     latest[space] = n
@@ -24,7 +25,7 @@ import Foundation
     return Task {
       await sync()
       running[space, default: 1] -= 1
-      if latest[space] == n && !busy() { release() }
+      if latest[space] == n { release() }
     }
   }
 
