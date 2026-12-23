@@ -34,3 +34,20 @@ import Testing
   let r = Rect(x: 24, y: 72, w: 1000, h: 600)
   #expect(r.fitted(1000, 600, around: Rect(x: 900, y: 640, w: 60, h: 24)) == r)
 }
+
+@Test func theViewGoesWithTheCardOneWritesInAsOthersMoveItUnlessItsPersonMovesTheViewOrNothingOfItShows() {
+  let view = Rect(x: 0, y: 0, w: 1200, h: 800), was = Rect(x: 24, y: 600, w: 240, h: 48)
+  var now = was
+  now.y += 120
+  #expect(was.followShift(to: now, in: view, moving: false) == Vector(dx: 0, dy: 120))
+  #expect(now.followShift(to: was, in: view, moving: false) == Vector(dx: 0, dy: -120))
+  #expect(was.followShift(to: was, in: view, moving: false) == Vector())
+  #expect(was.followShift(to: now, in: view, moving: true) == Vector())
+  // a strip of it shows, at any side
+  for at in [(24.0, 799.0), (24, -47), (-239, 400), (1199, 400)] {
+    #expect(Rect(x: at.0, y: at.1, w: 240, h: 48).followShift(to: now, in: view, moving: false) != Vector())
+  }
+  for at in [(24.0, 800.0), (24, -48), (-240, 400), (1200, 400)] {
+    #expect(Rect(x: at.0, y: at.1, w: 240, h: 48).followShift(to: now, in: view, moving: false) == Vector())
+  }
+}

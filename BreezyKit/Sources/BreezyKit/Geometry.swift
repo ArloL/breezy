@@ -63,6 +63,13 @@ public struct Rect: Equatable, Sendable {
     return s
   }
 
+  /// How far the view goes with the card one writes in, here before, as others' changes put it at `now`, so that it
+  /// stays where it is on the screen: all the way, as the web app's camera (`App.stay`), but not while its person moves
+  /// the view, nor for a card of which nothing shows in `view`.
+  public func followShift(to now: Rect, in view: Rect, moving: Bool) -> Vector {
+    moving || !intersects(view) ? Vector() : Vector(dx: now.x - x, dy: now.y - y)
+  }
+
   /// This rect where it fits in `w` by `h`; in a direction it is too big for, as much of it as fits, with `part` as near
   /// its middle as this rect's ends allow.
   public func fitted(_ w: Double, _ h: Double, around part: Rect) -> Rect {
