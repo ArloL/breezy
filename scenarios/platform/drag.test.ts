@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, editor, ENGINES, ends, middleOf, selected, TEXT } from "./page.ts";
+import { demo, doubleClick, editor, ENGINES, ends, middleOf, press, selected, TEXT } from "./page.ts";
 
 const open = demo();
 
@@ -31,9 +31,9 @@ for (const engine of ENGINES) {
       await drag(page, word, { x: start!.x + 1, y: title.y });
       assert.match((await editor(page)).text, words);
       // D5: lifted and dropped is one step, as on the Mac
-      await page.keyboard.press("ControlOrMeta+z");
+      await press(page, "Meta+z");
       assert.equal((await editor(page)).text, TEXT);
-      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await press(page, "Meta+Shift+z");
       assert.match(await ends(page), words);
     }));
 

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, ENGINES, still } from "./page.ts";
+import { demo, ENGINES, press, still } from "./page.ts";
 
 const open = demo();
 const ADD = ".add > button", LANE = '[data-act="new-lane"]';
@@ -40,7 +40,7 @@ for (const engine of ENGINES) for (const [n, [ending, end]] of Object.entries(en
     assert.ok(!await typing(page));
     assert.deepEqual(await added(page, was), ["Lidl 1 l"]);
     assert.deepEqual((await items(page)).cards, was.cards);
-    await page.keyboard.press("ControlOrMeta+z");
+    await press(page, "Meta+z");
     await page.waitForFunction((n) => document.querySelectorAll(".lane").length === n, was.lanes.length);
   }));
 }

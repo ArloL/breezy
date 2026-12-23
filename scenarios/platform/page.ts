@@ -9,9 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type LaunchOptions, type Page } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
+import { chordOf } from "../chord.ts";
 import { endsWithin } from "../exit.ts";
 import { inTime } from "./held.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
+import { onMac } from "../../web/keys.ts";
 import type { EditorState } from "../../web/record.ts";
 
 const types = { chromium, firefox, webkit };
@@ -25,6 +27,22 @@ export const TEXT = "Plan the offsite\nVenue, dates, budget";
 /** The editor the page has open, as web/record.ts reads it. */
 export const editor = (page: Page): Promise<EditorState> =>
   page.evaluate(async () => ((await import("/record.js" as string)) as typeof import("../../web/record.ts")).editorState());
+
+/** Whether this machine is a Mac, whose keys the cases are written in. */
+export const MACOS = process.platform === "darwin";
+
+/** `keys`, written as a Mac's (⌘ Meta, ⌥ Alt), as this machine's browser edits and as its page takes a command
+ * (`chord`): on Linux Ctrl, Home and End, and ⌘ only where the page says it is on a Mac, as Playwright's WebKit does. */
+export const keysHere = async (page: Page, keys: string) => chordOf(keys, { macOS: MACOS, pageMac: onMac(await page.evaluate(() => navigator.userAgent)) });
+
+/** Presses each of `keys`, written as a Mac's, as `keysHere` has them. */
+export async function press(page: Page, ...keys: string[]) {
+  for (const key of keys) await page.keyboard.press(await keysHere(page, key));
+}
+
+/** For a case only macOS can play, for `why`: skipped elsewhere, saying so, and with `node --test --test-only` the only
+ * kind that runs, as main's desktop job runs them on its Mac. */
+export const needsMac = (why: string, needs = true) => needs ? { only: true, skip: !MACOS && `needs macOS: ${why}` } : {};
 
 export const selected = (page: Page) => page.evaluate(() => getSelection()!.toString());
 

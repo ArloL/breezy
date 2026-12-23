@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, still, TEXT } from "./page.ts";
+import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, press, still, TEXT } from "./page.ts";
 
 const open = demo();
 const LINK = "https://example.invalid/a/long/enough/address/to-wrap-onto-a-second-line";
@@ -113,7 +113,7 @@ for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera
 // as iOS scrolls the page under its keyboard, here Search's, which no headless browser has
 for (const engine of ENGINES) test(`a tap on a link opens it while the page is scrolled up under Search's keyboard, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
   const opened = await linked(page);
-  await page.keyboard.press("ControlOrMeta+f");
+  await press(page, "Meta+f");
   await page.waitForFunction(() => document.activeElement instanceof HTMLInputElement);
   await page.evaluate(() => void (document.body.style.top = "-60px"));
   await still(page);

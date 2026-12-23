@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, ENGINES, ends, middleOf } from "./page.ts";
+import { CARD, demo, ENGINES, ends, middleOf, press } from "./page.ts";
 
 const open = demo();
 
@@ -59,7 +59,7 @@ for (const engine of ENGINES) {
   }, { colorScheme }));
 
   test(`a faint icon is one even grey, where its strokes cross too, in ${engine}`, () => open(engine, "?demo", async (page) => {
-    await page.keyboard.press("ControlOrMeta+f");
+    await press(page, "Meta+f");
     for (const icon of ['[data-act="undo"]:disabled svg', '[data-act="redo"]:disabled svg', "#find .field > svg"]) {
       const { drawn, ink3 } = await greyOf(page, icon);
       assert.ok(Math.abs(drawn - ink3) <= 4, `${icon}: ${drawn} at its darkest, where one stroke is ${ink3}`);
@@ -137,7 +137,7 @@ for (const engine of ENGINES) {
     await page.click('[data-act="add"]');
     assert.match(await named(), /"Card".*"Lane"/);
     await page.keyboard.press("Escape");
-    await page.keyboard.press("ControlOrMeta+f");
+    await press(page, "Meta+f");
     assert.match(await named(), /searchbox "Find"/);
     await page.keyboard.press("Escape");
     // the sample has no boards to name: the sheet that asks for a name, on its own
