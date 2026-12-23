@@ -287,7 +287,7 @@ export class Input {
     if (d.action === "marquee") {
       const r = { x: Math.min(d.w0.x, w.x), y: Math.min(d.w0.y, w.y), w: Math.abs(dx), h: Math.abs(dy) };
       app.state.marquee = r;
-      app.select([...d.base!, ...R.cardsInRect(app.model.board, r, app.heightOf).map((c) => c.id)]);
+      app.select([...d.base!, ...app.cardsIn(r).map((c) => c.id)]);
     }
     this.edgeScroll(p);
   }
@@ -328,9 +328,9 @@ export class Input {
     if (d.action === "pan" && !this.native) this.coastFrom(v);
     if (d.action === "move") {
       app.model.update((b) => {
-        R.land(b, new Set(d.origins!.map((o) => o.id)), this.roomOf(d));
-        // as without what another is still writing, which is not this device's to store
-        if (d.room!.heightOf !== app.heightOf) app.stack(b);
+        const ids = new Set(d.origins!.map((o) => o.id)), room = this.roomOf(d);
+        if (room.heightOf !== app.heightOf) R.landDrawn(b, ids, room, app.model.start!, app.heightOf, app.model.beside);
+        else R.land(b, ids, room);
       });
       app.model.end("Move");
       this.app.ui.haptic();

@@ -55,17 +55,19 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
 }
 
 // the live layer takes ids as devices make them
-const [A, B, C, L] = [0xa1, 0xb2, 0xc3, 0x11].map((n) => encode(new Uint8Array(16).fill(n))), NAMES: { [id: string]: string } = { [A]: "a", [B]: "b", [C]: "c" };
+const [A, B, C, L, FAR, BELOW] = [0xa1, 0xb2, 0xc3, 0x11, 0xf5, 0xe6].map((n) => encode(new Uint8Array(16).fill(n)));
+const NAMES: { [id: string]: string } = { [A]: "a", [B]: "b", [C]: "c", [FAR]: "far", [BELOW]: "below" };
 const card = (id: string, y: number): Card => ({ id, x: 24, y, w: 240, text: NAMES[id], color: 1 });
 const named = (b: Board): Places => Object.fromEntries(b.cards.map((c) => [NAMES[c.id], c.y] as const).sort());
 const AT = { a: 72, b: 144, c: 216 }, LOWER = { a: 72, b: 264, c: 336 };
 
-/** This device with cards a, b and c in a lane `h` long, open as the app opens a board, and Bo's, who writes in card a. */
-async function two(h = 720) {
+/** This device with cards a, b and c in a lane `h` long, and cards `more`, open as the app opens a board, and Bo's, who
+ * writes in card a. */
+async function two(h = 720, more: Card[] = []) {
   const clock = new Clock(), relay = new FakeRelay({ now: clock.now }), server = new FakeServer();
   const store = new Store();
   store.startSyncing(SERVER);
-  const id = store.createBoard("B", { cards: [card(A, 72), card(B, 144), card(C, 216)], lanes: [{ id: L, x: 0, y: 0, w: 288, h, title: "L" }] });
+  const id = store.createBoard("B", { cards: [card(A, 72), card(B, 144), card(C, 216), ...more], lanes: [{ id: L, x: 0, y: 0, w: 288, h, title: "L" }] });
   const transport = new FakeTransport(server);
   const engine = new SyncEngine(store, { transport: () => transport, now: clock.now });
   await engine.sync();
@@ -115,6 +117,15 @@ async function two(h = 720) {
     app, model, view, mouse, store, session, settle, kept,
     drawn: () => named(view.shown()),
     lane: () => view.shown().lanes[0].h,
+    /** The cards' places and the lane's length in the model, in the store and as a new device pulls them, with what is
+     * yet to push, the pushes made and whether there is a step to undo. */
+    async all() {
+      await settle();
+      const { server: at, space, secret } = store.state, new1 = new Store({ ...emptyState(), server: at, space, secret });
+      await new SyncEngine(new1, { transport: () => new FakeTransport(server), now: clock.now }).sync();
+      const of = (b: Board) => ({ ...named(b), lane: b.lanes[0].h });
+      return { model: of(model.board), store: of(store.board(id)), sent: of(new1.board(id)), pending: store.pending().length, pushes: transport.log.filter((x) => x === "push").length, undo: model.canUndo };
+    },
     /** Bo has typed `lines` lines into card a. */
     async types(lines: number) {
       bo.hold([A]);
@@ -227,4 +238,96 @@ test("a card dragged below one another writes in is taken where it is drawn and 
   await d.saves(6);
   assert.deepEqual(named(d.model.board), { a: 72, b: 336, c: 264 });
   assert.deepEqual(d.drawn(), { a: 72, b: 336, c: 264 });
+});
+
+const far: Card = { ...card(FAR, 144), x: 960 }, below = card(BELOW, 312), at = { shiftKey: false, altKey: false };
+type Two = Awaited<ReturnType<typeof two>>;
+/** A drag here that has nothing to do with the lines another adds, c standing at `cy`. */
+const drags: { [name: string]: (d: Two, cy: number) => void } = {
+  "c pressed, moved and let go where it was": (d, cy) => {
+    d.mouse.down({ x: 144, y: cy + 24, ...at }, 0);
+    d.mouse.move({ x: 144, y: cy + 28 });
+    assert.deepEqual([...d.app.state.held], [C]);
+    d.mouse.move({ x: 144, y: cy + 24 });
+    d.mouse.up({ x: 144, y: cy + 24 });
+  },
+  "a card far from the lane moved and let go where it was": (d) => {
+    d.mouse.down({ x: 1080, y: 168, ...at }, 0);
+    d.mouse.move({ x: 1080, y: 172 });
+    assert.deepEqual([...d.app.state.held], [FAR]);
+    d.mouse.move({ x: 1080, y: 168 });
+    d.mouse.up({ x: 1080, y: 168 });
+  },
+  "a card far from the lane dragged farther": (d) => {
+    d.mouse.down({ x: 1080, y: 168, ...at }, 0);
+    d.mouse.move({ x: 1200, y: 600 });
+    d.mouse.up({ x: 1200, y: 600 });
+  },
+};
+
+for (const [name, drag] of Object.entries(drags))
+  for (const more of [[far], [far, below]])
+    test(`${name} while another adds lines in a lane no longer than its cards${more.length > 1 ? ", a card right below it" : ""}, leaves all as without them once they are taken out`, async () => {
+      const alone = await two(288, more);
+      drag(alone, 216);
+      const want = await alone.all();
+      assert.equal(want.model.lane, 288);
+      const d = await two(288, more);
+      await d.types(6);
+      assert.equal(d.lane(), more.length > 1 ? 480 : 408);
+      drag(d, 336);
+      await d.settle();
+      await d.givesUp();
+      assert.deepEqual(await d.all(), want);
+      assert.deepEqual({ ...d.drawn(), lane: d.lane() }, want.model);
+    });
+
+for (const more of [[far], [far, below]])
+  test(`a card let go in the part of a lane that is only drawn lands in the lane, which is then as long as its cards need${more.length > 1 ? ", and takes the card below it" : ""}`, async () => {
+    // as let go at the lane's end without the other's lines
+    const alone = await two(288, more);
+    alone.mouse.down({ x: 1080, y: 168, ...at }, 0);
+    alone.mouse.move({ x: 144, y: 288 });
+    alone.mouse.up({ x: 144, y: 288 });
+    const want = await alone.all();
+    assert.deepEqual(want.model, more.length > 1 ? { a: 72, b: 144, c: 216, far: 288, below: 360, lane: 432 } : { a: 72, b: 144, c: 216, far: 288, lane: 360 });
+    const d = await two(288, more);
+    await d.types(6);
+    d.mouse.down({ x: 1080, y: 168, ...at }, 0);
+    d.mouse.move({ x: 144, y: 384 });
+    d.mouse.up({ x: 144, y: 384 });
+    assert.deepEqual(d.drawn(), more.length > 1 ? { a: 72, b: 264, c: 336, far: 408, below: 480 } : { a: 72, b: 264, c: 336, far: 408 }, "let go below c as drawn");
+    await d.settle();
+    await d.givesUp();
+    assert.deepEqual(await d.all(), want);
+  });
+
+test("a selection box takes the cards where they are drawn, below the lines another is adding", async () => {
+  const d = await two();
+  await d.types(6);
+  const box = (y0: number, y1: number) => {
+    d.mouse.down({ x: 400, y: y0, ...at }, 0);
+    d.mouse.move({ x: 100, y: y1 });
+    const ids = [...d.app.state.selection].map((id) => NAMES[id]).sort();
+    d.mouse.up({ x: 100, y: y1 });
+    return ids;
+  };
+  assert.deepEqual(box(270, 300), ["b"], "b is drawn there, and nothing stored");
+  assert.deepEqual(box(200, 230), ["a"], "a's lines as typed, where b and c are stored");
+  assert.deepEqual(box(150, 400), ["a", "b", "c"]);
+});
+
+test("a search hit is shown where its card is drawn", async () => {
+  const d = await two();
+  await d.types(6);
+  d.view.setCamera({ x: 0, y: -2000, zoom: 1 });
+  d.app.reveal({ id: B, side: "front" });
+  const hit = d.view.toWorld(d.view.centre()).y;
+  d.view.setCamera({ x: 0, y: -2000, zoom: 1 });
+  d.app.reveal({ id: C, side: "front" });
+  assert.equal(d.view.toWorld(d.view.centre()).y - hit, 72, "c is drawn one card below b");
+  await d.types(1);
+  d.view.setCamera({ x: 0, y: -2000, zoom: 1 });
+  d.app.reveal({ id: B, side: "front" });
+  assert.equal(hit - d.view.toWorld(d.view.centre()).y, 120, "and b five lines lower than it is stored");
 });

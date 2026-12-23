@@ -179,7 +179,7 @@ export class App {
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
     // with room around it, as a back is turned to be read
-    const r = show && next && this.view.rectOf(R.card(this.model.board, next)!), a = this.view.area();
+    const r = show && next && this.view.rectOf(this.placed(next)!), a = this.view.area();
     const pan = r && this.view.reveal(r, "top", 48);
     if (r && pan) {
       const why = r.w * this.view.cam.zoom + 32 > a.right - a.left || r.h * this.view.cam.zoom + 32 > a.bottom - a.top ? "too big" : "fits";
@@ -225,6 +225,18 @@ export class App {
       const c = R.card(b, id);
       return c ? this.view.frontHeight(c.text, c.w) : 0;
     }] as const;
+  }
+
+  /** The model's card `id` where it is drawn, lower below a card another is writing in. */
+  private placed(id: string) {
+    const c = R.card(this.model.board, id), at = c && R.card(this.view.shown(), id);
+    return c && at ? { ...c, x: at.x, y: at.y } : c;
+  }
+
+  /** The cards that show in world rect `r`. */
+  cardsIn(r: Rect) {
+    const [b, heightOf] = this.shown();
+    return R.cardsInRect(b, r, heightOf);
   }
 
   /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else where one let go there would go or in the open spot nearest it. */
@@ -717,7 +729,7 @@ export class App {
     if (!again && s.selection.size) this.select([]);
     const b = this.model.board;
     s.found = m.id;
-    const c = R.card(b, m.id);
+    const c = this.placed(m.id);
     // the hit's own pan is the only one, counted from what one was looking at
     this.turn(m.side === "back" ? m.id : null, false);
     const l = !c && R.lane(b, m.id);
