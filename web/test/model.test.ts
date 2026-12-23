@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Model, UNDO_LIMIT } from "../model.ts";
+import * as R from "../rules.ts";
+import type { Board } from "../types.ts";
 
 const fresh = () => new Model({ cards: [{ id: "a", x: 0, y: 0, w: 240, text: "t", color: 1 }], lanes: [] });
 const x = (m: Model) => m.board.cards[0].x;
@@ -147,4 +149,41 @@ test("replace shows another board with no history", () => {
   m.replace({ cards: [], lanes: [] });
   assert.deepEqual(m.board, { cards: [], lanes: [] });
   assert.equal(m.canUndo, false);
+});
+
+/** A lane with a loose card over its header, which no operation stacked; stacked, the card is at 72. */
+const unstacked = () => {
+  const m = new Model({ cards: [], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "" }] });
+  m.restack = (b) => R.gravity(b, () => 48);
+  return m;
+};
+const loose = (b: Board) => void b.cards.push({ id: "a", x: 24, y: 0, w: 240, text: "t", color: 1 });
+
+test("a step ends stacked, though the operation that made it forgot to: perform", () => {
+  const m = unstacked();
+  m.perform("New Card", loose);
+  assert.equal(m.board.cards[0].y, 72);
+  m.undo();
+  assert.deepEqual(m.board.cards, []);
+  assert.equal(m.canUndo, false, "the stacking is in the step");
+});
+
+test("a step ends stacked, though the operation that made it forgot to: a gesture's end", () => {
+  const m = unstacked();
+  m.begin();
+  m.update(loose);
+  assert.equal(m.board.cards[0].y, 0, "not while the gesture is under way: a held card stays under the finger");
+  m.end("New Card");
+  assert.equal(m.board.cards[0].y, 72);
+  m.undo();
+  assert.equal(m.canUndo, false);
+});
+
+test("a step that only looked at a stacked board is none", () => {
+  const m = unstacked();
+  m.perform("New Card", loose);
+  m.perform("Colour", () => {});
+  m.begin();
+  m.end("Move");
+  assert.equal(m.undos.length, 1);
 });
