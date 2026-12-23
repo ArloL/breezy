@@ -6,7 +6,7 @@ import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.t
 import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
-import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
+import type { Board, Cam, Card, Clip, HeightOf, Point, Rect } from "./types.ts";
 import { extent, inside, revealing, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
@@ -202,10 +202,20 @@ export class App {
   /** The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in,
    * making or moving in a lane stands below it on this screen alone, as nothing of it is in the model, the store or what
    * is sent (#645). */
-  drawn(): Board {
-    const overlay = this.overlay(), tall = this.tall(overlay), b = overlaid(this.model.board, overlay);
-    if (tall.size) R.makeRoom(b, tall, this.heightOf, this.state.held, this.model.board);
+  drawn(held: ReadonlySet<string> = this.state.held, overlay = this.overlay(), tall = this.tall(overlay)): Board {
+    const b = overlaid(this.model.board, overlay);
+    if (tall.size) R.makeRoom(b, tall, this.heightOf, held, this.model.board);
     return b;
+  }
+
+  /** The board as drawn for the cards `ids` held here to be let go on, and its heights; null when it is the model's.
+   * Without what others move, which is no neighbour to land by. */
+  landing(ids: ReadonlySet<string>): [Board, HeightOf] | null {
+    const overlay = this.overlay(), tall = this.tall(overlay);
+    if (!tall.size) return null;
+    const b = this.drawn(ids, overlay, tall);
+    b.cards = b.cards.filter((c) => !overlay.get(c.id)?.pos);
+    return [b, (id) => tall.get(id) ?? this.heightOf(id)];
   }
 
   /** The room a drag of cards `ids` has, on the board as it began or as others left it since: among the cards as drawn,

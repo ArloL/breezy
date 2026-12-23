@@ -330,8 +330,8 @@ export class Input {
     if (d.action === "pan" && !this.native) this.coastFrom(v);
     if (d.action === "move") {
       app.model.update((b) => {
-        const ids = new Set(d.origins!.map((o) => o.id)), room = this.roomOf(d);
-        if (room.heightOf !== app.heightOf) R.landDrawn(b, ids, room, app.model.start!, app.heightOf, app.model.beside);
+        const ids = new Set(d.origins!.map((o) => o.id)), room = this.roomOf(d), at = app.landing(ids);
+        if (at) R.landDrawn(b, ids, ...at, app.model.start!, app.heightOf);
         else R.land(b, ids, room);
       });
       app.model.end("Move");
