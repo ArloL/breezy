@@ -11,7 +11,8 @@ on:
   - cron: "37 9 23 * *"
 permissions: {}
 # a pull request's newer push ends its older run. A run on main or on the schedule has a group of its own: in a shared one
-# the next to wait cancels the one waiting, and a commit on main would go untested
+# the next to wait cancels the one waiting, and a commit on main would go untested. One that only waits for a Mac is
+# ended by a newer commit's covered-runs job
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   group: main-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -88,6 +89,28 @@ jobs:
         echo "build_timestamp=$(date --iso-8601=seconds)" >> "${GITHUB_OUTPUT}"
     - name: Make sure build did not change anything
       run: git diff --exit-code
+  # GitHub has few Macs: an older commit's run that only waits for one is covered by this one (scripts/end-covered-runs.sh).
+  # No job needs this one, and it makes no run red
+  covered-runs:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        sparse-checkout: scripts/end-covered-runs.sh
+        sparse-checkout-cone-mode: false
+    - name: End the older runs that only wait for a Mac
+      timeout-minutes: 3
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: scripts/end-covered-runs.sh
   # whether the change needs one of GitHub's Macs (scripts/mac-changes.sh): a pull request waited for one for 77 % of its
   # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift
   changes:
