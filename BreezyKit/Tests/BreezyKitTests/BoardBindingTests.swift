@@ -251,6 +251,24 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   #expect(ends == 1)
 }
 
+@MainActor @Test func aGesturesEndIsToldBeforeTheNextGestureBeginsAndOnce() async {
+  let (_, _, model, binding) = opened(board([card("a", 0, 0)]))
+  var ends = 0, within = 0
+  binding.afterGesture = {
+    ends += 1
+    if model.inGesture { within += 1 }
+  }
+  model.begin()
+  model.update { $0.setText("a", "y") }
+  model.end("Edit Card")
+  #expect(ends == 0)
+  model.begin()
+  #expect(ends == 1)
+  for _ in 0..<200 { await Task.yield() }
+  #expect(ends == 1)
+  #expect(within == 0)
+}
+
 @MainActor @Test func aGestureEndingAsItsBindingGoesIsStillTold() async throws {
   var (_, _, model, binding): (Store, String, BoardModel, BoardBinding?) = opened(board([card("a", 0, 0)]))
   var ends = 0

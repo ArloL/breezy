@@ -24,8 +24,11 @@ public final class BoardBinding {
   /// After every change to the model, after the binding's own handling.
   public var afterEdit: (() -> Void)?
   /// After a gesture ends or is cancelled, even when the binding's owner let go of it meanwhile, as a window closed
-  /// mid-edit does: the gesture's holds are released from here.
+  /// mid-edit does: the gesture's holds are released from here. A turn later, but before the next gesture begins: the
+  /// press that ends an edit begins a drag in the same turn, and the two would be taken for one (#704).
   public var afterGesture: (() -> Void)?
+  /// The gesture ends not told yet.
+  private var owed = 0
   /// The board as last given to or taken from the store, stacked as shown.
   public private(set) var seen: Board
   /// The store's board after a merge, until the gesture under way ends.
@@ -60,14 +63,25 @@ public final class BoardBinding {
       self?.changed()
       self?.afterEdit?()
     }
-    model.onBegin = { [weak self] in self?.flush() }
+    model.onBegin = { [weak self] in
+      self?.flush()
+      while let self, owed > 0 { tellEnd() }
+    }
     model.onGestureEnd = { [weak self] in
       guard let self else { return }
       // at once, as what the click that ended an edit takes is dragged over the board as merged
       if waiting != nil { pull() } else { changed() }
       parted()
-      schedule(0) { self.afterGesture?() }
+      owed += 1
+      schedule(0) { self.tellEnd() }
     }
+  }
+
+  /// Tells a gesture's end, once.
+  private func tellEnd() {
+    guard owed > 0 else { return }
+    owed -= 1
+    afterGesture?()
   }
 
   /// After every change to the model: flushes shortly.
