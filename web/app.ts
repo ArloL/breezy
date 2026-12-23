@@ -7,7 +7,7 @@ import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
 import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
-import { inside, revealing, seenFrom } from "./camera.ts";
+import { extent, inside, revealing, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
@@ -52,11 +52,6 @@ export interface Match {
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
-const bounds = (rs: Rect[]): Rect => {
-  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
-  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
-};
-
 export class App {
   touching: boolean;
   /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
@@ -707,7 +702,7 @@ export class App {
       if (r) rest.push(r), held.push({ ...r, x: w.x, y: w.y });
     }
     if (!rest.length) return;
-    const cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom, r = bounds(rest), h = bounds(held);
+    const cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom, r = extent(rest), h = extent(held);
     const along = (lo: number, size: number, heldLo: number, heldSize: number, from: number, to: number) => {
       const cut = (lo: number, size: number) => Math.max(0, from - lo) + Math.max(0, lo + size - to);
       const stays = (lo <= from && lo + size >= to) || cut(lo, size) < cut(heldLo, heldSize) + R.GRID;
