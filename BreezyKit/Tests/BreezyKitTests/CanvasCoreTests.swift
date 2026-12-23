@@ -64,6 +64,8 @@ import Testing
   c.press(at: p, on: hit)
   #expect(c.selection == ["l"])
   #expect(c.drag?.kind == (corner ? .resize : .lane))
+  // all is drawn as the board has it by now: left drawn there, "m" would lie under the drop, which then moves clear of it
+  c.shown = { [unowned c] in c.board }
   c.dragged(to: Point(x: p.x + 48, y: p.y + 48))
   c.release()
   #expect(c.board.lane("l") == (corner ? lane("l", 0, 0, 336, 768) : lane("l", 48, 48, 288)))
