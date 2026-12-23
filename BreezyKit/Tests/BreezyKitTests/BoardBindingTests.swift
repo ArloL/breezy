@@ -597,3 +597,30 @@ private func whatWasTypedLastIsWrittenAsTheNextGestureBeginsAndKeptWhateverItEnd
     #expect(b.card("n") == nil)
   }
 }
+
+@MainActor @Test func aCardBeingTypedInStaysWhereItIsInItsLaneThroughAMergeAndOnlyItIsWrittenAsOnesOwn() {
+  let d = Shared([card("a", 24, 72, "x"), card("b", 24, 144, "x")])
+  d.binding.editing = { "a" }
+  d.model.begin()
+  d.model.update { $0.setText("a", "xy") }
+  settle(d.store)
+  var theirs = card("b", 24, 144, "x")
+  theirs.color = 3
+  d.theirs(theirs)
+  settle(d.store)
+  #expect(d.model.board.card("a")!.y == 72 && d.model.board.card("b")!.y == 144)
+  d.model.end("Edit Card")
+  d.binding.flush()
+  #expect(d.store.pending.isEmpty)
+  #expect(d.shown() == ["a 24 72", "b 24 144"])
+}
+
+@MainActor @Test func aCardOpenButNotTypedInHasNothingToWriteThoughTheCardsBelowHaveMoved() {
+  let d = Shared([card("a", 24, 72, "x"), card("b", 24, 144, "x")])
+  d.binding.editing = { "a" }
+  d.model.begin()
+  d.model.update { put(&$0, "b", 24, 168) }
+  #expect(!d.binding.flush())
+  d.model.update { $0.setText("a", "xy") }
+  #expect(d.binding.flush())
+}
