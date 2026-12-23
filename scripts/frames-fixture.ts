@@ -50,7 +50,7 @@ try {
       const reference = app.endsWith("BreezyReference.app");
       const { stdout } = reference
         ? await run(join(app, "Contents/MacOS/BreezyReference"), [strokes.endsWith("/edges") ? "--edge" : "--zoom", "--stage", "1512x949", "--name", "replay", "--out", dir, "--replay", join(strokes, f)], { timeout: 150_000 })
-        : await run(join(app, "Contents/MacOS/Breezy"), ["-ApplePersistenceIgnoreState", "YES", "-BreezyBoard", join(dir, "board.breezy"),
+        : await run(join(app, "Contents/MacOS/Breezy"), ["-ApplePersistenceIgnoreState", "YES", "-BreezyStore", join(dir, "store"), "-BreezyBoard", join(dir, "board.breezy"),
           "-BreezyReplay", join(strokes, f), "-BreezyReplayOut", rec], { timeout: 150_000 });
       const kept = reference ? stdout.trim().split("\n").filter((l) => l.endsWith(".json")).at(-1)! : rec;
       const j = JSON.parse(readFileSync(kept, "utf8"));
