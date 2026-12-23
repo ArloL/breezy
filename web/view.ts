@@ -51,7 +51,8 @@ export interface Shown {
 const moving = (e: Shown) => [e.mx, e.my, e.ms].some((v) => v?.isAnimating());
 
 /** Where offset `at` of `side`'s text falls, however many texts its links or an edit's lines split it into: before a link
- * rather than after the text before it, as the link may start a line, and after a newline in the text it starts. */
+ * rather than after the text before it, as the link may start a line, and in the text a newline is followed by rather
+ * than after it, where a caret is measured a line higher. */
 function textPoint(side: HTMLElement, at: number): [Text, number] {
   const walk = document.createTreeWalker(side, NodeFilter.SHOW_TEXT);
   let n = walk.nextNode() as Text;
