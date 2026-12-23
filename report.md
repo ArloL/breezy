@@ -57,3 +57,4 @@ CanvasCore.swift (green): :57 `false`→`true`: `Hit.corner` is read only when a
 - Modules unchanged since 87117c8f.
 - The workflow on GitHub, any macOS/iOS build, any nightly scenario.
 - Survivors of green modules.
+- Commits that reached main after I branched from 13a1cb6.
