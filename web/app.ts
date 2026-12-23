@@ -708,7 +708,7 @@ export class App {
   followDrop(was: readonly (Point & { id: string })[]) {
     const rest: Rect[] = [], held: Rect[] = [];
     for (const w of was) {
-      const c = R.card(this.model.board, w.id), r = c && this.view.rectOf(c);
+      const c = this.placed(w.id), r = c && this.view.rectOf(c);
       if (r) rest.push(r), held.push({ ...r, x: w.x, y: w.y });
     }
     if (!rest.length) return;

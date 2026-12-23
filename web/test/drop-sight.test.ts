@@ -42,7 +42,7 @@ function phone(b = board(), cam: Cam = { x: 0, y: -500, zoom: 1 }, touching = tr
   };
   /** Card `id` on screen where the view is going. */
   const rect = (id: string) => {
-    const r = view.rectOf(R.card(app.model.board, id)!), g = view.camera.goal();
+    const r = view.rectOf(R.card(view.shown(), id)!), g = view.camera.goal();
     return { top: r.y * g.zoom + g.y, bottom: (r.y + r.h) * g.zoom + g.y, left: r.x * g.zoom + g.x, right: (r.x + r.w) * g.zoom + g.x };
   };
   return {
@@ -187,6 +187,24 @@ test("several let go at once all come into sight", () => {
   assert.deepEqual([c, d], [216, 288]);
   assert.ok(p.shows("c") && p.shows("d"), `c at ${JSON.stringify(p.rect("c"))}, d at ${JSON.stringify(p.rect("d"))}`);
   assert.equal(p.rect("c").top, PHONE.top + 16);
+});
+
+test("the view follows a drop to where it is drawn, below a card another is making", () => {
+  const making = (p: ReturnType<typeof phone>, n: number) => {
+    p.app.overlay = () => new Map([["t", { kind: "card", pos: [24, 144], text: lines("t", n) }]]);
+  };
+  // stored above the screen, drawn in sight
+  const seen = phone();
+  making(seen, 30);
+  seen.carry("c", { x: 144, y: 600 });
+  assert.ok(seen.shows("c"), `c at ${JSON.stringify(seen.rect("c"))}`);
+  seen.still(START);
+  // stored in sight, drawn under the bottom bar
+  const hidden = phone(board(), { x: 0, y: -100, zoom: 1 });
+  making(hidden, 23);
+  hidden.carry("c", { x: 144, y: 700 });
+  assert.equal(R.card(hidden.app.view.shown(), "c")!.y, 816);
+  assert.equal(hidden.rect("c").bottom, PHONE.bottom - 16);
 });
 
 test("a finger on the board stops the glide where it is", async () => {
