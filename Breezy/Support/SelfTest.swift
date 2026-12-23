@@ -39,6 +39,7 @@ enum SelfTest {
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "find-keys": findKeys(d)
+    case "find-undo": MainActor.assumeIsolated { findUndo(d) }
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
     case "caret-click": caretClick(d)
@@ -990,6 +991,119 @@ extension SelfTest {
       step(0)
     }
     next(0)
+  }
+}
+
+extension SelfTest {
+  /// ⌘Z and ⇧⌘Z in the Find field take back and bring back its typing, and never the board's steps (#709).
+  @MainActor fileprivate static func findUndo(_ d: Driver) {
+    let name = "find-undo"
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    pasteboard.clearContents()
+    func key(_ way: String) { d.key("z", code: 6, mods: way == "⌘Z" ? .command : [.command, .shift]) }
+    func names() -> [String] { d.board.lanes.map(\.title) + d.board.cards.map(\.text) }
+    func ground() { d.click(d.canvas.visibleWorldCentre) }
+    var board: [String] = []
+    var steps: [@MainActor () -> Void] = []
+    /// What the find field holds, whether Undo and Redo are enabled, the hits, and the board, which stays as it was.
+    func check(_ what: String, _ text: String, undo: Bool, redo: Bool, hits: Int) {
+      guard let field = d.window.firstResponder as? NSTextView, field.isFieldEditor, d.wc.scrollView.isFindBarVisible else { done("\(what): Find has not the keyboard") }
+      if field.string != text { done("\(what): “\(field.string)” is typed, not “\(text)”") }
+      let can = [d.enabled("z", mods: .command), d.enabled("z", mods: [.command, .shift])]
+      if can != [undo, redo] { done("\(what): Undo and Redo are enabled \(can), want \([undo, redo])") }
+      let found = d.wc.finder.incrementalMatchRanges.count
+      if found != hits { done("\(what): \(found) hits, not \(hits)") }
+      if names() != board { done("\(what): the board has \(names()), want \(board)") }
+    }
+    func nothing(_ what: String, _ text: String, hits: Int) {
+      func look(_ after: String) { check(what + after, text, undo: false, redo: false, hits: hits) }
+      steps.append { look(""); key("⌘Z") }
+      steps.append { look(", ⌘Z"); key("⇧⌘Z") }
+      steps.append { look(", ⇧⌘Z") }
+    }
+    // an event of the app's ends the undo group each stretch is typed in, as the next key's does
+    func stretch(_ text: String) {
+      steps.append {
+        d.type(text)
+        (d.window.firstResponder as? NSTextView)?.breakUndoCoalescing()
+        NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: d.window.windowNumber, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
+      }
+    }
+    func find() { steps.append { d.key("f", code: 3, mods: .command) } }
+    // a board with a step to take back and one to bring back
+    steps.append {
+      d.model.perform("New Card") { $0.cards.append(Card(id: "a", x: 2496, y: 0, text: "Milk")) }
+    }
+    steps.append { d.model.perform("New Card") { $0.cards.append(Card(id: "b", x: 2496, y: 240, text: "Mint")) } }
+    steps.append { d.model.perform("New Card") { $0.cards.append(Card(id: "c", x: 2496, y: 480, text: "Eggs")) } }
+    steps.append { d.model.undoManager.undo(); board = names() }
+    find()
+    nothing("nothing typed", "", hits: 0)
+    stretch("Mi")
+    stretch("lk")
+    // the field hands a short text to the finder well after it shows it
+    func then(_ what: String, _ text: String, undo: Bool, redo: Bool, hits: Int, _ way: String) {
+      steps.append {}
+      steps.append { check(what, text, undo: undo, redo: redo, hits: hits); key(way) }
+    }
+    then("typed", "Milk", undo: true, redo: false, hits: 1, "⌘Z")
+    then("⌘Z", "Mi", undo: true, redo: true, hits: 2, "⌘Z")
+    then("⌘Z twice", "", undo: false, redo: true, hits: 0, "⌘Z")
+    then("⌘Z past the typing", "", undo: false, redo: true, hits: 0, "⇧⌘Z")
+    then("⇧⌘Z", "Mi", undo: true, redo: true, hits: 2, "⇧⌘Z")
+    then("⇧⌘Z twice", "Milk", undo: true, redo: false, hits: 1, "⇧⌘Z")
+    steps.append {}
+    steps.append { check("⇧⌘Z past the typing", "Milk", undo: true, redo: false, hits: 1); ground() }
+    // the field keeps its text, but not its typing to take back
+    find()
+    nothing("Find left and come back to", "Milk", hits: 1)
+    // on the board, its own steps, one at a time and none of Find's
+    let leaves: [(String, @MainActor () -> Void)] = [("the board clicked", ground), ("Find closed", { d.key("\u{1b}", code: 53) })]
+    for (how, leave) in leaves {
+      find()
+      stretch("Mi")
+      steps.append { leave() }
+      steps.append {
+        key("⌘Z")
+        if names() != Array(board.dropLast()) { done("\(how), ⌘Z: the board has \(names())") }
+        key("⇧⌘Z")
+        if names() != board { done("\(how), ⇧⌘Z: the board has \(names())") }
+      }
+    }
+    // over a card's edit and a lane's rename, which opening Find ends
+    let overs: [(String, @MainActor () -> Void, String)] = [
+      ("a card's edit", { d.canvas.beginEdit("a") }, " and bread"),
+      ("a lane's rename", { d.canvas.beginRename("l") }, "Shopping"),
+    ]
+    for (what, begin, typed) in overs {
+      steps.append { begin() }
+      stretch(typed)
+      // ⌘F stays with a card's text view, so as the window opens Find
+      steps.append {
+        let item = NSMenuItem()
+        item.tag = NSTextFinder.Action.showFindInterface.rawValue
+        d.wc.performTextFinderAction(item)
+      }
+      steps.append {
+        board = names()
+        if !board.contains(where: { $0.contains(typed) }) { done("\(what): opening Find left \(board)") }
+      }
+      steps.append {}
+      nothing("Find over \(what)", "Mi", hits: 2)
+      steps.append { d.key("\u{1b}", code: 53) }
+    }
+    func next() {
+      if steps.isEmpty { done(nil) }
+      let step = steps.removeFirst()
+      d.later(0.4) { MainActor.assumeIsolated { step(); next() } }
+    }
+    next()
   }
 }
 

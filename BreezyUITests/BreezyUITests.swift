@@ -233,6 +233,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-keys")
   }
 
+  /// The app's own check that ⌘Z in the Find field takes back its typing, never the board's steps (#709).
+  func testUndoInFindLeavesTheBoard() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 2400, "h": 1800, "title": "Full"}], "cards": []}"#,
+         ["-BreezySelfTest", "find-undo", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 45))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-undo")
+  }
+
   /// The app's own check that a board's window closes after Find (#657), which crashed the app a turn or more later.
   func testAWindowClosesAfterFind() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
