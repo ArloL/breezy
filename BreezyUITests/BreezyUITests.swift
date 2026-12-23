@@ -274,6 +274,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS people")
   }
 
+  /// The app's own check of the name at another's pointer and of what opening a card sends, with nobody else here.
+  func testTheNameAtAWritersPointerIsHidden() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Card", "color": 1}]}"#,
+         ["-BreezySelfTest", "pointer-name", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS pointer-name")
+  }
+
   /// The knobs measure the board its cards make, not the document, so dragging one and clicking a track scroll over that
   /// board: the knob dragged to the right end shows the board's right edge, and a click in the track left of it pages back.
   func testTheScrollersScrollTheBoard() {
