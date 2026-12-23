@@ -1,85 +1,11 @@
-// A board opened on its cards, in headless Chromium, Firefox and WebKit: first opened, with nothing where it was left,
-// opened empty, and as its first sync comes. They were left.test.ts's, whose 97 cases took 267 s of a file's 300 on CI.
+// A board opened on its cards, in headless Chromium, Firefox and WebKit: first opened, with nothing where it was left, and
+// opened empty. They were left.test.ts's, whose 97 cases took 267 s of a file's 300 on CI, and then 60 of one file, which
+// took 312 s there (run 51457242539), so those of the first sync are first-sync.test.ts's.
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { doubleClick } from "./page.ts";
-import { each, loaded, move, origin, pick, reload, start, toList } from "./left.ts";
+import { each, move, pick, reload, toList, keeping, slowSync, arrive, shows, lies, FAR, type Item } from "./left.ts";
 
-type Item = [x: number, y: number];
-/** The site opened on the list, its device holding one board, "Kept", with a card at each of `cards`, left at `place`; of
- * a space whose server does not answer when `shared`. */
-async function keeping(page: Page, pan: string, cards: Item[], place?: { x: number; y: number; zoom: number }, shared = false) {
-  await page.goto(new URL("/place.js", origin).href);
-  await page.evaluate(() => new Promise<void>((done, no) => {
-    sessionStorage.clear();
-    const r = indexedDB.deleteDatabase("breezy");
-    r.onsuccess = () => done();
-    r.onerror = () => no(r.error);
-  }));
-  await page.evaluate(async ([cards, place, shared]) => {
-    const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
-    const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
-    const s = new Store(), id = s.createBoard("Kept", { lanes: [], cards: cards.map(([x, y], i) => ({ id: crypto.randomUUID(), x, y, w: 240, text: `Card ${i}`, color: 1 })) });
-    if (shared) s.startSyncing("http://localhost:1/sync.php");
-    await storage.save(shared ? `space:${s.state.space}` : "local", s.state);
-    if (place) await storage.save(`place:${id}`, place);
-  }, [cards, place, shared] as const);
-  await page.goto(`${origin}?pan=${pan}`);
-  await loaded(page);
-}
-
-/** From here on a sync waits for `arrive`, which then brings a card at each of `cards`; `failing`, the first finds no
- * server and the next one waits. */
-const slowSync = (page: Page, cards: Item[], failing = false) => page.evaluate(async ([cards, failing]) => {
-  const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
-  const { changes } = (await import("/sync/records.js" as string)) as typeof import("../../web/sync/records.ts");
-  let fail = failing;
-  SyncEngine.prototype.cycle = async function () {
-    if (fail) {
-      fail = false;
-      setTimeout(() => this.sync(), 100);
-      return this.update("offline");
-    }
-    await new Promise<void>((r) => ((window as unknown as { arrive: () => void }).arrive = r));
-    SyncEngine.prototype.cycle = async () => {};
-    const { store } = this, change = store.onChange;
-    store.onChange = (boards) => change(boards, true);
-    store.apply(changes({ cards: [], lanes: [] }, { lanes: [], cards: cards.map(([x, y], i) => ({ id: crypto.randomUUID(), x, y, w: 240, text: `New ${i}`, color: 2 })) }, store.boards()[0]!.id, {}));
-    store.onChange = change;
-    this.lastCycle = this.clock();
-    this.update("synced");
-  };
-}, [cards, failing] as const);
-const arrive = async (page: Page) => {
-  await page.waitForFunction(() => "arrive" in window);
-  await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
-};
-
-/** How many of the board's cards the window shows, between the bars, of how many, and how wide each is, once that stands still. */
-async function shows(page: Page) {
-  const look = () => page.evaluate(() => {
-    const top = document.querySelector("#top")!.getBoundingClientRect().bottom, all = [...document.querySelectorAll(".cards > .card")].map((c) => c.getBoundingClientRect());
-    return { shown: all.filter((r) => r.right > 0 && r.x < innerWidth && r.bottom > top && r.y < innerHeight).length, of: all.length, wide: Math.round(all[0]?.width ?? 0), x: Math.round(all[0]?.x ?? 0) };
-  });
-  for (let was = ""; ; await page.waitForTimeout(150)) {
-    const now = await look();
-    if (JSON.stringify(now) === was) return now;
-    was = JSON.stringify(now);
-  }
-}
-/** Where each lane and card is on the screen, from the left, once they stand still for 150 ms. */
-async function lies(page: Page) {
-  const look = () => page.evaluate(() => [...document.querySelectorAll(".lanes > .lane, .cards > .card")].map((e) => {
-    const r = e.getBoundingClientRect();
-    return [r.x, r.y, r.width].map(Math.round) as [number, number, number];
-  }).sort((a, b) => a[0] - b[0]));
-  for (let was = ""; ; await page.waitForTimeout(150)) {
-    const now = await look();
-    if (JSON.stringify(now) === was) return now;
-    was = JSON.stringify(now);
-  }
-}
-const FAR: Item[] = [[6000, -4000], [6000, -3856], [6264, -4000]];
 
 each("a board first opened, or with nothing where it was left, shows its cards wherever they are, with no server too", async (page, pan) => {
   for (const [place, shared] of [[undefined, false], [{ x: 50000, y: 50000, zoom: 1 }, false], [undefined, true], [{ x: 50000, y: 50000, zoom: 1 }, true]] as const) {
@@ -223,79 +149,4 @@ each("a board opened empty, left and opened again still goes to the first things
   const went = await lies(page);
   await listAndBack(page);
   assert.deepEqual(await lies(page), went);
-});
-
-each("cards that come with the first sync are shown, once", async (page, pan) => {
-  for (const failing of [false, true]) {
-    await keeping(page, pan, []);
-    await slowSync(page, FAR, failing);
-    await pick(page, "Kept");
-    assert.equal((await shows(page)).of, 0);
-    await arrive(page);
-    await page.waitForSelector(".cards > .card");
-    const now = await shows(page);
-    assert.ok(await page.locator("#zoom-level").isHidden(), "the zoom it goes to is no change to show");
-    assert.deepEqual([now.shown, now.of], [3, 3], `the first sync failing: ${failing}`);
-  }
-});
-
-each("cards that come with the first sync move no view its person has touched", async (page, pan) => {
-  const touches: { [what: string]: () => Promise<void> } = {
-    "panned and back": async () => {
-      await page.mouse.wheel(0, 60);
-      await page.waitForTimeout(300);
-      await page.mouse.wheel(0, -60);
-      await page.waitForTimeout(300);
-    },
-    tapped: () => page.mouse.click(600, 400),
-    typed: () => page.keyboard.press("a"),
-  };
-  for (const [what, touch] of Object.entries(touches)) {
-    await keeping(page, pan, []);
-    await page.mouse.move(600, 400);
-    await slowSync(page, FAR);
-    await pick(page, "Kept");
-    await shows(page);
-    await touch();
-    await arrive(page);
-    await page.waitForSelector(".cards > .card");
-    assert.deepEqual([(await shows(page)).shown, (await shows(page)).of], [0, 3], what);
-  }
-});
-
-each("deleting the cards in view, a slow first sync moves nothing", async (page, pan) => {
-  await keeping(page, pan, [[0, 0], [9000, 9000]], { x: 9120, y: 9024, zoom: 1 });
-  await slowSync(page, []);
-  await pick(page, "Kept");
-  assert.equal((await shows(page)).shown, 1);
-  await page.mouse.click(600, 400);
-  await page.keyboard.press("Delete");
-  await page.waitForFunction(() => document.querySelectorAll(".cards > .card").length === 1);
-  await arrive(page);
-  assert.deepEqual([(await shows(page)).shown, (await shows(page)).of], [0, 1]);
-});
-
-each("a board whose cards all turn out to have moved away goes to them", async (page, pan) => {
-  await start(page, pan);
-  await move(page, 130, 90);
-  await toList(page);
-  // the first sync after opening brings the others' changes
-  await page.evaluate(async () => {
-    const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
-    SyncEngine.prototype.cycle = async function () {
-      SyncEngine.prototype.cycle = async () => {};
-      await new Promise((r) => setTimeout(r, 300));
-      const { store } = this, change = store.onChange, b = store.board(store.boards()[0]!.id);
-      store.onChange = (boards) => change(boards, true);
-      store.apply(Object.fromEntries([...b.cards, ...b.lanes].map((i) => [i.id, { fields: { pos: [i.x - 24000, i.y] } }])) as never);
-      store.onChange = change;
-      this.lastCycle = this.clock();
-      this.update("synced");
-    };
-  });
-  await pick(page, "Sample");
-  assert.ok((await shows(page)).shown, "where it was left, before the changes come");
-  await page.waitForTimeout(500);
-  const now = await shows(page);
-  assert.deepEqual([now.shown, now.wide], [now.of, 196]);
 });

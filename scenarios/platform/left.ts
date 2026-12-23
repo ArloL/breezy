@@ -1,4 +1,4 @@
-// What the cases of a board opened again share, left.test.ts's and on-cards.test.ts's: the site, its list and its sample
+// What the cases of a board opened again share, left.test.ts's, on-cards.test.ts's and first-sync.test.ts's: the site, its list and its sample
 // board, and what a person sees of them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -100,3 +100,79 @@ const at = (run: (page: Page, pan: string) => Promise<void>) => (engine: (typeof
 export const each = (name: string, run: (page: Page, pan: string) => Promise<void>) => {
   for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`${name}, panning by ${pan}, in ${engine}`, () => at(run)(engine, pan));
 };
+
+export type Item = [x: number, y: number];
+/** The site opened on the list, its device holding one board, "Kept", with a card at each of `cards`, left at `place`; of
+ * a space whose server does not answer when `shared`. */
+export async function keeping(page: Page, pan: string, cards: Item[], place?: { x: number; y: number; zoom: number }, shared = false) {
+  await page.goto(new URL("/place.js", origin).href);
+  await page.evaluate(() => new Promise<void>((done, no) => {
+    sessionStorage.clear();
+    const r = indexedDB.deleteDatabase("breezy");
+    r.onsuccess = () => done();
+    r.onerror = () => no(r.error);
+  }));
+  await page.evaluate(async ([cards, place, shared]) => {
+    const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
+    const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
+    const s = new Store(), id = s.createBoard("Kept", { lanes: [], cards: cards.map(([x, y], i) => ({ id: crypto.randomUUID(), x, y, w: 240, text: `Card ${i}`, color: 1 })) });
+    if (shared) s.startSyncing("http://localhost:1/sync.php");
+    await storage.save(shared ? `space:${s.state.space}` : "local", s.state);
+    if (place) await storage.save(`place:${id}`, place);
+  }, [cards, place, shared] as const);
+  await page.goto(`${origin}?pan=${pan}`);
+  await loaded(page);
+}
+
+/** From here on a sync waits for `arrive`, which then brings a card at each of `cards`; `failing`, the first finds no
+ * server and the next one waits. */
+export const slowSync = (page: Page, cards: Item[], failing = false) => page.evaluate(async ([cards, failing]) => {
+  const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
+  const { changes } = (await import("/sync/records.js" as string)) as typeof import("../../web/sync/records.ts");
+  let fail = failing;
+  SyncEngine.prototype.cycle = async function () {
+    if (fail) {
+      fail = false;
+      setTimeout(() => this.sync(), 100);
+      return this.update("offline");
+    }
+    await new Promise<void>((r) => ((window as unknown as { arrive: () => void }).arrive = r));
+    SyncEngine.prototype.cycle = async () => {};
+    const { store } = this, change = store.onChange;
+    store.onChange = (boards) => change(boards, true);
+    store.apply(changes({ cards: [], lanes: [] }, { lanes: [], cards: cards.map(([x, y], i) => ({ id: crypto.randomUUID(), x, y, w: 240, text: `New ${i}`, color: 2 })) }, store.boards()[0]!.id, {}));
+    store.onChange = change;
+    this.lastCycle = this.clock();
+    this.update("synced");
+  };
+}, [cards, failing] as const);
+export const arrive = async (page: Page) => {
+  await page.waitForFunction(() => "arrive" in window);
+  await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
+};
+
+/** How many of the board's cards the window shows, between the bars, of how many, and how wide each is, once that stands still. */
+export async function shows(page: Page) {
+  const look = () => page.evaluate(() => {
+    const top = document.querySelector("#top")!.getBoundingClientRect().bottom, all = [...document.querySelectorAll(".cards > .card")].map((c) => c.getBoundingClientRect());
+    return { shown: all.filter((r) => r.right > 0 && r.x < innerWidth && r.bottom > top && r.y < innerHeight).length, of: all.length, wide: Math.round(all[0]?.width ?? 0), x: Math.round(all[0]?.x ?? 0) };
+  });
+  for (let was = ""; ; await page.waitForTimeout(150)) {
+    const now = await look();
+    if (JSON.stringify(now) === was) return now;
+    was = JSON.stringify(now);
+  }
+}
+/** Where each lane and card is on the screen, from the left, once they stand still for 150 ms. */
+export async function lies(page: Page) {
+  const look = () => page.evaluate(() => [...document.querySelectorAll(".lanes > .lane, .cards > .card")].map((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.x, r.y, r.width].map(Math.round) as [number, number, number];
+  }).sort((a, b) => a[0] - b[0]));
+  for (let was = ""; ; await page.waitForTimeout(150)) {
+    const now = await look();
+    if (JSON.stringify(now) === was) return now;
+    was = JSON.stringify(now);
+  }
+}
+export const FAR: Item[] = [[6000, -4000], [6000, -3856], [6264, -4000]];

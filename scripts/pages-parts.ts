@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const SECONDS: Record<string, number> = {
   "agent": 1, "back-caret": 102, "back": 94, "click": 41, "done": 45, "drag": 25, "drop-sight": 24, "drop": 17,
-  "field-contract": 18, "found": 174, "grid": 74, "grow": 43, "harness": 3, "hidden": 8, "keys": 41, "killed": 14, "lane-name": 64,
-  "left": 95, "let-go": 71, "link": 59, "long-card": 92, "looks": 89, "new-lane": 37, "notice": 10, "on-cards": 269, "paste": 44,
+  "field-contract": 18, "first-sync": 110, "found": 174, "grid": 74, "grow": 43, "harness": 3, "hidden": 8, "keys": 41, "killed": 14, "lane-name": 64,
+  "left": 95, "let-go": 71, "link": 59, "long-card": 92, "looks": 89, "new-lane": 37, "notice": 10, "on-cards": 160, "paste": 44,
   "pointer-name": 7, "replay": 158, "rows": 1, "scrolled": 90, "sight-reader": 1, "silent": 26, "swipe": 11, "taken": 14,
   "text": 23, "undo": 66, "update": 10, "wheel": 8, "native.e2e": 118,
 };
