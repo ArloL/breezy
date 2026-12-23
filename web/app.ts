@@ -189,12 +189,12 @@ export class App {
     this.ui.update();
   }
 
-  /** Stacks `b`'s lanes as they show here, with `base` from where they stood then. */
   /** Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet. */
   lanesBeside(id: string): Rect[] {
     return this.view.shown().lanes.filter((l) => l.id !== id).map(R.laneRect);
   }
 
+  /** Stacks `b`'s lanes as they show here, with `base` from where they stood then. */
   stack(b: Board, base: R.Layout | null = null) {
     R.gravity(b, this.heightOf, this.model.beside, base);
   }
