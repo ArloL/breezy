@@ -22,5 +22,20 @@
     "want": { "a": 72, "b": 264, "c": 144, "far": 144 }, "h": 720 },
   { "name": "a card in no lane grows over what is below it, as when it is saved",
     "lane": [288, 720], "cards": { "a": [24, 72, 1], "far": [960, 72, 1], "below": [960, 144, 1] }, "tall": { "far": 6 },
-    "want": { "a": 72, "far": 72, "below": 144 }, "h": 720 }
+    "want": { "a": 72, "far": 72, "below": 144 }, "h": 720 },
+  { "name": "a card far from the lane let go where it was leaves the lane as long as it is stored",
+    "lane": [288, 288], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1], "far": [960, 144, 1] }, "tall": { "a": 6 }, "drop": { "far": [960, 144] },
+    "want": { "a": 72, "b": 144, "c": 216, "far": 144 }, "h": 288 },
+  { "name": "a card of the lane let go where it is drawn leaves all where it is stored",
+    "lane": [288, 288], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1] }, "tall": { "a": 6 }, "drop": { "c": [24, 336] },
+    "want": { "a": 72, "b": 144, "c": 216 }, "h": 288 },
+  { "name": "a card let go in the part of the lane that is only drawn lands in the lane, which is then as long as its cards need",
+    "lane": [288, 288], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1], "far": [960, 144, 1] }, "tall": { "a": 6 }, "drop": { "far": [24, 360] },
+    "want": { "a": 72, "b": 144, "c": 216, "far": 288 }, "h": 360 },
+  { "name": "a card right below the lane, which the lane reaches only as drawn, stays where it stood",
+    "lane": [288, 288], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1], "below": [24, 312, 1], "far": [960, 144, 1] }, "tall": { "a": 6 }, "drop": { "far": [960, 144] },
+    "want": { "a": 72, "b": 144, "c": 216, "below": 312, "far": 144 }, "h": 288 },
+  { "name": "and goes into the lane with a card let go in it, as the lane as stored then reaches it",
+    "lane": [288, 288], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1], "below": [24, 312, 1], "far": [960, 144, 1] }, "tall": { "a": 6 }, "drop": { "far": [24, 360] },
+    "want": { "a": 72, "b": 144, "c": 216, "far": 288, "below": 360 }, "h": 432 }
 ]
