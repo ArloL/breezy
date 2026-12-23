@@ -60,6 +60,7 @@ jobs:
           -project Breezy.xcodeproj \
           -scheme Breezy \
           -configuration Release \
+          -destination generic/platform=macOS \
           -derivedDataPath build \
           "${VERSION_SETTINGS[@]}" \
           build
