@@ -92,6 +92,7 @@ export class App {
     this.touching = true;
     this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
+    this.model.restack = (b) => this.stack(b);
     this.view = ports.view(this);
     this.view.shown = () => this.drawn();
     this.presence = ports.presence(this.view);
@@ -491,7 +492,7 @@ export class App {
       this.model.update((b) => {
         R.finishEdit(b, e.id);
         // a front that ends as it began has moved nothing
-        this.stack(b, R.card(b, e.id)?.text === R.card(start, e.id)?.text ? R.layout(start) : null);
+        if (R.card(b, e.id)?.text === R.card(start, e.id)?.text) this.stack(b, R.layout(start));
       });
       this.model.end(e.name);
     }
@@ -617,7 +618,8 @@ export class App {
     }
     this.model.perform("Delete", (b) => {
       R.remove(b, ids);
-      this.stack(b);
+      // within a gesture no step ends here
+      if (this.model.inGesture) this.stack(b);
     });
     this.select([]);
   }
@@ -638,10 +640,7 @@ export class App {
     if (!c) return null;
     const ids = new Set(c.cards.map((k) => k.id));
     if (this.state.turned && ids.has(this.state.turned)) this.turn(null);
-    this.model.perform("Cut", (b) => {
-      R.remove(b, ids);
-      this.stack(b);
-    });
+    this.model.perform("Cut", (b) => R.remove(b, ids));
     this.select([]);
     this.flight.note("transition", "cut", { ids: ids.size });
     return c;

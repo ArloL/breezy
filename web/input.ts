@@ -336,8 +336,7 @@ export class Input {
       this.app.ui.haptic();
     }
     if (d.action === "lane") {
-      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change
-      app.model.update((b) => app.stack(b));
+      // a loose card the lane came over now belongs to it: the step's end stacks it
       app.model.end("Move Lane");
     }
     if (d.action === "resize") {
