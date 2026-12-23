@@ -4,6 +4,7 @@
   { "name": "after one with a lane right of it: right of that", "lanes": [[0, 0, 288, 720], [312, 0, 288, 720]], "after": [0], "want": [624, 0] },
   { "name": "after one with a gap too narrow right of it: past the gap", "lanes": [[0, 0, 288, 720], [528, 0, 288, 720]], "after": [0], "want": [840, 0] },
   { "name": "after one with a loose card right of it: a grid clear of the card", "lanes": [[0, 0, 288, 720]], "cards": [[330, 400]], "after": [0], "want": [600, 0] },
+  { "name": "after one with a loose card just a grid right of where it goes: there", "lanes": [[0, 0, 288, 720]], "cards": [[624, 100]], "after": [0], "want": [312, 0] },
   { "name": "after one with a lane well below the right of it: right of it", "lanes": [[0, 0, 288, 720], [312, 744, 288, 720]], "after": [0], "want": [312, 0] },
   { "name": "after one made wide and short: right of it", "lanes": [[0, 0, 600, 96]], "after": [0], "want": [624, 0] },
   { "name": "after one half of which shows at the view's edge: right of it", "lanes": [[864, 0, 288, 720]], "after": [0], "want": [1176, 0] },

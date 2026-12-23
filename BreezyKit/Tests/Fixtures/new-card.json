@@ -11,6 +11,8 @@
   { "name": "just under the last card", "lanes": [[0, 288]], "cards": [72, 144, 216], "click": [200, 270], "want": [24, 288] },
   { "name": "at the lane's end", "lanes": [[0, 288]], "click": [200, 715], "want": [24, 72] },
   { "name": "at the end of a lane that stands on another: in the upper", "lanes": [[48, 288, 720], [0, 288]], "click": [200, 710], "want": [24, 72] },
+  { "name": "at a lane's very end: loose, where the pointer is", "lanes": [[0, 288]], "click": [144, 720], "want": [144, 720] },
+  { "name": "just above two lanes that lie over each other: into the first", "lanes": [[0, 288], [264, 288]], "click": [270, -24], "want": [24, 72] },
   { "name": "under a lane: loose, where the pointer is", "lanes": [[0, 288]], "click": [96, 724], "want": [96, 720] },
   { "name": "right of a lane: loose, where the pointer is", "lanes": [[0, 288]], "click": [310, 400], "want": [312, 408] },
   { "name": "left of a lane, clear of it: loose, where the pointer is", "lanes": [[0, 288]], "click": [-250, 400], "want": [-240, 408] },
