@@ -793,6 +793,16 @@ extension SelfTest {
       weak var window = o?.window
       weak var finder = o?.wc.finder
       weak var client = o?.wc.finder.boardClient
+      // AppKit lets go of what it autoreleased between two events only at the next one, which an idle Mac may not send for long
+      @MainActor func gone(by deadline: TimeInterval) {
+        let left = [("controller", wc != nil), ("canvas", canvas != nil), ("window", window != nil),
+                    ("finder", finder != nil), ("finder's client", client != nil)].filter(\.1).map(\.0)
+        if left.isEmpty { return next(i + 1) }
+        if ProcessInfo.processInfo.systemUptime > deadline { done("\(what): the closed board's \(left.joined(separator: ", ")) stayed, 10 s and many events on") }
+        NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+          windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
+        d.later(0.1) { MainActor.assumeIsolated { gone(by: deadline) } }
+      }
       let steps: [@MainActor () -> Void] = [
         { o!.key("f", code: 3, mods: .command) },
         {
@@ -810,14 +820,10 @@ extension SelfTest {
           _ = o!.wc.validateMenuItem(item)
           o = nil
         },
-        // a pool of its own, with nothing left in it that holds the controller past its window, as after a ⌘W
-        { autoreleasepool { window?.performClose(nil) } },
-        {
-          let left = [("controller", wc != nil), ("canvas", canvas != nil), ("window", window != nil),
-                      ("finder", finder != nil), ("finder's client", client != nil)].filter(\.1).map(\.0)
-          if !left.isEmpty { done("\(what): the closed board's \(left.joined(separator: ", ")) stayed") }
-          next(i + 1)
-        },
+        // a pool of its own, with nothing left in it that holds the controller past its window, as after a ⌘W; a card still
+        // turning over held the canvas for good
+        { autoreleasepool { canvas?.turn(canvas?.turned == nil ? "a" : nil); window?.performClose(nil) } },
+        { gone(by: ProcessInfo.processInfo.systemUptime + 10) },
       ]
       func step(_ k: Int) {
         guard k < steps.count else { return }

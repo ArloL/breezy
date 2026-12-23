@@ -187,6 +187,12 @@ final class BoardScrollView: NSScrollView {
     pan = (Double(at.x + o.dx), pan?.vx ?? 0, Double(at.y + o.dy), pan?.vy ?? 0, origin, CACurrentMediaTime(), link)
   }
 
+  /// Ends a spring's zoom or pan where it is.
+  func stopSprings() {
+    stopSpring()
+    stopPan()
+  }
+
   private func stopPan() {
     pan?.link.invalidate()
     pan = nil
