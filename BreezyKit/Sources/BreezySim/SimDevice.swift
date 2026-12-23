@@ -197,10 +197,7 @@ import Foundation
       model.perform("Colour") { $0.setColor(ids, color) }
     case "delete":
       let ids = Set(items(model.board.cards.map(\.id), try o.int("n"), try o.int("count")))
-      model.perform("Delete") {
-        $0.remove(ids)
-        $0.gravity(heights($0), beside: model.beside)
-      }
+      model.perform("Delete") { $0.remove(ids) }
     case "type":
       let taken = open.group.live?.taken ?? []
       // as the apps, which begin, then hold, and edit nothing someone else holds
@@ -347,10 +344,7 @@ import Foundation
   private func edit(_ model: BoardModel, _ id: String, _ text: String, back: Bool) {
     let half = String(decoding: Array(text.utf16.prefix((text.utf16.count + 1) / 2)), as: UTF16.self)
     for t in [half, text] { model.update { back ? $0.setNotes(id, t) : $0.setText(id, t) } }
-    model.update { b in
-      b.finishEdit(id)
-      b.gravity(heights(b), beside: model.beside)
-    }
+    model.update { $0.finishEdit(id) }
   }
 
   private func heights(_ b: Board) -> HeightOf {
@@ -412,7 +406,7 @@ import Foundation
 
   // MARK: state
 
-  func snapshot() -> JSONValue { Snapshot.of(spaces, shown: open.map { ($0.id, $0.model, $0.group.store) }) }
+  func snapshot() -> JSONValue { Snapshot.of(spaces, shown: open.map { ($0.id, $0.model, $0.group.store, $0.binding.restack) }) }
 
   /// What the open board shows; null without one.
   func scene() throws -> JSONValue {

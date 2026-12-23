@@ -623,7 +623,7 @@ class WebDevice {
       const content = (b: Board) => JSON.stringify([...b.cards.map((c) => [c.id, c.x, c.w, c.color, c.text, c.notes ?? ""]), ...[...b.lanes].sort((x, y) => (x.id < y.id ? -1 : 1)).map((l) => [l.id, l.x, l.y, l.w, l.title])]);
       // and where it stacked them, which every device showing these cards and lanes does alike; stacked once more,
       // nothing moves, but where two lanes overlap, which stack otherwise the second time
-      const places = (b: Board) => JSON.stringify([...b.cards.map((c) => [c.id, c.y]), ...b.lanes.map((l) => [l.id, l.h])].sort());
+      const places = (b: Board) => [...b.cards.map((c) => [c.id, c.y]), ...b.lanes.map((l) => [l.id, l.h])] as [string, number][];
       const now = this.open.model.board, again = structuredClone(now);
       this.restack(again);
       const overlap = now.lanes.some((l, i) => now.lanes.some((m, j) => i < j && R.intersects(l, m)));
