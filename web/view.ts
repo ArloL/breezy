@@ -50,13 +50,13 @@ export interface Shown {
 
 const moving = (e: Shown) => [e.mx, e.my, e.ms].some((v) => v?.isAnimating());
 
-/** Where offset `at` of `side`'s text falls, however many texts its links split it into: before a link rather than after
- * the text before it, as the link may start a line. */
+/** Where offset `at` of `side`'s text falls, however many texts its links or an edit's lines split it into: before a link
+ * rather than after the text before it, as the link may start a line, and after a newline in the text it starts. */
 function textPoint(side: HTMLElement, at: number): [Text, number] {
   const walk = document.createTreeWalker(side, NodeFilter.SHOW_TEXT);
   let n = walk.nextNode() as Text;
   for (let next; (next = walk.nextNode() as Text | null); n = next) {
-    if (at < n.length || at === n.length && !/^[^\n]/.test(next.data)) break;
+    if (at < n.length || at === n.length && !n.data.endsWith("\n") && !/^[^\n]/.test(next.data)) break;
     at -= n.length;
   }
   return [n, at];
@@ -358,8 +358,9 @@ export class View {
       const r = startRect(side);
       return { x: r.left, y: r.top, h: r.height };
     }
-    const [node, offset] = side.querySelector(".link") ? textPoint(side, at) : back ? [side.firstChild, at] : frontPoint(side, at);
-    if (!node || back && !(node instanceof Text)) return null;
+    // the notes being edited are a text for each line and newline that Return made, of which the first is one line (#654)
+    const [node, offset] = back || side.querySelector(".link") ? textPoint(side, at) : frontPoint(side, at);
+    if (!node) return null;
     const r = document.createRange();
     r.setStart(node, node instanceof Text ? Math.min(offset, node.length) : 0);
     r.collapse(true);
