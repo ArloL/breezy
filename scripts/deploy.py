@@ -125,6 +125,23 @@ class Uploader:
                 print(f"retrying {remote} after: {error}", flush=True)
                 time.sleep(2 * attempt)
 
+    def delete(self, remote):
+        try:
+            self.ftp.delete(remote)
+        except (OSError, EOFError, ftplib.Error) as error:
+            self.close()
+            print(f"could not delete {remote}: {describe(error)}", flush=True)
+
+
+def check_folder(up):
+    """The FTP user and folder may lead to another site, whose files the deploy would overwrite."""
+    name, content = f"deploy-check-{os.urandom(16).hex()}.txt", os.urandom(16).hex().encode()
+    up.upload(content, name)
+    try:
+        check("the folder is not the site's", lambda: None if get(name) == content else "it serves something else")
+    finally:
+        up.delete(name)
+
 
 def live_site():
     """The live version.json, or {} when there is none to read."""
@@ -236,6 +253,7 @@ def main():
     changed = [f for f, h in sorted(version["files"].items()) if live.get(f) != h and f not in LAST]
     started = time.time()
     up = Uploader()
+    check_folder(up)
     # the database's details sit next to sync.php, after the .htaccess that keeps them from browsers
     up.upload((site / ".htaccess").read_bytes(), ".htaccess")
     check_config_is_protected()

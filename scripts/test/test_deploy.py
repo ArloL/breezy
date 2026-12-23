@@ -48,16 +48,27 @@ class DeployTests(unittest.TestCase):
         spec.loader.exec_module(self.deploy)
         self.out = io.StringIO()
 
-    def main(self, get, verify=None):
+    def main(self, get, verify=None, folder=lambda content: content):
         """main() on a site of one file, with the names it uploads."""
         with tempfile.TemporaryDirectory() as tmp:
             for name in (".htaccess", "sync.php", "diag.php", "index.html", "sw.js"):
                 Path(tmp, name).write_text(name)
             Path(tmp, "version.json").write_text(json.dumps({"version": "1.1.1", "files": {}}))
-            uploaded, self.data = [], []
-            with mock.patch.object(self.deploy.Uploader, "upload", lambda _, data, name: (uploaded.append(name), self.data.append(data))), \
+            uploaded, self.data, self.checked = [], [], {}
+
+            def upload(_, data, name):
+                if name.startswith("deploy-check-"):
+                    self.checked[name] = data
+                else:
+                    uploaded.append(name)
+                    self.data.append(data)
+
+            def fetch(path, headers=None):
+                return folder(self.checked[path]) if path in self.checked else get(path, headers)
+            with mock.patch.object(self.deploy.Uploader, "upload", upload), \
+                    mock.patch.object(self.deploy.Uploader, "delete", lambda _, name: self.checked.pop(name)), \
                     mock.patch.object(self.deploy, "live_site", return_value={}), \
-                    mock.patch.object(self.deploy, "get", side_effect=get), \
+                    mock.patch.object(self.deploy, "get", side_effect=fetch), \
                     mock.patch.object(self.deploy, "verify", verify or mock.Mock()), \
                     mock.patch.object(sys, "argv", ["deploy.py", tmp]), contextlib.redirect_stdout(self.out):
                 try:
@@ -71,6 +82,22 @@ class DeployTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(uploaded, [".htaccess", "config.php", "sync.php", "config.php", "diag.php", "index.html", "sw.js", "version.json"])
         self.assertNotIn("secret", self.out.getvalue())
+        self.assertEqual(self.checked, {}, "the test file stays")
+
+    def test_touches_nothing_unless_the_folder_is_the_sites(self):
+        for name, folder in {"missing": lambda _: (_ for _ in ()).throw(answer(404)), "another page": lambda _: b"start page"}.items():
+            with self.subTest(name):
+                uploaded, error = self.main(site, folder=folder)
+                self.assertEqual((uploaded, self.checked), ([], {}))
+                self.assertIn("folder", error)
+
+    def test_a_test_file_that_stays_does_not_fail_the_deploy(self):
+        up = self.deploy.Uploader()
+        up.ftp = mock.Mock()
+        up.ftp.delete.side_effect = EOFError
+        with contextlib.redirect_stdout(self.out):
+            up.delete("deploy-check-x.txt")
+        self.assertIn("could not delete deploy-check-x.txt", self.out.getvalue())
 
     def test_the_schema_is_there_for_the_deploys_own_token_only_until_it_ran(self):
         asked = []
