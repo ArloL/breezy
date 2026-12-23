@@ -393,7 +393,8 @@ class WebDevice {
         return this.pointer({ phase: "up", ...p });
       }
       case "press": {
-        // as a mouse does it: the press goes where the item is drawn, and the app decides what it hits
+        // as a mouse does it: the press goes where the item is drawn on the screen, and the app decides what it hits; at
+        // its place on the board it missed the item wherever the camera had moved, and 4 of 5 drags moved nothing
         if (m.inGesture) return null;
         const o0 = this.open!;
         const b = m.board;
@@ -406,14 +407,14 @@ class WebDevice {
           const [lid] = this.items("lanes", o.n);
           const l = lid && R.lane(b, lid);
           if (!l) return null;
-          p = { x: l.x + R.GRID, y: l.y + R.GRID };
+          p = o0.app.view.toScreen({ x: l.x + R.GRID, y: l.y + R.GRID });
         } else {
           const ids = this.items("cards", o.n, o.count);
           const c = ids[0] && R.card(b, ids[0]);
           if (!c) return null;
           o0.app.select(ids);
           const r = o0.app.view.rectOf(c);
-          p = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+          p = o0.app.view.toScreen({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
         }
         this.pressedAt = p;
         return this.pointer({ phase: "down", ...p });
