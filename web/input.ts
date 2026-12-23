@@ -346,12 +346,10 @@ export class Input {
       app.model.end("Move Lane");
     }
     if (d.action === "resize") {
-      // made larger over another lane it moves clear of it, with the cards it had; then,
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
       app.model.update((b) => {
-        const l = R.lane(b, d.id!)!, start = app.model.start;
-        if (l.w > d.size!.w || l.h > d.size!.h) R.clearLane(b, l.id, start ? R.cardsInLane(start, l.id, app.heightOf).map((c) => c.id) : [], app.lanesBeside(l.id));
+        const l = R.lane(b, d.id!)!;
         for (let h = 0; l.h > h;) {
           h = l.h;
           app.stack(b);
