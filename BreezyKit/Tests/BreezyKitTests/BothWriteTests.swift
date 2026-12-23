@@ -10,6 +10,7 @@ private struct BothWrite: Decodable, CustomTestStringConvertible {
   var from: Double?
   var to: Double?
   var loose: Double?
+  var apart: Bool?
   var testDescription: String { name }
 }
 
@@ -42,13 +43,16 @@ private func heights(_ b: Board) -> HeightOf {
     var measured = heights(model.board)
     model.onChange = { [unowned model] _ in measured = heights(model.board) }
     canvas.heightOf = { measured($0) }
+    canvas.tallOf = height
+    canvas.overlay = { [unowned self] in overlay }
     binding.blocked = { [unowned self] in
       editing = nil
       model.cancel(to: $0)
     }
   }
 
-  var shown: Board { model.board.overlaid(others().reduce(into: [:]) { $0.merge($1.live) { a, _ in a } }) }
+  var overlay: [String: LiveFields] { others().reduce(into: [:]) { $0.merge($1.live) { a, _ in a } } }
+  var shown: Board { model.board.overlaid(overlay) }
   private var live: [String: LiveFields] {
     editing.map { Records.liveFields(from: model.gestureStartBoard!, to: model.board, ids: [$0], board: id) } ?? [:]
   }
@@ -143,7 +147,14 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
       }
     }
     for o in all { o.binding.held() }
-    for o in all { clear(o.model.board, "after \(step)") }
+    // but under a drag, which floats over them
+    for o in all where o.canvas.held.ids.isEmpty { clear(o.model.board, "after \(step)") }
+    // at each rest all draw one order, of the cards all have (#694)
+    if c.apart == true || all.contains(where: { !$0.canvas.held.ids.isEmpty }) || all.filter(\.model.inGesture).count > 1 { continue }
+    let drawn = all.map { $0.canvas.drawn().cards }, common = drawn.dropFirst().reduce(Set(drawn[0].map(\.id))) { $0.intersection($1.map(\.id)) }
+    for cards in drawn {
+      #expect(cards.filter { common.contains($0.id) }.sorted { $0.y < $1.y }.map { name($0.id) } == drawn[0].filter { common.contains($0.id) }.sorted { $0.y < $1.y }.map { name($0.id) }, "drawn after \(step)")
+    }
   }
   for o in all {
     let shown = column(o.model.board)
