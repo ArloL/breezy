@@ -5,7 +5,7 @@ Branch `pages-on-linux`, head `70e464f3`, 6 commits on main `642fce0d` (rebased 
 - **Causes of the 52 reds found here (brief said 38):** 44 a Mac key pressed on Linux; 7 a browser that differs (Playwright's WebKit says "Macintosh" on Linux, so the page takes ⌘ where `ControlOrMeta` pressed Ctrl); 1 the machine (`held.ts` used macOS's `ps -Aro`); 0 the test's own fault; 0 a fault of the app.
 - **Jobs, expected:** `pages` ×4 on `ubuntu-latest`, 5–7 min each (tests 2.3–3.4 min measured here, setup 2–3 min guessed; the first run without caches longer); `desktop` on its Mac about 15 min shorter; the nightly's `desktop` about 15–20 min longer (timeout 75 → 100).
 - **Plants:** 9 of 9 red on Linux, then removed: 5 new (Tab key, caret, wheel pan, tapped link, a button's name) and the repo's `css-grid`, `focus-away`, `native-no-settle`, `overlay-last`.
-- **Ten runs, split as in CI:** 39 of 40 parts green, 7,739 of 7,740 played cases' worth; 1 red, a faulty job of mine, mended (finding 2).
+- **Ten runs, split as in CI:** 39 of 40 parts green, no case red in any; 1 part red, where one file did not start (its 24 cases unplayed), a fault of my job, mended (finding 2).
 ## Findings
 1. No real fault of the app showed: not in the first pass, not in the ten runs.
 2. Run 9 part 1: `field-contract.test.ts` died at start, `EADDRINUSE 127.0.0.1:58562` (1 of 40 parts, 2.5 %): its fixed port was some connection's own. `desktop` reserves 58560–58575 (`scripts/reserve-ports.sh`); my `pages` job lacked the step. Added, and held by `scripts/test/pages.test.ts`. Not re-run ten times with the ports reserved (it needs sysctl outside the checkout).
