@@ -341,9 +341,11 @@ export class Input {
     if (d.action === "lane") {
       // let go on another lane it moves clear of it, but not let go where it was: lanes that overlap already stay
       const o = d.laneOrigin!, l = R.lane(app.model.board, o.id);
+      const was = l ? [{ id: l.id, x: l.x, y: l.y }] : [];
       if (l && (l.x !== o.x || l.y !== o.y)) app.model.update((b) => R.clearLane(b, o.id, d.origins!.map((c) => c.id), app.lanesBeside(o.id)));
       // a loose card the lane came over now belongs to it: the step's end stacks it
       app.model.end("Move Lane");
+      app.followDrop(was);
     }
     if (d.action === "resize") {
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
