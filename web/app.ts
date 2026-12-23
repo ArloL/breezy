@@ -194,19 +194,18 @@ export class App {
     R.gravity(b, this.heightOf, this.model.beside, base);
   }
 
-  /** How tall the cards are that others are writing in, as typed. */
+  /** How tall the cards are that others have in hand, as typed. */
   tall(overlay = this.overlay()) {
     return tallOf(this.model.board, overlay, (text, w) => this.view.frontHeight(text, w));
   }
 
-  /** The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
-   * stands below it on this screen alone, as nothing of it is in the model, the store or what is sent (#645). */
+  /** The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in,
+   * making or moving in a lane stands below it on this screen alone, as nothing of it is in the model, the store or what
+   * is sent (#645). */
   drawn(): Board {
-    const overlay = this.overlay(), tall = this.tall(overlay);
-    if (!tall.size) return overlaid(this.model.board, overlay);
-    const b = structuredClone(this.model.board);
-    R.makeRoom(b, tall, this.heightOf, this.state.held);
-    return overlaid(b, overlay);
+    const overlay = this.overlay(), tall = this.tall(overlay), b = overlaid(this.model.board, overlay);
+    if (tall.size) R.makeRoom(b, tall, this.heightOf, this.state.held, this.model.board);
+    return b;
   }
 
   /** The room a drag of cards `ids` has, on the board as it began or as others left it since: among the cards as drawn,

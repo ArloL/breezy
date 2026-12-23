@@ -60,13 +60,15 @@ extension Records {
 }
 
 extension Board {
-  /// How tall the cards of this board are that others are writing in or widening, by `measure` of each as it shows; none
-  /// that the overlay also moves, as one dragged is.
+  /// How tall the cards are that others have in hand, by `measure` of each as it shows: those of this board they write
+  /// in, widen or move, and those they are making; none moved while a lane is, as those go with it.
   public func tall(_ overlay: [String: LiveFields], measure: (Card) -> Double) -> [String: Double] {
     var out: [String: Double] = [:]
-    for (id, f) in overlay where f["gone"] == nil && f["pos"] == nil {
-      let text = f["text"]?.string, w = f["w"]?.number.flatMap { $0.isFinite ? $0 : nil }
-      guard var c = card(id), text != nil || w != nil else { continue }
+    let carried = lanes.contains { overlay[$0.id]?["pos"] != nil }
+    for (id, f) in overlay where f["gone"] == nil {
+      let text = f["text"]?.string, w = f["w"]?.number.flatMap { $0.isFinite ? $0 : nil }, stored = card(id)
+      guard stored != nil ? text != nil || w != nil || f["pos"] != nil && !carried : f["kind"]?.string == "card" else { continue }
+      var c = stored ?? Card(id: id, x: 0, y: 0, text: "")
       (c.text, c.w) = (text ?? c.text, w ?? c.w)
       out[id] = measure(c)
     }

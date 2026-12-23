@@ -15,7 +15,18 @@ private struct ClearOfOther: Decodable {
     var testDescription: String { name }
   }
 
+  struct Room: Decodable, CustomTestStringConvertible {
+    var name: String
+    var lane: [Double]
+    var cards: [String: [Double]]
+    var live: [String: LiveFields]
+    var want: [String: Double]
+    var h: Double
+    var testDescription: String { name }
+  }
+
   var copies: [Copy]
+  var room: [Room]
   static let all = try! JSONDecoder().decode(ClearOfOther.self, from: fixture("clear-of-other.json"))
 }
 
@@ -52,4 +63,15 @@ private func aCopyKeepsClearOfWhatAnotherHasNotFinished(c: ClearOfOther.Copy) {
   // one step
   core.model.undoManager.undo()
   #expect(core.board == was)
+}
+
+@MainActor @Test(arguments: ClearOfOther.all.room)
+private func whatAnotherIsMakingOrMovingInALaneHasItsRoomOnTheScreenAlone(c: ClearOfOther.Room) {
+  let core = core(c.cards, [lane("l", 0, 0, c.lane[0], c.lane[1])]), was = core.board
+  core.overlay = { c.live }
+  let drawn = core.drawn()
+  #expect(Dictionary(uniqueKeysWithValues: drawn.cards.map { ($0.id, $0.y) }) == c.want)
+  #expect(drawn.lanes[0].h == c.h)
+  #expect(core.board == was, "drawn only")
+  #expect(!core.model.undoManager.canUndo)
 }
