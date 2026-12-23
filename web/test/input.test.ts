@@ -11,7 +11,7 @@ import { boardRecord, cardRecord, laneRecord } from "../sync/records.ts";
 import { overlaid } from "../sync/overlay.ts";
 import { Store } from "../sync/store.ts";
 import type { SyncRecord } from "../sync/records.ts";
-import type { Board } from "../types.ts";
+import type { Board, Point } from "../types.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
@@ -584,8 +584,41 @@ test("a lane on another, pressed and let go where it was, stays", () => {
   b.cards.pop();
   const a = new App(b, fakePorts);
   const mouse = new Mouse(a);
-  mouse.down({ x: 400, y: 10, shiftKey: false, altKey: false }, 0);
-  mouse.move({ x: 420, y: 10 });
-  mouse.up({ x: 400, y: 10 });
+  mouse.down({ x: 320, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 340, y: 10 });
+  mouse.up({ x: 320, y: 10 });
   assert.deepEqual([places(a).l, places(a).m], [[0, 0], [48, 0]]);
+});
+
+/** Lane l, pressed at its header's (100, 10), let go with that at world `to`, seen at half size so all is in the window. */
+function dropAt(a: App, to: Point) {
+  a.view.setCamera({ x: 0, y: 0, zoom: 0.5 });
+  const mouse = new Mouse(a);
+  mouse.down({ x: 50, y: 5, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: to.x / 2, y: to.y / 2 });
+  mouse.up({ x: to.x / 2, y: to.y / 2 });
+}
+
+test("a lane dragged straight down onto another moves clear of it", () => {
+  const b = twoLanes();
+  b.cards.pop();
+  Object.assign(b.lanes[1]!, { x: 0, y: 960 });
+  const a = new App(b, fakePorts);
+  dropAt(a, { x: 100, y: 610 });
+  assert.deepEqual([places(a).l, places(a).m], [[-312, 600], [0, 960]]);
+});
+
+test("a lane let go on a lane another moved only down moves clear of where that is drawn", () => {
+  const a = new App(twoLanes(), fakePorts);
+  a.view.shown = () => ({ ...a.model.board, lanes: a.model.board.lanes.map((l) => (l.id === "m" ? { ...l, y: 960 } : l)) });
+  dropAt(a, { x: 700, y: 994 });
+  assert.deepEqual(places(a).l, [288, 984]);
+});
+
+test("a lane that moves clear leaves a loose card it was let go over", () => {
+  const b = twoLanes();
+  b.cards.push({ id: "f", x: 792, y: 648, w: 240, text: "f", color: 1 });
+  const a = new App(b, fakePorts);
+  dropAt(a, { x: 748, y: 634 });
+  assert.deepEqual([places(a).l, places(a).a, places(a).f], [[648, 744], [672, 816], [792, 648]]);
 });

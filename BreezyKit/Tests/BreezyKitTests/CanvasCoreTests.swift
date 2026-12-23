@@ -473,3 +473,35 @@ private func twoLanes() -> Board {
   c.release()
   #expect(places(c)["l"] == [0, 0] && places(c)["m"] == [48, 0])
 }
+
+/// Lane "l", pressed at its header's (100, 10), let go with that at `to`.
+@MainActor private func drop(_ c: CanvasCore, at to: Point) {
+  c.press(at: Point(x: 100, y: 10))
+  c.dragged(to: to)
+  c.release()
+}
+
+@MainActor @Test func aLaneDraggedStraightDownOntoAnotherMovesClearOfIt() {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 0, 960, 288)]))
+  drop(c, at: Point(x: 100, y: 610))
+  #expect(places(c)["l"] == [-312, 600] && places(c)["m"] == [0, 960])
+}
+
+@MainActor @Test func aLaneLetGoOnALaneAnotherMovedOnlyDownMovesClearOfWhereThatIsDrawn() {
+  let c = canvas(twoLanes())
+  c.shown = { [unowned c] in
+    var b = c.board
+    b.lanes = b.lanes.map { $0.id == "m" ? lane("m", 600, 960, 288) : $0 }
+    return b
+  }
+  drop(c, at: Point(x: 700, y: 994))
+  #expect(places(c)["l"] == [288, 984])
+}
+
+@MainActor @Test func aLaneThatMovesClearLeavesALooseCardItWasLetGoOver() {
+  var b = twoLanes()
+  b.cards.append(card("f", 792, 648))
+  let c = canvas(b)
+  drop(c, at: Point(x: 748, y: 634))
+  #expect(places(c)["l"] == [648, 744] && places(c)["a"] == [672, 816] && places(c)["f"] == [792, 648])
+}
