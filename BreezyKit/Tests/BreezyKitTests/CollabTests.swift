@@ -202,6 +202,67 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(d.other.taken.isEmpty)
 }
 
+@MainActor @Test func anEditEndedInTheTurnTheNextGestureBeginsIsPushedAndItsCardLetGoWhileThatOneIsOpen() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.beginTyping()
+  session.hold([C1])
+  model.update { $0.setText(C1, "typed") }
+  await d.settle()
+  // the Mac's mouseDown, and New Lane chosen during an edit: the edit's end and the next gesture's begin in one turn
+  model.end("Edit Card")
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 504))
+  await d.settle()
+  await d.settle()
+  #expect(d.other.taken == [C2])
+  var state = SpaceState()
+  (state.server, state.space, state.secret) = (d.store.state.server, d.store.state.space, d.store.state.secret)
+  let there = Store(state: state), clock = d.clock, t = FakeTransport(d.transport.server)
+  await SyncEngine(store: there, now: { clock.now }, transport: { _, _ in t }).sync()
+  #expect(there.board(d.b1).card(C1)?.text == "typed")
+  #expect(there.board(d.b1).card(C2)?.x == 480)
+  model.end("Move")
+  await d.settle()
+  #expect(d.other.taken.isEmpty)
+  // each gesture is its own undo step
+  model.undoManager.undo()
+  #expect(model.board.card(C1)?.text == "typed" && model.board.card(C2)?.x == 480)
+  model.undoManager.undo()
+  #expect(model.board.card(C1)?.text != "typed" && !model.undoManager.canUndo)
+}
+
+@MainActor @Test func aGestureBegunInTheTurnTheOneBeforeEndedStaysOneThoughItsHoldWidensAndThatEndIsToldWithinIt() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.begin()
+  session.hold([C1])
+  model.update(move(C1, 24))
+  model.end("Move")
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 504))
+  // the end of the gesture before is told here
+  await d.settle()
+  session.hold([C1])
+  model.update(move(C1, 48))
+  await d.settle()
+  #expect(d.other.taken == [C1, C2])
+  let pushes = d.pushes
+  model.update(move(C2, 528))
+  await d.settle()
+  #expect(d.pushes == pushes)
+  #expect(d.other.taken == [C1, C2])
+  model.end("Move")
+  await d.settle()
+  #expect(d.other.taken.isEmpty)
+  #expect([d.x(d.b1, C1), d.x(d.b1, C2)] == [48, 528])
+  model.undoManager.undo()
+  model.undoManager.undo()
+  #expect(!model.undoManager.canUndo)
+}
+
 @MainActor @Test func aDropThatWaitedForASyncUnderWayIsPushedWhileTheNextGestureIsOpenWithoutWhatThatOneHoldsAndThenLetGo() async {
   let d = await Setup()
   let (model, session) = d.open(d.b1), binding = d.bindings.last!, two = d.open(d.b2)
