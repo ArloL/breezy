@@ -608,6 +608,20 @@ test("a lane dragged straight down onto another moves clear of it", () => {
   assert.deepEqual([places(a).l, places(a).m], [[-312, 600], [0, 960]]);
 });
 
+test("a lane made larger over another by its corner stays", () => {
+  const b = twoLanes();
+  b.lanes[1]!.x = 336;
+  b.cards.pop();
+  const a = new App(b, fakePorts);
+  const mouse = new Mouse(a);
+  mouse.down({ x: 283, y: 715, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 334, y: 718 });
+  assert.equal(a.input.drag?.action, "resize");
+  mouse.up({ x: 430, y: 718 });
+  assert.equal(a.model.board.lanes[0]!.w, 432);
+  assert.deepEqual(places(a), { l: [0, 0], m: [336, 0], a: [24, 72] });
+});
+
 test("a lane let go on a lane another moved only down moves clear of where that is drawn", () => {
   const a = new App(twoLanes(), fakePorts);
   a.view.shown = () => ({ ...a.model.board, lanes: a.model.board.lanes.map((l) => (l.id === "m" ? { ...l, y: 960 } : l)) });
