@@ -165,8 +165,15 @@ test("on main the Intel job releases the app it builds for arm64, and the releas
     assert.match(job(name), /^    needs:\n    - version\n    - macos-build\n/m, name);
     assert.doesNotMatch(job(name), /- macos\n/, name);
   }
-  // no status function in their condition, so a red or skipped build skips them
-  for (const name of ["appcast", "release", "deploy", "relay"]) assert.match(job(name), /^    if: \$\{\{ needs\.version\.outputs\.newest == 'true' \}\}$/m, name);
+  // !cancelled(), as a red changes job would skip them otherwise, and so each needed job's result by name
+  const released = "!cancelled\\(\\) && needs\\.version\\.result == 'success' && needs\\.version\\.outputs\\.newest == 'true' && needs\\.macos-build\\.result == 'success'";
+  assert.match(job("appcast"), new RegExp(`^    if: \\$\\{\\{ ${released} \\}\\}$`, "m"));
+  assert.match(job("release"), new RegExp(`^    if: \\$\\{\\{ ${released} && needs\\.appcast\\.result == 'success' \\}\\}$`, "m"));
+  assert.match(job("release"), /^    needs:\n    - version\n    - macos-build\n    - appcast$/m);
+  // newest is set on main alone, so no pull request releases or deploys
+  assert.match(step(job("version"), "See whether this is main's newest commit"), /^      if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}$/m);
+  // no status function in their condition, so a red or skipped web job skips them
+  for (const name of ["deploy", "relay"]) assert.match(job(name), /^    if: \$\{\{ needs\.version\.outputs\.newest == 'true' \}\}$/m, name);
   for (const name of ["deploy", "relay"]) assert.doesNotMatch(job(name), /macos/, name);
   // and nothing else of the release waits on the list
   for (const name of ["web", "sync", "android", "version"]) assert.doesNotMatch(job(name), /^    if:|changes/m, name);
