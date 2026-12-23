@@ -343,6 +343,18 @@ class WebDevice {
         a.beginEdit(id);
         return this.typeAndFinish(o.text);
       }
+      case "edit": {
+        const a = this.open!.app;
+        if (!a.state.editing) {
+          const [id] = this.items("cards", o.n);
+          if (!id || m.inGesture) return null;
+          this.noteTaken();
+          a.beginEdit(id);
+        }
+        return a.state.editing ? (a.view as FakeView).focused!.type(o.text) : null;
+      }
+      case "done":
+        return this.open!.app.state.editing ? this.open!.app.endEditing() : null;
       case "newCard": {
         // as a double-click makes one: its top left where the pointer is, typed into, then finished
         if (m.inGesture) return null;

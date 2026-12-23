@@ -41,6 +41,8 @@ import Foundation
     var canvas: CanvasCore
   }
   private var open: Open?
+  /// The card an `edit` left open.
+  private var editing: String?
   /// Where the press that started the drag under way was.
   private var pressedAt: Point?
   private var visible = true
@@ -205,6 +207,29 @@ import Foundation
       model.begin()
       open.session.hold([id])
       edit(model, id, try o.string("text"), back: o["back"]?.bool == true)
+      model.end("Edit Card")
+    case "edit":
+      // an edit left open, as the app's field has it: typed on, the board stacked at each key
+      if editing == nil {
+        let taken = open.group.live?.taken ?? []
+        guard !model.inGesture, let id = items(model.board.cards.map(\.id), try o.int("n"), 1).first, !taken.contains(id) else { break }
+        model.begin()
+        open.session.hold([id])
+        editing = id
+      }
+      guard let id = editing, let was = model.board.card(id) else { break }
+      let text = was.text + (try o.string("text"))
+      model.update { [unowned self] b in
+        b.setText(id, text)
+        b.gravity(heights(b), beside: model.beside)
+      }
+    case "done":
+      guard let id = editing else { break }
+      editing = nil
+      model.update { [unowned self] b in
+        b.finishEdit(id)
+        b.gravity(heights(b), beside: model.beside)
+      }
       model.end("Edit Card")
     case "newCard":
       // as the app makes one: added and stacked, held, typed into, then finished, which takes an empty one away
@@ -376,6 +401,12 @@ import Foundation
     canvas.overlay = { session.overlay() }
     canvas.tallOf = { Self.height($0.text) }
     canvas.hold = { session.hold($0) }
+    canvas.editing = { [unowned self] in editing != nil }
+    binding.editing = { [unowned self] in editing }
+    binding.blocked = { [unowned self, unowned model] in
+      editing = nil
+      model.cancel(to: $0)
+    }
     open = Open(id: id, group: g, model: model, binding: binding, session: session, canvas: canvas)
     showLive(g)
     // as the apps do on opening a board
@@ -385,6 +416,7 @@ import Foundation
 
   private func close() {
     guard let o = open else { return }
+    if editing != nil { _ = try? op(.object(["op": .string("done")])) }
     open = nil
     pressedAt = nil
     o.binding.flush()
