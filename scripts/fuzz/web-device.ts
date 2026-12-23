@@ -332,10 +332,7 @@ class WebDevice {
       case "color":
         return m.perform("Colour", (b) => R.setColor(b, new Set(this.items("cards", o.n, o.count)), o.color));
       case "delete":
-        return m.perform("Delete", (b) => {
-          R.remove(b, new Set(this.items("cards", o.n, o.count)));
-          this.restack(b);
-        });
+        return m.perform("Delete", (b) => R.remove(b, new Set(this.items("cards", o.n, o.count))));
       case "type": {
         // as a person edits through the app: the side wanted turned up, its text typed over, then finished
         const [id] = this.items("cards", o.n);
@@ -624,7 +621,13 @@ class WebDevice {
     if (this.open && !this.open.model.inGesture) {
       // but for where stacking puts cards and how tall lanes grow, which stay local, and lanes' order, which a pull sets
       const content = (b: Board) => JSON.stringify([...b.cards.map((c) => [c.id, c.x, c.w, c.color, c.text, c.notes ?? ""]), ...[...b.lanes].sort((x, y) => (x.id < y.id ? -1 : 1)).map((l) => [l.id, l.x, l.y, l.w, l.title])]);
-      shown = { board: this.open.id, same: content(g.store.board(this.open.id)) === content(this.open.model.board) };
+      // and where it stacked them, which every device showing these cards and lanes does alike; stacked once more,
+      // nothing moves, but where two lanes overlap, which stack otherwise the second time
+      const places = (b: Board) => JSON.stringify([...b.cards.map((c) => [c.id, c.y]), ...b.lanes.map((l) => [l.id, l.h])].sort());
+      const now = this.open.model.board, again = structuredClone(now);
+      this.restack(again);
+      const overlap = now.lanes.some((l, i) => now.lanes.some((m, j) => i < j && R.intersects(l, m)));
+      shown = { board: this.open.id, same: content(g.store.board(this.open.id)) === content(now), places: places(now), again: places(again), overlap };
     }
     return { boards, pending: g.store.pending().length, overlays, mine: g.live?.mine.size ?? 0, connected: !!g.live?.connected, seen, status: g.engine.status.state, shown };
   }
