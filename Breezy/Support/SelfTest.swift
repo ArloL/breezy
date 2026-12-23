@@ -995,7 +995,8 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// ⌘Z and ⇧⌘Z in the Find field take back and bring back its typing, and never the board's steps (#709).
+  /// ⌘Z and ⇧⌘Z in the Find field take back and bring back its typing, and never the board's steps (#709). ⌘F, ⌘G and
+  /// ⇧⌘G work while a card or a lane's name is written (#712).
   @MainActor fileprivate static func findUndo(_ d: Driver) {
     let name = "find-undo"
     let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
@@ -1005,7 +1006,10 @@ extension SelfTest {
       finish(name, failure)
     }
     pasteboard.clearContents()
-    func key(_ way: String) { d.key("z", code: 6, mods: way == "⌘Z" ? .command : [.command, .shift]) }
+    func key(_ way: String) {
+      let (chars, code): (String, UInt16) = way.hasSuffix("F") ? ("f", 3) : way.hasSuffix("G") ? ("g", 5) : ("z", 6)
+      d.key(chars, code: code, mods: way.hasPrefix("⇧") ? [.command, .shift] : .command)
+    }
     func names() -> [String] { d.board.lanes.map(\.title) + d.board.cards.map(\.text) }
     func ground() { d.click(d.canvas.visibleWorldCentre) }
     var board: [String] = []
@@ -1082,20 +1086,60 @@ extension SelfTest {
       key("⇧⌘Z")
       if names() != board { done("the board clicked, ⇧⌘Z: the board has \(names())") }
     }
-    // over a lane's rename, which opening Find ends
+    // ⌘F, ⌘G and ⇧⌘G while a name or a card is written end that, keep what was typed as one step, and find (#712)
+    func written(_ what: String, _ old: String, _ text: String, _ way: String, then: @escaping @MainActor () -> Void) {
+      var before: [String] = []
+      steps.append {
+        before = board
+        board = board.map { $0 == old ? text : $0 }
+        if !d.enabled("f", mods: .command) { done("\(what): Find… is disabled") }
+        key(way)
+      }
+      awaitHits()
+      steps.append {
+        if d.canvas.editing != nil || d.canvas.renaming != nil { done("\(what): \(way) left the writing open") }
+        if names() != board { done("\(what): \(way) left \(names()), want \(board)") }
+        then()
+      }
+      steps.append { ground() }
+      steps.append {
+        key("⌘Z")
+        if names() != before { done("\(what), the board clicked, ⌘Z: the board has \(names()), want \(before)") }
+        key("⇧⌘Z")
+        if names() != board { done("\(what), the board clicked, ⇧⌘Z: the board has \(names()), want \(board)") }
+      }
+    }
+    func hit() -> Int {
+      guard let range = d.wc.finder.boardClient?.firstSelectedRange, range.length == 2 else { done("no hit is selected") }
+      return range.location
+    }
+    var found = 0
     steps.append { d.canvas.beginRename("l") }
     stretch("Shopping")
-    // ⌘F stays with the name's field, so as the window opens Find
-    steps.append {
-      let item = NSMenuItem()
-      item.tag = NSTextFinder.Action.showFindInterface.rawValue
-      d.wc.performTextFinderAction(item)
+    written("a lane's name", "Full", "Shopping", "⌘F") {
+      guard let field = d.window.firstResponder as? NSTextView, field.isFieldEditor, field.string == "Mi" else { done("a lane's name: ⌘F did not put the caret in Find") }
     }
-    steps.append {
-      board = names()
-      if !board.contains("Shopping") { done("a lane's rename: opening Find left \(board)") }
-    }
+    find()
     nothing("Find over a lane's rename", "Mi", hits: 2)
+    steps.append { d.canvas.beginEdit("a") }
+    stretch(" jam")
+    written("a card", "Milk", "Milk jam", "⌘G") {
+      if d.window.firstResponder !== d.canvas { done("a card: ⌘G left the keyboard off the board") }
+      found = hit()
+    }
+    steps.append { d.canvas.beginEdit("b") }
+    stretch(" tea")
+    written("another card", "Mint", "Mint tea", "⇧⌘G") {
+      if d.window.firstResponder !== d.canvas { done("another card: ⇧⌘G left the keyboard off the board") }
+      if hit() == found { done("⌘G, then ⇧⌘G: both went to the hit at \(found)") }
+    }
+    // in Find itself the caret stays there
+    find()
+    steps.append { d.wc.place(origin: NSPoint(x: -9000, y: -9000), zoom: 1); key("⌘G") }
+    steps.append {
+      if (d.window.firstResponder as? NSTextView)?.isFieldEditor != true { done("⌘G in Find took the keyboard from it") }
+      if !["a", "b"].contains(where: d.canvas.isVisible) { done("⌘G in Find went to no hit") }
+    }
     func next() {
       if steps.isEmpty { done(nil) }
       let step = steps.removeFirst()
