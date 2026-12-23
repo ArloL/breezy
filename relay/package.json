@@ -5,5 +5,5 @@
     "dev": "wrangler dev --port 58568",
     "deploy": "wrangler deploy"
   },
-  "devDependencies": { "wrangler": "4.173.1" }
+  "devDependencies": { "wrangler": "4.175.0" }
 }
