@@ -1081,6 +1081,7 @@ export const cases: Case[] = [
     name: "lines typed into a card in a lane put the card below it lower on the other device while they are typed, and back as they go",
     input: "mouse",
     edits: true,
+    draws: true,
     // the Mac's scene is its board's, without what others are still doing
     watches: ["chromium", "webkit", "firefox", "android", "firefox-android"],
     async run(s) {
