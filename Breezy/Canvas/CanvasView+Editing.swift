@@ -100,7 +100,7 @@ extension CanvasView {
   /// Scrolls the card being edited into sight, 16 pt in from the edges, then its caret: of a card taller than the view,
   /// only the caret's line.
   func revealEditing() {
-    guard let e = editing, let c = board.card(e.id) else { return }
+    guard let e = editing, let c = shown.card(e.id) else { return }
     let v = visibleRect
     var r = doc(drawnRect(c)).insetBy(dx: -16, dy: -16)
     let tall = r.height > v.height
@@ -136,7 +136,7 @@ extension CanvasView {
       if let c = board.card(e.id) { heights[e.id] = Double(TextMetrics.frontHeight(text, width: CGFloat(c.w))) }
       model.type(e.id, text, depth: e.undo.depth, stepped: e.undo.isUndoing || e.undo.isRedoing, heightOf: height)
     }
-    if let c = board.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
+    if let c = shown.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
     revealEditing()
   }
 

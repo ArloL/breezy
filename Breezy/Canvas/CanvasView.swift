@@ -458,7 +458,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     let zooming = !settle && laidOutZoom.map { $0 != zoom } ?? false
     laidOutZoom = zoom
     let scale = zooming ? step(exact) : exact
-    if let e = editing, let c = board.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
+    if let e = editing, let c = shown.card(e.id) { e.view.place(editorFrame(c, back: e.back)) }
     let grid = pixelGrid()
     let v = visibleRect
     let near = v.insetBy(dx: -v.width / 4, dy: -v.height / 4)
