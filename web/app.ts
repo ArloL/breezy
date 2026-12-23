@@ -738,8 +738,8 @@ export class App {
     return !!this.field?.can(way) || !this.state.editing && (way === "undo" ? m.canUndo || m.inGesture : m.canRedo);
   }
 
-  /** Has the field take back or bring back its typing first, as on the Mac; → whether that is all: with none left, an open
-   * card stays as it is, and a lane's rename ends. */
+  /** Has the field take back or bring back its typing first; → whether that is all: with none left, an open card stays
+   * as it is, and a lane's rename ends (not on the Mac). */
   private typingStep(way: Way) {
     const f = this.field, can = !!f?.can(way);
     if (can) f!.step(way);
