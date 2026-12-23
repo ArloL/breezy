@@ -42,7 +42,7 @@ export async function press(page: Page, ...keys: string[]) {
 
 /** For a case only macOS can play, for `why`: skipped elsewhere, saying so, and with `node --test --test-only` the only
  * kind that runs, as main's desktop job runs them on its Mac. */
-export const needsMac = (why: string, needs = true) => needs ? { only: true, skip: !MACOS && `needs macOS: ${why}` } : {};
+export const needsMac = (why: string, needs = true) => needs ? { only: process.execArgv.includes("--test-only"), skip: !MACOS && `needs macOS: ${why}` } : {};
 
 export const selected = (page: Page) => page.evaluate(() => getSelection()!.toString());
 

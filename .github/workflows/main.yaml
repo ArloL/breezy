@@ -110,7 +110,8 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: scripts/end-covered-runs.sh
   # whether the change needs one of GitHub's Macs (scripts/mac-changes.sh): a pull request waited for one for 77 % of its
-  # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift
+  # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift; and whether it needs the
+  # browser tests on Linux (scripts/pages-changes.sh), which read nothing of the Swift apps, the relay or the docs
   changes:
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -118,6 +119,7 @@ jobs:
       contents: read
     outputs:
       mac: ${{ steps.mac.outputs.mac }}
+      pages: ${{ steps.pages.outputs.pages }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -128,6 +130,10 @@ jobs:
       env:
         EVENT: ${{ github.event_name }}
       run: echo "mac=$(scripts/mac-changes.sh "$EVENT")" >> "${GITHUB_OUTPUT}"
+    - id: pages
+      env:
+        EVENT: ${{ github.event_name }}
+      run: echo "pages=$(scripts/pages-changes.sh "$EVENT")" >> "${GITHUB_OUTPUT}"
   # a pull request's Mac job, and on main what builds the release, both on Intel: arm64 Macs left finished pull requests
   # and fixes waiting on 2026-12-23, where Intel ones started within 6 min. The app's UI tests are too slow and fail there,
   # so macos runs them on arm64. With no answer from the changes job, a pull request's runs; no release without a version
@@ -343,10 +349,97 @@ jobs:
         path: _site
     - name: Make sure build did not change anything
       run: git diff --exit-code
-  # The platform replays in Chromium, WebKit and Firefox, and the smoke cases (scenarios/smoke.ts) on real devices against
-  # sync.php and the relay: the web app in Chromium with the Debug Mac app watching, driven through -BreezyControl, each
-  # case run once. On main, after the merge, as a pull request waited longest for its Mac and it was red 32 times from
-  # 2026-12-19 to 2026-12-23, 2 of them for a fault of the app; every case on every pair runs nightly
+  # The platform rows and trace replays (scenarios/platform) and native panning in Chromium, Firefox and WebKit, on Linux
+  # and before the merge (decided 2026-12-23): on a Mac, after it, they took 15 of its minutes and were red 32 times from
+  # 2026-12-19 to 2026-12-23, at least 19 of them for a wrong test and 2 for a fault of the app. In four parts of about
+  # as long (scripts/pages-parts.ts), 3 to 4 minutes of tests each on 4 CPUs. The cases are written in a Mac's keys and
+  # press Linux's own here (scenarios/chord.ts); those only macOS can play (page.ts's needsMac) are skipped here and
+  # run in the desktop job, and all of them on a Mac each night
+  pages:
+    needs: changes
+    # on every push to main, and on a pull request unless it is known to touch nothing the pages build or read: with no
+    # answer from the changes job, it runs
+    if: ${{ !cancelled() && needs.changes.outputs.pages != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      # each part's reds, not the first's alone
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      MISE_ENV: linux
+      PARTS: 4
+      # no Linux build
+      MISE_DISABLE_TOOLS: xcodegen
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+    - name: Install the web toolchain
+      run: npm ci
+    # Playwright's CDN drops a download now and then; a key of its own, as the android job's holds Chromium alone
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: playwright-pages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        path: ~/.cache/ms-playwright
+    # the packages the browsers need, kept as the android job keeps Chromium's, by the runner's image
+    - id: image
+      run: echo "os=$ImageOS" >> "${GITHUB_OUTPUT}"
+    - id: apt-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: apt-pages-${{ runner.os }}-${{ steps.image.outputs.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ~/apt-archives
+        restore-keys: apt-pages-${{ runner.os }}-${{ steps.image.outputs.os }}-
+    - name: Install Chromium, Firefox and WebKit
+      # well within the job's time, as a mirror that stalls takes it all
+      timeout-minutes: 8
+      run: |
+        echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-downloaded
+        printf 'Acquire::http::Timeout "30";\nAcquire::Retries "5";\n' | sudo tee /etc/apt/apt.conf.d/99retries
+        if compgen -G ~/apt-archives/'*.deb' > /dev/null; then sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/; fi
+        npx playwright-core install --with-deps chromium firefox webkit
+    - name: Keep the downloaded packages
+      id: apt-new
+      if: ${{ !cancelled() }}
+      run: |
+        mkdir -p ~/apt-archives
+        count() { find ~/apt-archives -name '*.deb' | wc -l; }
+        before=$(count)
+        for f in /var/cache/apt/archives/*.deb; do [ -e "$f" ] && [ ! -e ~/apt-archives/"${f##*/}" ] && cp "$f" ~/apt-archives/; done
+        echo "new=$(( $(count) - before ))" >> "${GITHUB_OUTPUT}"
+    # by the first part alone, as a key is never written twice
+    - if: ${{ !cancelled() && steps.apt-new.outputs.new != '0' && matrix.part == 1 }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ steps.apt-cache.outputs.cache-primary-key }}
+        path: ~/apt-archives
+    - name: Platform rows, trace replays and native panning
+      timeout-minutes: 9
+      env:
+        PART: ${{ matrix.part }}
+      run: node scripts/pages-parts.ts "$PART/$PARTS" | xargs node --test --test-force-exit
+    # a failing native case's flight recording
+    - if: ${{ failure() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: pages-scenarios-${{ matrix.part }}
+        path: build/scenarios
+    # what the machine did while a platform case never ended (#479)
+    - if: ${{ failure() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: held-${{ matrix.part }}
+        path: build/held
+  # What needs a Mac of the browsers' cases, and the smoke cases (scenarios/smoke.ts) on real devices against sync.php
+  # and the relay: the web app in Chromium with the Debug Mac app watching, driven through -BreezyControl, each case run
+  # once. On main, after the merge, as a pull request waited longest for its Mac; every case on every pair runs nightly
   desktop:
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: macos-latest
@@ -377,13 +470,14 @@ jobs:
       with:
         key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
         path: ~/Library/Caches/ms-playwright
-    - name: Install Chromium, WebKit and Firefox
-      run: npx playwright-core install chromium webkit firefox
-    - name: Platform rows and trace replays
-      run: node --test --test-force-exit scenarios/platform/*.test.ts
-    - name: Native panning in Chromium, Firefox and WebKit
+    # WebKit for the cases only macOS can play, Chromium for those and the smoke cases
+    - name: Install Chromium and WebKit
+      run: npx playwright-core install chromium webkit
+    # the files with a case marked needsMac, and of them those cases alone (scripts/test/pages.test.ts): ⌘⌫ in WebKit,
+    # which has no key that deletes to a line's start off the Mac
+    - name: The platform cases only macOS can play
       timeout-minutes: 4
-      run: node --test --test-force-exit scenarios/native.e2e.ts
+      run: node --test --test-only --test-force-exit scenarios/platform/keys.test.ts
     - name: Build the Mac app
       run: |
         xcodegen generate
@@ -710,6 +804,7 @@ jobs:
     - macos
     - web
     - sync
+    - pages
     - desktop
     - android
     # GitHub Actions skips this job when any of the dependents fail. And skips
@@ -720,11 +815,11 @@ jobs:
     timeout-minutes: 5
     steps:
     - run: echo "Use this job as the required status check of this workflow"
-    # the only skips that count, on a pull request: desktop's, macos's, and macos-build's where the changes job succeeded
-    # and said false
+    # the only skips that count, on a pull request: desktop's, macos's, and macos-build's and pages's where the changes job
+    # succeeded and said false of each
     - name: Check that all jobs were successful
       env:
         EVENT: ${{ github.event_name }}
         RESULTS: ${{ toJSON(needs) }}
       run: |
-        echo "$RESULTS" | jq --exit-status --arg event "$EVENT" '. as $n | (["android", "changes", "desktop", "macos", "macos-build", "sync", "web"] - keys == []) and (to_entries | all(.value.result == "success" or (.value.result == "skipped" and (if $event == "pull_request" then .key == "desktop" or .key == "macos" or (.key == "macos-build" and $n.changes.result == "success" and $n.changes.outputs.mac == "false") else false end))))' || exit 1
+        echo "$RESULTS" | jq --exit-status --arg event "$EVENT" '. as $n | (["android", "changes", "desktop", "macos", "macos-build", "pages", "sync", "web"] - keys == []) and (to_entries | all(.value.result == "success" or (.value.result == "skipped" and (if $event == "pull_request" then .key == "desktop" or .key == "macos" or ($n.changes.result == "success" and ((.key == "macos-build" and $n.changes.outputs.mac == "false") or (.key == "pages" and $n.changes.outputs.pages == "false"))) else false end))))' || exit 1

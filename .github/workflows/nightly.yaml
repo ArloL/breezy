@@ -48,11 +48,13 @@ defaults:
     shell: bash -e -o pipefail {0}
 
 jobs:
-  # every case on the desktop browsers and the Mac app, each kind acting once and watching once; the Mac acts here alone
+  # every case on the desktop browsers and the Mac app, each kind acting once and watching once; the Mac acts here alone;
+  # and the browsers' own set, as Main's pages job plays it on Linux
   desktop:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'desktop' }}
     runs-on: macos-latest
-    timeout-minutes: 75
+    # 75 for the devices, the hub and the plants, and 25 for the browsers' own set
+    timeout-minutes: 100
     permissions:
       contents: read
     # every night films the browsers and keeps a failing case's films, unless dispatched with none: a desktop night with
@@ -132,6 +134,20 @@ jobs:
         if-no-files-found: ignore
         name: plants-L5-L6
         path: build/plants
+    # the browsers' whole set on a Mac, whose WebKit is nearer to the iPhone's than Linux's: the platform rows and trace
+    # replays and native panning, which Main plays on Linux for every pull request, with a Mac's own keys here, and the
+    # cases only macOS can play among them
+    - name: Platform rows, trace replays and native panning
+      if: ${{ !cancelled() }}
+      timeout-minutes: 25
+      run: node --test --test-force-exit scenarios/platform/*.test.ts scenarios/native.e2e.ts
+    # what the machine did while a platform case never ended (#479)
+    - if: ${{ failure() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: held
+        path: build/held
   # the owner's strokes in the browsers (level 3, TESTING.md), a job of their own: about 12 minutes, where the desktop
   # job's devices take 40, so that a question about them alone is asked with only=strokes
   strokes:
