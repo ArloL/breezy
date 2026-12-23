@@ -24,9 +24,9 @@ export function draw(seed: number, n: number): Step[] {
   });
 }
 
-/** Two rules are looked for only with RULES_ALL=1, as main breaks them (the report of the branch hub-rules has the seeds):
- * the swipe's, until a drop the model takes for none, while the other changed the lane, no longer leaves the card
- * selected; one order on all screens, until a card made where a held one lay, then dropped back, stacks alike everywhere. */
+/** Two rules are looked for only with RULES_ALL=1, as main breaks them: the swipe's, until a drop the model takes for
+ * none, while the other changed the lane, no longer leaves the card selected (seed 171); the same places on all screens,
+ * until a card made where a held one lay, which is then dropped back, stacks alike everywhere (seeds 5220, 5257). */
 const ALL = process.env.RULES_ALL === "1";
 const text = (lines: number) => `w${"\n2".repeat(lines)}`;
 /** Where the cards nobody holds are. */
