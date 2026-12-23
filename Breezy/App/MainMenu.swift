@@ -42,8 +42,9 @@ enum MainMenu {
       submenu("Find", [
         finder("Find…", .showFindInterface, "f"),
         finder("Find Next", .nextMatch, "g"),
-        finder("Find Previous", .previousMatch, "g", [.command, .shift]),
-        finder("Use Selection for Find", .setSearchString, "e"),
+        finder("Find Previous", .previousMatch, "g", mods: [.command, .shift]),
+        // of the text the caret is in, too
+        finder("Use Selection for Find", .setSearchString, "e", #selector(NSResponder.performTextFinderAction(_:))),
       ]),
     ]))
     main.addItem(submenu("View", [
@@ -83,8 +84,10 @@ enum MainMenu {
     return i
   }
 
-  private static func finder(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
-    let i = item(title, #selector(NSResponder.performTextFinderAction(_:)), key, mods)
+  private static func finder(_ title: String, _ action: NSTextFinder.Action, _ key: String,
+                             _ selector: Selector = #selector(BoardWindowController.findOnBoard(_:)),
+                             mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+    let i = item(title, selector, key, mods)
     i.tag = action.rawValue
     return i
   }
