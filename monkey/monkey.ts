@@ -240,6 +240,8 @@ class Run {
           return r && r.y + r.height / 2 < visualViewport!.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
         }, op.q);
         if (!p) return void (this.cur.note = `${this.cur.note ?? ""} no ${op.q}`);
+        // whether Undo is offered, read as it is pressed, in a replay too
+        if (op.q === '[data-act="undo"]' && this.cur.name === "undo") this.cur.undoable = (await d.probe()).undoable;
         return this.op({ o: "press", ...p, n: 1 }, false);
       }
       case "type": {
@@ -261,7 +263,9 @@ class Run {
         }
         return;
       }
-      case "key": return page.keyboard.press(op.k);
+      case "key":
+        if (/\+z$/.test(op.k) && !op.k.includes("Shift") && this.cur.name === "undo") this.cur.undoable = (await d.probe()).undoable;
+        return page.keyboard.press(op.k);
       case "drag": {
         const pts = Array.from({ length: 8 }, (_, k) => ({ x: op.x + ((op.x2 - op.x) * (k + 1)) / 8, y: op.y + ((op.y2 - op.y) * (k + 1)) / 8 }));
         if (d.phone) {
@@ -630,7 +634,6 @@ async function act(run: Run, rng: Rng, di: number, i: number) {
     case "undo": case "redo":
       await (d.phone || rng.chance(0.3) ? run.op({ o: "sel", q: `[data-act="${name}"]` }) : run.op({ o: "key", k: name === "undo" ? `${mod}+z` : `${mod}+Shift+z` }));
       step.rebase = true;
-      step.undoable = pr.undoable;
       break;
     case "reopen": await run.op({ o: "relaunch" }); break;
     case "undoredo": step.check = "undoredo"; step.rebase = true; break;
@@ -723,7 +726,6 @@ async function replay(steps: Step[], seed: number, quiet = false) {
       const step = run.begin(s.d, s.name);
       step.check = s.check;
       step.rebase = s.rebase;
-      step.undoable = s.undoable;
       for (const op of s.ops) await run.op(op);
       await finish(run, step, before);
     }
