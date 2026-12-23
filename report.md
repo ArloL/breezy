@@ -7,3 +7,4 @@ Edits cases added
 Collab, BoardModel tests added
 BoardBinding tests added; re-measuring
 CanvasCore assertion added
+mouse re-measured; waiting on Edits, Live, BoardBinding, CanvasCore
