@@ -263,6 +263,24 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(!model.undoManager.canUndo)
 }
 
+@MainActor @Test func aNewCardMadeStraightOutOfAnEditIsHeldAloneAndTheEditPushed() async {
+  let N = id(0xb7), d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.beginTyping()
+  session.hold([C1])
+  model.update { $0.setText(C1, "typed") }
+  await d.settle()
+  model.end("Edit Card")
+  model.begin()
+  model.update { $0.cards.append(card(N, 960, 0)) }
+  model.beginTyping()
+  session.hold([N])
+  await d.settle()
+  await d.settle()
+  #expect(d.other.taken == [N])
+  #expect(!d.store.pending.contains { $0.id == C1 })
+}
+
 @MainActor @Test func aDropThatWaitedForASyncUnderWayIsPushedWhileTheNextGestureIsOpenWithoutWhatThatOneHoldsAndThenLetGo() async {
   let d = await Setup()
   let (model, session) = d.open(d.b1), binding = d.bindings.last!, two = d.open(d.b2)
