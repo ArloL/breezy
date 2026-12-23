@@ -273,3 +273,14 @@ test("the pointer shows a hand over a link, but not in a drag", () => {
   m.leave();
   assert.equal(m.overLink(), false);
 });
+
+test("a press on a blank new card, which goes with its edit, takes what a mouse finds there then, not a finger", () => {
+  const app = fakeApp({ "10,10": { kind: "card", id: "new" } });
+  app.model.board.cards.push(card("new", 10, 10));
+  // a finger reaches further than a pointer: here to card a
+  app.input.hit = (_p: Point, touch?: boolean): Hit =>
+    app.model.board.cards.some((c) => c.id === "new") ? { kind: "card", id: "new" } : touch ? { kind: "card", id: "a" } : { kind: "empty" };
+  app.endEditing = () => { app.model.board.cards = app.model.board.cards.filter((c) => c.id !== "new"); };
+  new Mouse(app).down(at(10, 10), 0);
+  assert.deepEqual(app.calls, [["select", []]]);
+});
