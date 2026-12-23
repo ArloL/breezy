@@ -6,8 +6,11 @@ import Foundation
 /// `pending` and `mine` add up, `connected` needs every live layer connected, `status` is the first space's.
 enum Snapshot {
   /// `shown` is the open board's model, unless it is in a gesture: whether its content is its store's, leaving out what
-  /// stacking moves here.
-  @MainActor static func of(_ spaces: Spaces, shown: (id: String, model: BoardModel, store: Store)? = nil) -> JSONValue {
+  /// stacking moves here; where it stacked them (`places`), which every device showing these cards and lanes does alike,
+  /// and where it would once more (`again`): nowhere else, but where two lanes `overlap`.
+  @MainActor static func of(
+    _ spaces: Spaces, shown: (id: String, model: BoardModel, store: Store, restack: ((inout Board) -> Void)?)? = nil
+  ) -> JSONValue {
     var boards: Fields = [:], overlays: Fields = [:], seen: Set<String> = []
     var pending = 0, mine = 0
     for g in spaces.spaces {
@@ -39,7 +42,15 @@ enum Snapshot {
       "connected": .bool(connected), "seen": .array(seen.sorted().map(JSONValue.string)),
       "status": .string(status(spaces.spaces.first?.engine.status.state ?? .local)),
       "shown": shown.flatMap { s in
-        s.model.inGesture ? nil : .object(["board": .string(s.id), "same": .bool(content(s.store.board(s.id)) == content(s.model.board))])
+        guard !s.model.inGesture else { return nil }
+        let now = s.model.board, lanes = now.lanes
+        var again = now
+        s.restack?(&again)
+        let overlap = lanes.indices.contains { i in lanes[..<i].contains { $0.rect.intersects(lanes[i].rect) } }
+        return .object([
+          "board": .string(s.id), "same": .bool(content(s.store.board(s.id)) == content(now)), "places": places(now),
+          "again": places(again), "overlap": .bool(overlap),
+        ])
       } ?? .null,
     ])
   }
@@ -49,6 +60,10 @@ enum Snapshot {
   static func content(_ b: Board) -> [String] {
     b.cards.map { "\($0.id) \($0.x) \($0.w) \($0.color) \($0.text) \($0.notes ?? "")" }
       + b.lanes.sorted { $0.id < $1.id }.map { "\($0.id) \($0.x) \($0.y) \($0.w) \($0.title)" }
+  }
+
+  static func places(_ b: Board) -> JSONValue {
+    .array(b.cards.map { .array([.string($0.id), .number($0.y)]) } + b.lanes.map { .array([.string($0.id), .number($0.h)]) })
   }
 
   static func status(_ s: SyncStatus.State) -> String {
