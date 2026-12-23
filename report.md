@@ -6,3 +6,4 @@ started
 19:43 per-file pass: 21 of 44 files; red: keys 32, harness 1, link 1, looks 2
 19:46 per-file pass: 24 of 44 files; new-lane 3 red
 19:50 per-file pass: 40 of 44 files; text 3 red
+19:52 step 1: the list of failures by cause
