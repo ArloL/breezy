@@ -481,7 +481,7 @@ jobs:
     # which has no key that deletes to a line's start off the Mac
     - name: The platform cases only macOS can play
       timeout-minutes: 4
-      run: node --test --test-only --test-force-exit scenarios/platform/keys.test.ts
+      run: scripts/play-mac-only.sh scenarios/platform/keys.test.ts
     - name: Build the Mac app
       run: |
         xcodegen generate

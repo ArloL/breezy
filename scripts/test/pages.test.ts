@@ -110,7 +110,7 @@ test("the pages job plays its part of the set on Linux, as many parts as its mat
 test("the desktop job plays on its Mac the cases only macOS can play, from each file that marks one, and the night the whole set", () => {
   const marked = tracked.filter((f) => /^scenarios\/platform\/[^/]+\.test\.ts$/.test(f) && /\bneedsMac\(/.test(readFileSync(join(root, f), "utf8")));
   assert.ok(marked.length > 0);
-  const run = /^      run: node --test --test-only --test-force-exit (.+)$/m.exec(job("desktop"))?.[1]?.split(" ") ?? [];
+  const run = /^      run: scripts\/play-mac-only.sh (.+)$/m.exec(job("desktop"))?.[1]?.split(" ") ?? [];
   assert.deepEqual(run.sort(), marked.sort());
   assert.match(job("desktop"), /^    runs-on: macos-/m);
   assert.doesNotMatch(job("desktop"), /scenarios\/platform\/\*|native\.e2e/);
