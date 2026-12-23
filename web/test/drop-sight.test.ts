@@ -129,7 +129,7 @@ test("a card that rests partly in sight glides whole into sight, no further", ()
 test("a card that rests under the bottom bar comes above it", () => {
   // let go on the lower half of b, which ends under the bar at the bottom: c rests below it
   const b = board();
-  b.cards[1]!.text = lines("b", 20);
+  b.cards[1]!.text = lines("b", 21);
   const p = phone(b, { x: 0, y: 0, zoom: 1 });
   p.carry("c", { x: 144, y: 500 });
   const c = R.card(p.app.model.board, "c")!;
@@ -138,9 +138,32 @@ test("a card that rests under the bottom bar comes above it", () => {
 });
 
 test("a card taller than the screen that rests out of sight shows from its top", () => {
-  const p = phone(board(40));
-  p.carry("c", IN_LANE);
+  // let go just above the lane's end, 140 pt down the screen; it rests from 216 to 1200, the screen beginning at 1300
+  const b = board(40);
+  b.cards[2]!.y = 1512;
+  b.cards[3]!.y = 2616;
+  const p = phone(b, { x: 0, y: -1300, zoom: 1 });
+  p.carry("c", { x: 144, y: 120 });
+  assert.equal(R.card(p.app.model.board, "c")!.y, 216);
   assert.equal(p.rect("c").top, PHONE.top + 16);
+});
+
+test("a card that rests with as much in sight as where it was let go: the view stays", () => {
+  // the lane 60 pt past the screen's left edge: c, let go 30 pt past it, rests 36 pt past it, below the lane's cards
+  const from = { x: -60, y: 0, zoom: 1 }, p = phone(board(), from);
+  p.app.model.update((b) => (R.card(b, "c")!.y = 408));
+  p.carry("c", { x: 10, y: 500 });
+  assert.deepEqual([R.card(p.app.model.board, "c")!.x, R.card(p.app.model.board, "c")!.y], [24, 216]);
+  assert.ok(!p.shows("c"));
+  p.still(from);
+});
+
+test("a card that flies out of sight up a lane partly past the screen's edge: the view goes up, not across", () => {
+  const from = { x: -60, y: -500, zoom: 1 }, p = phone(board(), from);
+  p.carry("c", { x: 10, y: 400 });
+  assert.deepEqual([R.card(p.app.model.board, "c")!.x, R.card(p.app.model.board, "c")!.y], [24, 216]);
+  assert.equal(p.rect("c").top, PHONE.top + 16);
+  assert.equal(p.view.camera.goal().x, from.x);
 });
 
 test("a card taller than the screen that rests filling it: the view stays", () => {

@@ -52,6 +52,11 @@ export interface Match {
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
+const bounds = (rs: Rect[]): Rect => {
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+
 export class App {
   touching: boolean;
   /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
@@ -690,23 +695,29 @@ export class App {
     return ids;
   }
 
-  /** The view follows cards a drop sent out of sight: let go at `was`, they rest more than a grid step from there, as
-   * at the end of a lane's stack, which may be far above the screen. It glides the least that shows them whole; what
-   * fills the screen, along or across, shows all it can. Cards that rest where they were let go, or in sight, even a
-   * point from an edge, move nothing: a drop that moves the board for no reason is worse. */
+  /** The view follows cards a drop sent out of sight: let go at `was`, they rest with more of them hidden than there,
+   * by a grid step or more, as at the end of a lane's stack, which may be far above the screen. It glides the least
+   * that shows them whole, and only up and down, or across, where more was hidden; what fills the screen that way shows
+   * all it can. Cards that rest where they were let go, or as much in sight as there, move nothing: a drop that moves
+   * the board for no reason is worse. */
   followDrop(was: readonly (Point & { id: string })[]) {
-    const at = was.flatMap((w) => {
-      const c = R.card(this.model.board, w.id);
-      return c ? [[w, c] as const] : [];
-    });
-    if (!at.some(([w, c]) => Math.abs(c.x - w.x) > R.GRID || Math.abs(c.y - w.y) > R.GRID)) return;
-    const rs = at.map(([, c]) => this.view.rectOf(c)), cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom;
-    const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
-    const fill = (lo: number, size: number, from: number, to: number) => lo <= from && lo + size >= to ? [from + 1 / z, to - from - 2 / z] as const : [lo, size] as const;
-    const [x, w] = fill(x0, Math.max(...rs.map((r) => r.x + r.w)) - x0, (a.left - cam.x) / z, (a.right - cam.x) / z);
-    const [y, h] = fill(y0, Math.max(...rs.map((r) => r.y + r.h)) - y0, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
-    if (!revealing(cam, { x, y, w, h }, a, "top", 0)) return;
-    const pan = this.view.reveal({ x, y, w, h });
+    const rest: Rect[] = [], held: Rect[] = [];
+    for (const w of was) {
+      const c = R.card(this.model.board, w.id), r = c && this.view.rectOf(c);
+      if (r) rest.push(r), held.push({ ...r, x: w.x, y: w.y });
+    }
+    if (!rest.length) return;
+    const cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom, r = bounds(rest), h = bounds(held);
+    const along = (lo: number, size: number, heldLo: number, heldSize: number, from: number, to: number) => {
+      const cut = (lo: number, size: number) => Math.max(0, from - lo) + Math.max(0, lo + size - to);
+      const stays = (lo <= from && lo + size >= to) || cut(lo, size) < cut(heldLo, heldSize) + R.GRID;
+      // 17: within the 16 a reveal keeps from each edge
+      return stays ? [from + 17 / z, to - from - 34 / z] as const : [lo, size] as const;
+    };
+    const [x, w] = along(r.x, r.w, h.x, h.w, (a.left - cam.x) / z, (a.right - cam.x) / z);
+    const [y, t] = along(r.y, r.h, h.y, h.h, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
+    if (!revealing(cam, { x, y, w, h: t }, a, "top", 0)) return;
+    const pan = this.view.reveal({ x, y, w, h: t });
     if (pan) this.flight.note("decision", "reveal", { path: "drop", pan: [Math.round(pan.x), Math.round(pan.y)] });
   }
 
