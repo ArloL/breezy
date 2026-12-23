@@ -706,15 +706,17 @@ export class App {
     return ids;
   }
 
-  /** The view follows cards a drop sent out of sight: let go at `was`, they rest with more of them hidden than there,
+  /** The view follows cards, or a lane, a drop sent out of sight: let go at `was`, they rest with more of them hidden than there,
    * by a grid step or more, as at the end of a lane's stack, which may be far above the screen. It glides the least
    * that shows them whole, and only up and down, or across, where more was hidden; what fills the screen that way shows
    * all it can. Cards that rest where they were let go, or as much in sight as there, move nothing: a drop that moves
-   * the board for no reason is worse. */
+   * the board for no reason is worse. A lane too big to fit shows its top left, with its title. */
   followDrop(was: readonly (Point & { id: string })[]) {
     const rest: Rect[] = [], held: Rect[] = [];
+    let lane = false;
     for (const w of was) {
-      const c = this.placed(w.id), r = c && this.view.rectOf(c);
+      const l = R.lane(this.view.shown(), w.id), c = this.placed(w.id), r = l ? R.laneRect(l) : c && this.view.rectOf(c);
+      lane ||= !!l;
       if (r) rest.push(r), held.push({ ...r, x: w.x, y: w.y });
     }
     if (!rest.length) return;
@@ -728,7 +730,8 @@ export class App {
     const [x, w] = along(r.x, r.w, h.x, h.w, (a.left - cam.x) / z, (a.right - cam.x) / z);
     const [y, t] = along(r.y, r.h, h.y, h.h, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
     if (!revealing(cam, { x, y, w, h: t }, a, "top", 0)) return;
-    const pan = this.view.reveal({ x, y, w, h: t });
+    // a lane is gone to whole: the least pan may leave its title out
+    const pan = this.view.reveal(lane ? r : { x, y, w, h: t });
     if (pan) this.flight.note("decision", "reveal", { path: "drop", pan: [Math.round(pan.x), Math.round(pan.y)] });
   }
 

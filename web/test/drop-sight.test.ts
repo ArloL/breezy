@@ -10,7 +10,7 @@ import { Mouse } from "../mouse.ts";
 import * as R from "../rules.ts";
 import { Store } from "../sync/store.ts";
 import type { Board, Cam, Point } from "../types.ts";
-import { fakeHeight, fakePorts, PHONE, type FakeView } from "./fakes.ts";
+import { DESKTOP, fakeHeight, fakePorts, PHONE, type FakeView } from "./fakes.ts";
 import { settle } from "./helpers/store.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
@@ -232,4 +232,81 @@ test("another device's drop into the lane moves no view", () => {
   binding.pull();
   assert.deepEqual([R.card(app.model.board, "c")!.x, R.card(app.model.board, "c")!.y], [24, 216]);
   assert.deepEqual([view.camera.goal(), view.camera.moving], [START, false]);
+});
+
+/** Lane `l`, `h` tall, and lane `m` at `x`, both at the top; l's one card at its top. */
+const twoLanes = (x: number, h = 720): Board => ({
+  cards: [{ id: "a", x: 24, y: 72, w: 240, text: "a", color: 1 }],
+  lanes: [
+    { id: "l", x: 0, y: 0, w: 288, h, title: "l" },
+    { id: "m", x, y: 0, w: 288, h: 720, title: "m" },
+  ],
+});
+
+/** Lane l, taken by its header at world x `at`, let go `by` world points right: by a finger on a touch screen, else a
+ * mouse. Where its edges show once the view is there. */
+function dropLane(p: ReturnType<typeof phone>, at: number, by: number) {
+  const from = p.view.toScreen({ x: at, y: 24 }), to = { x: from.x + by * p.view.cam.zoom, y: from.y };
+  if (p.app.touching) {
+    p.finger.down(1, from.x, from.y, 1000);
+    p.finger.tick(1400);
+    p.finger.move(1, to.x, to.y, 1401);
+    assert.equal(p.app.input.drag?.action, "lane");
+    p.finger.up(1, to.x, to.y, 1500);
+  } else {
+    const mouse = new Mouse(p.app);
+    mouse.down({ ...from, shiftKey: false, altKey: false }, 1000);
+    mouse.move(to);
+    assert.equal(p.app.input.drag?.action, "lane");
+    mouse.up(to);
+  }
+  const l = R.lane(p.app.model.board, "l")!, c = p.view.camera.goal();
+  return { x: l.x, left: l.x * c.zoom + c.x, right: (l.x + l.w) * c.zoom + c.x, top: l.y * c.zoom + c.y };
+}
+
+/** A phone 375 × 812 at the zoom it opens a board with that it cannot show whole and be read. */
+function narrow(b: Board) {
+  b.cards.push({ id: "far", x: 1800, y: 72, w: 240, text: "far", color: 1 });
+  const p = phone(b);
+  p.view.screen = { ...PHONE, w: 375 };
+  const cam = p.app.opening();
+  assert.equal(cam.zoom, 0.75);
+  p.view.setCamera(cam);
+  return p;
+}
+
+test("a phone's view follows a lane that moved clear out of sight", () => {
+  const p = narrow(twoLanes(360));
+  const r = dropLane(p, 48, 408), a = p.view.area();
+  assert.equal(r.x, 672, "right of the other");
+  assert.ok(p.view.camera.moving, "it glides");
+  assert.equal(r.right, a.right - 16);
+  assert.ok(r.left >= a.left + 16 && r.top >= a.top + 16, JSON.stringify(r));
+});
+
+test("a desktop's view follows a lane that moved clear out of sight", () => {
+  const p = phone(twoLanes(900), { x: 0, y: 40, zoom: 1 }, false);
+  p.view.screen = DESKTOP;
+  const r = dropLane(p, 48, 948);
+  assert.equal(r.x, 1224, "right of the other");
+  assert.equal(r.right, DESKTOP.w - 16);
+  assert.equal(p.view.camera.goal().y, 40, "across only");
+});
+
+test("a lane that moved clear and is still in view moves no view", () => {
+  const from = { x: 0, y: 40, zoom: 1 }, p = phone(twoLanes(360), from, false);
+  p.view.screen = DESKTOP;
+  assert.equal(dropLane(p, 48, 408).x, 672);
+  p.still(from);
+});
+
+test("a lane larger than the window that moved out of sight shows its top left with its title", () => {
+  // 720 × 1440 on a phone, seen from x 700: let go on m it moves clear to the left, out of sight
+  const b = twoLanes(792, 1440);
+  b.lanes[0]!.w = 720;
+  const p = phone(b, { x: -525, y: 158, zoom: 0.75 });
+  p.view.screen = { ...PHONE, w: 375 };
+  const r = dropLane(p, 710, 336), a = p.view.area();
+  assert.equal(r.x, 48);
+  assert.deepEqual([r.left, r.top], [a.left + 16, a.top + 16]);
 });
