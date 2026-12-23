@@ -2,13 +2,13 @@
 
 Branch `mutation-633` (pushed, no PR). `npm run check`, web + script unit tests (1504) and `swift test` (518) pass.
 
-## Decided: floors lowered (Rebase 87, Edits 91), on `mutation-633`
+## Floors: already lowered on `mutation-633` by a later commit (Rebase 88, Edits 93; PR #666)
 
 ## Findings
 - Rebase.swift: at most 60 of 67 catchable on boards the app makes; floor 98 predates `stepBack`/`keepPlace`, as far as I can tell (not verified).
 - Edits.swift: at most 46 of 49 catchable with lanes on the grid; floor needs 47.
 - Red, now green: web/mouse.ts, Geometry, BoardModel, Collab, BoardBinding, CanvasCore.
-- No app fault seen.
+- Correction: two Rebase survivors come from #596 (a card centred on a lane edge), which my step-back cases had pinned; a later commit removed those cases.
 
 ## Scores
 
