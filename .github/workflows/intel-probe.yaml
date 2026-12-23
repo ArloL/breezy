@@ -13,7 +13,7 @@ jobs:
   macos:
     runs-on: macos-26-intel
     if: contains(github.event.head_commit.message, '[macos]')
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -25,6 +25,10 @@ jobs:
       run: swift test --package-path BreezyKit
     - name: Enable automation mode
       run: sudo automationmodetool enable-automationmode-without-authentication
+    - name: Sample the load and the app
+      run: |
+        mkdir -p build/load
+        nohup bash -c 'n=0; while true; do n=$((n+1)); date -u +%T; uptime; ps -Ao pcpu,rss,comm -r | head -8; pgrep -x Breezy > /dev/null && sample Breezy 2 -file build/load/sample-$n.txt > /dev/null 2>&1; sleep 28; done' > build/load/load.txt 2>&1 &
     - name: Test the app
       run: |
         xcodebuild \
@@ -43,6 +47,12 @@ jobs:
         if-no-files-found: ignore
         name: mac-crash
         path: build/mac-crash
+    - if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: load
+        path: build/load
     - name: Build
       env:
         NEW_VERSION: ''
