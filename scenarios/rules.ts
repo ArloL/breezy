@@ -24,9 +24,7 @@ export function draw(seed: number, n: number): Step[] {
   });
 }
 
-/** Two rules are looked for only with RULES_ALL=1, as main breaks them: the swipe's, until a drop the model takes for
- * none, while the other changed the lane, no longer leaves the card selected (seed 171); the same places on all screens,
- * until a card made where a held one lay, which is then dropped back, stacks alike everywhere (seeds 5220, 5257). */
+/** Two rules are looked for only with RULES_ALL=1, as main breaks them (#703). */
 const ALL = process.env.RULES_ALL === "1";
 const text = (lines: number) => `w${"\n2".repeat(lines)}`;
 /** Where the cards nobody holds are. */
@@ -82,7 +80,8 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       const more = open[s.by] === "edit" && (s.do === "open" || s.do === "write");
       if (open[s.by] && !more) {
         await letGo(s.by, s.do === "letGo" && s.giveUp);
-        // a hand needs a moment for its next act
+        // #704: a card stays locked for the other when its owner acts again before the drop has synced; the wait goes once
+        // that is mended
         await ds[s.by]!.wait(300);
       }
       const d = ds[s.by]!, sc = await d.scene(), l = sc.lanes[0];
