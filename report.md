@@ -1,1 +1,2 @@
 started
+set up; measuring
