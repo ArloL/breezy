@@ -19,6 +19,11 @@ import type { LiveItem } from "../sync/overlay.ts";
 import type { Edit } from "../sync/records.ts";
 import type { Board, Card } from "../types.ts";
 import type { Group } from "../sync/spaces.ts";
+import { App } from "../app.ts";
+import { fakePorts } from "./fakes.ts";
+
+globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
+globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
 
 const id = (n: number) => encode(new Uint8Array(16).fill(n));
 const [C1, C2, C3] = [0xc1, 0xc2, 0xc3].map(id);
@@ -456,4 +461,12 @@ test("the binding sees a card another is making, which is not on the board yet",
   d.clock.advance(1000);
   assert.deepEqual(binding.shown().cards.map((c) => c.id), [C1, C2, C4]);
   assert.equal(R.card(model.board, C4), undefined);
+});
+
+test("a card just opened is held with its caret, so that others have it before anything is typed", () => {
+  const app = new App({ cards: [{ id: "a", x: 0, y: 0, w: 240, text: "a", color: 1 }], lanes: [] }, fakePorts);
+  let sent: unknown;
+  app.hold = () => void (sent = app.caret());
+  app.beginEdit("a");
+  assert.deepEqual(sent, { id: "a", back: false, at: 1 });
 });
