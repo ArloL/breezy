@@ -1,6 +1,7 @@
 // Main's Mac jobs. A pull request waits for a Mac, an Intel one, only where it touches what the Mac app builds or reads
-// (scripts/mac-changes.sh), and never for the arm64 jobs, macos and desktop; the required check takes those skips and no
-// other. On main the Intel job builds the release, which waits for no arm64 Mac.
+// (scripts/mac-changes.sh), and never for the arm64 jobs, macos and desktop; the required check takes those skips, and the
+// pages job's where the change touches nothing the browsers' tests read (scripts/test/pages.test.ts), and no other. On
+// main the Intel job builds the release, which waits for no arm64 Mac.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -182,6 +183,8 @@ test("on main the Intel job releases the app it builds for arm64, and the releas
   for (const name of ["deploy", "relay"]) assert.doesNotMatch(job(name), /macos/, name);
   // and nothing else of the release waits on the list
   for (const name of ["web", "sync", "android", "version"]) assert.doesNotMatch(job(name), /^    if:|changes/m, name);
+  // nor on a Mac: the pages job plays the browsers on Linux, and waits for the changes job alone
+  assert.match(job("pages"), /^    needs: changes\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.pages != 'false' \}\}\n    runs-on: ubuntu-latest$/m);
 });
 
 const gate = job("required-status-check");
@@ -189,17 +192,18 @@ const filter = /jq --exit-status --arg event "\$EVENT" '([^']+)'/.exec(gate)?.[1
 type Needs = Record<string, { result: string; outputs?: Record<string, string> }>;
 const passes = (event: string, needs: Needs, jq = filter) => spawnSync("jq", ["--exit-status", "--arg", "event", event, jq], { input: JSON.stringify(needs), timeout: 10_000 }).status === 0;
 const green = (over: Needs = {}): Needs => ({
-  changes: { result: "success", outputs: { mac: "true" } }, macos: { result: "success" }, web: { result: "success" }, sync: { result: "success" },
-  "macos-build": { result: "success" }, desktop: { result: "success" }, android: { result: "success" }, ...over,
+  changes: { result: "success", outputs: { mac: "true", pages: "true" } }, macos: { result: "success" }, web: { result: "success" }, sync: { result: "success" },
+  "macos-build": { result: "success" }, pages: { result: "success" }, desktop: { result: "success" }, android: { result: "success" }, ...over,
 });
 // what a pull request and a run on main skip
 const skip = { result: "skipped" };
 const pr: Needs = { macos: skip, desktop: skip };
-const spare: Needs = { ...pr, changes: { result: "success", outputs: { mac: "false" } }, "macos-build": skip };
+const spare: Needs = { ...pr, changes: { result: "success", outputs: { mac: "false", pages: "true" } }, "macos-build": skip };
+const sparePages: Needs = { ...pr, changes: { result: "success", outputs: { mac: "true", pages: "false" } }, pages: skip };
 
 test("the required check keeps its name, needs every job and runs whatever they did", () => {
   assert.match(gate, /^    name: main\.required-status-check$/m);
-  assert.match(gate, /^    needs:\n    - changes\n    - macos-build\n    - macos\n    - web\n    - sync\n    - desktop\n    - android\n/m);
+  assert.match(gate, /^    needs:\n    - changes\n    - macos-build\n    - macos\n    - web\n    - sync\n    - pages\n    - desktop\n    - android\n/m);
   assert.match(gate, /^    if: always\(\)$/m);
   assert.match(gate, /^        EVENT: \$\{\{ github\.event_name \}\}\n        RESULTS: \$\{\{ toJSON\(needs\) \}\}$/m);
 });
@@ -207,6 +211,9 @@ test("the required check keeps its name, needs every job and runs whatever they 
 test("the required check is green on a pull request with macos and desktop skipped, and macos-build where changes said false, and elsewhere with nothing skipped", () => {
   assert.ok(passes("pull_request", green(pr)));
   assert.ok(passes("pull_request", green(spare)));
+  // and pages where changes said false of it, with the Mac's build or without
+  assert.ok(passes("pull_request", green(sparePages)));
+  assert.ok(passes("pull_request", green({ ...spare, ...sparePages, changes: { result: "success", outputs: { mac: "false", pages: "false" } } })));
   for (const event of ["push", "schedule"]) assert.ok(passes(event, green()), event);
 });
 
@@ -219,7 +226,12 @@ test("the required check is red for a red, cancelled or missing job, and for any
     const { [name]: _, ...rest } = green(pr);
     assert.ok(!passes("pull_request", rest), `${name} missing`);
   }
-  for (const name of ["changes", "web", "sync", "android"]) assert.ok(!passes("pull_request", green({ ...spare, [name]: skip })), `${name} skipped`);
+  for (const name of ["changes", "web", "sync", "android", "pages"]) assert.ok(!passes("pull_request", green({ ...spare, [name]: skip })), `${name} skipped`);
+  // pages skipped on main, with no answer, with the Mac's answer alone, or with the changes job red
+  for (const event of ["push", "schedule"]) assert.ok(!passes(event, green({ pages: skip })), `pages skipped on ${event}`);
+  assert.ok(!passes("pull_request", green({ ...sparePages, changes: { result: "success", outputs: {} } })));
+  assert.ok(!passes("pull_request", green({ ...pr, changes: { result: "success", outputs: { mac: "false" } }, "macos-build": skip, pages: skip })));
+  assert.ok(!passes("pull_request", green({ ...sparePages, changes: { result: "failure", outputs: { pages: "false" } } })));
   for (const event of ["push", "schedule"]) for (const name of ["macos-build", "macos", "desktop"]) assert.ok(!passes(event, green({ [name]: skip })), `${name} skipped on ${event}`);
   // macos-build skipped with the Mac asked for, with no answer, or with the changes job red
   assert.ok(!passes("pull_request", green({ ...pr, "macos-build": skip })));
