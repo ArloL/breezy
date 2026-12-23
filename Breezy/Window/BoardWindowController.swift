@@ -289,14 +289,21 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if shown != true { finder.noteClientStringWillChange() }
   }
 
+  /// Find, Find Next and Find Previous from the menu: a card's editor and a lane's name field take the standard action
+  /// themselves, and did nothing with it (#712).
+  @objc func findOnBoard(_ sender: Any?) { performTextFinderAction(sender) }
+
   override func performTextFinderAction(_ sender: Any?) {
     guard let tag = (sender as? NSValidatedUserInterfaceItem)?.tag, let action = NSTextFinder.Action(rawValue: tag) else { return }
+    let writing = canvas.editing != nil || canvas.renaming != nil
     canvas.endEditing()
+    // a name's field leaves the keyboard with the window
+    if writing { window?.makeFirstResponder(canvas) }
     finder.performAction(action)
   }
 
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
-    if item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
+    if item.action == #selector(findOnBoard(_:)) || item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
       return finder.validateAction(action)
     }
     return true
