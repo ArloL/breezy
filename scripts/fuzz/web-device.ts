@@ -510,11 +510,9 @@ class WebDevice {
     return this.finish();
   }
 
-  /** Ends the edit: on a phone by Done on its keys bar, which deselects the card (#610). */
+  /** Ends the edit as Done on a phone's keys bar does, which deselects the card after a finger and before the first mouse press (#610). */
   finish() {
-    const a = this.open!.app;
-    if (this.screen) a.leaveEditing();
-    else a.endEditing();
+    this.open!.app.leaveEditing();
     return null;
   }
 
