@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { App } from "../app.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
+import { command, perform } from "../keys.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
@@ -106,4 +107,39 @@ test("Turn while editing goes on editing the other side, the card selected, and 
   assert.equal(e.text(), "a");
   assert.ok(!e.app.model.board.cards.find((c) => c.id === "a")!.notes);
   assert.equal(e.swipe("a"), "pan");
+});
+
+test("a page hidden in mid-edit ends a finger's edit as the keyboard put away does: a swipe on the card scrolls the board", () => {
+  const e = editing();
+  e.type("!");
+  e.app.hidden();
+  assert.equal(e.app.state.editing, null);
+  assert.equal(e.view.focused, null);
+  assert.deepEqual([...e.app.state.selection], []);
+  assert.equal(e.swipe("a"), "pan");
+  assert.equal(e.text(), "a!");
+  const mouse = editing(false);
+  mouse.app.hidden();
+  assert.deepEqual([mouse.app.state.editing, [...mouse.app.state.selection]], [null, ["a"]]);
+});
+
+test("a page hidden with no edit open leaves an edit that ended by itself, or was refused, as it was: keys typed after its return do nothing", () => {
+  const e = editing(false);
+  e.type(" mine");
+  const theirs = structuredClone(e.app.model.board);
+  theirs.cards[0]!.text = "theirs";
+  e.app.blocked(theirs);
+  e.app.hidden();
+  assert.equal(e.app.state.blocked, true);
+  for (const key of ["Backspace", "l", "3"]) {
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: e.app.typing });
+    if (cmd) perform(e.app, cmd, null as never);
+  }
+  assert.deepEqual(e.app.model.board, theirs);
+  e.app.endEditing();
+  e.app.state.taken.set("b", {} as never);
+  e.app.beginEdit("b");
+  assert.equal(e.app.state.refused, "b");
+  e.app.hidden();
+  assert.equal(e.app.state.refused, "b");
 });
