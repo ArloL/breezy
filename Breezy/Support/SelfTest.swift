@@ -336,32 +336,85 @@ extension SelfTest {
       }
     }
     let key = { (mods: NSEvent.ModifierFlags) in d.key("z", code: 6, mods: mods) }
-    let namings: [(String, () -> Void, (String) -> [String])] = [
-      ("a new lane", makes[0].1, { ["Full", $0.isEmpty ? "Lane" : $0] }),
-      ("a rename", { d.canvas.beginRename("l") }, { [$0.isEmpty ? "Full" : $0] }),
+    func typed() -> String { (d.window.firstResponder as? NSTextView)?.string ?? "no field" }
+    var what = ""
+    func check(_ step: String, _ text: String, undo: Bool, redo: Bool, board: [String]) {
+      if typed() != text { finish(name, "\(what), \(step): “\(typed())” is typed, not “\(text)”") }
+      let can = [d.enabled("z", mods: .command), d.enabled("z", mods: [.command, .shift])]
+      if can != [undo, redo] { finish(name, "\(what), \(step): Undo and Redo are enabled \(can), want \([undo, redo])") }
+      let have = d.board.lanes.map(\.title) + d.board.cards.map(\.text)
+      if have != board { finish(name, "\(what), \(step): the board has \(have), want \(board)") }
+    }
+    d.model.perform("New Card") { $0.cards.append(Card(id: "c", x: 2496, y: 0, text: "Milk")) }
+    // a card's edit, which a lane's name does as
+    what = "a card's edit"
+    d.canvas.beginEdit("c")
+    check("nothing typed", "Milk", undo: false, redo: false, board: ["Full", "Milk"])
+    key(.command)
+    check("⌘Z", "Milk", undo: false, redo: false, board: ["Full", "Milk"])
+    if d.canvas.editing == nil { finish(name, "\(what): ⌘Z ended it") }
+    d.canvas.endEditing()
+    d.window.makeFirstResponder(d.canvas)
+    let namings: [(String, () -> Void, String)] = [
+      ("a new lane", makes[0].1, "Lane"),
+      ("a rename", { d.canvas.beginRename("l") }, "Full"),
     ]
-    for (how, begin, named) in namings {
-      for typed in ["Lidl 1", ""] {
-        let what = "\(how), \"\(typed)\" typed"
-        func check(_ step: String, _ want: [String]) {
-          let have = d.board.lanes.map(\.title) + d.board.cards.map(\.text)
-          if have != want { finish(name, "\(what), \(step): the board has \(have), want \(want)") }
-        }
-        d.model.perform("New Card") { $0.cards.append(Card(id: "c", x: 2496, y: 0, text: "Milk")) }
-        begin()
-        if !typed.isEmpty { d.type(typed) }
-        key(.command)
-        check("⌘Z", ["Full", "Milk"])
-        if d.canvas.renaming != nil || d.window.firstResponder !== d.canvas { finish(name, "\(what), ⌘Z: the name is still being typed") }
-        key([.command, .shift])
-        check("⇧⌘Z", named(typed) + ["Milk"])
-        if named(typed) != ["Full"] { key(.command) }
-        check("⌘Z again", ["Full", "Milk"])
-        key(.command)
-        check("a last ⌘Z", ["Full"])
+    // an event of the app's ends the undo group each stretch is typed in, as the next key's does
+    var steps: [@MainActor () -> Void] = []
+    func stretch(_ text: String) {
+      steps.append {
+        d.type(text)
+        (d.window.firstResponder as? NSTextView)?.breakUndoCoalescing()
+        NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: d.window.windowNumber, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
       }
     }
-    finish(name, nil)
+    func names() -> [String] { d.board.lanes.map(\.title) + d.board.cards.map(\.text) }
+    for (how, begin, old) in namings {
+      var board: [String] = []
+      steps.append {
+        what = how
+        begin()
+        board = names()
+        check("nothing typed", old, undo: false, redo: false, board: board)
+        key(.command)
+        check("⌘Z with nothing typed", old, undo: false, redo: false, board: board)
+      }
+      stretch("Lidl")
+      stretch(" 1")
+      steps.append {
+        // the other person's card arrives meanwhile
+        guard let doc = d.wc.document as? BoardDocument else { finish(name, "no document") }
+        let theirs = Card(id: "t-\(old)", x: 2496, y: 240, text: "Theirs")
+        Library.shared.spaces.local.store.apply([theirs.id: .fields(Records.card(theirs, board: doc.boardID, order: "z").fields)])
+        doc.binding.pull()
+        board = names()
+        check("typed", "Lidl 1", undo: true, redo: false, board: board)
+        key(.command)
+        check("⌘Z", "Lidl", undo: true, redo: true, board: board)
+        key(.command)
+        check("⌘Z twice", old, undo: false, redo: true, board: board)
+        key(.command)
+        check("⌘Z past the typing", old, undo: false, redo: true, board: board)
+        key([.command, .shift])
+        check("⇧⌘Z", "Lidl", undo: true, redo: true, board: board)
+        key([.command, .shift])
+        check("⇧⌘Z twice", "Lidl 1", undo: true, redo: false, board: board)
+        d.key("\r", code: 36)
+        let named = d.board.lanes.map(\.title)
+        if !named.contains("Lidl 1") { finish(name, "\(what), then Return: the lanes are \(named)") }
+        key(.command)
+        let undone = d.board.lanes.map(\.title)
+        // the card's edit ended unchanged, so the step before the naming is the last
+        if undone != ["Full"] || d.board.card("c") == nil { finish(name, "\(what), then Return and ⌘Z: the lanes are \(undone)") }
+      }
+    }
+    func next() {
+      if steps.isEmpty { finish(name, nil) }
+      let step = steps.removeFirst()
+      d.later(0.05) { MainActor.assumeIsolated { step(); next() } }
+    }
+    next()
   }
 }
 
@@ -1652,6 +1705,14 @@ final class Driver {
       if item.keyEquivalent == key && item.keyEquivalentModifierMask == mods { return item }
     }
     return nil
+  }
+
+  /// Whether the menu item with that key equivalent is enabled, as whoever on the responder chain would take it says.
+  func enabled(_ chars: String, mods: NSEvent.ModifierFlags) -> Bool {
+    guard let item = menuItem(chars, mods, in: NSApp.mainMenu!), let action = item.action else { return false }
+    var r = window.firstResponder
+    while let x = r, !x.responds(to: action) { r = x.nextResponder }
+    return (r as? NSMenuItemValidation)?.validateMenuItem(item) ?? (r as? NSUserInterfaceValidations)?.validateUserInterfaceItem(item) ?? false
   }
 
   /// Types into whatever text view or field editor has focus.
