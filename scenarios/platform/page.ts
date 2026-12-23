@@ -152,8 +152,9 @@ export async function ink(page: Page): Promise<number[]> {
   }, png.toString("base64"));
 }
 
-/** Goes to `url`, and where that fails says what had loaded: CI's Firefox on Linux now and then took over 10 s for
- * 'load' (runs 51449566511 and 51452424960), where no run elsewhere has, so what it waits for is not known. */
+/** Goes to `url`, and where that fails says what had loaded. 30 s, not the 10 of all else: on CI's Linux, Firefox was
+ * late, not stuck. The page came after 10.8 s twice, and three times its readyState read complete just after 10 s had
+ * passed (run 51455790149). Why it is late is not known. */
 async function loads(page: Page, url: string) {
   const t0 = Date.now(), seen: string[] = [], note = (what: string) => seen.push(`${Date.now() - t0} ms ${what}`);
   const path = (u: string) => new URL(u).pathname;
@@ -162,7 +163,7 @@ async function loads(page: Page, url: string) {
   page.on("requestfailed", (r) => note(`failed ${path(r.url())}: ${r.failure()?.errorText}`));
   page.once("domcontentloaded", () => note("DOMContentLoaded"));
   try {
-    await page.goto(url);
+    await page.goto(url, { timeout: 30_000 });
   } catch (e) {
     // a page that answers nothing keeps evaluate waiting without end
     const state = await Promise.race([page.evaluate(() => document.readyState).catch((e: Error) => e.message), new Promise<string>((r) => setTimeout(r, 5000, "no answer in 5 s").unref())]);
