@@ -432,7 +432,17 @@ export class Hub {
     this.stats.ops[o.op] = (this.stats.ops[o.op] ?? 0) + 1;
     if (["press", "drag", "release", "cancel", "type", "newCard", "laneTitle", "resize"].includes(o.op)) d.gestureAt = V.now;
     this.note("op", { dev: d.i, op: o, ...extra });
-    return this.command(d, { cmd: "op", op: o }) as Promise<ReplyOf<O>>;
+    const reply = (await this.command(d, { cmd: "op", op: o })) as ReplyOf<O>;
+    if (this.phase === "run") this.stacked(d, await this.command(d, { cmd: "state" }));
+    return reply;
+  }
+
+  /** Every change has stacked the board, so at rest, stacked once more, nothing moves: an undo once left a hole until
+   * the next pull closed it (#586), which the end of a run does not see. Not where two lanes overlap, which stack
+   * otherwise the second time. */
+  stacked(d: Device, s: Snapshot) {
+    if (!s.shown || s.shown.overlap || stable(byId(s.shown.again)) === stable(byId(s.shown.places))) return;
+    this.violation(d.i, "stack", `stacking the open board once more moves it: ${JSON.stringify(firstDiff(byId(s.shown.places), byId(s.shown.again)))}`);
   }
 
   // MARK: network
@@ -1092,7 +1102,7 @@ export class Hub {
 
   // MARK: checks along the way
 
-  /** Every 15 s: holds no gesture explains, which keep the others from editing those items. A finish holds until its push
+  /** Every 15 s: a board at rest that is not stacked, as after each operation; and holds no gesture explains, which keep the others from editing those items. A finish holds until its push
    * returns, which a dead network can take a while over, hence the margins. */
   watch() {
     this.violations ??= new Map();
@@ -1101,8 +1111,7 @@ export class Hub {
       for (const d of this.devices) {
         const s = await this.command(d, { cmd: "state" });
         mine.set(d.i, s.mine);
-        // at rest, every change has stacked the board: an undo once left a hole until the next pull (#586)
-        if (s.shown && !s.shown.overlap && stable(byId(s.shown.again)) !== stable(byId(s.shown.places))) this.violation(d.i, "stack", `stacking the open board once more moves it: ${JSON.stringify(firstDiff(byId(s.shown.places), byId(s.shown.again)))}`);
+        this.stacked(d, s);
         // frozen, a finish waits for its push as long, so time counts from the thaw
         if (!d.frozen && s.mine > 0 && !d.gesture && V.now - Math.max(d.gestureAt ?? 0, d.thawedAt ?? 0) > 120_000) {
           this.violation(d.i, "holds", `holds ${s.mine} items 120 s after its last gesture`);
