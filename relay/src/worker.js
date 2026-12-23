@@ -86,10 +86,11 @@ export class Space extends DurableObject {
       return this.announce();
     }
     if (m?.t === "release") {
+      // `ids`: those alone, as a gesture still open keeps the rest
       const had = me.holds.length;
-      me.holds = [];
+      me.holds = Array.isArray(m.ids) ? me.holds.filter((id) => !m.ids.includes(id)) : [];
       ws.serializeAttachment(me);
-      if (had) this.announce();
+      if (had > me.holds.length) this.announce();
       return;
     }
     ws.serializeAttachment(me);

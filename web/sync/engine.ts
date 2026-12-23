@@ -210,6 +210,8 @@ export class SyncEngine {
   flushLocal: () => void;
   /** Whether a gesture others follow live is under way: what it changed so far waits for its end. */
   holdBack: () => boolean;
+  /** Whether record `id` waits for the end of a gesture still open, while what an ended one changed is pushed. */
+  withheld: (id: string) => boolean;
   /** Just before a push goes. */
   onPushing: () => void;
   /** Keeps the store as it is, so that a device ended before the push's answer knows what it sent. */
@@ -253,6 +255,7 @@ export class SyncEngine {
     this.note = () => {};
     this.flushLocal = () => {};
     this.holdBack = () => false;
+    this.withheld = () => false;
     this.onPushing = () => {};
     this.persist = async () => {};
     this.relay = null;
@@ -586,7 +589,7 @@ export class SyncEngine {
     let size = 0;
     this.tooLong = 0;
     for (const p of this.store.pending()) {
-      if (this.blocked.has(p.id)) continue;
+      if (this.blocked.has(p.id) || this.withheld(p.id)) continue;
       const id = decode(p.id);
       if (id?.length !== 16) continue;
       const blob = await keys.seal(new TextEncoder().encode(JSON.stringify(p.record)), id);

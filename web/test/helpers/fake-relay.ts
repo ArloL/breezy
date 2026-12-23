@@ -206,9 +206,9 @@ export class FakeRelay {
       return this.announce();
     }
     if (m.t === "release") {
-      if (!s.holds.length) return;
-      s.holds = [];
-      return this.announce();
+      const had = s.holds.length;
+      s.holds = Array.isArray(m.ids) ? s.holds.filter((id) => !m.ids.includes(id)) : [];
+      return had > s.holds.length ? this.announce() : undefined;
     }
     if (typeof m.body !== "string") return;
     this.forward(s, { text: m.body }, m.to || null);
