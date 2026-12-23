@@ -27,3 +27,4 @@ Known to need a Mac so far: ⌘⌫ (delete to the line's start) in WebKit, which
 20:24 rebased onto main 642fce0d (macos-build kept, pages added to the gate), pushed; ten runs go on
 20:26 ten runs: run 1 part 3 done, exit 0
 20:28 ten runs: run 1 part 4 done, exit 0
+20:32 ten runs: run 2 part 1 done, exit 0
