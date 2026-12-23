@@ -106,8 +106,6 @@ jobs:
         sparse-checkout: scripts/end-covered-runs.sh
         sparse-checkout-cone-mode: false
     - name: End the older runs that only wait for a Mac
-      timeout-minutes: 3
-      continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
       run: scripts/end-covered-runs.sh
