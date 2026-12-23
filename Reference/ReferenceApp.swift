@@ -303,6 +303,11 @@ final class Reference: NSObject, NSApplicationDelegate {
     }
     scroll.backgroundColor = NSColor(red: 0x1c / 255, green: 0x1c / 255, blue: 0x1e / 255, alpha: 1)
     scroll.documentView = zoomBoard(side: edge ? boardSide : zoomSide)
+    // --board WxH: a document of that size, as a board of Breezy's against its view (scripts/test/mac-looked-off.test.ts)
+    if let i = CommandLine.arguments.firstIndex(of: "--board") {
+      let s = CommandLine.arguments[i + 1].split(separator: "x").compactMap { Double($0) }
+      scroll.documentView = PlainBoard(frame: NSRect(x: 0, y: 0, width: s[0], height: s[1]))
+    }
   }
 
   /// What a --zoom frame shows of `scroll`.
