@@ -273,6 +273,92 @@ each("a board opened empty and left before its cards came opens on all of them",
   assert.deepEqual([now.shown, now.of], [2, 2]);
 });
 
+/** The open board's first sync brings nothing; from then on `push` brings lanes and cards as the relay's pushed records
+ * do, with no word of the sync's own. */
+async function emptySync(page: Page) {
+  await page.evaluate(async () => {
+    const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
+    const { changes } = (await import("/sync/records.js" as string)) as typeof import("../../web/sync/records.ts");
+    let first = true;
+    SyncEngine.prototype.cycle = async function () {
+      this.lastCycle = this.clock();
+      // a later one, as at a reopening, says so too
+      if (!first) return this.update("synced");
+      first = false;
+      const { store } = this, change = store.onChange;
+      (window as unknown as { push: (lanes: Item[], cards: Item[]) => void }).push = (lanes, cards) => {
+        const id = store.boards()[0]!.id, was = store.board(id);
+        store.onChange = (boards) => change(boards, true);
+        store.apply(changes(was, {
+          lanes: [...was.lanes, ...lanes.map(([x, y]) => ({ id: crypto.randomUUID(), x, y, w: 264, h: 480, title: "Theirs" }))],
+          cards: [...was.cards, ...cards.map(([x, y]) => ({ id: crypto.randomUUID(), x, y, w: 240, text: "Theirs", color: 2 }))],
+        }, id, {}));
+        store.onChange = change;
+      };
+      this.update("synced");
+    };
+  });
+}
+const push = async (page: Page, lanes: Item[], cards: Item[]) => {
+  await page.waitForFunction(() => "push" in window);
+  await page.evaluate(([lanes, cards]) => (window as unknown as { push: (l: Item[], c: Item[]) => void }).push(lanes!, cards!), [lanes, cards]);
+};
+/** An empty shared board, opened, its first sync in. */
+async function emptyShared(page: Page, pan: string) {
+  await keeping(page, pan, [], undefined, true);
+  await emptySync(page);
+  await pick(page, "Kept");
+  await page.waitForFunction(() => "push" in window);
+}
+
+each("the first things of the other on a board opened empty are gone to, once", async (page, pan) => {
+  await emptyShared(page, pan);
+  await push(page, [[6000, -4000]], []);
+  await page.waitForSelector(".lanes > .lane");
+  const lane = await lies(page);
+  assert.ok(lane[0]![0] > 0 && lane[0]![0] < 1200 && lane[0]![1] > 0 && lane[0]![1] < 800, `the lane at ${lane[0]}`);
+  assert.ok(await page.locator("#zoom-level").isHidden(), "the zoom it goes to is no change to show");
+  await push(page, [], [[6012, -3940]]);
+  await page.waitForSelector(".cards > .card");
+  assert.equal((await shows(page)).shown, 1);
+  const was = await lies(page);
+  await push(page, [], [[12000, -4000]]);
+  await page.waitForFunction(() => document.querySelectorAll(".cards > .card").length === 2);
+  assert.deepEqual((await lies(page)).slice(0, 2), was, "a second thing of theirs");
+});
+
+each("a board opened empty stays where its person panned, or writes their first card", async (page, pan) => {
+  const touches = {
+    panned: () => page.mouse.wheel(0, 60),
+    writing: async () => {
+      await doubleClick(page, { x: 400, y: 400 });
+      await page.keyboard.type("Mine");
+    },
+  };
+  for (const [what, touch] of Object.entries(touches)) {
+    await emptyShared(page, pan);
+    await page.mouse.move(600, 400);
+    await touch();
+    const before = await lies(page);
+    await push(page, [], [[6000, -4000]]);
+    await page.waitForFunction((n) => document.querySelectorAll(".cards > .card").length === n, before.length + 1);
+    assert.equal((await shows(page)).shown, before.length, what);
+    if (before.length) assert.ok((await lies(page)).some((c) => String(c) === String(before[0])), `${what}: mine stays`);
+  }
+});
+
+each("a board opened empty, left and opened again still goes to the first things, and keeps that place", async (page, pan) => {
+  await emptyShared(page, pan);
+  await toList(page);
+  await pick(page, "Kept");
+  await push(page, [], FAR);
+  await page.waitForSelector(".cards > .card");
+  assert.equal((await shows(page)).shown, 3);
+  const went = await lies(page);
+  await listAndBack(page);
+  assert.deepEqual(await lies(page), went);
+});
+
 each("cards that come with the first sync are shown, once", async (page, pan) => {
   for (const failing of [false, true]) {
     await keeping(page, pan, []);
