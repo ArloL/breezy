@@ -495,8 +495,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       // not the frame, which a lift's scale would distort
       l.bounds = CGRect(origin: .zero, size: f.size)
       l.position = CGPoint(x: f.midX, y: f.midY)
-      // one of theirs that stands, as while they write in it, springs on with the rest as the view follows a card
-      if isHeld || theirs && old?.origin != r.origin {
+      if isHeld || theirs {
         l.stopMoving()
       } else if animate, !isNew, let old {
         l.springMove(from: CGSize(width: old.minX - r.minX, height: old.minY - r.minY))
