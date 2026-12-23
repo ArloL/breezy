@@ -187,7 +187,7 @@ import Network
     let origin = box(NSRect(origin: tv.textContainerOrigin, size: .zero))
     let size = clip.bounds.size
     let view: JSONValue = .object(["x": .number(0), "y": .number(0), "w": .number(size.width * zoom), "h": .number(size.height * zoom)])
-    let card = wc.canvas.editing.flatMap { wc.canvas.board.card($0.id) }.map { canvasBox(wc.canvas.doc(wc.canvas.drawnRect($0))) }
+    let card = wc.canvas.editing.flatMap { wc.canvas.shown.card($0.id) }.map { canvasBox(wc.canvas.doc(wc.canvas.drawnRect($0))) }
     return .object([
       "text": .string(tv.string), "at": .number(Double(tv.selectedRange().location)),
       "selected": .array([.number(Double(tv.selectedRange().location)), .number(Double(NSMaxRange(tv.selectedRange())))]),

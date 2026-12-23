@@ -490,7 +490,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       // not the frame, which a lift's scale would distort
       l.bounds = CGRect(origin: .zero, size: f.size)
       l.position = CGPoint(x: f.midX, y: f.midY)
-      if isHeld || theirs {
+      // one of theirs that stands, as while they write in it, springs on with the rest as the view follows a card
+      if isHeld || theirs && old?.origin != r.origin {
         l.stopMoving()
       } else if animate, !isNew, let old {
         l.springMove(from: CGSize(width: old.minX - r.minX, height: old.minY - r.minY))
@@ -528,7 +529,32 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     showPresence()
   }
 
+  /// Others change what is drawn, in `change`: the card one writes in stays where it is on the screen, as on the web
+  /// (`App.stay`, #681). The view goes with it, and all spring from where they showed; short of it at the board's edge,
+  /// the card is brought into sight.
+  func staying(_ change: () -> Void) {
+    let id = editing?.id, was = id.flatMap { cardLayers[$0]?.rect }, seen = showing
+    change()
+    guard let id, editing?.id == id, let was, let now = cardLayers[id]?.rect, let sv = enclosingScrollView as? BoardScrollView else { return }
+    let rect = { (r: NSRect) in Rect(x: r.minX, y: r.minY, w: r.width, h: r.height) }
+    let by = rect(was).followShift(to: rect(now), in: rect(seen), moving: sv.live || drag != nil)
+    guard by != Vector() else { return }
+    sv.shift(by: CGVector(dx: by.dx, dy: by.dy))
+    let went = CGSize(width: showing.minX - seen.minX, height: showing.minY - seen.minY)
+    for l in cardLayers.values.map({ $0 as CALayer }) + laneViews.values.compactMap(\.layer) where !Spring.reduced {
+      // in the layer's coordinates, which AppKit may flip
+      let o = host.layer!.convert(CGPoint.zero, to: l.superlayer), p = host.layer!.convert(CGPoint(x: went.width, y: went.height), to: l.superlayer)
+      l.springMove(from: CGSize(width: p.x - o.x, height: p.y - o.y))
+    }
+    core.flight.note(.decision, "follow", ["by": .array([.number(by.dx), .number(by.dy)]), "went": .array([.number(went.width), .number(went.height)])])
+    if abs(went.width - by.dx) > 0.5 || abs(went.height - by.dy) > 0.5 { revealEditing() }
+  }
+
   private func presenceChanged(from old: CanvasPresence) {
+    staying { presenceMoved(from: old) }
+  }
+
+  private func presenceMoved(from old: CanvasPresence) {
     let taken = Set(presence.taken.keys)
     core.letGo(Set(old.taken.keys).subtracting(taken), at: ProcessInfo.processInfo.systemUptime)
     if !selection.isDisjoint(with: taken) { selection.subtract(taken) }

@@ -192,6 +192,18 @@ final class BoardScrollView: NSScrollView {
     pan = (Double(at.x + o.dx), pan?.vx ?? 0, Double(at.y + o.dy), pan?.vy ?? 0, origin, CACurrentMediaTime(), link)
   }
 
+  /// Moves what shows by `d`, in the document's points, at once; a pan under way goes on to where it went, by as much
+  /// more.
+  func shift(by d: CGVector) {
+    if var p = pan {
+      (p.x, p.y, p.to) = (p.x + d.dx, p.y + d.dy, NSPoint(x: p.to.x + d.dx, y: p.to.y + d.dy))
+      pan = p
+    }
+    let at = contentView.bounds.origin
+    contentView.scroll(to: NSPoint(x: at.x + d.dx, y: at.y + d.dy))
+    reflectScrolledClipView(contentView)
+  }
+
   /// Ends a spring's zoom or pan where it is.
   func stopSprings() {
     stopSpring()
