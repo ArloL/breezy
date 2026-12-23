@@ -946,6 +946,38 @@ test("a live edit that comes direct before its hold is shown and keeps its track
   assert.deepEqual([...ls[1].overlay(B1).keys()], [C1]);
 });
 
+/** `a` opens card C1, its caret coming to `b` direct, before the relay says C1 is held. */
+async function openedDirectFirst() {
+  const d = await direct();
+  const { ts, ls: [a, b], open } = d;
+  open(0, 1);
+  a.hold([C1]);
+  a.sendLive(B1, {}, { id: C1, back: false, at: 3 });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const { data } of ts[0].sent) ts[1].onMessage(a.id!, data);
+  await new Promise((r) => setTimeout(r, 20));
+  return { ...d, a, b };
+}
+
+test("the caret of a card just opened, come direct before its hold, is kept, and goes at once as the hold ends", async () => {
+  const { relay, a, b } = await openedDirectFirst();
+  await relay.run();
+  assert.equal(b.carets(B1).length, 1);
+  a.release();
+  await relay.run();
+  assert.equal(b.carets(B1).length, 0);
+});
+
+test("a caret whose hold never comes goes after a second", async () => {
+  const { clock, b } = await openedDirectFirst();
+  clock.advance(999);
+  b.tick();
+  assert.equal(b.carets(B1).length, 1);
+  clock.advance(1);
+  b.tick();
+  assert.equal(b.carets(B1).length, 0);
+});
+
 test("a channel that dies asks the relay to answer at once, as the relay socket may have died with it", async () => {
   const { relay, ts, ls, open } = await direct();
   open(0, 1);
