@@ -7,6 +7,8 @@
   { "name": "after one with a lane well below the right of it: right of it", "lanes": [[0, 0, 288, 720], [312, 744, 288, 720]], "after": [0], "want": [312, 0] },
   { "name": "after one made wide and short: right of it", "lanes": [[0, 0, 600, 96]], "after": [0], "want": [624, 0] },
   { "name": "after one half of which shows at the view's edge: right of it", "lanes": [[864, 0, 288, 720]], "after": [0], "want": [1176, 0] },
+  { "name": "after one of which just half a card's width shows: right of it", "lanes": [[880, 0, 288, 720]], "after": [0], "want": [1200, 0] },
+  { "name": "after one of which just a line shows at the view's end: right of it", "lanes": [[360, 776, 288, 720]], "after": [0], "want": [672, 776] },
   { "name": "after one whose header shows at the view's end: right of it", "lanes": [[360, 744, 288, 720]], "after": [0], "want": [672, 744] },
   { "name": "after a narrow one half of which shows: right of it", "lanes": [[936, 0, 96, 720]], "after": [0], "want": [1056, 0] },
   { "name": "after one with a sliver left at the view's right: in the nearest open spot", "lanes": [[984, 0, 288, 720]], "after": [0], "want": [0, 0] },

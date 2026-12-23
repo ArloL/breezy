@@ -26,6 +26,7 @@ import Testing
   #expect(piece(tall, 496, 2388) == Rect(x: 480, y: 2100, w: 288, h: 600))
   #expect(piece(tall, 496, 4770) == Rect(x: 480, y: 4200, w: 288, h: 600))
   #expect(piece(wide, 16, 12) == Rect(x: 0, y: 0, w: 1000, h: 480))
+  #expect(piece(wide, 2000, 12) == Rect(x: 1530, y: 0, w: 1000, h: 480))
   #expect(piece(wide, 4724, 12) == Rect(x: 3800, y: 0, w: 1000, h: 480))
 }
 
