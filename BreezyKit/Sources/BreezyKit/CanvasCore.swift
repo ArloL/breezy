@@ -404,14 +404,9 @@ public struct Hit: Sendable {
       // a loose card the lane came over now belongs to it: the step's end stacks it
       model.end("Move Lane")
     case .resize:
-      // made larger over another lane it moves clear of it, with the cards it had; then,
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
       if d.moved {
-        if let id = d.id, let l = board.lane(id), l.w > d.size.dx || l.h > d.size.dy {
-          let had = model.start?.cardsInLane(id, heightOf: heightOf).map(\.id) ?? [], also = lanesBeside(id)
-          model.update { $0.clearLane(id, carrying: had, also: also) }
-        }
         model.update {
           var h = 0.0
           while let now = $0.lane(d.id!)?.h, now > h {

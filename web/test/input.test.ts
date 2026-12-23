@@ -589,15 +589,3 @@ test("a lane on another, pressed and let go where it was, stays", () => {
   mouse.up({ x: 400, y: 10 });
   assert.deepEqual([places(a).l, places(a).m], [[0, 0], [48, 0]]);
 });
-
-test("a lane made larger by its corner over another moves clear of it with its cards, as one step", () => {
-  const a = new App(twoLanes(), fakePorts);
-  const mouse = new Mouse(a);
-  mouse.down({ x: 282, y: 714, shiftKey: false, altKey: false }, 0);
-  mouse.move({ x: 500, y: 714 });
-  mouse.up({ x: 666, y: 714 });
-  assert.deepEqual(a.model.board.lanes[0], { id: "l", x: -96, y: 0, w: 672, h: 720, title: "Lane" });
-  assert.deepEqual(places(a), { l: [-96, 0], m: [600, 0], a: [-72, 72], b: [624, 72] });
-  a.undo();
-  assert.deepEqual(a.model.board, twoLanes());
-});
