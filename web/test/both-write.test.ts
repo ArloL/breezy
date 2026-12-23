@@ -26,6 +26,8 @@ interface BothWrite {
   from?: number;
   to?: number;
   loose?: number;
+  /** Not held to drawing one order at each rest. */
+  apart?: boolean;
 }
 
 const lines = (s: string) => s.replaceAll("/", "\n");
@@ -39,7 +41,9 @@ function device(store: Store, id: string, others: () => ReturnType<typeof device
   const editing = () => app.state.editing?.id ?? null;
   const live = (): [string, Fields][] => (editing() ? Object.entries(liveFields(model.start!, model.board, new Set([editing()!]), id)) : []);
   Object.assign(binding, { editing, blocked: (b: Board) => app.blocked(b), under: app.follow.bind(app), taken: () => new Set(others().map((o) => o.editing())) });
-  binding.shown = app.view.shown = () => overlaid(model.board, new Map(others().flatMap((o) => o.live())));
+  // as the Library wires them
+  app.overlay = () => new Map(others().flatMap((o) => o.live()));
+  binding.shown = () => overlaid(model.board, app.overlay());
   return { store, app, mouse: new Mouse(app), model, binding, editing, live, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
 }
 
@@ -95,7 +99,14 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
         for (const x of Object.values(all)) if (x !== o) x.store.merge(sent), x.binding.pull();
       }
       for (const o of Object.values(all)) o.binding.held();
-      for (const [n, o] of Object.entries(all)) clear(o.model.board, `${n} after "${step}"`);
+      // but under a drag, which floats over them
+      for (const [n, o] of Object.entries(all)) o.app.state.held.size || clear(o.model.board, `${n} after "${step}"`);
+      // at each rest all draw one order (#694)
+      if (c.apart || Object.values(all).some((o) => o.app.state.held.size) || Object.values(all).filter((o) => o.model.inGesture).length > 1) continue;
+      // of the cards all have: one made and done at once in a step is not sent before its end
+      const cardsOf = Object.values(all).map((o) => new Set(o.app.view.shown().cards.map((x) => x.id)));
+      const drawn = (o: ReturnType<typeof device>) => [...o.app.view.shown().cards].filter((x) => cardsOf.every((s) => s.has(x.id))).sort((p, q) => p.y - q.y).map((x) => name(x.id)).join(" ");
+      for (const [n, o] of Object.entries(all)) assert.equal(drawn(o), drawn(all.A!), `${n} draws as A after "${step}"`);
     }
     for (const [n, o] of Object.entries(all)) {
       assert.deepEqual(column(o.model.board).map(([i, , t]) => `${i} ${t}`), c.want.map(lines), n);
