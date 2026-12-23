@@ -558,8 +558,8 @@ jobs:
           ./target/*
     - name: Make sure build did not change anything
       run: git diff --exit-code
-  # the web app and the sync server on breezy.k5d.de, over FTPS; the production environment
-  # holds the hosting and database credentials
+  # the web app and the sync server, over FTPS; the production environment holds the addresses
+  # and credentials of site, hosting and database
   deploy:
     # the site alone: the Mac app releases on its own, and a push whose Mac side fails leaves it on the last release
     needs:
@@ -567,9 +567,7 @@ jobs:
     - web
     if: ${{ needs.version.outputs.newest == 'true' }}
     runs-on: ubuntu-slim
-    environment:
-      name: production
-      url: https://breezy.k5d.de/
+    environment: production
     timeout-minutes: 15
     permissions:
       contents: read
@@ -588,8 +586,12 @@ jobs:
         path: _site
     - name: Upload
       env:
-        BREEZY_WEB_USER: ${{ secrets.BREEZY_WEB_USER }}
-        BREEZY_WEB_PASSWORD: ${{ secrets.BREEZY_WEB_PASSWORD }}
+        BREEZY_SITE_URL: ${{ secrets.BREEZY_SITE_URL }}
+        BREEZY_FTP_HOST: ${{ secrets.BREEZY_FTP_HOST }}
+        BREEZY_FTP_DIRECTORY: ${{ secrets.BREEZY_FTP_DIRECTORY }}
+        BREEZY_FTP_USER: ${{ secrets.BREEZY_FTP_USER }}
+        BREEZY_FTP_PASSWORD: ${{ secrets.BREEZY_FTP_PASSWORD }}
+        BREEZY_DATABASE_DSN: ${{ secrets.BREEZY_DATABASE_DSN }}
         BREEZY_DATABASE_USER: ${{ secrets.BREEZY_DATABASE_USER }}
         BREEZY_DATABASE_PASSWORD: ${{ secrets.BREEZY_DATABASE_PASSWORD }}
       run: scripts/deploy.py _site
