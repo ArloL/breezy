@@ -358,14 +358,18 @@ import Foundation
     b.gravity(heights(b))
     let model = BoardModel(board: b)
     let binding = BoardBinding(id: id, model: model, store: g.store) { [weak self] delay, work in self?.after(delay * 1000, work) }
-    binding.restack = { [weak self, unowned model] b in
-      guard let self else { return }
-      b.gravity(self.heights(b), beside: model.beside)
+    // read from a copy, as the Mac measures: stacking asks for heights while the board changes
+    var heights = self.heights(model.board)
+    // as the Mac's view: only a card whose text or width the model's board has not is measured, the rest as last told
+    binding.restack = { [unowned model] b in
+      let was = Dictionary(model.board.cards.map { ($0.id, $0) }) { a, _ in a }
+      let h = Dictionary(b.cards.map { c in
+        (c.id, was[c.id]?.text == c.text && was[c.id]?.w == c.w ? heights(c.id) : Self.height(c.text))
+      }) { a, _ in a }
+      b.gravity({ h[$0] ?? Self.height("") }, beside: model.beside)
     }
     let session = collab(g).open(id, model: model, binding: binding)
     let canvas = CanvasCore(model: model)
-    // read from a copy, as the Mac measures: stacking asks for heights while the board changes
-    var heights = self.heights(model.board)
     model.onChange = { [unowned model, unowned self] _ in heights = self.heights(model.board) }
     canvas.heightOf = { heights($0) }
     canvas.taken = { g.live?.taken ?? [] }
