@@ -311,7 +311,9 @@ public struct Hit: Sendable {
     if d.kind == .marquee {
       let r = Rect(x: min(d.start.x, p.x), y: min(d.start.y, p.y), w: abs(dx), h: abs(dy))
       marquee = r
-      selection = d.base.union(board.cardsInRect(r, heightOf: heightOf).map(\.id))
+      // where they are drawn, and as tall as another has typed them
+      let b = shown(), tall = board.tall(overlay(), measure: tallOf)
+      selection = d.base.union(b.cardsInRect(r, heightOf: { tall[$0] ?? self.heightOf($0) }).map(\.id))
       return
     }
     guard d.moved else { return }
@@ -360,10 +362,9 @@ public struct Hit: Sendable {
     switch d.kind {
     case .cards:
       if d.moved, let room = roomNow(d) {
+        let ids = Set(d.origins.map(\.id)), start = model.start
         model.update {
-          $0.land(Set(d.origins.map(\.id)), room: room)
-          // as without what another is still writing, which is not this device's to store
-          if room.live { $0.gravity(heightOf, beside: model.beside) }
+          if room.live, let start { $0.landDrawn(ids, room: room, start: start, heightOf: heightOf, beside: model.beside) } else { $0.land(ids, room: room) }
         }
         onLand()
       } else if let id = d.id {

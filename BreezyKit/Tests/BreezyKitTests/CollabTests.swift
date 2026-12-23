@@ -712,8 +712,8 @@ private let lower = [A: 72.0, B: 264, C: 336]
   /// What this device has stored, and has sent or would send, of the cards' places.
   var kept: String { "\(places.sorted { $0.key < $1.key }.map(\.value)) \(d.store.board(b1).cards.map(\.y)) \(d.store.board(b1).lanes[0].h) \(d.store.pending.count) \(d.pushes)" }
 
-  init(h: Double = 720) async {
-    d = await Setup(board([card(A, 24, 72, "a"), card(B, 24, 144, "b"), card(C, 24, 216, "c")], [lane(L, 0, 0, 288, h)]))
+  init(h: Double = 720, more: [Card] = []) async {
+    d = await Setup(board([card(A, 24, 72, "a"), card(B, 24, 144, "b"), card(C, 24, 216, "c")] + more, [lane(L, 0, 0, 288, h)]))
     let (model, session) = d.open(d.b1), binding = d.bindings[0]
     self.model = model
     let heights = { (b: Board) -> HeightOf in { id in Double(24 * (1 + (b.card(id)?.text.split(separator: "\n").count ?? 1))) } }
@@ -723,6 +723,18 @@ private let lower = [A: 72.0, B: 264, C: 336]
     canvas.heightOf = { [store = d.store, b1 = d.b1] in heights(store.board(b1))($0) }
     canvas.overlay = { session.overlay() }
     d.store.onChange = { _, remote in if remote { binding.pull() } }
+  }
+
+  /// The cards' places and the lane's length in the model, in the store and as a new device pulls them, with what is yet
+  /// to push, the pushes made and whether there is a step to undo.
+  func all() async -> String {
+    await d.settle()
+    var state = SpaceState()
+    (state.server, state.space, state.secret) = (d.store.state.server, d.store.state.space, d.store.state.secret)
+    let new = Store(state: state), clock = d.clock, t = FakeTransport(d.transport.server)
+    await SyncEngine(store: new, now: { clock.now }, transport: { _, _ in t }).sync()
+    func of(_ b: Board) -> String { "\(b.cards.sorted { $0.id < $1.id }.map { [$0.x, $0.y] }) \(b.lanes[0].h)" }
+    return "model \(of(model.board)) store \(of(d.store.board(b1))) sent \(of(new.board(b1))) pending \(d.store.pending.count) pushes \(d.pushes) undo \(model.undoManager.canUndo)"
   }
 
   /// Bo has typed `n` lines into card A.
@@ -813,4 +825,70 @@ private let lower = [A: 72.0, B: 264, C: 336]
   await t.d.settle()
   await t.saves(6)
   #expect(t.places == [A: 72, B: 336, C: 264] && t.drawn == t.places)
+}
+
+private let (FAR, BELOW) = (id(0xf5), id(0xe6))
+
+/// The `n`th drag here that has nothing to do with the lines another adds, C standing at `cy`: C or a card far from the
+/// lane moved and let go where it was, or that card dragged farther.
+@MainActor private func drag(_ n: Int, _ t: Two, _ cy: Double) {
+  let c = t.canvas, from = n == 0 ? Point(x: 144, y: cy + 24) : Point(x: 1080, y: 168)
+  c.press(at: from)
+  c.dragged(to: n == 2 ? Point(x: 1200, y: 600) : Point(x: from.x, y: from.y + 4))
+  #expect(c.held.ids == [n == 0 ? C : FAR])
+  if n < 2 { c.dragged(to: from) }
+  c.release()
+}
+
+@MainActor @Test(arguments: [0, 1, 2], [false, true])
+private func aDragWhileAnotherAddsLinesInALaneNoLongerThanItsCardsLeavesAllAsWithoutThemOnceTheyAreTakenOut(n: Int, below: Bool) async {
+  let more = [card(FAR, 960, 144, "far")] + (below ? [card(BELOW, 24, 312, "below")] : [])
+  let alone = await Two(h: 288, more: more)
+  drag(n, alone, 216)
+  let want = await alone.all()
+  #expect(alone.model.board.lanes[0].h == 288)
+  let t = await Two(h: 288, more: more)
+  t.types(6)
+  #expect(t.canvas.shown().lanes[0].h == (below ? 480 : 408))
+  drag(n, t, 336)
+  await t.d.settle()
+  await t.givesUp()
+  #expect(await t.all() == want)
+  #expect(t.drawn == t.places && t.canvas.shown().lanes[0].h == t.model.board.lanes[0].h)
+}
+
+@MainActor @Test(arguments: [false, true])
+private func aCardLetGoInThePartOfALaneThatIsOnlyDrawnLandsInTheLaneWhichIsThenAsLongAsItsCardsNeed(below: Bool) async {
+  let more = [card(FAR, 960, 144, "far")] + (below ? [card(BELOW, 24, 312, "below")] : [])
+  // as let go at the lane's end without the other's lines
+  let alone = await Two(h: 288, more: more)
+  alone.canvas.press(at: Point(x: 1080, y: 168))
+  alone.canvas.dragged(to: Point(x: 144, y: 288))
+  alone.canvas.release()
+  let want = await alone.all()
+  #expect(alone.places == [A: 72, B: 144, C: 216, FAR: 288].merging(below ? [BELOW: 360] : [:]) { $1 })
+  #expect(alone.model.board.lanes[0].h == (below ? 432 : 360))
+  let t = await Two(h: 288, more: more)
+  t.types(6)
+  t.canvas.press(at: Point(x: 1080, y: 168))
+  t.canvas.dragged(to: Point(x: 144, y: 384))
+  t.canvas.release()
+  #expect(t.drawn == [A: 72, B: 264, C: 336, FAR: 408].merging(below ? [BELOW: 480] : [:]) { $1 }, "let go below C as drawn")
+  await t.d.settle()
+  await t.givesUp()
+  #expect(await t.all() == want)
+}
+
+@MainActor @Test func aSelectionBoxTakesTheCardsWhereTheyAreDrawnBelowTheLinesAnotherIsAdding() async {
+  let t = await Two()
+  t.types(6)
+  func box(_ y0: Double, _ y1: Double) -> Set<String> {
+    t.canvas.press(at: Point(x: 400, y: y0))
+    t.canvas.dragged(to: Point(x: 100, y: y1))
+    defer { t.canvas.release() }
+    return t.canvas.selection
+  }
+  #expect(box(270, 300) == [B], "B is drawn there, and nothing stored")
+  #expect(box(200, 230) == [A], "A's lines as typed, where B and C are stored")
+  #expect(box(150, 400) == [A, B, C])
 }

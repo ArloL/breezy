@@ -55,6 +55,27 @@ extension Board {
     for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
   }
 
+  /// Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let
+  /// go, and all else is as without those lines, which are not this device's to store, by `heightOf` and from `start`,
+  /// the board the drag began on: a lane is as long as it was or as its cards need, and a card it reached only as drawn
+  /// stands where it stood.
+  public mutating func landDrawn(_ ids: Set<String>, room: Room, start: Board, heightOf: HeightOf, beside by: Beside = Beside()) {
+    land(ids, room: room)
+    func rect(_ c: Card) -> Rect { c.rect(height: heightOf(c.id)) }
+    let was = Dictionary(start.cards.map { ($0.id, $0) }) { $1 }
+    func free(_ c: Card) -> Bool { !ids.contains(c.id) && was[c.id].map { s in !start.lanes.contains { $0.rect.takes(rect(s)) } } == true }
+    for i in cards.indices where free(cards[i]) { cards[i].y = was[cards[i].id]!.y }
+    // up the lanes as drawn, which hold them all, and only then the lanes as short as stored
+    var own = Board(cards: cards.filter { !free($0) }, lanes: lanes)
+    own.settle(heightOf)
+    for c in own.cards { cards[cardIndex(c.id)!].y = c.y }
+    for (i, l) in own.lanes.enumerated() {
+      guard let s = start.lanes.first(where: { $0.id == l.id }) else { continue }
+      lanes[i].h = own.cards.map(rect).filter { l.rect.takes($0) }.map { $0.lineBelow - l.y }.reduce(s.h, max)
+    }
+    gravity(heightOf, beside: by)
+  }
+
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
   /// centre below the next one's; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and

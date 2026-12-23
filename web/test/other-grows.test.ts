@@ -32,6 +32,8 @@ interface OtherGrows {
   cards: { [id: string]: [number, number, number] };
   tall: { [id: string]: number };
   held?: string[];
+  /** Instead of `held`: where a card dragged here is let go, `[x, y]`; `want` and `h` are then what is stored. */
+  drop?: { [id: string]: [number, number] };
   want: Places;
   h: number;
 }
@@ -47,9 +49,18 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     };
     const was = structuredClone(b);
     const tall = new Map(Object.entries(c.tall).map(([id, lines]) => [id, fakeHeight(text(id, lines))]));
-    R.makeRoom(b, tall, (id) => fakeHeight(R.card(b, id)?.text), new Set(c.held));
+    const heightOf = (id: string) => fakeHeight(R.card(b, id)?.text), ids = new Set(Object.keys(c.drop ?? {}));
+    if (c.drop) {
+      // as App.room and Input.up
+      const at = structuredClone(b);
+      R.makeRoom(at, tall, heightOf, ids);
+      const room = { base: R.layout(at, ids), heightOf: (id: string) => tall.get(id) ?? heightOf(id) };
+      R.moveCards(b, Object.entries(c.drop).map(([id, [x, y]]) => ({ id, x, y })), 0, 0, room);
+      R.landDrawn(b, ids, room, was, heightOf);
+    } else R.makeRoom(b, tall, heightOf, new Set(c.held));
     assert.deepEqual(places(b), Object.fromEntries(Object.entries(c.want).sort()));
     assert.equal(b.lanes[0].h, c.h);
+    if (c.drop) return;
     assert.deepEqual(b.cards.map((x) => [x.x, x.text]), was.cards.map((x) => [x.x, x.text]));
   });
 }
