@@ -506,6 +506,13 @@ export class App {
     if (card && this.touching) this.select([]);
   }
 
+  /** The page is hidden: the edit or rename in progress ends as its field's `done` ends it, and with none nothing is
+   * touched, so that keys stay `blocked` or `refused`. */
+  hidden() {
+    if (this.state.renaming) this.named();
+    else if (this.state.editing) this.leaveEditing();
+  }
+
   /** Turn while editing: turns the card and goes on editing the other side, in the same undo step. */
   switchSide() {
     const e = this.state.editing;

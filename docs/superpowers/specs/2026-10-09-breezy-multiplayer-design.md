@@ -86,7 +86,7 @@ A body is a blob as in sync: a 12-byte nonce and the AES-GCM ciphertext of JSON,
 
 ## Connection
 
-- `Live`, one per space beside its `SyncEngine`: `web/sync/live.js`, and `Live.swift` in BreezyKit on `URLSessionWebSocketTask`. It connects while the app is visible and a board of that space or the board list is open, and closes otherwise.
+- `Live`, one per space beside its `SyncEngine`: `web/sync/live.js`, and `Live.swift` in BreezyKit on `URLSessionWebSocketTask`. It connects while the app is visible and a board of that space or the board list is open, and closes otherwise: at once, or, as the app is hidden, once what was just typed is pushed and others are told of it, 2 s on at most (#578).
 - It reconnects after a drop or a network change, after 1 s doubling to 30 s; on reconnecting it sends `presence` again, and any gesture under way asks for its holds again. A socket that sends nothing within 10 s of a `ping` counts as dropped. After 4001 it stays closed until the server names another relay or the app starts again.
 
 ## Errors

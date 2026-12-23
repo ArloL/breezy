@@ -63,7 +63,7 @@ test("on a phone whose board is full, the new lane's name is in sight above the 
   assert.ok(at.x >= r.left && at.x + l.w * z <= r.right && at.y >= r.top && at.y + 48 * z <= r.bottom, JSON.stringify({ at, r }));
 });
 
-for (const [how, end] of Object.entries<(view: FakeView) => void>({ Return: (v) => v.focused!.type("\n"), "a blur, as iOS's own ✓": (v) => v.focus(null) })) {
+for (const [how, end] of Object.entries<(view: FakeView) => void>({ Return: (v) => v.focused!.type("\n"), "a blur, as iOS's own ✓": (v) => v.focus(null), "its page hidden": (v) => v.app.hidden() })) {
   test(`a lane named on a phone is deselected after ${how}, new or old, so that + is back, not the bin (#624)`, () => {
     const { a, view, names } = app();
     view.screen = PHONE;

@@ -146,7 +146,7 @@ export class Library {
     document.addEventListener("visibilitychange", () => {
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {
-        app.endEditing();
+        app.hidden();
         this.binding?.flush();
       }
       this.updateLive();
