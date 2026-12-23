@@ -156,6 +156,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       onFloat?()
     }
     core.onLand = { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    core.onLaneDrop = { [unowned self] in followDrop($0, from: $1) }
     core.camera = { [unowned self] in
       guard enclosingScrollView != nil else { return Scene.Camera(x: 0, y: 0, zoom: 1) }
       let z = Double(zoom), s = showing
