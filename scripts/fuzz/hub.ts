@@ -156,7 +156,7 @@ export interface Snapshot {
   status: string;
   /** The open board at rest: whether it shows its store's content; where its cards are and how tall its lanes, as stacked
    * here (`places`) and stacked once more (`again`); whether two of its lanes `overlap`. */
-  shown?: { board: string; same: boolean; places: string; again: string; overlap: boolean } | null;
+  shown?: { board: string; same: boolean; places: [string, number][]; again: [string, number][]; overlap: boolean } | null;
 }
 
 export interface Device {
@@ -1102,7 +1102,7 @@ export class Hub {
         const s = await this.command(d, { cmd: "state" });
         mine.set(d.i, s.mine);
         // at rest, every change has stacked the board: an undo once left a hole until the next pull (#586)
-        if (s.shown && !s.shown.overlap && s.shown.again !== s.shown.places) this.violation(d.i, "stack", `stacking the open board once more moves it: ${JSON.stringify(firstDiff(JSON.parse(s.shown.places), JSON.parse(s.shown.again)))}`);
+        if (s.shown && !s.shown.overlap && stable(byId(s.shown.again)) !== stable(byId(s.shown.places))) this.violation(d.i, "stack", `stacking the open board once more moves it: ${JSON.stringify(firstDiff(byId(s.shown.places), byId(s.shown.again)))}`);
         // frozen, a finish waits for its push as long, so time counts from the thaw
         if (!d.frozen && s.mine > 0 && !d.gesture && V.now - Math.max(d.gestureAt ?? 0, d.thawedAt ?? 0) > 120_000) {
           this.violation(d.i, "holds", `holds ${s.mine} items 120 s after its last gesture`);
@@ -1296,7 +1296,8 @@ export class Hub {
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
       // each stacks for itself, and all measure alike here: what one shows of a board, the others do
       const first = snaps.findIndex((x) => x.shown?.board === s.shown?.board);
-      if (s.shown && s.shown.places !== snaps[first].shown!.places) problems.push({ dev: i, problem: `shows cards' places or lanes' heights other than device ${first}`, diff: firstDiff(JSON.parse(snaps[first].shown!.places), JSON.parse(s.shown.places)) });
+      const [here, there] = [s, snaps[first]].map((x) => x.shown && byId(x.shown.places));
+      if (stable(here) !== stable(there)) problems.push({ dev: i, problem: `shows cards' places or lanes' heights other than device ${first}`, diff: firstDiff(there, here) });
       for (const [b, n] of Object.entries(s.overlays)) if (n) problems.push({ dev: i, problem: `${n} overlaid items on ${b}` });
       if (s.mine) problems.push({ dev: i, problem: `holds ${s.mine} items` });
       if (!s.connected) problems.push({ dev: i, problem: "live layer not connected" });
@@ -1319,6 +1320,9 @@ function stable(v: unknown): string {
   if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`;
   return JSON.stringify(v);
 }
+
+/** A card's top or a lane's height by its id. */
+const byId = (places: [string, number][]) => Object.fromEntries(places);
 
 function firstDiff(a: unknown, b: unknown, path = ""): Diff | null {
   if (JSON.stringify(a) === JSON.stringify(b)) return null;
