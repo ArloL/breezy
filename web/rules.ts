@@ -178,9 +178,10 @@ export function clip(b: Board, board: string, ids: ReadonlySet<string>, heightOf
  * of that lane's column at or below where it stood; the rest, their originals gone, go where those
  * stood if no card or lane is on any of these places, else they move as a block to the clear space
  * nearest their originals, or on another board nearest `here.centre`. Lane copies go one at a time,
- * the board settled after each, so that a run of cut cards finds its places among those put back.
+ * the board settled after each, so that a run of cut cards finds its places among those put back. `also` is taken too:
+ * what others have not finished, where it is drawn.
  */
-export function paste(b: Board, clip: Clip, here: { board: string; centre: Point }, measured: HeightOf): string[] {
+export function paste(b: Board, clip: Clip, here: { board: string; centre: Point }, measured: HeightOf, also: Rect[] = []): string[] {
   const same = clip.board === here.board;
   const ids = clip.cards.map(newID);
   // A copy is as tall as its clip card until the board is measured afresh: it carries the text measured.
@@ -215,9 +216,9 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
     const w = Math.max(...free.map(([k]) => k.x + k.w)) - x0;
     const h = Math.max(...free.map(([k]) => k.y + k.h)) - y0;
     const at = same ? { x: x0, y: y0 } : { x: here.centre.x - w / 2, y: here.centre.y - h / 2 };
-    const taken = [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
+    const taken = [...rects(b, heightOf), ...also];
     const back = same && free.every(([k]) => !card(b, k.id) && !taken.some((r) => intersects(r, k)));
-    const s = back ? at : openSpot(b, w, h, at.x, at.y, heightOf);
+    const s = back ? at : openSpot(b, w, h, at.x, at.y, heightOf, also);
     for (const [k, copy] of free) b.cards.push({ ...copy, x: k.x + s.x - x0, y: k.y + s.y - y0 });
   }
   gravity(b, heightOf);
@@ -274,10 +275,13 @@ function clearFrom(b: Board, r: Rect, at: "x" | "y", size: "w" | "h", heightOf: 
   return r;
 }
 
-/** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane. */
-export function openSpot(b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf) {
+/** Where the cards and lanes of `b` are. */
+export const rects = (b: Board, heightOf: HeightOf): Rect[] => [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
+
+/** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane, and of `also`. */
+export function openSpot(b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf, also: Rect[] = []) {
   const g = GRID;
-  const taken = [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
+  const taken = [...rects(b, heightOf), ...also];
   const down = (v: number) => Math.floor(v / g) * g;
   const up = (v: number) => Math.ceil(v / g) * g;
   // The nearest spot lies at (x, y) or against an item on each axis.
