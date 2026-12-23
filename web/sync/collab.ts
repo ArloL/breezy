@@ -45,10 +45,11 @@ export class Collab {
     this.dropped = new Set();
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
     // relay gone, someone else may hold its items by now. What a gesture that ended changed goes all the same, as others
-    // wait for it (#704), without what the open ones hold
+    // wait for it (#704), without what the open ones hold: of that, only what an open gesture took up again alone, not
+    // what it carries with more, as a lane dragged at once carries the card dropped into it
     const guarded = () => this.busy && !!group.live && group.live.mine.size > 0;
     group.engine.holdBack = () => guarded() && !holds.running.get(group.space ?? "");
-    group.engine.withheld = (id) => guarded() && !this.dropped.has(id) && this.kept.has(id);
+    group.engine.withheld = (id) => guarded() && [...this.sessions].some((s) => s.held?.has(id) && [...s.held].some((x) => !this.dropped.has(x)));
     group.store.keeps = (id) => !!group.live?.current && group.live.mine.has(id) && [...this.sessions].some((s) => s.binding.editing() === id);
   }
 
