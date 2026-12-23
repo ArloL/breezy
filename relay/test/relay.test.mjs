@@ -136,6 +136,18 @@ test("holds are all or none, and end with release or a close", async () => {
   assert.deepEqual((await a.next((m) => m.t === "holds" && !Object.keys(m.holds).length)).holds, {});
 });
 
+test("a release that names ids lets go of those alone, as a gesture still open keeps the rest (#704)", async () => {
+  const space = rand(16), token = rand(32);
+  const a = await connect(space, token), b = await connect(space, token);
+  const [x, y] = [rand(16), rand(16)].sort();
+  a.send({ t: "hold", ids: [x, y] });
+  assert.deepEqual((await b.next(type("holds"))).holds, { [a.welcome.id]: [x, y] });
+  a.send({ t: "release", ids: [x] });
+  assert.deepEqual((await b.next(type("holds"))).holds, { [a.welcome.id]: [y] });
+  b.send({ t: "hold", ids: [x] });
+  assert.deepEqual((await a.next((m) => m.t === "holds" && m.holds[b.welcome.id])).holds, { [a.welcome.id]: [y], [b.welcome.id]: [x] });
+});
+
 test("a hold of more than 500 ids, or of malformed ids, is refused", async () => {
   const space = rand(16), token = rand(32);
   const a = await connect(space, token), b = await connect(space, token);
