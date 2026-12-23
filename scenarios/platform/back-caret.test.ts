@@ -19,7 +19,7 @@ const seen = (page: Page) => page.evaluate(() => {
   let [n, at] = [s.focusNode!, s.focusOffset];
   // into the text, where the caret is between an element's children
   if (!(n instanceof Text)) [n, at] = n.childNodes[at] instanceof Text ? [n.childNodes[at]!, 0] : [n.childNodes[at - 1] ?? n, (n.childNodes[at - 1] as Text | undefined)?.length ?? 0];
-  let line = r.getClientRects()[0];
+  let line: DOMRect | undefined = r.getClientRects()[0];
   // the letter or newline after the caret, or the letter before it, as a caret itself has no box everywhere
   if (!line?.height && n instanceof Text) {
     const after = at < n.length;
@@ -69,7 +69,7 @@ const shaped = (page: Page, text: string, shape: Shape) => page.evaluate(([text,
   });
   el.replaceChildren(...nodes);
   const last = nodes.at(-1)!;
-  getSelection()!.collapse(last instanceof Text ? last : last.firstChild, last.textContent.length);
+  getSelection()!.collapse(last instanceof Text ? last : last.firstChild, last.textContent!.length);
   el.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true }));
 }, [text, shape] as const);
 
