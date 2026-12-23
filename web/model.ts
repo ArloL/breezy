@@ -17,6 +17,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * The board being edited, with undo. A change goes through `perform`, or through a gesture
  * (`begin`, `update`…, `end`) such as a drag or an edit session; either records one step, and
  * only when the board changed. A step undoes field by field, so changes from another device made since stay.
+ * Each step leaves the board stacked, whatever made it: `perform`, `end`, `undo` and `redo` stack it themselves, as
+ * operations that had to remember to left lanes as no other device showed them (#528, #560, #586).
  */
 export class Model {
   board: Board;
@@ -26,7 +28,7 @@ export class Model {
   beside = none();
   start: Board | null;
   onChange: () => void;
-  /** Stacks a board as this device shows it, set by its Binding. */
+  /** Stacks a board as this device shows it, set by its App and its Binding. */
   restack: (b: Board) => void;
   /** Makes the gesture under way again on a board others changed, if it can. */
   again: ((b: Board) => void) | null;
@@ -58,6 +60,7 @@ export class Model {
     if (this.inGesture) return this.update(change);
     const before = structuredClone(this.board);
     change(this.board);
+    this.restack(this.board);
     if (same(before, this.board)) return;
     this.record(before, name);
     this.onChange();
@@ -86,6 +89,7 @@ export class Model {
   end(name: string) {
     const start = this.start;
     if (!start) return;
+    this.restack(this.board);
     this.start = null;
     if (!same(start, this.board)) this.record(start, name);
     this.onChange();
