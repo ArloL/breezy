@@ -46,8 +46,9 @@ export class Collab {
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
     // relay gone, someone else may hold its items by now. What a gesture that ended changed goes all the same, as others
     // wait for it (#704), without what the open ones hold
-    group.engine.holdBack = () => this.busy && !!group.live && group.live.mine.size > 0 && !holds.running.get(group.space ?? "");
-    group.engine.withheld = (id) => !this.dropped.has(id) && this.kept.has(id);
+    const guarded = () => this.busy && !!group.live && group.live.mine.size > 0;
+    group.engine.holdBack = () => guarded() && !holds.running.get(group.space ?? "");
+    group.engine.withheld = (id) => guarded() && !this.dropped.has(id) && this.kept.has(id);
     group.store.keeps = (id) => !!group.live?.current && group.live.mine.has(id) && [...this.sessions].some((s) => s.binding.editing() === id);
   }
 

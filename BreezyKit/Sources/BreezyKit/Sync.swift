@@ -194,6 +194,8 @@ public struct SyncStatus: Equatable, Sendable {
   public var persist: (() -> Void)?
   /// Whether a gesture others follow live is under way: what it changed so far waits for its end.
   public var holdBack: (() -> Bool)?
+  /// Whether record `id` waits for the end of a gesture still open, while what an ended one changed is pushed.
+  public var withheld: ((String) -> Bool)?
   /// When a cycle last ended synced, on `clock`.
   public private(set) var lastSynced: Date?
   private let makeTransport: (SpaceState, SpaceKeys) -> Transport?
@@ -494,7 +496,7 @@ public struct SyncStatus: Equatable, Sendable {
     onPushing?()
     var out = Outgoing(), size = 0
     tooLong = 0
-    for p in store.pending where !blocked.contains(p.id) {
+    for p in store.pending where !blocked.contains(p.id) && withheld?(p.id) != true {
       guard let id = Base64URL.decode(p.id), id.count == 16, let plain = try? Self.encoder.encode(p.record),
             let blob = try? keys.seal(plain, id: id) else { continue }
       guard blob.count <= Self.maxBlob else {

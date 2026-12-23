@@ -1083,9 +1083,15 @@ public struct Peer: Equatable, Sendable {
     if connected && mine.count <= Self.maxHeld { frame(["t": .string("hold"), "ids": .array(fresh.sorted().map(JSONValue.string))]) }
   }
 
-  public func release() {
-    guard !mine.isEmpty else { return }
-    mine = []
+  /// Lets go of all it holds but `keep`, which a gesture still open holds: that one's live bodies go on.
+  public func release(keeping keep: Set<String> = []) {
+    let ids = mine.subtracting(keep)
+    guard !ids.isEmpty else { return }
+    mine.subtract(ids)
+    guard mine.isEmpty else {
+      if connected { frame(["t": .string("release"), "ids": .array(ids.sorted().map(JSONValue.string))]) }
+      return
+    }
     lastLive = nil
     for p in pipes { p.restart() }
     if connected { frame(["t": .string("release")]) }
