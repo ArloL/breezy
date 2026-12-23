@@ -40,6 +40,8 @@ public final class BoardModel {
   }
 
   public var inGesture: Bool { gestureStart != nil }
+  /// How many gestures began: tells one from the next where no edit came between them.
+  public private(set) var begun = 0
   /// The board as the gesture under way began on it, or as others left it since.
   var start: Board? { gestureStart }
 
@@ -58,6 +60,7 @@ public final class BoardModel {
 
   public func begin(again: ((inout Board) -> Void)? = nil) {
     guard gestureStart == nil else { return }
+    begun += 1
     onBegin?()
     gestureStart = board
     self.again = again

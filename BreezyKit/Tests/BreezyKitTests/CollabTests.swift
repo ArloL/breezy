@@ -233,6 +233,36 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(model.board.card(C1)?.text != "typed" && !model.undoManager.canUndo)
 }
 
+@MainActor @Test func aGestureBegunInTheTurnTheOneBeforeEndedStaysOneThoughItsHoldWidensAndThatEndIsToldWithinIt() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  model.begin()
+  session.hold([C1])
+  model.update(move(C1, 24))
+  model.end("Move")
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 504))
+  // the end of the gesture before is told here
+  await d.settle()
+  session.hold([C1])
+  model.update(move(C1, 48))
+  await d.settle()
+  #expect(d.other.taken == [C1, C2])
+  let pushes = d.pushes
+  model.update(move(C2, 528))
+  await d.settle()
+  #expect(d.pushes == pushes)
+  #expect(d.other.taken == [C1, C2])
+  model.end("Move")
+  await d.settle()
+  #expect(d.other.taken.isEmpty)
+  #expect([d.x(d.b1, C1), d.x(d.b1, C2)] == [48, 528])
+  model.undoManager.undo()
+  model.undoManager.undo()
+  #expect(!model.undoManager.canUndo)
+}
+
 @MainActor @Test func aDropThatWaitedForASyncUnderWayIsPushedWhileTheNextGestureIsOpenWithoutWhatThatOneHoldsAndThenLetGo() async {
   let d = await Setup()
   let (model, session) = d.open(d.b1), binding = d.bindings.last!, two = d.open(d.b2)
