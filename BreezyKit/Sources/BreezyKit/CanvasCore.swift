@@ -132,6 +132,12 @@ public struct Hit: Sendable {
     shown = { model.board }
     drawnRect = { _ in Rect(x: 0, y: 0, w: 0, h: 0) }
     turn = { _ in }
+    // each step ends stacked as this core measures, until a binding stacks as its view does
+    if model.restack == nil {
+      model.restack = { [weak self, unowned model] b in
+        if let self { b.gravity(heightOf, beside: model.beside) }
+      }
+    }
     // a turned card at its back's size, as the app draws it: as wide as a back is, and a title and its notes tall, 12
     // lines at least, as the web's fake view has it
     drawnRect = { [unowned self] c in
@@ -141,12 +147,6 @@ public struct Hit: Sendable {
     }
     turn = { [unowned self] in turned = $0 }
     shown = { [unowned self] in drawn() }
-    // each step ends stacked as this core measures, until a binding stacks as its view does
-    if model.restack == nil {
-      model.restack = { [weak self, unowned model] b in
-        if let self { b.gravity(heightOf, beside: model.beside) }
-      }
-    }
   }
 
   /// The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
