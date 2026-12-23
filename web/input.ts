@@ -339,14 +339,19 @@ export class Input {
       this.app.ui.haptic();
     }
     if (d.action === "lane") {
+      // let go on another lane it moves clear of it, but not let go where it was: lanes that overlap already stay
+      const o = d.laneOrigin!, l = R.lane(app.model.board, o.id);
+      if (l && (l.x !== o.x || l.y !== o.y)) app.model.update((b) => R.clearLane(b, o.id, d.origins!.map((c) => c.id), app.lanesBeside(o.id)));
       // a loose card the lane came over now belongs to it: the step's end stacks it
       app.model.end("Move Lane");
     }
     if (d.action === "resize") {
+      // made larger over another lane it moves clear of it, with the cards it had; then,
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
       app.model.update((b) => {
-        const l = R.lane(b, d.id!)!;
+        const l = R.lane(b, d.id!)!, start = app.model.start;
+        if (l.w > d.size!.w || l.h > d.size!.h) R.clearLane(b, l.id, start ? R.cardsInLane(start, l.id, app.heightOf).map((c) => c.id) : [], app.lanesBeside(l.id));
         for (let h = 0; l.h > h;) {
           h = l.h;
           app.stack(b);
