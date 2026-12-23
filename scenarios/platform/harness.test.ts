@@ -4,6 +4,8 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { broadcastArgs, imeListed } from "./harness.ts";
 import { inTime } from "./held.ts";
+import { chromium } from "playwright-core";
+import { still } from "./page.ts";
 
 test("a broadcast quotes each extra for the device's shell", () => {
   assert.deepEqual(broadcastArgs("commit", { text: "hello world" }),
@@ -41,3 +43,26 @@ test("a case that never ends fails at its deadline, what the machine did meanwhi
   }
   rmSync(dir, { recursive: true });
 });
+
+test("a camera whose browser draws no frame has not stood still", () => inTime(async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div class="world" style="transform: translate(0px, -48px)"></div>');
+    await still(page);
+    // the camera moves with a frame, as the app's does, and for 300 ms none comes, as on a runner while 25 lines were typed
+    await page.evaluate(() => {
+      const real = requestAnimationFrame, waiting: FrameRequestCallback[] = [];
+      window.requestAnimationFrame = (f) => waiting.push(f);
+      setTimeout(() => {
+        window.requestAnimationFrame = real;
+        for (const f of waiting) real(f);
+      }, 300);
+      requestAnimationFrame(() => void (document.querySelector<HTMLElement>(".world")!.style.transform = "translate(0px, -609px)"));
+    });
+    await still(page);
+    assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>(".world")!.style.transform), "translate(0px, -609px)");
+  } finally {
+    await browser.close();
+  }
+}, 30_000));
