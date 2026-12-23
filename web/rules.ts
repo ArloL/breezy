@@ -361,6 +361,25 @@ export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: 
   if (lanes.length) settle({ cards, lanes }, h, { own: 0 });
 }
 
+/** Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let
+ * go, and all else is as without those lines, which are not this device's to store, by `heightOf` and from `start`, the
+ * board the drag began on: a lane is as long as it was or as its cards need, and a card it reached only as drawn stands
+ * where it stood. */
+export function landDrawn(b: Board, ids: ReadonlySet<string>, room: Room, start: Board, heightOf: HeightOf, by?: Beside) {
+  land(b, ids, room);
+  const rect = (c: Card) => cardRect(c, heightOf(c.id)), was = new Map(start.cards.map((c) => [c.id, c]));
+  const free = (c: Card) => !ids.has(c.id) && was.has(c.id) && !start.lanes.some((l) => inLane(l, rect(was.get(c.id)!)));
+  const own = b.cards.filter((c) => !free(c));
+  for (const c of b.cards) if (free(c)) c.y = was.get(c.id)!.y;
+  // up the lanes as drawn, which hold them all, and only then the lanes as short as stored
+  settle({ cards: own, lanes: b.lanes }, heightOf);
+  for (const l of b.lanes) {
+    const s = start.lanes.find((x) => x.id === l.id);
+    if (s) l.h = Math.max(s.h, ...own.filter((c) => inLane(l, rect(c))).map((c) => lineBelow(rect(c)) - l.y));
+  }
+  gravity(b, heightOf, by);
+}
+
 interface Box {
   index: number;
   rect: Rect;
