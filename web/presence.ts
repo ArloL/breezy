@@ -75,7 +75,10 @@ export class Presence {
       live.add(c.key);
       const el = this.element(c.key, "cursor", `${ARROW}<span></span>`);
       el.style.setProperty("--who", c.person.colour);
-      el.lastChild!.textContent = c.person.name;
+      const name = el.lastChild as HTMLElement;
+      name.textContent = c.person.name;
+      // it covered what they write; the card they hold has their name above it
+      name.hidden = this.carets.some((w) => w.key === c.key);
       const p = this.view.toScreen(c);
       el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
