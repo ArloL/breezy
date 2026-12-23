@@ -1736,23 +1736,28 @@ extension SelfTest {
   fileprivate static func boundedAnyway(_ d: Driver, name: String, corner: NSRect, bounded: @escaping (String) -> Void,
                                         then: @escaping () -> Void) {
     let sv = d.wc.scrollView, clip = sv.contentView, c = d.canvas
-    func pinch(_ deltas: [Double], at p: NSPoint, then next: @escaping () -> Void) {
+    func pinch(_ deltas: [Double], at p: NSPoint, atEdge: Bool = false, then next: @escaping () -> Void) {
       var events: [(Int64, Double)] = [(1, 0)] + deltas.map { (2, $0) } + [(4, 0)]
       // AppKit zooms a pinch about the cursor
       let screen = d.window.convertPoint(toScreen: p)
       CGWarpMouseCursorPosition(CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y))
       let held = c.convert(p, from: nil)
       // the scrollers' knobs change with the zoom only, as AppKit's over a document that stays
-      func knobs() -> [CGFloat] { [sv.horizontalScroller, sv.verticalScroller].map { $0.map { $0.knobProportion } ?? 0 } }
+      // as AppKit shows them at its next frame: it brings its scrollers up to date then, not at each step
+      func knobs() -> [CGFloat] {
+        sv.reflectScrolledClipView(clip)
+        return [sv.horizontalScroller, sv.verticalScroller].map { $0.map { $0.knobProportion } ?? 0 }
+      }
       func steady(_ was: [CGFloat], _ when: String) {
         if zip(was, knobs()).contains(where: { abs($0 - $1) > 0.002 }) { finish(name, "\(when), at a steady zoom, the scrollers' knobs went from \(was) to \(knobs())") }
       }
       var before = knobs()
       func step() {
         guard !events.isEmpty else {
-          let (end, z) = (knobs(), sv.magnification)
+          // inside the board: AppKit's knobs shrink while the view is past its edge, as a pinch at the corner leaves it
+          let (end, z, inside) = (knobs(), sv.magnification, c.bounds.insetBy(dx: -0.5, dy: -0.5).contains(c.showing))
           return d.later(0.8) {
-            if sv.magnification == z { steady(end, "a pinch at rest") }
+            if sv.magnification == z && inside { steady(end, "a pinch at rest") }
             next()
           }
         }
@@ -1761,9 +1766,14 @@ extension SelfTest {
         if phase == 1 { steady(before, "a pinch begun") }
         before = knobs()
         d.later(0.016) {
-          // the board point under the fingers stays there; at the board's corner AppKit shows past the edge for it
+          // the board under the view at every step, and the board point under the fingers stays there; at the board's
+          // edge AppKit shows past it for that, or slips along it, as on any document
+          let px = 1 / (d.window.backingScaleFactor * sv.magnification) + 0.01
+          if !atEdge && !c.bounds.insetBy(dx: -px, dy: -px).contains(c.showing) {
+            finish(name, "pinching \(m < 0 ? "out" : "in") at \(sv.magnification), the view shows \(c.showing) past the board \(c.bounds)")
+          }
           let under = c.convert(p, from: nil), slip = hypot(under.x - held.x, under.y - held.y) * sv.magnification
-          if slip > 1 { finish(name, "pinching \(m < 0 ? "out" : "in") at \(sv.magnification), the board slipped \(slip) pt from under the fingers") }
+          if !atEdge && slip > 1 { finish(name, "pinching \(m < 0 ? "out" : "in") at \(sv.magnification), the board slipped \(slip) pt from under the fingers") }
           step()
         }
       }
@@ -1816,19 +1826,25 @@ extension SelfTest {
       }
     }
     func pinches() {
-    d.wc.place(origin: corner.origin, zoom: 2)
-    d.later(0.3) {
-      let p = clip.convert(NSPoint(x: clip.bounds.minX + 20, y: clip.bounds.minY + 20), to: nil)
-      pinch(Array(repeating: -0.3, count: 8), at: p) {
-        bounded("after a pinch out at the top left")
-        let out = sv.magnification
-        pinch(Array(repeating: 0.06, count: 20), at: p) {
-          if sv.magnification < out * 1.5 { finish(name, "a pinch in from \(out) zoomed to \(sv.magnification)") }
-          bounded("after a pinch back in")
-          grow(1) { grow(0.25, then: then) }
+      // over the cards, then at the board's top left
+      func both(_ where: String, from origin: NSPoint, atEdge: Bool, then next: @escaping () -> Void) {
+        d.wc.place(origin: origin, zoom: 2)
+        d.later(0.3) {
+          let p = clip.convert(NSPoint(x: clip.bounds.minX + 20, y: clip.bounds.minY + 20), to: nil)
+          pinch(Array(repeating: -0.3, count: 8), at: p, atEdge: atEdge) {
+            bounded("after a pinch out \(`where`)")
+            let out = sv.magnification
+            pinch(Array(repeating: 0.06, count: 20), at: p, atEdge: atEdge) {
+              if sv.magnification < out * 1.5 { finish(name, "a pinch in \(`where`) from \(out) zoomed to \(sv.magnification)") }
+              bounded("after a pinch back in \(`where`)")
+              next()
+            }
+          }
         }
       }
-    }
+      both("over the cards", from: NSPoint(x: -300, y: -200), atEdge: false) {
+        both("at the top left", from: corner.origin, atEdge: true) { grow(1) { grow(0.25, then: then) } }
+      }
     }
   }
 }
