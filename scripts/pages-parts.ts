@@ -2,16 +2,18 @@
 // The browser tests Main's pages job plays on Linux, split over its runners: the platform rows and replays
 // (scenarios/platform/*.test.ts) and native panning (scenarios/native.e2e.ts).
 //   node scripts/pages-parts.ts 2/4    part 2 of 4, a file a line
-// Each file goes to the part with the least to do so far, longest first, by the seconds it took alone on a Linux
-// machine of 4 CPUs on 2026-12-23; a file with no row counts as 30 s, so a new one runs before anybody times it.
+// Each file goes to the part with the least to do so far, longest first, by the seconds its tests took in CI's parts, three
+// files at once on 4 CPUs (run 51449566511, read off the jobs' logs); a file with no row counts as 30 s, so a new one runs
+// before anybody times it. Timed alone, on-cards and replay counted for half as much, and one part drew 690 s of 2090.
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const SECONDS: Record<string, number> = {
-  "agent": 2, "back-caret": 108, "back": 53, "click": 17, "done": 34, "drag": 14, "drop-sight": 23, "drop": 13, "field-contract": 10, "found": 118,
-  "grid": 60, "grow": 27, "harness": 4, "hidden": 10, "keys": 43, "killed": 11, "lane-name": 48, "left": 79, "let-go": 64, "link": 39, "long-card": 64,
-  "looks": 35, "new-lane": 22, "notice": 8, "on-cards": 143, "paste": 23, "replay": 62, "rows": 1, "scrolled": 64, "sight-reader": 1, "silent": 24,
-  "swipe": 5, "taken": 9, "text": 14, "undo": 54, "update": 10, "wheel": 7, "native.e2e": 58,
+  "agent": 1, "back-caret": 102, "back": 94, "click": 41, "done": 45, "drag": 25, "drop-sight": 24, "drop": 17,
+  "field-contract": 18, "found": 174, "grid": 74, "grow": 43, "harness": 3, "hidden": 8, "keys": 41, "killed": 14, "lane-name": 64,
+  "left": 95, "let-go": 71, "link": 59, "long-card": 92, "looks": 89, "new-lane": 37, "notice": 10, "on-cards": 269, "paste": 44,
+  "pointer-name": 7, "replay": 158, "rows": 1, "scrolled": 90, "sight-reader": 1, "silent": 26, "swipe": 11, "taken": 14,
+  "text": 23, "undo": 66, "update": 10, "wheel": 8, "native.e2e": 118,
 };
 
 /** The files of the set, as paths from the repository's root. */
