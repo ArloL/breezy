@@ -59,10 +59,12 @@ function record(app: App) {
     requestAnimationFrame(() => {
       due = false;
       const v = visualViewport;
-      f.note("geometry", "viewport", { inner: [innerWidth, innerHeight], visual: v ? [Math.round(v.offsetTop), Math.round(v.height), Math.round(v.width)] : null, ...app.geometry() });
+      // `page`: how far the page itself is scrolled, and the visual viewport sideways in it, which iOS left so (#642)
+      f.note("geometry", "viewport", { inner: [innerWidth, innerHeight], visual: v ? [Math.round(v.offsetTop), Math.round(v.height), Math.round(v.width)] : null, page: [scrollX, scrollY, v?.offsetLeft ?? 0].map(Math.round), ...app.geometry() });
     });
   };
   addEventListener("resize", viewport);
+  addEventListener("scroll", viewport, { passive: true });
   visualViewport?.addEventListener("resize", viewport);
   visualViewport?.addEventListener("scroll", viewport);
   // the recording goes to the space's server too, at most once in 10 minutes
