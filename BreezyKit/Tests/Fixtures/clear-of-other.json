@@ -5,5 +5,14 @@
     { "name": "a copy, the other dragging a card to where it would go: the next free place", "cards": { "a": [0, 0, 1], "b": [480, 0, 1] }, "live": { "b": { "pos": [0, -72] } }, "copy": ["a"], "want": [0, 72] },
     { "name": "a card cut and pasted, the other's new card where it stood: the nearest free place", "cards": { "a": [0, 0, 1] }, "live": { "t": { "kind": "card", "pos": [0, 0], "text": "" } }, "copy": ["a"], "cut": true, "want": [0, -72] },
     { "name": "a card of another board pasted under the lines the other is adding to a loose card: below them", "cards": { "w": [0, 0, 1] }, "live": { "w": { "text": "w\nmore\nmore\nmore" } }, "elsewhere": [120, 120], "want": [0, 144] }
+  ],
+  "room": [
+    { "name": "a card the other is making between two of a lane: those below stand below it", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1] }, "live": { "t": { "kind": "card", "pos": [24, 144], "text": "" } }, "want": { "a": 72, "t": 144, "b": 216, "c": 288 }, "h": 720 },
+    { "name": "three lines typed into the card the other is making: those below stand below them", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1] }, "live": { "t": { "kind": "card", "pos": [24, 144], "text": "x\ny\nz" } }, "want": { "a": 72, "t": 144, "b": 264, "c": 336 }, "h": 720 },
+    { "name": "the last card of a lane no longer than its cards, below one the other is making: the lane is drawn longer", "lane": [288, 216], "cards": { "a": [24, 72, 1], "b": [24, 144, 1] }, "live": { "t": { "kind": "card", "pos": [24, 144], "text": "" } }, "want": { "a": 72, "t": 144, "b": 216 }, "h": 288 },
+    { "name": "a lane's first card, which the other drags to over its third: the gap is where they see it", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1], "d": [24, 288, 1] }, "live": { "a": { "pos": [30, 150] } }, "want": { "b": 72, "a": 150, "c": 216, "d": 288 }, "h": 720 },
+    { "name": "a loose card the other drags into a lane: those below where it would land stand below it", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "u": [400, 0, 1] }, "live": { "u": { "pos": [20, 140] } }, "want": { "a": 72, "u": 140, "b": 216 }, "h": 720 },
+    { "name": "a card the other drags out of its lane: those below it come up, as on their screen", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1], "c": [24, 216, 1] }, "live": { "a": { "pos": [400, 100] } }, "want": { "a": 100, "b": 72, "c": 144 }, "h": 720 },
+    { "name": "a lane the other drags with its cards: all of it where they have it", "lane": [288, 720], "cards": { "a": [24, 72, 1], "b": [24, 144, 1] }, "live": { "l": { "pos": [0, 240] }, "a": { "pos": [24, 312] }, "b": { "pos": [24, 384] } }, "want": { "a": 312, "b": 384 }, "h": 720 }
   ]
 }

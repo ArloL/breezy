@@ -42,17 +42,36 @@ extension Board {
     lanes.removeLast(lanes.count - l)
   }
 
-  /// Makes room, for the screen alone, for the cards another is writing in, `tall` their heights as typed: what stands
+  /// Makes room, for the screen alone, for the cards others have in hand, `tall` their heights as typed: what stands
   /// below one in its lane stands below it, and the lane grows, as once the edit is saved. Nothing goes up, so the
-  /// places kept for cards `held` in a drag here stay free.
-  public mutating func makeRoom(_ tall: [String: Double], heightOf: HeightOf, held: Set<String> = []) {
+  /// places kept for cards `held` in a drag here stay free. With `was`, the board this one shows others' edits over, also
+  /// for a card another is making, which comes first at its top, and for one they moved from where `was` has it: what
+  /// it left in its lane comes up, and where it is the others make room as their drag has them, by where it is on the grid.
+  public mutating func makeRoom(_ tall: [String: Double], heightOf: HeightOf, held: Set<String> = [], was: Board? = nil) {
     func h(_ id: String) -> Double { tall[id] ?? heightOf(id) }
-    var part = Board(cards: cards.filter { !held.contains($0.id) }, lanes: [])
+    let theirs = was == nil ? [] : cards.filter { tall[$0.id] != nil }
+    let made = Set(theirs.filter { was?.card($0.id) == nil }.map(\.id))
+    let moved = Set(theirs.filter { c in was?.card(c.id).map { $0.x != c.x || $0.y != c.y } == true }.map(\.id))
+    func keep(_ part: Board) {
+      for c in part.cards where !moved.contains(c.id) && !made.contains(c.id) { cards[cardIndex(c.id)!].y = c.y }
+      for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
+    }
+    var up = Board(cards: cards.filter { !moved.contains($0.id) }, lanes: [])
+    up.lanes = lanes.filter { l in was?.cards.contains { moved.contains($0.id) && l.rect.takes($0.rect(height: h($0.id))) } == true }
+    if !up.lanes.isEmpty {
+      up.settle(h, held: held)
+      keep(up)
+    }
+    // copies of theirs, which stay as they show
+    var part = Board(cards: cards.filter { !held.contains($0.id) }.map {
+      var c = $0
+      if moved.contains(c.id) { (c.x, c.y) = (snap(c.x), snap(c.y)) } else if made.contains(c.id) { c.y -= 0.001 }
+      return c
+    }, lanes: [])
     part.lanes = lanes.filter { l in part.cards.contains { tall[$0.id] != nil && l.rect.takes($0.rect(height: h($0.id))) } }
     guard !part.lanes.isEmpty else { return }
-    part.settle(h, own: 0)
-    for c in part.cards { cards[cardIndex(c.id)!].y = c.y }
-    for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
+    part.settle(h, held: moved, own: 0)
+    keep(part)
   }
 
   /// Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let

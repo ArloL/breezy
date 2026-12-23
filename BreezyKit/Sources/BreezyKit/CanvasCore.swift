@@ -149,14 +149,14 @@ public struct Hit: Sendable {
     shown = { [unowned self] in drawn() }
   }
 
-  /// The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
-  /// stands below it on this screen alone, as nothing of it is in the model, the store or what is sent (#645).
+  /// The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in,
+  /// making or moving in a lane stands below it on this screen alone, as nothing of it is in the model, the store or
+  /// what is sent (#645).
   public func drawn() -> Board {
     let o = overlay(), tall = board.tall(o, measure: tallOf)
-    guard !tall.isEmpty else { return board.overlaid(o) }
-    var b = board
-    b.makeRoom(tall, heightOf: heightOf, held: held.ids)
-    return b.overlaid(o)
+    var b = board.overlaid(o)
+    if !tall.isEmpty { b.makeRoom(tall, heightOf: heightOf, held: held.ids, was: board) }
+    return b
   }
 
   /// The room a drag of cards `ids` has on `b`, the board as it began or as others left it since: among the cards as

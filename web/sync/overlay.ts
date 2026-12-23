@@ -88,13 +88,15 @@ export function startPositions(start: Board | null, ids: Set<string>): Starts {
 const pair = (v: unknown): number[] | null => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? v : null);
 const colour = (v: number) => Math.trunc(Math.min(5, Math.max(1, v)));
 
-/** How tall the cards of `board` are that others are writing in or widening, by `measure`; none that the overlay also moves,
- * as one dragged is. */
+/** How tall the cards are that others have in hand, by `measure`: those of `board` they write in, widen or move, and those
+ * they are making; none moved while a lane is, as those go with it. */
 export function tallOf(board: Board, overlay: Map<string, Fields>, measure: (text: string, w: number) => number): Map<string, number> {
   const out = new Map<string, number>();
+  const carried = board.lanes.some((l) => overlay.get(l.id)?.pos);
   for (const [id, f] of overlay) {
-    const c = (typeof f.text === "string" || Number.isFinite(f.w)) && !f.gone && !f.pos && board.cards.find((c) => c.id === id);
-    if (c) out.set(id, measure(typeof f.text === "string" ? f.text : c.text, Number.isFinite(f.w) ? (f.w as number) : c.w));
+    const c = board.cards.find((c) => c.id === id), sized = typeof f.text === "string" || Number.isFinite(f.w);
+    if (f.gone || !(c ? sized || (f.pos && !carried) : f.kind === "card")) continue;
+    out.set(id, measure(typeof f.text === "string" ? f.text : c?.text ?? "", Number.isFinite(f.w) ? (f.w as number) : c?.w ?? 240));
   }
   return out;
 }

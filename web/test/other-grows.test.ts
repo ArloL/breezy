@@ -66,8 +66,8 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
 }
 
 // the live layer takes ids as devices make them
-const [A, B, C, L, FAR, BELOW] = [0xa1, 0xb2, 0xc3, 0x11, 0xf5, 0xe6].map((n) => encode(new Uint8Array(16).fill(n)));
-const NAMES: { [id: string]: string } = { [A]: "a", [B]: "b", [C]: "c", [FAR]: "far", [BELOW]: "below" };
+const [A, B, C, L, FAR, BELOW, T] = [0xa1, 0xb2, 0xc3, 0x11, 0xf5, 0xe6, 0x77].map((n) => encode(new Uint8Array(16).fill(n)));
+const NAMES: { [id: string]: string } = { [A]: "a", [B]: "b", [C]: "c", [FAR]: "far", [BELOW]: "below", [T]: "t" };
 const card = (id: string, y: number): Card => ({ id, x: 24, y, w: 240, text: NAMES[id], color: 1 });
 const named = (b: Board): Places => Object.fromEntries(b.cards.map((c) => [NAMES[c.id], c.y] as const).sort());
 const AT = { a: 72, b: 144, c: 216 }, LOWER = { a: 72, b: 264, c: 336 };
@@ -144,6 +144,13 @@ async function two(h = 720, more: Card[] = []) {
       await relay.run();
       clock.advance(1000);
     },
+    /** Bo has `items` in hand, as live fields. */
+    async has(items: { [id: string]: { [field: string]: unknown } }) {
+      bo.hold(Object.keys(items));
+      bo.sendLive(id, items);
+      await relay.run();
+      clock.advance(1000);
+    },
     /** Bo ends the edit without a change. */
     async givesUp() {
       bo.release();
@@ -179,6 +186,26 @@ test("the cards below one another writes in stand below it as it grows and shrin
   assert.equal(d.kept(), kept);
   await d.givesUp();
   assert.deepEqual(d.drawn(), AT, "given up");
+  assert.equal(d.kept(), kept);
+});
+
+test("the cards below one another is making in a lane, or drags within it, stand below it, and nothing of it is kept or sent", async () => {
+  const d = await two(), kept = d.kept();
+  await d.has({ [T]: { kind: "card", pos: [24, 144], text: "" } });
+  assert.deepEqual(d.drawn(), { a: 72, t: 144, b: 216, c: 288 }, "a new card");
+  await d.has({ [T]: { kind: "card", pos: [24, 144], text: "x\ny\nz" } });
+  assert.deepEqual(d.drawn(), { a: 72, t: 144, b: 264, c: 336 }, "three lines in it");
+  assert.equal(d.app.input.hit({ x: 144, y: 280 }).id, B, "a click hits b where it is drawn");
+  assert.equal(d.kept(), kept);
+  await d.givesUp();
+  assert.deepEqual(d.drawn(), AT, "given up");
+  await d.has({ [A]: { pos: [30, 222] } });
+  assert.deepEqual(d.drawn(), { b: 72, c: 144, a: 222 }, "a dragged below c");
+  await d.has({ [A]: { pos: [30, 150] } });
+  assert.deepEqual(d.drawn(), { b: 72, a: 150, c: 216 }, "and up to over it");
+  assert.equal(d.kept(), kept);
+  await d.givesUp();
+  assert.deepEqual(d.drawn(), AT);
   assert.equal(d.kept(), kept);
 });
 
