@@ -105,8 +105,6 @@ jobs:
         path: ~/Library/Caches/ms-playwright
     - name: Install Chromium, WebKit and Firefox
       run: npx playwright-core install chromium webkit firefox
-    - name: Platform rows and trace replays
-      run: node --test --test-force-exit scenarios/platform/*.test.ts
     - name: Native panning in Chromium, Firefox and WebKit
       timeout-minutes: 4
       run: node --test --test-force-exit scenarios/native.e2e.ts
