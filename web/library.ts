@@ -90,9 +90,9 @@ export class Library {
   readonly left: Left;
   /** The open board's camera and window as opened or last kept, and whether that is its place in `left`. */
   kept?: { cam: Cam; size: Size; saved: boolean };
-  /** Until the open board's first sync is in, or its person touches anything: the camera it opened with, whether that showed
-   * any of it, and when its space had last synced. */
-  private opened: { cam: Cam; seen: boolean; synced: number } | null = null;
+  /** Until the open board's first sync is in, or, of one that opened empty, its first things, or its person touches anything:
+   * the camera it opened with, whether that showed any of it, and when its space had last synced. */
+  private opened: { cam: Cam; empty: boolean; seen: boolean; synced: number } | null = null;
   /** While the page starts, or the app itself goes back: what shows is not the history's to say. */
   private going = true;
   /** An invite link the open page was sent to, asked about once its entry is left. */
@@ -227,7 +227,11 @@ export class Library {
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
     if (this.id && group === this.group && boards.has(this.id)) {
       if (group.store.title(this.id) === null) return this.showList();
-      if (remote) this.binding!.pull();
+      if (remote) {
+        this.binding!.pull();
+        // records pushed through the relay come with no status
+        this.arrived();
+      }
     }
     if (!this.id) this.renderList();
     this.app.ui.updateSync();
@@ -279,7 +283,7 @@ export class Library {
     this.app.load(b, at);
     const cam = { ...this.app.view.cam };
     this.kept = { cam, size, saved: Boolean(at) };
-    this.opened = { cam, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
+    this.opened = { cam, empty: !this.items(b).length, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
     this.keepPlace();
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
@@ -297,11 +301,11 @@ export class Library {
     this.enter();
   }
 
-  /** The open board's space has synced, or failed to: with its first sync in, a board that opened on nothing, or whose cards
-   * have all moved away meanwhile, goes to them. */
+  /** The open board's space has synced, or failed to, or records came: with its first sync in, a board that opened on
+   * nothing, or whose cards have all moved away meanwhile, goes to them, once it has any. */
   private arrived() {
     const o = this.opened, { view } = this.app;
-    if (!o || this.group!.engine.lastCycle === o.synced) return;
+    if (!o || this.group!.engine.lastCycle === o.synced || (o.empty && !this.items(this.app.model.board).length)) return;
     this.opened = null;
     if (!same(view.cam, o.cam) || (o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) return;
     // as a board opening, whose zoom is no change to show
