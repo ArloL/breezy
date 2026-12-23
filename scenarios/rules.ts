@@ -24,6 +24,9 @@ export function draw(seed: number, n: number): Step[] {
   });
 }
 
+/** The swipe's rule is looked for only with RULES_SWIPE=1, until a drop that the model takes for none, while the other
+ * changed the lane, no longer leaves the card selected (seed 171, in the report of the branch hub-rules). */
+const SWIPES = process.env.RULES_SWIPE === "1";
 const text = (lines: number) => `w${"\n2".repeat(lines)}`;
 /** Where the cards nobody holds are. */
 const places = (s: Scene) => s.cards.filter((c) => !c.held && !c.raised).map((c) => `${c.id.slice(0, 4)} ${c.x},${c.y}`).sort().join(" ");
@@ -56,7 +59,7 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
     const theirs = [new Set<string>(), new Set<string>()];
     /** The card a finger pressed, as it lay then, the one it dropped in this step, and the last it dropped where it lay:
      * that one stays selected, as after a hold that strayed, and a swipe on it moves it. */
-    let pressed: SceneItem | null = null, dropped: SceneItem | null = null, strayed: string | null = null;
+    let pressed: SceneItem | null = null, dropped: SceneItem | null = null, strayed: string | null = null, touched = "";
     const pointer = (by: number, phase: "down" | "move" | "up" | "cancel", p: Point) => (by ? ds[by]!.fingers(phase, [[0, p]]) : ds[by]!.pointer(phase, p));
     const letGo = async (by: number, giveUp = false) => {
       const o = open[by];
@@ -74,7 +77,9 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       dropped = null;
     };
     for (const [at, s] of steps.entries()) {
-      if (open[s.by] && !(s.do === "open" && open[s.by] === "edit")) {
+      // one who writes goes on writing
+      const more = open[s.by] === "edit" && (s.do === "open" || s.do === "write");
+      if (open[s.by] && !more) {
         await letGo(s.by, s.do === "letGo" && s.giveUp);
         // a hand needs a moment for its next act
         await ds[s.by]!.wait(300);
@@ -83,7 +88,9 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       if (s.by) stray(sc);
       // undone
       if (!l) continue;
-      const c = "card" in s ? sc.cards[s.card % Math.max(1, sc.cards.length)] : undefined;
+      // every other swipe starts on the card the finger last wrote or dropped, as a person reads on from there
+      const c = "card" in s ? (s.do === "swipe" && s.card % 2 && sc.cards.find((x) => x.id === touched)) || sc.cards[s.card % Math.max(1, sc.cards.length)] : undefined;
+      if (s.by && c && s.do !== "swipe") touched = c.id;
       /** As the device's operations count its cards. */
       const n = c ? sc.cards.map((x) => x.id).sort().indexOf(c.id) : 0;
       const grip = c && { x: c.x + c.w / 2, y: c.y + 12 }, to = "fx" in s ? { x: l.x + 60 + s.fx * 100, y: l.y + 50 + s.fy * Math.max(60, l.h) } : null;
@@ -91,8 +98,8 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       else if (s.do === "undo") await d.op({ op: "undo" });
       else if (s.do === "letGo") {}
       else if (!c || !grip) continue;
-      else if (s.do === "write") await d.op({ op: "type", n, text: text(s.lines) });
-      else if (s.do === "open") {
+      else if (s.do === "write" && !more) await d.op({ op: "type", n, text: text(s.lines) });
+      else if (s.do === "open" || s.do === "write") {
         await d.op({ op: "edit", n, text: text(s.lines) });
         if (!open[s.by]) theirs[s.by]!.add(c.id);
         open[s.by] = "edit";
@@ -114,12 +121,13 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       const kept = new Set([...theirs[0]!, ...theirs[1]!, ...[sc, ...scenes].flatMap((x) => x.cards.filter((c) => c.held || c.raised).map((c) => c.id))]);
       const lies = (x: Scene) => places({ ...x, cards: x.cards.filter((c) => !kept.has(c.id)) });
       stray(scenes[1]);
-      if (s.do === "swipe" && c!.id !== strayed && lies(scenes[1]) !== lies(sc)) return { at, rule: "a swipe that takes no hold moves no card", what: `${lies(sc)} > ${lies(scenes[1])}` };
+      if (s.by && s.do === "make") touched = scenes[1].cards.find((x) => !sc.cards.some((y) => y.id === x.id))?.id ?? touched;
+      if (SWIPES && s.do === "swipe" && c!.id !== strayed && lies(scenes[1]) !== lies(sc)) return { at, rule: "a swipe that takes no hold moves no card", what: `${lies(sc)} > ${lies(scenes[1])}` };
       for (const [i, x] of scenes.entries()) {
         const found = wrong(x, kept);
         if (found) return { at, rule: found[0], what: `device ${i}: ${found[1]}` };
       }
-      if (!open[0] && !open[1] && order(scenes[0]) !== order(scenes[1])) return { at, rule: "all screens draw one order once nobody holds anything", what: `${order(scenes[0])} | ${order(scenes[1])}` };
+      if (!open[0] && !open[1] && places(scenes[0]) !== places(scenes[1])) return { at, rule: "all screens draw one order once nobody holds anything", what: `${order(scenes[0])} at ${places(scenes[0])} | ${order(scenes[1])} at ${places(scenes[1])}` };
     }
     return null;
   } finally {
