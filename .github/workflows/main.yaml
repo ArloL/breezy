@@ -549,7 +549,9 @@ jobs:
     needs:
     - version
     - macos-build
-    if: ${{ needs.version.outputs.newest == 'true' }}
+    # without !cancelled(), a red or skipped job anywhere up the chain of needs skips this one, so a red changes would
+    # stop the release; with it, each needed job's result is named. newest is empty off main
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.newest == 'true' && needs.macos-build.result == 'success' }}
     runs-on: ubuntu-latest
     environment: update-signing
     timeout-minutes: 5
@@ -582,7 +584,7 @@ jobs:
     - version
     - macos-build
     - appcast
-    if: ${{ needs.version.outputs.newest == 'true' }}
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.newest == 'true' && needs.macos-build.result == 'success' && needs.appcast.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
