@@ -57,7 +57,12 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   /// The elements last handed out, kept alive while assistive apps query them.
   var accessibilityElements: [NSAccessibilityElement] = []
   /// What others do on this board.
-  var presence = CanvasPresence() { didSet { if presence != oldValue { presenceChanged(from: oldValue) } } }
+  var presence = CanvasPresence() {
+    willSet { if newValue != presence { stood = editingPlace() } }
+    didSet { if presence != oldValue { presenceChanged(from: oldValue) } }
+  }
+  /// Where the card one writes in was drawn before `presence` changed.
+  private var stood: NSRect?
   let presenceView = PresenceView()
   /// Others' presence as it shows now, and whether it still moves; asked each frame while it does.
   var presenceNow: (() -> (CanvasPresence, Bool)?)?
@@ -532,10 +537,15 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   /// Others change what is drawn, in `change`: the card one writes in stays where it is on the screen, as on the web
   /// (`App.stay`, #681). The view goes with it, and all spring from where they showed; short of it at the board's edge,
   /// the card is brought into sight.
-  func staying(_ change: () -> Void) {
-    let id = editing?.id, was = id.flatMap { cardLayers[$0]?.rect }, seen = showing
+  func staying(_ change: () -> Void) { staying(from: editingPlace(), change) }
+
+  /// Where the card one writes in is drawn: from the board, as a window out of sight has no layers.
+  private func editingPlace() -> NSRect? { editing.flatMap { shown.card($0.id) }.map { doc(drawnRect($0)) } }
+
+  private func staying(from was: NSRect?, _ change: () -> Void) {
+    let id = editing?.id, seen = showing
     change()
-    guard let id, editing?.id == id, let was, let now = cardLayers[id]?.rect, let sv = enclosingScrollView as? BoardScrollView else { return }
+    guard let id, editing?.id == id, let was, let now = editingPlace(), let sv = enclosingScrollView as? BoardScrollView else { return }
     let rect = { (r: NSRect) in Rect(x: r.minX, y: r.minY, w: r.width, h: r.height) }
     let by = rect(was).followShift(to: rect(now), in: rect(seen), moving: sv.live || drag != nil)
     guard by != Vector() else { return }
@@ -551,7 +561,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   }
 
   private func presenceChanged(from old: CanvasPresence) {
-    staying { presenceMoved(from: old) }
+    staying(from: stood) { presenceMoved(from: old) }
   }
 
   private func presenceMoved(from old: CanvasPresence) {
