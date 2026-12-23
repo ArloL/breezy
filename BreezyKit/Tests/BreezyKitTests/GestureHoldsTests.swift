@@ -18,7 +18,7 @@ import Testing
 @MainActor @Test func aFinishLetsGoOnlyAfterItsPush() async {
   let holds = GestureHolds(), syncs = Syncs()
   var log: [String] = []
-  let t = holds.finish("S", flush: { log.append("flush") }, sync: { await syncs.sync() }, busy: { false }, release: { log.append("release") })
+  let t = holds.finish("S", flush: { log.append("flush") }, sync: { await syncs.sync() }, release: { log.append("release") })
   await syncs.started(1)
   #expect(log == ["flush"])
   syncs.end(0)
@@ -30,7 +30,7 @@ import Testing
   let holds = GestureHolds(), syncs = Syncs()
   var flushed = 0, released = 0
   func finish() -> Task<Void, Never> {
-    holds.finish("S", flush: { flushed += 1 }, sync: { await syncs.sync() }, busy: { false }, release: { released += 1 })
+    holds.finish("S", flush: { flushed += 1 }, sync: { await syncs.sync() }, release: { released += 1 })
   }
   let first = finish()
   await syncs.started(1)
@@ -48,21 +48,14 @@ import Testing
 @MainActor @Test func aGestureCancelledBeforeAnyChangeStillLetsGo() async {
   let holds = GestureHolds()
   var released = false
-  await holds.finish("S", flush: {}, sync: {}, busy: { false }, release: { released = true }).value
+  await holds.finish("S", flush: {}, sync: {}, release: { released = true }).value
   #expect(released)
 }
 
-@MainActor @Test func aFinishKeepsTheHoldsWhileAnotherBoardOfTheSpaceIsInAGesture() async {
+@MainActor @Test func aFinishLetsGoWhateverGestureOfTheSpaceIsOpenByThenAsItsReleaseKeepsWhatThatOneHolds() async {
   let holds = GestureHolds()
-  var busy = true, released = 0
-  await holds.finish("S", flush: {}, sync: {}, busy: { busy }, release: { released += 1 }).value
-  #expect(released == 0)
-  holds.sweep("S", holding: true, busy: true) { released += 1 }
-  holds.sweep("S", holding: true, busy: true) { released += 1 }
-  #expect(released == 0)
-  busy = false
-  holds.sweep("S", holding: true, busy: busy) { released += 1 }
-  holds.sweep("S", holding: true, busy: busy) { released += 1 }
+  var released = 0
+  await holds.finish("S", flush: {}, sync: {}, release: { released += 1 }).value
   #expect(released == 1)
 }
 
@@ -77,7 +70,7 @@ import Testing
   holds.sweep("S", holding: false, busy: false) { released += 1 }
   #expect(released == 1)
 
-  let t = holds.finish("S", flush: {}, sync: { await syncs.sync() }, busy: { true }, release: {})
+  let t = holds.finish("S", flush: {}, sync: { await syncs.sync() }, release: {})
   await syncs.started(1)
   for _ in 0..<3 { holds.sweep("S", holding: true, busy: false) { released += 1 } }
   #expect(released == 1)

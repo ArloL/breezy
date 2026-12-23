@@ -9,17 +9,18 @@ import Foundation
   let holds: GestureHolds
   private var sessions: [Session] = []
   private var hidden = false
+  /// What gestures held whose finish is not through: pushed, though a gesture open by now may hold it again.
+  private var dropped: Set<String> = []
 
   /// `holds` is shared by the device's groups.
   public init(group: Spaces.Group, holds: GestureHolds) {
     self.group = group
     self.holds = holds
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
-    // relay gone, someone else may hold its items by now; with no window showing, nobody is active in it
-    group.engine.holdBack = { [weak self] in
-      guard let self, let live = self.group.live else { return false }
-      return busy && !live.mine.isEmpty && !(hidden && live.current)
-    }
+    // relay gone, someone else may hold its items by now; with no window showing, nobody is active in it. What a
+    // gesture that ended changed goes all the same, as others wait for it (#704), without what the open ones hold
+    group.engine.holdBack = { [weak self] in self.map { $0.guarded && !holds.finishing($0.group.space ?? "") } ?? false }
+    group.engine.withheld = { [weak self] id in self.map { $0.guarded && !$0.dropped.contains(id) && $0.kept.contains(id) } ?? false }
     group.store.keeps = { [weak self] id in
       guard let self, let live = self.group.live else { return false }
       return live.current && live.mine.contains(id) && sessions.contains { $0.binding?.editing() == id }
@@ -28,6 +29,15 @@ import Foundation
 
   /// Whether a board open on the group is in a gesture.
   public var busy: Bool { sessions.contains { $0.model?.inGesture == true } }
+
+  /// Whether a gesture others follow live is under way.
+  private var guarded: Bool {
+    guard let live = group.live else { return false }
+    return busy && !live.mine.isEmpty && !(hidden && live.current)
+  }
+
+  /// What the gestures not finished yet hold.
+  var kept: Set<String> { Set(sessions.flatMap { $0.held ?? [] }) }
 
   /// What a gesture shows others of `ids` between `start` and `now` on board `id`.
   public typealias Items = (_ start: Board, _ now: Board, _ ids: Set<String>, _ id: String) -> [String: LiveFields]
@@ -108,7 +118,7 @@ import Foundation
       live.close()
     }
     live.tick()
-    holds.sweep(space, holding: !live.mine.isEmpty, busy: busy, release: live.release)
+    holds.sweep(space, holding: !live.mine.isEmpty, busy: busy) { live.release() }
   }
 
   @MainActor public final class Session {
@@ -120,8 +130,8 @@ import Foundation
     let items: Items
     /// The model was in a gesture at the last edit.
     private var gesturing = false
-    /// A gesture asked for holds and has not finished yet.
-    private var unfinished = false
+    /// What a gesture asked to hold and has not finished yet.
+    fileprivate var held: Set<String>?
     /// The fields others were seen changing live since no gesture was under way here, by item.
     private var watched: [String: Set<String>] = [:]
 
@@ -137,7 +147,7 @@ import Foundation
     /// Asks the relay to hold `ids` for the gesture starting.
     public func hold(_ ids: Set<String>) {
       guard let live = collab.group.live else { return }
-      unfinished = true
+      held = (held ?? []).union(ids)
       live.hold(ids)
       // what the gesture did before it held, such as making the card it edits, shows now rather than at its next change
       edited()
@@ -156,7 +166,7 @@ import Foundation
       }
       let ended = gesturing
       gesturing = false
-      guard ended && unfinished else {
+      guard ended, let held else {
         let before = binding.seen
         guard binding.flush(), group.space != nil else { return }
         // shown only when its push goes now, as others would see it undone when the preview lapses
@@ -167,12 +177,14 @@ import Foundation
         if let live, now { live.sendEdit(board: id, items: Records.liveFields(from: before, to: b, ids: ids, board: id)) }
         return
       }
-      unfinished = false
-      guard let space = group.space else { return }
       let collab = collab
-      collab.holds.finish(
-        space, flush: { binding.flush() }, sync: { await group.engine.sync() }, busy: { collab.busy },
-        release: { [weak group] in group?.live?.release() })
+      collab.dropped.formUnion(held)
+      self.held = nil
+      guard let space = group.space else { return }
+      collab.holds.finish(space, flush: { binding.flush() }, sync: { await group.engine.sync() }) { [weak group] in
+        collab.dropped = []
+        group?.live?.release(keeping: collab.kept)
+      }
     }
 
     /// After a gesture ends or is cancelled. The model tells no edit when a gesture ends, as the web's does, so this is
