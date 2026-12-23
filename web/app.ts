@@ -401,13 +401,14 @@ export class App {
     if (this.state.taken.has(id)) return this.refuse(id);
     this.endEditing();
     this.model.begin();
-    this.hold([id]);
     const back = this.state.turned === id;
     this.state.editing = { id, back, name };
     this.layouts = [R.layout(this.model.board)];
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
     this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: (stepped) => this.edited(stepped), done: () => this.leaveEditing() });
+    // after the editor, so that what others are sent has its caret
+    this.hold([id]);
     this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
     if (this.touching && this.view.cam.zoom < 1) {
