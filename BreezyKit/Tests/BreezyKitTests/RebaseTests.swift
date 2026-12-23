@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BreezyKit
 
@@ -52,4 +53,27 @@ import Testing
   let base = board([card("a", 0, 0)])
   let mine = board([card("a", 0, 0), card("n", 0, 96)])
   #expect(Board.rebase(base: base, mine: mine, theirs: base).cards.map(\.id) == ["a", "n"])
+}
+
+struct StepBackCases: Decodable {
+  struct Undo: Decodable { var name: String, after: [Double], before: [Double], pushed: Double, want: [Double] }
+  struct Keep: Decodable { var name: String, was: [String: [Double]], now: [String: [Double]], open: String, want: Double }
+  var lane: [Double], undo: [Undo], keep: [Keep]
+}
+
+/// rebase.test.ts plays the same.
+@Test func anUndoOrACardBeingWrittenKeepsItsPlaceBesideAnotherDevicesChanges() throws {
+  let cases = try JSONDecoder().decode(StepBackCases.self, from: fixture("step-back.json"))
+  let l = cases.lane, lanes = [lane("l", l[0], l[1], l[2], l[3])]
+  for c in cases.undo {
+    let at = { (p: [Double]) in board([card("a", p[0], p[1])], lanes) }
+    let a = Board.stepBack(from: at(c.after), to: at(c.before), now: at([c.after[0], c.after[1] + c.pushed])).card("a")!
+    #expect([a.x, a.y] == c.want, "\(c.name)")
+  }
+  for c in cases.keep {
+    let of = { (cards: [String: [Double]]) in board(cards.sorted { $0.key < $1.key }.map { card($0.key, $0.value[0], $0.value[1]) }, lanes) }
+    var b = of(c.now)
+    b.keepPlace(of: c.open, raw: of(c.now), was: of(c.was))
+    #expect(b.card(c.open)!.y == c.want, "\(c.name)")
+  }
 }

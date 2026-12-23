@@ -1,0 +1,23 @@
+{
+  "about": "Undo and keeping a written card's place, beside another device's changes. Cards are [x, y]; the lane is 528 × 480 at 240, 48, so it stacks from 144 down, and a card starting below 456 is past its end.",
+  "lane": [240, 48, 528, 480],
+  "undo": [
+    { "name": "a move in its column, pushed on since: back where it was, as much further on", "after": [264, 240], "before": [264, 360], "pushed": 48, "want": [264, 408] },
+    { "name": "a move to the other column, pushed on since: back where it was", "after": [264, 240], "before": [504, 240], "pushed": 48, "want": [504, 240] },
+    { "name": "a card left of the lane, moved since: stays", "after": [0, 240], "before": [264, 144], "pushed": 48, "want": [0, 288] },
+    { "name": "a card right of the lane, moved since: stays", "after": [792, 240], "before": [264, 144], "pushed": 48, "want": [792, 288] },
+    { "name": "a card centred on the lane's left edge is loose, and stays where it was moved", "after": [120, 240], "before": [264, 144], "pushed": 48, "want": [120, 288] },
+    { "name": "a card centred on the lane's right edge is loose, and stays where it was moved", "after": [648, 240], "before": [264, 144], "pushed": 48, "want": [648, 288] },
+    { "name": "a card over the lane's header is loose, and stays where it was moved", "after": [264, 96], "before": [264, 360], "pushed": 48, "want": [264, 144] },
+    { "name": "a card past the lane's end is loose, and stays where it was moved", "after": [264, 480], "before": [264, 144], "pushed": 24, "want": [264, 504] }
+  ],
+  "keep": [
+    {
+      "name": "what another device does in the other column does not move the card being written",
+      "was": { "a": [264, 144], "c": [504, 192], "o": [264, 216] },
+      "now": { "a": [264, 144], "c": [504, 360], "o": [264, 216] },
+      "open": "o",
+      "want": 145
+    }
+  ]
+}
