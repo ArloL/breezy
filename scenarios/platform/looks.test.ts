@@ -1,6 +1,6 @@
 // How the app looks and what it tells a screen reader (docs/platform-expectations.md, G4, G6 and G7), in headless
-// Chromium, Firefox and WebKit on macOS, told what a browser's zoom, the system's appearance and its setting for less
-// motion tell a page.
+// Chromium, Firefox and WebKit on Linux and macOS, told what a browser's zoom, the system's appearance and its setting for
+// less motion tell a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";

@@ -1,4 +1,4 @@
-// A wheel's pan with ⇧ (docs/platform-expectations.md, E2), in headless Chromium, Firefox and WebKit on macOS: the wheel
+// A wheel's pan with ⇧ (docs/platform-expectations.md, E2), in headless Chromium, Firefox and WebKit on Linux and macOS: the wheel
 // events are Playwright's, which no system has turned sideways.
 import { test } from "node:test";
 import assert from "node:assert/strict";
