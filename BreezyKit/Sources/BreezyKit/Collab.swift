@@ -18,9 +18,14 @@ import Foundation
     self.holds = holds
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
     // relay gone, someone else may hold its items by now; with no window showing, nobody is active in it. What a
-    // gesture that ended changed goes all the same, as others wait for it (#704), without what the open ones hold
+    // gesture that ended changed goes all the same, as others wait for it (#704), without what the open ones hold: of
+    // that, only what an open gesture took up again alone, not what it carries with more, as a lane dragged at once
+    // carries the card dropped into it
     group.engine.holdBack = { [weak self] in self.map { $0.guarded && !holds.finishing($0.group.space ?? "") } ?? false }
-    group.engine.withheld = { [weak self] id in self.map { $0.guarded && !$0.dropped.contains(id) && $0.kept.contains(id) } ?? false }
+    group.engine.withheld = { [weak self] id in
+      guard let self, guarded else { return false }
+      return sessions.contains { $0.held.map { $0.contains(id) && !$0.isSubset(of: self.dropped) } ?? false }
+    }
     group.store.keeps = { [weak self] id in
       guard let self, let live = self.group.live else { return false }
       return live.current && live.mine.contains(id) && sessions.contains { $0.binding?.editing() == id }
