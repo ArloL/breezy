@@ -51,3 +51,15 @@ import Testing
     #expect(Rect(x: at.0, y: at.1, w: 240, h: 48).followShift(to: now, in: view, moving: false) == Vector())
   }
 }
+
+/// As drop-sight.test.ts has it for the web. The lane rests at `r`, was let go at `held`.
+@Test(arguments: [
+  (name: "moved off to the left, it is shown", r: Rect(x: -312, y: 100, w: 288, h: 400), held: Point(x: 0, y: 100), s: Vector(dx: 328, dy: 0)),
+  (name: "moved, and still in view, it stays", r: Rect(x: 672, y: 100, w: 288, h: 400), held: Point(x: 408, y: 100), s: Vector()),
+  (name: "let go half out of sight, it stays", r: Rect(x: -150, y: 100, w: 288, h: 400), held: Point(x: -150, y: 100), s: Vector()),
+  (name: "a sliver more hidden, under a grid step, stays", r: Rect(x: -163, y: 100, w: 288, h: 400), held: Point(x: -150, y: 100), s: Vector()),
+  (name: "larger than the window, its top left is shown", r: Rect(x: -1200, y: -100, w: 1100, h: 900), held: Point(x: 0, y: -100), s: Vector(dx: 1216, dy: 116)),
+])
+func theViewFollowsALaneADropSentOutOfSight(c: (name: String, r: Rect, held: Point, s: Vector)) {
+  #expect(c.r.followDropShift(from: c.held, in: Rect(x: 0, y: 0, w: 1000, h: 600), step: 24) == c.s, "\(c.name)")
+}

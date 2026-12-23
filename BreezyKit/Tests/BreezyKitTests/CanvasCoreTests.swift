@@ -505,3 +505,29 @@ private func twoLanes() -> Board {
   drop(c, at: Point(x: 748, y: 634))
   #expect(places(c)["l"] == [648, 744] && places(c)["a"] == [672, 816] && places(c)["f"] == [792, 648])
 }
+
+@MainActor @Test func aLanesDropTellsWhereItWasLetGo() {
+  let c = canvas(twoLanes())
+  var told: [String] = []
+  c.onLaneDrop = { told.append("\($0) \($1.x),\($1.y)") }
+  drop(c, at: Point(x: 652, y: 10))
+  #expect(told == ["l 552.0,0.0"], "where it was held, not where it moved clear to")
+  c.model.undoManager.undo()
+  // by its corner
+  c.press(at: Point(x: 286, y: 718))
+  c.dragged(to: Point(x: 400, y: 718))
+  c.release()
+  #expect(told.count == 1)
+}
+
+/// As "a lane made larger over another by its corner stays" in input.test.ts.
+@MainActor @Test func aLaneMadeLargerOverAnotherByItsCornerStays() {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 336, 0, 288)]))
+  c.press(at: Point(x: 286, y: 718))
+  #expect(c.drag?.kind == .resize)
+  c.dragged(to: Point(x: 334, y: 718))
+  c.dragged(to: Point(x: 430, y: 718))
+  c.release()
+  #expect(c.board.lane("l")!.w == 432)
+  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+}
