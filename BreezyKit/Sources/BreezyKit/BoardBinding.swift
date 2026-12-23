@@ -34,6 +34,8 @@ public final class BoardBinding {
   private let schedule: Schedule
   /// The board as the store had it when last taken from it, but for the places written since.
   private var raw: Board
+  /// The cards others had that `stored` last kept where they were here.
+  private var kept: [String] = []
 
   /// `schedule(0, …)` runs on the next turn.
   public init(
@@ -188,6 +190,10 @@ public final class BoardBinding {
   /// After others' holds changed.
   public func held() {
     if let open = editing(), taken().contains(open) { leave(open) }
+    // one let go was kept where it was here, not where its holder left it: stacked once more, as the store has it now,
+    // which under a gesture waits for its end
+    let taken = taken()
+    if kept.contains(where: { !taken.contains($0) }) { pull() }
     parted()
   }
 
@@ -215,7 +221,8 @@ public final class BoardBinding {
     var b = now
     restack?(&b)
     // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
-    for held in taken().sorted() where held != open { keep(held, in: &b, raw: now) }
+    kept = taken().filter { $0 != open }.sorted()
+    for held in kept { keep(held, in: &b, raw: now) }
     // without `open`'s place, which is written when it differs
     seen = b
     if let open { keep(open, in: &b, raw: now) }
