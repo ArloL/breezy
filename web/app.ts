@@ -11,6 +11,7 @@ import { inside, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
+import { overlaid, tallOf, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
 export interface Editing {
@@ -82,12 +83,17 @@ export class App {
    * for those before, as if nothing had been typed. */
   private layouts: R.Layout[] = [];
   private began: R.Layout | null = null;
+  /** Others' live edits of this board, from its Library. */
+  overlay: () => Map<string, Fields> = () => new Map();
+  /** How far below its place the card being edited is drawn, for one that another is writing in above it. */
+  private pushed = { id: "", by: 0 };
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
     this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
     this.view = ports.view(this);
+    this.view.shown = () => this.drawn();
     this.presence = ports.presence(this.view);
     this.view.onRender = () => this.presence.place();
     /** After the selection changes, for others to see. */
@@ -185,6 +191,31 @@ export class App {
   /** Stacks `b`'s lanes as they show here, with `base` from where they stood then. */
   stack(b: Board, base: R.Layout | null = null) {
     R.gravity(b, this.heightOf, this.model.beside, base);
+  }
+
+  /** How tall the cards are that others are writing in, as typed. */
+  tall(overlay = this.overlay()) {
+    return tallOf(this.model.board, overlay, (text, w) => this.view.frontHeight(text, w));
+  }
+
+  /** The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
+   * stands below it on this screen alone, as nothing of it is in the model, the store or what is sent (#645). */
+  drawn(): Board {
+    const overlay = this.overlay(), tall = this.tall(overlay);
+    if (!tall.size) return overlaid(this.model.board, overlay);
+    const b = structuredClone(this.model.board);
+    R.makeRoom(b, tall, this.heightOf, this.state.held);
+    return overlaid(b, overlay);
+  }
+
+  /** The room a drag of cards `ids` has, on the board as it began or as others left it since: among the cards as drawn,
+   * so that a card lands where it is let go. */
+  room(ids: ReadonlySet<string>, heightOf = this.heightOf): R.Room {
+    const b = this.model.start!, tall = this.tall();
+    if (!tall.size) return { base: R.layout(b, ids), heightOf };
+    const at = structuredClone(b);
+    R.makeRoom(at, tall, heightOf, ids);
+    return { base: R.layout(at, ids), heightOf: (id) => tall.get(id) ?? heightOf(id) };
   }
 
   /** The board as drawn, others' live edits over it, and how tall its cards are. */
@@ -389,7 +420,18 @@ export class App {
   follow(was: Card, began: R.Layout) {
     this.layouts = [];
     this.began = began;
-    const { view, input } = this, { cam, camera } = view, { axes } = camera, c = R.card(this.model.board, was.id)!, by = { x: c.x - was.x, y: c.y - was.y };
+    this.stay(was);
+  }
+
+  /** Others' live edits changed what is drawn, or a merge moved the card being edited from `was`: it stays where it is on
+   * screen, as `follow` says, also as a card another is writing in above it grows and shrinks. */
+  stay(from?: Card) {
+    const id = from?.id ?? this.state.editing?.id ?? "", c = R.card(this.model.board, id), at = c && R.card(this.drawn(), id);
+    const now = { id, by: at ? at.y - c!.y : 0 }, before = this.pushed.id === id ? this.pushed.by : now.by;
+    this.pushed = now;
+    if (!c) return;
+    const was = { ...(from ?? c), y: (from ?? c).y + before }, by = { x: c.x - was.x, y: c.y + now.by - was.y };
+    const { view, input } = this, { cam, camera } = view, { axes } = camera;
     if (!by.x && !by.y || input.drag || input.pinchBase || view.wheeling() || axes?.x?.coast || axes?.y?.coast) return;
     const along = (c: Cam) => inside({ ...c, x: c.x - by.x * c.zoom, y: c.y - by.y * c.zoom }, view.limits(c.zoom));
     const seen = (at: Cam) => R.intersects(view.rectOf(was), seenFrom(at, view.area())), end = camera.goal();
@@ -506,7 +548,7 @@ export class App {
     // up and down alone: the finger was on the header, and a wide one's left edge could put the caret off the screen
     if (l && this.touching) return void this.view.reveal({ x: this.view.toWorld(this.view.centre()).x, y: l.y, w: 0, h: R.LANE_HEADER });
     const e = this.state.editing;
-    const c = e && R.card(this.model.board, e.id);
+    const c = e && R.card(this.drawn(), e.id);
     if (!c) return;
     // too tall at the zoom the camera is going to; the caret is drawn at the zoom it is at
     const r = this.view.rectOf(c), a = this.view.area(), { zoom } = this.view.cam;

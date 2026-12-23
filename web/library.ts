@@ -6,7 +6,7 @@ import { Binding } from "./binding.ts";
 import { sampleBoard } from "./sample.ts";
 import { ask } from "./sheet.ts";
 import { chip } from "./presence.ts";
-import { floated, liveFields, overlaid } from "./sync/overlay.ts";
+import { floated, liveFields } from "./sync/overlay.ts";
 import { statusLines } from "./sync/engine.ts";
 import { encode } from "./sync/base64.ts";
 import { Reporter } from "./diag.ts";
@@ -158,7 +158,7 @@ export class Library {
       if (this.binding && !this.opened && !this.kept!.saved) this.keepPlace();
     };
     signal.addEventListener("abort", () => (app.model.onChange = change));
-    app.view.shown = () => (this.session ? overlaid(app.model.board, this.session.overlay()) : app.model.board);
+    app.overlay = () => this.session?.overlay() ?? new Map();
     spaces.onRefused = (g, ids) => g === this.group && this.app.refused(ids);
     this.restack = (b: Board) => R.gravity(b, (id) => {
       const c = R.card(b, id);
@@ -447,6 +447,7 @@ export class Library {
     if (force || key !== this.presenceKey || overlay || this.overlaySize) {
       this.presenceKey = key;
       this.app.others(taken, seen);
+      this.app.stay();
       if ([...s.selection].some((x) => s.taken.has(x))) this.app.select(s.selection);
       if (inFrame) this.app.view.render();
       else this.app.view.invalidate();
