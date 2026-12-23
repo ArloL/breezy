@@ -6,3 +6,4 @@ Rebase cases added
 Edits cases added
 Collab, BoardModel tests added
 BoardBinding tests added; re-measuring
+CanvasCore assertion added
