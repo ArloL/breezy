@@ -50,6 +50,7 @@ for r in raw {
   guard let out else { continue }
   let wait = t - Date().timeIntervalSince(t0)
   if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+  out.flags = []
   out.location = at
   CGWarpMouseCursorPosition(at)
   out.post(tap: .cghidEventTap)
