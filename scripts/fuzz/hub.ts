@@ -154,7 +154,9 @@ export interface Snapshot {
   connected: boolean;
   seen: string[];
   status: string;
-  shown?: { board: string; same: boolean } | null;
+  /** The open board at rest: whether it shows its store's content; where its cards are and how tall its lanes, as stacked
+   * here (`places`) and stacked once more (`again`); whether two of its lanes `overlap`. */
+  shown?: { board: string; same: boolean; places: string; again: string; overlap: boolean } | null;
 }
 
 export interface Device {
@@ -1099,6 +1101,8 @@ export class Hub {
       for (const d of this.devices) {
         const s = await this.command(d, { cmd: "state" });
         mine.set(d.i, s.mine);
+        // at rest, every change has stacked the board: an undo once left a hole until the next pull (#586)
+        if (s.shown && !s.shown.overlap && s.shown.again !== s.shown.places) this.violation(d.i, "stack", `stacking the open board once more moves it: ${JSON.stringify(firstDiff(JSON.parse(s.shown.places), JSON.parse(s.shown.again)))}`);
         // frozen, a finish waits for its push as long, so time counts from the thaw
         if (!d.frozen && s.mine > 0 && !d.gesture && V.now - Math.max(d.gestureAt ?? 0, d.thawedAt ?? 0) > 120_000) {
           this.violation(d.i, "holds", `holds ${s.mine} items 120 s after its last gesture`);
@@ -1290,6 +1294,9 @@ export class Hub {
       if (canon(s) !== want) problems.push({ dev: i, problem: "boards differ from device 0's", diff: firstDiff(snaps[0].boards, s.boards) });
       if (s.pending) problems.push({ dev: i, problem: `${s.pending} records pending` });
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
+      // each stacks for itself, and all measure alike here: what one shows of a board, the others do
+      const first = snaps.findIndex((x) => x.shown?.board === s.shown?.board);
+      if (s.shown && s.shown.places !== snaps[first].shown!.places) problems.push({ dev: i, problem: `shows cards' places or lanes' heights other than device ${first}`, diff: firstDiff(JSON.parse(snaps[first].shown!.places), JSON.parse(s.shown.places)) });
       for (const [b, n] of Object.entries(s.overlays)) if (n) problems.push({ dev: i, problem: `${n} overlaid items on ${b}` });
       if (s.mine) problems.push({ dev: i, problem: `holds ${s.mine} items` });
       if (!s.connected) problems.push({ dev: i, problem: "live layer not connected" });
