@@ -165,20 +165,80 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(d.other.taken.isEmpty)
 }
 
-@MainActor @Test func aGesturesEndWhileAnotherStartedOnTheSameSpaceDoesNotRelease() async {
+@MainActor @Test func aGesturesEndLetsGoOfItsCardAloneWhileTheNextGestureIsOpen() async {
   let d = await Setup()
   let one = d.open(d.b1), two = d.open(d.b2)
   one.model.begin()
   one.session.hold([C1])
   one.model.update(move(C1, 24))
+  one.model.end("Move")
   two.model.begin()
   two.session.hold([C3])
-  one.model.end("Move")
   await d.settle()
-  #expect(d.live.mine == [C1, C3])
+  #expect(d.live.mine == [C3])
+  #expect(d.other.taken == [C3])
   two.model.end("Move")
   await d.settle()
   #expect(d.live.mine.isEmpty)
+  #expect(d.other.taken.isEmpty)
+}
+
+@MainActor @Test func aCardDroppedAndAtOnceTakenUpAgainStaysHeldThroughout() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  var taken: Set<Set<String>> = []
+  d.other.onChange = { taken.insert(d.other.taken) }
+  for x in [24.0, 48] {
+    model.begin()
+    session.hold([C1])
+    model.update(move(C1, x))
+    await d.settle()
+    if x == 24 { model.end("Move") }
+  }
+  await d.settle()
+  #expect(taken == [[C1]])
+  model.end("Move")
+  await d.settle()
+  #expect(d.other.taken.isEmpty)
+}
+
+@MainActor @Test func aDropThatWaitedForASyncUnderWayIsPushedWhileTheNextGestureIsOpenWithoutWhatThatOneHoldsAndThenLetGo() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1), binding = d.bindings.last!, two = d.open(d.b2)
+  var go: CheckedContinuation<Void, Never>?, first = true
+  d.transport.beforePush = {
+    guard first else { return }
+    first = false
+    await withCheckedContinuation { go = $0 }
+  }
+  two.model.perform("Color") { $0.setColor([C3], 3) }
+  await d.settle()
+  model.begin()
+  session.hold([C1])
+  model.update(move(C1, 24))
+  model.end("Move")
+  // the binding tells a gesture's end a turn later
+  await d.settle()
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 504))
+  binding.flush()
+  await d.settle()
+  go?.resume()
+  await d.settle()
+  await d.settle()
+  var state = SpaceState()
+  (state.server, state.space, state.secret) = (d.store.state.server, d.store.state.space, d.store.state.secret)
+  let there = Store(state: state), clock = d.clock, t = FakeTransport(d.transport.server)
+  await SyncEngine(store: there, now: { clock.now }, transport: { _, _ in t }).sync()
+  let x = { (c: String) in there.board(d.b1).cards.first { $0.id == c }?.x }
+  #expect([x(C1), x(C2)] == [24, 480])
+  #expect(d.other.taken == [C2])
+  #expect(d.engine.holdBack?() == true)
+  model.end("Move")
+  await d.settle()
+  #expect(d.x(d.b1, C2) == 504)
+  #expect(d.other.taken.isEmpty)
 }
 
 @MainActor @Test func tickReleasesHoldsThatNoGestureOrFinishExplainsOnTheSecondIdleTick() async {
