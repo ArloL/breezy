@@ -45,7 +45,7 @@ test("no workflow installs from a Homebrew tap: mise pins the tool and runs no c
 /** The jobs of `s` that share a concurrency group whose next to wait cancels the one waiting. */
 export function replaced(s: string): string[] {
   return [...s.matchAll(/^( *)concurrency:\n((?:\1 +.*\n)+)/gm)].map((m) => m[2]!)
-    .filter((b) => !/cancel-in-progress: true|queue: max/.test(b)).map((b) => /group: (.+)/.exec(b)?.[1] ?? b);
+    .filter((b) => !/cancel-in-progress: true|queue: max|\|\| github\.run_id \}\}$/m.test(b)).map((b) => /group: (.+)/.exec(b)?.[1] ?? b);
 }
 
 test("a deploy waiting its turn is not cancelled by the next", () => {
@@ -53,6 +53,23 @@ test("a deploy waiting its turn is not cancelled by the next", () => {
   const group = "    concurrency:\n      group: deploy\n";
   assert.deepEqual(replaced(`${group}      cancel-in-progress: false\n    steps:\n`), ["deploy"]);
   assert.deepEqual(replaced(`${group}      queue: max\n    steps:\n`), []);
+});
+
+/** Whether the workflow `s` ends a pull request's older run for its newer, and gives every other run a group of its own. */
+export function superseding(s: string): boolean {
+  const block = /^concurrency:\n((?: +.*\n)+)/m.exec(s)?.[1] ?? "";
+  return /^ +cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m.test(block)
+    && /^ +group: [\w-]+\$\{\{ github\.event_name == 'pull_request' && github\.ref \|\| github\.run_id \}\}$/m.test(block);
+}
+
+test("a pull request's newer push ends its older run, and no run on main cancels or replaces another", () => {
+  const main = readFileSync(join(dir, "main.yaml"), "utf8");
+  assert.ok(superseding(main));
+  const pr = "github.event_name == 'pull_request'";
+  assert.ok(!superseding(main.replace(`cancel-in-progress: \${{ ${pr} }}`, "cancel-in-progress: true")), "main's runs would cancel one another");
+  assert.ok(!superseding(main.replace(`${pr} && github.ref || github.run_id`, "github.ref")), "a run waiting on main would be replaced");
+  assert.ok(!superseding(main.replace(/^concurrency:\n(?: +.*\n)+/m, "")), "a pull request's older run would run on");
+  assert.deepEqual(replaced("concurrency:\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n  group: main-${{ github.ref }}\n"), ["main-${{ github.ref }}"]);
 });
 
 test("a release older than the live site's is not deployed, a hand-built or repeated one is", () => {

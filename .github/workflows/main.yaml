@@ -10,6 +10,11 @@ on:
   schedule:
   - cron: "37 9 23 * *"
 permissions: {}
+# a pull request's newer push ends its older run. A run on main or on the schedule has a group of its own: in a shared one
+# the next to wait cancels the one waiting, and a commit on main would go untested
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: main-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
 env:
   ARTIFACT: breezy
 
