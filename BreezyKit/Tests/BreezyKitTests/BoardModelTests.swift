@@ -236,12 +236,16 @@ import Testing
   #expect(!m.undoManager.canUndo)
 }
 
-/// A model with a lane, stacking as a device with cards 48 tall: a card put over the lane's header belongs at 72.
+/// A model with a lane, stacking as a device with cards 48 tall: a card put over the lane's header belongs at 72. It
+/// reads the model's board as it stacks, as the Mac's view does to measure only what changed.
 private func unstacked() -> BoardModel {
   var b = Board()
   b.addLane(x: 0, y: 0)
   let m = BoardModel(board: b)
-  m.restack = { $0.gravity({ _ in 48 }) }
+  m.restack = { [unowned m] in
+    let known = Set(m.board.cards.map(\.id))
+    $0.gravity { known.contains($0) ? 48 : 0 }
+  }
   return m
 }
 
