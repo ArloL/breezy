@@ -85,6 +85,7 @@ export class UI {
       this.place();
       this.app.revealEditing();
     });
+    for (const on of [window, visualViewport!]) for (const type of ["scroll", "resize"]) on.addEventListener(type, () => this.unscroll());
     // the caret moved by keys or a click, which the board keeps in sight as it does typing
     document.addEventListener("selectionchange", () => this.app.revealEditing());
     this.update();
@@ -203,6 +204,17 @@ export class UI {
     this.$("#keys").style.top = `${vv.offsetTop + vv.height - KEYS_H}px`;
     document.body.style.setProperty("--screen-top", `${vv.offsetTop}px`);
     Object.assign(this.$("#sheet").style, { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: "auto" });
+  }
+
+  /** Puts the page back at its start where nothing covers it and nothing is typed in: it has nothing to scroll for.
+   * Turned to landscape and back, iOS's Home Screen app says it is scrolled by the status bar's 50 pt and draws it
+   * unscrolled, the top bar 50 pt low and all else 50 pt below where a finger takes it (#692). Under a keyboard, up
+   * or coming, the scroll is iOS's own, to the caret, and is drawn. */
+  unscroll() {
+    const vv = visualViewport!;
+    if ((!scrollX && !scrollY) || vv.height < innerHeight - 1 || document.activeElement?.matches("input, textarea, [contenteditable]")) return;
+    this.app.flight.note("decision", "unscroll", { page: [scrollX, scrollY].map(Math.round) });
+    scrollTo(0, 0);
   }
 
   /** The part of the screen the board shows through: below the bars, above the keyboard, the keys bar and the bottom bar. */

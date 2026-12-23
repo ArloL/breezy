@@ -46,8 +46,41 @@ async function newCard(page: Page) {
   return page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!);
 }
 
+/** The page scrolled `by` pt as iOS leaves it, though nothing in it is taller than the window: turned to landscape and
+ * back, an iPhone's Home Screen app says so by its status bar's 50 pt. Here it is given 50 pt to scroll by. */
+const leftScrolled = (page: Page, by: number) => page.evaluate((by) => {
+  const more = document.createElement("div");
+  more.style.cssText = `position: absolute; top: 100%; width: 1px; height: ${by}px`;
+  document.documentElement.append(more);
+  scrollTo(0, by);
+  return scrollY;
+}, by);
+
+/** How far the page is scrolled once it is back at its start, or after 2 s. */
+const settled = async (page: Page) => {
+  await page.waitForFunction(() => scrollY === 0, null, { timeout: 2000 }).catch(() => {});
+  return page.evaluate(() => scrollY);
+};
+
 for (const engine of ENGINES) for (const [phone, viewport] of Object.entries(PHONES)) {
   const options = { hasTouch: true, viewport, reducedMotion: "no-preference" as const };
+
+  test(`at ${phone}'s size a page left scrolled with no keyboard up goes back to its start, and one scrolled under a keyboard stays until that goes, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    assert.equal(await leftScrolled(page, 50), 50, "the page did not scroll");
+    assert.equal(await settled(page), 0, "with nothing open");
+    // under a keyboard the scroll is the browser's own, to the caret
+    await newCard(page);
+    await page.evaluate(() => scrollTo(0, 50));
+    await still(page);
+    assert.equal(await page.evaluate(() => scrollY), 50, "while typing");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".card.editing"));
+    await page.evaluate(() => {
+      Reflect.deleteProperty(visualViewport!, "height");
+      visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    assert.equal(await settled(page), 0, "once the keyboard is gone");
+  }, options));
 
   test(`at ${phone}'s size 25 lines typed into a new card leave the board's box unscrolled, and a tap just under a card's top selects it, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const id = await newCard(page);
