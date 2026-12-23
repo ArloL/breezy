@@ -22,6 +22,7 @@ enum SelfTest {
     switch name {
     case "drag-into-lane": dragIntoLane(d)
     case "drop-on-top": dropOnTop(d)
+    case "drop-follow": MainActor.assumeIsolated { dropFollow(d) }
     case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
     case "boards-rename": MainActor.assumeIsolated { boardsRename(d) }
     case "boards-rename-stays": MainActor.assumeIsolated { boardsRenameStays(d) }
@@ -276,6 +277,83 @@ enum SelfTest {
 }
 
 extension SelfTest {
+  /// The view glides after a lane that moved clear out of sight as it was let go, and no other way; a scroll or a new
+  /// press stops it.
+  @MainActor fileprivate static func dropFollow(_ d: Driver) {
+    let name = "drop-follow", sv = d.wc.scrollView
+    skipUnlessVisible(name, d)
+    Spring.always = true
+    let from = NSPoint(x: -8, y: -80)
+    func look() {
+      sv.stopSprings()
+      sv.magnification = 1
+      d.canvas.scroll(from)
+      if abs(d.canvas.visibleRect.minX - from.x) > 1 { finish(name, "the view is at \(d.canvas.visibleRect.origin)") }
+    }
+    /// Lane "l" taken by its header and let go with its left at `x`.
+    func drop(at x: Double) {
+      guard let l = d.board.lane("l") else { finish(name, "fixture missing") }
+      d.drag(from: NSPoint(x: l.x + 24, y: l.y + 24), to: NSPoint(x: x + 24, y: l.y + 24))
+    }
+    func rest(_ since: Double = CACurrentMediaTime(), then: @escaping () -> Void) {
+      d.later(0.1) {
+        if !sv.animating { return then() }
+        if CACurrentMediaTime() - since > 5 { finish(name, "still gliding after 5 s") }
+        rest(since, then: then)
+      }
+    }
+    func back() {
+      d.model.undoManager.undo()
+      look()
+    }
+    look()
+    // onto "m": it goes left of it, out of sight
+    drop(at: 0)
+    rest {
+      guard let l = d.board.lane("l"), l.x == -312 else { finish(name, "lanes at \(d.board.lanes.map { "\($0.id) \($0.x),\($0.y)" }) view \(d.canvas.visibleRect)") }
+      let v = d.canvas.visibleRect
+      if !v.contains(d.canvas.doc(l.rect)) { finish(name, "the lane is out of sight: \(l.rect), the view \(v)") }
+      shot(d, "followed")
+      let there = v.origin
+      d.model.undoManager.undo()
+      rest {
+        if d.canvas.visibleRect.origin != there { finish(name, "an undo moved the view") }
+        look()
+        // on nothing, half out of sight: it stays, and so does the view
+        let out = (d.canvas.visibleRect.maxX - 144).rounded()
+        drop(at: out)
+        if abs((d.board.lane("l")?.x ?? .infinity) - out) > Metrics.grid { finish(name, "the lane did not stay at \(out)") }
+        if sv.animating || d.canvas.visibleRect.origin != from { finish(name, "a lane that stayed moved the view") }
+        back()
+        // moved clear where it is still in view
+        sv.stopSprings()
+        d.canvas.scroll(NSPoint(x: -420, y: from.y))
+        let wide = d.canvas.visibleRect.origin
+        drop(at: 0)
+        if d.board.lane("l")?.x != -312 { finish(name, "the lane did not move clear") }
+        if sv.animating || d.canvas.visibleRect.origin != wide { finish(name, "a lane still in view moved it") }
+        back()
+        // a new press stops the glide, and so does a scroll
+        for press in [true, false] {
+          drop(at: 0)
+          if !sv.animating { finish(name, "no glide to stop") }
+          if press {
+            let p = NSPoint(x: d.canvas.visibleRect.maxX - 40, y: d.canvas.visibleRect.maxY - 40)
+            d.mouse(.leftMouseDown, p)
+            if sv.animating { finish(name, "gliding on under a press") }
+            d.mouse(.leftMouseUp, p)
+          } else {
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0)!
+            sv.scrollWheel(with: NSEvent(cgEvent: e)!)
+            if sv.animating { finish(name, "gliding on under a scroll") }
+          }
+          back()
+        }
+        finish(name, nil)
+      }
+    }
+  }
+
   /// A card let go over others is drawn over them in every frame until it rests, and no longer.
   fileprivate static func dropOnTop(_ d: Driver) {
     let name = "drop-on-top"
