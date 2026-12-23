@@ -43,7 +43,7 @@ enum MainMenu {
         finder("Find…", .showFindInterface, "f"),
         finder("Find Next", .nextMatch, "g"),
         finder("Find Previous", .previousMatch, "g", mods: [.command, .shift]),
-        // of the text the caret is in, too
+        // disabled while a card or a lane's name is written: their editors get it, not the board's finder
         finder("Use Selection for Find", .setSearchString, "e", #selector(NSResponder.performTextFinderAction(_:))),
       ]),
     ]))
