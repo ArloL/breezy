@@ -312,7 +312,7 @@ extension SelfTest {
 
 extension SelfTest {
   /// A new lane, by L or the toolbar, takes what is typed at once as its name, in sight and in one undo step, until
-  /// Return, Esc or a click elsewhere. ⌘Z meanwhile takes back that naming, or a rename's, and nothing before it.
+  /// Return, Esc or a click elsewhere. ⌘Z meanwhile takes back its typing, or a rename's, and nothing on the board.
   @MainActor fileprivate static func newLane(_ d: Driver) {
     let name = "new-lane"
     let makes = [("L", { d.key("l", code: 37) }), ("the toolbar", { d.wc.newLane(nil) })]
@@ -407,6 +407,9 @@ extension SelfTest {
         let undone = d.board.lanes.map(\.title)
         // the card's edit ended unchanged, so the step before the naming is the last
         if undone != ["Full"] || d.board.card("c") == nil { finish(name, "\(what), then Return and ⌘Z: the lanes are \(undone)") }
+        key([.command, .shift])
+        let redone = d.board.lanes.map(\.title)
+        if redone.sorted() != named.sorted() { finish(name, "\(what), then Return, ⌘Z and ⇧⌘Z: the lanes are \(redone), not \(named)") }
       }
     }
     func next() {
