@@ -19,16 +19,17 @@ final class TypingUndo: UndoManager {
   }
 }
 
-/// Takes ⌘Z and ⇧⌘Z itself: a field's own undo, once it has no typing left, goes on to the board's in mid-gesture.
-final class LaneNameField: NSTextField, NSMenuItemValidation {
+/// Its typing undoes apart from the board, as a card's does: a field editor left to itself goes on to the board's history
+/// in mid-gesture.
+final class LaneNameField: NSTextField {
+  private let typing = UndoManager()
+
+  @objc(undoManagerForTextView:) func undoManager(for view: NSTextView) -> UndoManager? { typing }
+
   var name: String {
     let t = stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     return t.isEmpty ? "Lane" : t
   }
-
-  @objc func undo(_ sender: Any?) { (delegate as? CanvasView)?.undoRename() }
-  @objc func redo(_ sender: Any?) { (delegate as? CanvasView)?.redoRename() }
-  func validateMenuItem(_ item: NSMenuItem) -> Bool { true }
 }
 
 extension CanvasView {
@@ -237,22 +238,6 @@ extension CanvasView {
     endEditing()
     window?.makeFirstResponder(self)
     return true
-  }
-
-  /// ⌘Z ends a rename and takes back what it changed; when that is nothing, it is spent on the rename, not on an earlier
-  /// step.
-  func undoRename() {
-    guard let r = renaming else { return }
-    if r.field.name == model.gestureStartBoard?.lane(r.id)?.title { return cancelEditing() }
-    endEditing()
-    window?.makeFirstResponder(self)
-    model.undoManager.undo()
-  }
-
-  func redoRename() {
-    endEditing()
-    window?.makeFirstResponder(self)
-    model.undoManager.redo()
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
