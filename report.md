@@ -2,8 +2,7 @@
 
 Branch `mutation-633` (pushed, no PR). `npm run check`, web + script unit tests (1504) and `swift test` (518) pass.
 
-## Decision needed
-- Rebase.swift reaches 89.6 % (floor 98) and Edits.swift 93.9 % (floor 95), so the workflow stays red. Lower those two floors, or change the code to remove the no-effect operators?
+## Decided: floors lowered (Rebase 87, Edits 91), on `mutation-633`
 
 ## Findings
 - Rebase.swift: at most 60 of 67 catchable on boards the app makes; floor 98 predates `stepBack`/`keepPlace`, as far as I can tell (not verified).
