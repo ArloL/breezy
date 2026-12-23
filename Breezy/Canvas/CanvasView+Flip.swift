@@ -43,11 +43,13 @@ extension CanvasView {
       }
       turns[id] = abs(t.p - t.to) < 1e-3 && abs(t.v) < 1e-2 || board.card(id) == nil ? nil : t
     }
-    if turns.isEmpty {
-      turnLink?.link.invalidate()
-      turnLink = nil
-    }
+    if turns.isEmpty { stopTurning() }
     layoutCards()
+  }
+
+  func stopTurning() {
+    turnLink?.link.invalidate()
+    turnLink = nil
   }
 
   /// Card `c` drawn `p` of the way from its front, 0, to its back, 1, from its top left.
