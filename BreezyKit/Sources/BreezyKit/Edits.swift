@@ -112,10 +112,13 @@ extension Board {
     return lane.id
   }
 
-  /// The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane.
-  public func openSpot(w: Double, h: Double, near x: Double, _ y: Double, heightOf: HeightOf) -> (x: Double, y: Double) {
+  /// Where the cards and lanes are.
+  public func rects(_ heightOf: HeightOf) -> [Rect] { cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect) }
+
+  /// The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane, and of `also`.
+  public func openSpot(w: Double, h: Double, near x: Double, _ y: Double, heightOf: HeightOf, also: [Rect] = []) -> (x: Double, y: Double) {
     let g = Metrics.grid
-    let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
+    let taken = rects(heightOf) + also
     func down(_ v: Double) -> Double { (v / g).rounded(.down) * g }
     func up(_ v: Double) -> Double { (v / g).rounded(.up) * g }
     // The nearest spot lies at (x, y) or against an item on each axis.

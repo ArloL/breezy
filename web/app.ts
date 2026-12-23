@@ -667,11 +667,13 @@ export class App {
     return ids;
   }
 
-  /** Puts `clip` on the board as one undo step named `name`, then selects and reveals the copies. */
+  /** Puts `clip` on the board as one undo step named `name`, then selects and reveals the copies. A loose copy keeps
+   * clear of what others have not finished too, where it is drawn, and stays there whatever becomes of that. */
   private place(name: string, clip: Clip, centre: Point): string[] {
     let ids: string[] = [];
+    const also = R.rects(...this.shown());
     this.model.perform(name, (b) => {
-      ids = R.paste(b, clip, { board: this.library?.id ?? "", centre }, this.heightOf);
+      ids = R.paste(b, clip, { board: this.library?.id ?? "", centre }, this.heightOf, also);
     });
     if (!ids.length) return ids;
     this.flight.note("transition", name.toLowerCase(), { ids: ids.length });

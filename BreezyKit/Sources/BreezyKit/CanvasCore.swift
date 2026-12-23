@@ -494,12 +494,14 @@ public struct Hit: Sendable {
     return c
   }
 
-  /// Puts `clip` on the board near `centre` and selects the copies; nothing during a drag.
+  /// Puts `clip` on the board near `centre` and selects the copies; nothing during a drag. A loose copy keeps clear of
+  /// what others have not finished too, where it is drawn, and stays there whatever becomes of that.
   public func paste(_ clip: Clip, board id: String, centre: Point) {
     guard !model.inGesture else { return }
     turned = nil
     var ids: [String] = []
-    model.perform("Paste") { ids = $0.paste(clip, board: id, centre: centre, heightOf: heightOf) }
+    let o = overlay(), b = shown(), also = b.cards.map { $0.rect(height: o[$0.id] == nil ? heightOf($0.id) : tallOf($0)) } + b.lanes.map(\.rect)
+    model.perform("Paste") { ids = $0.paste(clip, board: id, centre: centre, heightOf: heightOf, also: also) }
     guard !ids.isEmpty else { return }
     flight.note(.transition, "paste", ["ids": .number(Double(ids.count))])
     selection = Set(ids)
