@@ -137,8 +137,8 @@ jobs:
     - version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' && needs.changes.outputs.mac != 'false' || github.event_name != 'pull_request' && needs.version.result == 'success') }}
     runs-on: macos-26-intel
-    # BreezyKit's tests took 108 s to 6 min there, a Debug build of the app 4 min
-    timeout-minutes: 15
+    # BreezyKit's tests took 108 s to 6 min there, a Debug build of the app 4 min, the release's 6 min
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
