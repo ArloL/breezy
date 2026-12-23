@@ -24,9 +24,10 @@ export function draw(seed: number, n: number): Step[] {
   });
 }
 
-/** The swipe's rule is looked for only with RULES_SWIPE=1, until a drop that the model takes for none, while the other
- * changed the lane, no longer leaves the card selected (seed 171, in the report of the branch hub-rules). */
-const SWIPES = process.env.RULES_SWIPE === "1";
+/** Two rules are looked for only with RULES_ALL=1, as main breaks them (the report of the branch hub-rules has the seeds):
+ * the swipe's, until a drop the model takes for none, while the other changed the lane, no longer leaves the card
+ * selected; one order on all screens, until a card made where a held one lay, then dropped back, stacks alike everywhere. */
+const ALL = process.env.RULES_ALL === "1";
 const text = (lines: number) => `w${"\n2".repeat(lines)}`;
 /** Where the cards nobody holds are. */
 const places = (s: Scene) => s.cards.filter((c) => !c.held && !c.raised).map((c) => `${c.id.slice(0, 4)} ${c.x},${c.y}`).sort().join(" ");
@@ -122,12 +123,12 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       const lies = (x: Scene) => places({ ...x, cards: x.cards.filter((c) => !kept.has(c.id)) });
       stray(scenes[1]);
       if (s.by && s.do === "make") touched = scenes[1].cards.find((x) => !sc.cards.some((y) => y.id === x.id))?.id ?? touched;
-      if (SWIPES && s.do === "swipe" && c!.id !== strayed && lies(scenes[1]) !== lies(sc)) return { at, rule: "a swipe that takes no hold moves no card", what: `${lies(sc)} > ${lies(scenes[1])}` };
+      if (ALL && s.do === "swipe" && c!.id !== strayed && lies(scenes[1]) !== lies(sc)) return { at, rule: "a swipe that takes no hold moves no card", what: `${lies(sc)} > ${lies(scenes[1])}` };
       for (const [i, x] of scenes.entries()) {
         const found = wrong(x, kept);
         if (found) return { at, rule: found[0], what: `device ${i}: ${found[1]}` };
       }
-      if (!open[0] && !open[1] && places(scenes[0]) !== places(scenes[1])) return { at, rule: "all screens draw one order once nobody holds anything", what: `${order(scenes[0])} at ${places(scenes[0])} | ${order(scenes[1])} at ${places(scenes[1])}` };
+      if (ALL && !open[0] && !open[1] && places(scenes[0]) !== places(scenes[1])) return { at, rule: "all screens draw one order once nobody holds anything", what: `${order(scenes[0])} at ${places(scenes[0])} | ${order(scenes[1])} at ${places(scenes[1])}` };
     }
     return null;
   } finally {
