@@ -1078,6 +1078,44 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "lines typed into a card in a lane put the card below it lower on the other device while they are typed, and back as they go",
+    input: "mouse",
+    edits: true,
+    // the Mac's scene is its board's, without what others are still doing
+    watches: ["chromium", "webkit", "firefox", "android", "firefox-android"],
+    async run(s) {
+      const [a, b] = s.devices as [Device, Device];
+      const { lane, card } = await laneAndCard(s);
+      let at = await a.scene();
+      await a.drag(centre(item(at, card)), centre(item(at, lane)));
+      const l = item(at, lane);
+      const second = await a.addCard(l.x + l.w + 200, l.y + 400);
+      await s.settle();
+      at = await a.scene();
+      await a.drag(centre(item(at, second)), centre(item(at, lane)));
+      await s.settle();
+      const was = await within(b, lane, second);
+      /** The second card on the watching device, once it is `lines` lines lower than it was. */
+      const lower = (lines: number) => b.until(`the card below to be ${lines} lines lower`, async () => (await within(b, lane, second)).y === was.y + 24 * lines);
+      await a.doubleClick(centre(item(await a.scene(), card)));
+      await a.until("the edit to begin", async () => !!(await a.editor()));
+      for (let i = 0; i < 5; i++) await a.key("Enter");
+      await a.type("more");
+      await lower(5);
+      assert.deepEqual(await within(b, lane, second), await within(a, lane, second), "as where it is written");
+      assert.ok(await a.editor(), "still being written");
+      for (let i = 0; i < 6; i++) await a.key("Backspace");
+      await lower(3);
+      await a.key("Enter");
+      await a.key("Enter");
+      await a.type("more");
+      await lower(5);
+      await a.key("Escape");
+      await s.settle();
+      assert.deepEqual(await within(b, lane, second), { x: was.x, y: was.y + 120 }, "once it is saved");
+    },
+  },
+  {
     name: "a card one device holds stays where it holds it when the other drags it",
     input: "mouse",
     // a phone's screen does not show the card where the other made it, so its drag would miss it
