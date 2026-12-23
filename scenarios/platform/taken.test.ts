@@ -33,12 +33,13 @@ const other = (page: Page, by: { x: number; y: number } | null) => page.evaluate
   view.invalidate();
 }, [CARD, by] as const);
 
-/** Each frame from now on until the card has stood still for 200 ms: where it is, and the cards overlapping it that are
+/** Each frame from now on until the card has stood still for 200 ms, and with `toMove` only once it has moved: where it is, and the cards overlapping it that are
  * drawn over it. */
-const frames = (page: Page) => page.evaluate((id) => new Promise<Frame[]>((done) => {
+const frames = (page: Page, toMove = false) => page.evaluate(([id, toMove]) => new Promise<Frame[]>((done) => {
   const z = (e: Element) => Number(getComputedStyle(e).zIndex) || 0, card = document.querySelector(`[data-id="${id}"]`)!;
   const seen: Frame[] = [];
   let since = performance.now();
+  const from = performance.now(), start = card.getBoundingClientRect();
   const look = () => {
     const r = card.getBoundingClientRect(), all = [...document.querySelectorAll(".cards > .card")];
     const over = all.filter((o) => {
@@ -49,11 +50,13 @@ const frames = (page: Page) => page.evaluate((id) => new Promise<Frame[]>((done)
     const last = seen.at(-1);
     seen.push({ x: r.x, y: r.y, over });
     if (!last || last.x !== r.x || last.y !== r.y) since = performance.now();
-    if (performance.now() - since >= 200) return done(seen);
+    // 5 s for one that never moves, which the count of frames then fails
+    const waiting = toMove && r.x === start.x && r.y === start.y && performance.now() - from < 5000;
+    if (!waiting && performance.now() - since >= 200) return done(seen);
     requestAnimationFrame(look);
   };
   look();
-}), CARD);
+}), [CARD, toMove] as const);
 
 const covered = (seen: Frame[]) => seen.flatMap((f, i) => f.over.length ? [`frame ${i}: ${f.over}`] : []);
 
@@ -73,8 +76,10 @@ for (const engine of ENGINES) test(`a card the other person drags over others is
   await doubleClick(page, at);
   await page.waitForSelector(`[data-id="${CARD}"][data-who="Mia has it"]`);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".cards > .selected")].map((c) => c.dataset.id)), []);
+  // watched from before it is let go: asked for after, a busy runner's slide was all but over (run 51452424960)
+  const sliding = frames(page, true);
   await other(page, null);
-  const seen = await frames(page), moving = seen.filter((f, i) => i && (f.x !== seen[i - 1]!.x || f.y !== seen[i - 1]!.y));
+  const seen = await sliding, moving = seen.filter((f, i) => i && (f.x !== seen[i - 1]!.x || f.y !== seen[i - 1]!.y));
   assert.ok(moving.length > 5, `it slid to its place in ${moving.length} frames`);
   assert.deepEqual(covered(seen), [], "cards over it after the other let go");
   await page.waitForFunction((id) => Number(document.querySelector<HTMLElement>(`[data-id="${id}"]`)!.style.zIndex) < 100, CARD, { timeout: 2000 });
