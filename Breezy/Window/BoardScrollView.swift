@@ -14,6 +14,7 @@ final class BoardScrollView: NSScrollView {
 
   /// Whether a gesture scrolls the view, and whether one zooms it, as AppKit brackets them; the two can overlap.
   private(set) var scrolling = false
+  private var settling: DispatchWorkItem?
   private(set) var magnifying = false
   var live: Bool { scrolling || magnifying }
 
@@ -80,10 +81,31 @@ final class BoardScrollView: NSScrollView {
   override func scrollWheel(with event: NSEvent) {
     stopSpring()
     stopPan()
-    guard event.modifierFlags.contains(.command) else { return super.scrollWheel(with: event) }
+    guard event.modifierFlags.contains(.command) else {
+      super.scrollWheel(with: event)
+      return settleLater()
+    }
     let p = contentView.convert(event.locationInWindow, from: nil)
     let step = event.hasPreciseScrollingDeltas ? 0.01 : 0.1
     setMagnification(magnification * exp(event.scrollingDeltaY * step), centeredAt: p)
+  }
+
+  /// Zoomed out, AppKit's bounce stops a few pt short of the board's edge and its scroll never ends, so that it starts
+  /// no pinch (2612.0.270): once fingers and momentum have ended and the view stands still past the edge, it is put on
+  /// the edge, and AppKit ends the scroll. Not under fingers, which may hold it stretched there.
+  private func settleLater() {
+    settling?.cancel()
+    let at = contentView.bounds.origin
+    let settle = DispatchWorkItem { [weak self] in
+      guard let self, scrolling, frames?.fingersScroll != true else { return }
+      let clip = contentView, to = clip.constrainBoundsRect(clip.bounds).origin
+      guard clip.bounds.origin == at else { return settleLater() }
+      guard to != at else { return }
+      clip.scroll(to: to)
+      reflectScrolledClipView(clip)
+    }
+    settling = settle
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: settle)
   }
 
   override func magnify(with event: NSEvent) {
