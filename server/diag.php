@@ -84,9 +84,6 @@ if ($token === null) reply(401);
 
 $config = require (getenv('BREEZY_CONFIG') ?: __DIR__ . '/config.php');
 $db = new PDO($config['dsn'], $config['user'] ?? null, $config['password'] ?? null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-// production has no step that changes its schema: the table comes with the first request that needs it
-$db->exec('CREATE TABLE IF NOT EXISTS diagnostics (space BINARY(16) NOT NULL, id BINARY(16) NOT NULL, at BIGINT NOT NULL,
-  why VARCHAR(8) NOT NULL, data MEDIUMBLOB NOT NULL, PRIMARY KEY (space, id))');
 
 // only a device of a space that exists, as sync.php knows it by its token
 $row = query($db, 'SELECT token_hash FROM spaces WHERE id = ?', [$space])->fetch(PDO::FETCH_ASSOC);

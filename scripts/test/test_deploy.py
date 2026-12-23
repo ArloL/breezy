@@ -1,11 +1,13 @@
 """scripts/deploy.py without a server. Run by deploy.test.ts, or: python3 scripts/test/test_deploy.py"""
 
+import base64
 import contextlib
 import ftplib
 import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,17 @@ SCRIPT = Path(__file__).resolve().parent.parent / "deploy.py"
 SECRETS = {"BREEZY_SITE_URL": "https://secret.example.org", "BREEZY_FTP_HOST": "ftp.secret.example.org",
            "BREEZY_FTP_DIRECTORY": "sub", "BREEZY_FTP_USER": "u", "BREEZY_FTP_PASSWORD": "p",
            "BREEZY_DATABASE_DSN": "mysql:host=secret", "BREEZY_DATABASE_USER": "du", "BREEZY_DATABASE_PASSWORD": "dp"}
+
+
+def config(data):
+    return json.loads(base64.b64decode(re.search(rb"base64_decode\('([^']+)'", data)[1]))
+
+
+def site(path, headers=None):
+    """A site that keeps config.php from browsers and answers a pull."""
+    if path.startswith("config.php"):
+        raise answer(403)
+    return b'{"records": []}'
 
 
 def answer(status):
@@ -41,8 +54,8 @@ class DeployTests(unittest.TestCase):
             for name in (".htaccess", "sync.php", "diag.php", "index.html", "sw.js"):
                 Path(tmp, name).write_text(name)
             Path(tmp, "version.json").write_text(json.dumps({"version": "1.1.1", "files": {}}))
-            uploaded = []
-            with mock.patch.object(self.deploy.Uploader, "upload", lambda _, data, name: uploaded.append(name)), \
+            uploaded, self.data = [], []
+            with mock.patch.object(self.deploy.Uploader, "upload", lambda _, data, name: (uploaded.append(name), self.data.append(data))), \
                     mock.patch.object(self.deploy, "live_site", return_value={}), \
                     mock.patch.object(self.deploy, "get", side_effect=get), \
                     mock.patch.object(self.deploy, "verify", verify or mock.Mock()), \
@@ -54,10 +67,26 @@ class DeployTests(unittest.TestCase):
         return uploaded, None
 
     def test_config_php_goes_up_once_it_is_protected(self):
-        uploaded, error = self.main([answer(403), answer(403)])
+        uploaded, error = self.main(site)
         self.assertIsNone(error)
-        self.assertEqual(uploaded, [".htaccess", "config.php", "sync.php", "diag.php", "index.html", "sw.js", "version.json"])
+        self.assertEqual(uploaded, [".htaccess", "config.php", "sync.php", "config.php", "diag.php", "index.html", "sw.js", "version.json"])
         self.assertNotIn("secret", self.out.getvalue())
+
+    def test_the_schema_is_there_for_the_deploys_own_token_only_until_it_ran(self):
+        asked = []
+        self.main(lambda path, headers=None: asked.append((path, headers)) or site(path, headers))
+        during, after = config(self.data[1]), config(self.data[3])
+        self.assertEqual(during["schema"]["sql"], (SCRIPT.parent.parent / "server/schema.sql").read_text())
+        token = base64.urlsafe_b64decode(asked[-1][1]["Authorization"].removeprefix("Bearer ") + "=")
+        self.assertEqual(during["schema"]["hash"], self.deploy.hashlib.sha256(token).hexdigest())
+        del during["schema"]
+        self.assertEqual(after, during)
+
+    def test_the_schema_goes_and_nothing_follows_if_it_failed(self):
+        uploaded, error = self.main(lambda path, headers=None: site(path) if path.startswith("config.php") else (_ for _ in ()).throw(answer(500)))
+        self.assertEqual(uploaded, [".htaccess", "config.php", "sync.php", "config.php"])
+        self.assertNotIn("schema", config(self.data[3]))
+        self.assertIn("HTTPError 500", error)
 
     def test_sends_no_secret_unless_config_php_is_protected(self):
         for name, get in {"served": lambda *_: b"", "missing": lambda *_: (_ for _ in ()).throw(answer(404)),
