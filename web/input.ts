@@ -322,6 +322,8 @@ export class Input {
     cancelAnimationFrame(this.scroll);
     const app = this.app;
     const s = app.state;
+    // where each card was let go, under the finger
+    const f = s.float, was = d.action === "move" ? app.model.board.cards.filter((c) => s.held.has(c.id)).map((c) => ({ id: c.id, x: c.x + (f?.x ?? 0), y: c.y + (f?.y ?? 0) })) : [];
     s.held = new Set();
     s.lifted = new Set();
     s.float = null;
@@ -333,6 +335,7 @@ export class Input {
         else R.land(b, ids, room);
       });
       app.model.end("Move");
+      app.follow(was);
       this.app.ui.haptic();
     }
     if (d.action === "lane") {
