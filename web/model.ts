@@ -60,6 +60,7 @@ export class Model {
     if (this.inGesture) return this.update(change);
     const before = structuredClone(this.board);
     change(this.board);
+    if (same(before, this.board)) return;
     this.restack(this.board);
     if (same(before, this.board)) return;
     this.record(before, name);
@@ -89,7 +90,8 @@ export class Model {
   end(name: string) {
     const start = this.start;
     if (!start) return;
-    this.restack(this.board);
+    // one that changed nothing stacks nothing, as a click on the Mac, which begins one (#558)
+    if (!same(start, this.board)) this.restack(this.board);
     this.start = null;
     if (!same(start, this.board)) this.record(start, name);
     this.onChange();
