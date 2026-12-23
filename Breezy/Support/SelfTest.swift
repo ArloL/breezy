@@ -1949,7 +1949,8 @@ extension SelfTest {
 
 extension SelfTest {
   /// The card one writes in stays where it is in the window, with its editor, as another adds lines to the card above
-  /// it, takes them out, adds and saves them (#681), near the window's lower edge: the view goes with it, as on the web.
+  /// it, takes them out, adds and saves them (#681), near the window's lower edge: the view goes with it, as on the web,
+  /// also with the window out of sight, which holds no card's layer.
   @MainActor fileprivate static func otherAbove(_ d: Driver) {
     let name = "other-above"
     guard let id = (d.wc.document as? BoardDocument)?.boardID, let group = Library.shared.spaces.group(of: id) else { finish(name, "no store") }
@@ -1966,7 +1967,7 @@ extension SelfTest {
     var steps: [(what: String, lower: Double, change: () -> Void)] = [
       ("adds five lines above", 120, { d.canvas.presence.overlay = ["a": ["text": .string(theirs)]] }),
       ("takes them out", 0, { d.canvas.presence.overlay = [:] }),
-      ("adds them again", 120, { d.canvas.presence.overlay = ["a": ["text": .string(theirs)]] }),
+      ("adds them again out of sight", 120, { d.canvas.presence.overlay = ["a": ["text": .string(theirs)]] }),
       ("saves them", 120, {
         elsewhere(group, id) { group.store.apply(["a": .fields(["text": .string(theirs)])]) }
         d.canvas.presence = CanvasPresence()
@@ -1984,18 +1985,26 @@ extension SelfTest {
           func drawn() -> [CGFloat] {
             ["b", "c"].flatMap { i in d.canvas.cardLayers[i].map { l in d.point((l.presentation() ?? l).position) }.map { [$0.x, $0.y] } ?? [] }
           }
-          let layers = drawn()
-          change()
-          d.later(0.05) {
-            let now = drawn()
-            if zip(layers, now).contains(where: { abs($0 - $1) > 1 }) { finish(name, "the other \(what): the cards' layers show at \(now) on their way, from \(layers)") }
-          }
-          d.later(0.6) {
+          let away = what.hasSuffix("out of sight")
+          if away { d.wc.window!.orderOut(nil) }
+          d.later(away ? 0.6 : 0) {
             MainActor.assumeIsolated {
-              let now = at(), by = zip(was, now).map { abs($0 - $1) }.max()!, went = d.canvas.shown.card("b")!.y - y
-              if went != lower { finish(name, "the other \(what): the card is \(went) lower on the board, not \(lower)") }
-              if by > 1 { finish(name, "the other \(what): the editor and its card are at \(now) in the window, from \(was)") }
-              next()
+              if away && !d.canvas.cardLayers.isEmpty { finish(name, "the window out of sight holds its cards") }
+              let layers = drawn()
+              change()
+              d.later(0.05) {
+                if away { return d.wc.window!.makeKeyAndOrderFront(nil) }
+                let now = drawn()
+                if zip(layers, now).contains(where: { abs($0 - $1) > 1 }) { finish(name, "the other \(what): the cards' layers show at \(now) on their way, from \(layers)") }
+              }
+              d.later(0.8) {
+                MainActor.assumeIsolated {
+                  let now = at(), by = zip(was, now).map { abs($0 - $1) }.max()!, went = d.canvas.shown.card("b")!.y - y
+                  if went != lower { finish(name, "the other \(what): the card is \(went) lower on the board, not \(lower)") }
+                  if by > 1 { finish(name, "the other \(what): the editor and its card are at \(now) in the window, from \(was)") }
+                  next()
+                }
+              }
             }
           }
         }
