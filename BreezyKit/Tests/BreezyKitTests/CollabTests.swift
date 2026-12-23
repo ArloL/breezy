@@ -892,3 +892,94 @@ private func aCardLetGoInThePartOfALaneThatIsOnlyDrawnLandsInTheLaneWhichIsThenA
   #expect(box(200, 230) == [A], "A's lines as typed, where B and C are stored")
   #expect(box(150, 400) == [A, B, C])
 }
+
+@MainActor @Test func withoutALiveLayerWhatAnotherTypedIntoACardTakesThisOnesPlace() async {
+  let d = await Setup()
+  d.group.live = nil
+  await elsewhere(d) { $0.apply([C1: .fields(["text": .string("theirs")])]) }
+  await d.engine.sync()
+  #expect(d.store.board(d.b1).cards.map(\.text).sorted() == ["t", "theirs"])
+  #expect(d.store.board(d.b1).cards.first { $0.id == C1 }?.text == "theirs")
+}
+
+/// The web ends an edit when its page is hidden: the Mac's alone.
+@MainActor @Test func theAppHasQuitOnlyOnceTheRelayHasHeardItLetGo() async {
+  let d = await Setup(), e = await Edit(d)
+  e.type("t mine")
+  e.model.end("Edit Card")
+  var done = false
+  let quitting = d.collab.quit()
+  Task {
+    await quitting.value
+    done = true
+  }
+  // the server answers, the relay not yet
+  try? await Task.sleep(for: .milliseconds(20))
+  #expect(!done)
+  await runOn(d, quitting)
+  await d.settle()
+  #expect(done && d.other.taken.isEmpty)
+}
+
+@MainActor @Test func aMoveStillToBePushedAsTheAppQuitsIsToldToOthersThoughItsWindowsAreGone() async {
+  let d = await Setup(), e = await Edit(d)
+  var told: [Int] = []
+  d.other.onPushed = { _, p in told.append(p?.records.count ?? 0) }
+  e.model.update(move(C1, 240))
+  e.model.end("Move")
+  let quitting = d.collab.quit()
+  d.collab.hide()
+  await runOn(d, quitting)
+  await d.settle()
+  #expect(told == [1])
+}
+
+@MainActor @Test func withNoWindowShowingAndTheRelayNotYetBackTheAppDoesNotAskTheServerEverySecond() async {
+  let d = await Setup(), e = await Edit(d)
+  d.live.close()
+  d.relay.run()
+  e.type("t mine")
+  d.collab.hide()
+  await d.settle()
+  d.live.close()
+  let calls = d.transport.log.count
+  for _ in 0..<5 {
+    d.collab.tick()
+    for _ in 0..<200 { await Task.yield() }
+  }
+  #expect(d.transport.log.count == calls)
+}
+
+@MainActor @Test func whatAnotherWasSeenToFinishStaysThoughItsPushComesAfterHeLetGo() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1), binding = d.bindings[0]
+  d.store.onChange = { _, remote in if remote { binding.pull() } }
+  let text = { model.board.overlaid(session.overlay()).card(C2)?.text }
+  func edit() async {
+    model.begin()
+    session.hold([C1])
+    await d.settle()
+  }
+  await edit()
+  d.other.hold([C2])
+  d.other.sendLive(board: d.b1, items: [C2: ["text": .string("th")]], caret: nil)
+  d.relay.run()
+  d.clock.advance(1)
+  #expect(text() == "th")
+  d.other.release()
+  d.relay.run()
+  d.clock.advance(5)
+  _ = session.overlay()
+  await elsewhere(d) { $0.apply([C2: .fields(["text": .string("th")])]) }
+  await d.engine.sync()
+  #expect(text() == "th")
+  model.end("Edit Card")
+  await d.settle()
+  #expect(text() == "th", "the merge, drawn")
+  // what he changes unseen during a later edit waits, though he was seen on this card before
+  await edit()
+  #expect(text() == "th")
+  await elsewhere(d) { $0.apply([C2: .fields(["text": .string("later")])]) }
+  await d.engine.sync()
+  #expect(text() == "th")
+}

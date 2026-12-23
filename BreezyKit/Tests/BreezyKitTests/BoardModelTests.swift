@@ -293,3 +293,16 @@ private func unstacked() -> BoardModel {
   #expect(m.board.card(ids[0])!.y == 240)
   #expect(m.board.card("b")!.y == 408)
 }
+
+@Test func whatAnotherDeviceChangedDuringADragIsDrawnAndNothingIsWhenItChangedNothing() {
+  let m = BoardModel(board: board([card("a", 0, 0), card("b", 480, 0)]))
+  m.begin()
+  var drawn: [Board] = []
+  m.onChange = { drawn.append($0) }
+  m.goOn(from: m.board)
+  #expect(drawn.isEmpty)
+  var theirs = m.board
+  theirs.setText("b", "theirs")
+  m.goOn(from: theirs)
+  #expect(drawn.count == 1 && m.board.card("b")!.text == "theirs")
+}
