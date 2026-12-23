@@ -369,3 +369,18 @@ test("a search hit is shown where its card is drawn", async () => {
   d.app.reveal({ id: B, side: "front" });
   assert.equal(hit - d.view.toWorld(d.view.centre()).y, 120, "and b five lines lower than it is stored");
 });
+
+const order = (p: Places) => Object.keys(p).sort((a, z) => p[a] - p[z]).join(" ");
+
+test("a card another writes in stays below the card before it, which lines added above push past its stored place (#694)", async () => {
+  const d = await two();
+  await d.has({ [C]: { text: "c\ntyped" } });
+  d.app.beginEdit(A);
+  d.view.focused!.type("\n1\n2\n3\n4");
+  d.app.endEditing();
+  await d.settle();
+  assert.equal(order(d.drawn()), "a b c", "at the edit's end");
+  assert.equal(order(named(d.model.board)), "a b c");
+  await d.has({ [C]: { text: "c\ntyped\non" } });
+  assert.equal(order(d.drawn()), "a b c", "as the other types on");
+});
