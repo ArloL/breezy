@@ -167,7 +167,7 @@ for (const engine of ENGINES) test(`Enter in Find goes to the next hit and Shift
 /** Once the hit's card, turned if it must, has stood still for 100 ms. */
 async function rested(page: Page) {
   await page.waitForFunction(() => !document.querySelector(".turning") && document.querySelector("#find")!.getAnimations().length === 0);
-  // the board's spring draws its first frame after the hit is ringed; a native board scrolls, which `still` does not see
+  // the board's spring draws its first frame after the hit is ringed
   await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
   await page.evaluate(() => void delete (window as unknown as { at?: string }).at);
   await page.waitForFunction(() => {
