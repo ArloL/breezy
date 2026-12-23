@@ -216,7 +216,7 @@ class WebDevice {
     const g = this.group;
     if (!g?.live) return;
     if (this.visible) g.live.connect();
-    else g.live.close();
+    else this.collab!.hidden();
     const board = this.open?.id ?? null;
     g.live.setPresence({ board, boards: board ? [board] : [], selection: [] });
   }

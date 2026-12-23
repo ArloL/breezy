@@ -61,6 +61,12 @@ export class Collab {
     return s;
   }
 
+  /** The app is hidden, the edit it had open ended: the live layer closes once others are told of what that pushes. */
+  hidden(): void {
+    const { live, engine, store } = this.group;
+    live?.closeAfter(engine.running ?? (store.pending().length ? engine.sync() : null));
+  }
+
   /** About once a second: the live layer's tick, and holds let go that no gesture or finish explains. */
   tick(): void {
     const { live, space } = this.group;

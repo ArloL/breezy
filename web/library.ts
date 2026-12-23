@@ -143,7 +143,14 @@ export class Library {
     signal.addEventListener("abort", () => timers.forEach(clearInterval));
     spaces.onLive = () => this.liveChanged();
     app.onSelect = () => this.updateLive();
-    document.addEventListener("visibilitychange", () => this.updateLive(), { signal });
+    document.addEventListener("visibilitychange", () => {
+      // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
+      if (document.hidden) {
+        app.endEditing();
+        this.binding?.flush();
+      }
+      this.updateLive();
+    }, { signal });
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
@@ -417,6 +424,7 @@ export class Library {
     for (const g of this.spaces.spaces) {
       if (!g.live) continue;
       if (!document.hidden && (!this.id || this.group === g)) g.live.connect();
+      else if (document.hidden) this.collab(g).hidden();
       else g.live.close();
       const here = this.group === g;
       const board = here ? this.id : null;
