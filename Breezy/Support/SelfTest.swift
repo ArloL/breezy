@@ -1949,7 +1949,7 @@ extension SelfTest {
 
 extension SelfTest {
   /// The card one writes in stays where it is in the window, with its editor, as another adds lines to the card above
-  /// it, takes them out, adds and saves them (#681), near the window's lower edge: the view goes with it, as on the web,
+  /// it, takes them out, adds and saves them, and deletes that card (#681), near the window's lower edge: the view goes with it, as on the web,
   /// also with the window out of sight, which holds no card's layer.
   @MainActor fileprivate static func otherAbove(_ d: Driver) {
     let name = "other-above"
@@ -1972,6 +1972,7 @@ extension SelfTest {
         elsewhere(group, id) { group.store.apply(["a": .fields(["text": .string(theirs)])]) }
         d.canvas.presence = CanvasPresence()
       }),
+      ("deletes the card above", -72, { elsewhere(group, id) { group.store.apply(["a": .deleted("card")]) } }),
     ]
     d.later(0.6) {
       MainActor.assumeIsolated {
