@@ -155,3 +155,14 @@ test("an Esc that closes a menu does nothing else: what is selected stays select
   perform(mk(false), "escape", {} as Parameters<typeof perform>[2]);
   assert.deepEqual(calls, ["close", "select"]);
 });
+
+test("the Mac's editing and clipboard keys are left to the browser", () => {
+  const meta = { metaKey: true }, alt = { altKey: true };
+  const left = [
+    ["Backspace", meta], ["ArrowUp", meta], ["ArrowDown", meta], ["ArrowLeft", alt], ["ArrowRight", alt],
+    ["Backspace", alt], ["Delete", alt], ["c", meta], ["x", meta], ["v", meta],
+  ] as const;
+  for (const typing of [null, "card", "lane"] as const) {
+    for (const [k, mods] of left) assert.equal(key(k, mods, { typing }), null, `${"metaKey" in mods ? "⌘" : "⌥"}${k} with ${typing ?? "the board"}`);
+  }
+});
