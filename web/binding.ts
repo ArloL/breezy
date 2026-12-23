@@ -42,6 +42,8 @@ export class Binding {
   shown: () => Board;
   /** The board as the store had it when last taken from it, but for the places written since. */
   raw: Board;
+  /** The cards others had that `stored` last kept where they were here. */
+  kept: string[] = [];
 
   constructor(store: BindingStore, model: Model, id: string, restack: (b: Board) => void) {
     this.store = store;
@@ -191,6 +193,10 @@ export class Binding {
   held() {
     const id = this.editing();
     if (id && this.taken().has(id)) this.leave(id);
+    // one let go was kept where it was here, not where its holder left it: stacked once more, as the store has it now,
+    // which under a gesture waits for its end
+    const taken = this.taken();
+    if (this.kept.some((k) => !taken.has(k))) this.pull();
     this.parted();
   }
 
@@ -219,7 +225,8 @@ export class Binding {
     const raw = this.store.board(this.id), b = structuredClone(raw);
     this.restack(b);
     // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
-    for (const id of [...this.taken()].sort()) if (id !== open) this.keep(b, raw, id);
+    this.kept = [...this.taken()].filter((id) => id !== open).sort();
+    for (const id of this.kept) this.keep(b, raw, id);
     // without `open`'s place, which is written when it differs
     this.seen = structuredClone(b);
     this.keep(b, raw, open);
