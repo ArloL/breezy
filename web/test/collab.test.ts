@@ -241,6 +241,67 @@ test("a drop that waited for a sync under way is pushed while the next gesture i
   assert.equal(d.other.taken().size, 0);
 });
 
+/** `d`'s board `b1` open, a sync under way that waits at its push until `go`, and what the server has of the board. */
+async function midSync(d: Awaited<ReturnType<typeof setup>>, one = d.open(d.b1)) {
+  const two = d.open(d.b2);
+  let go = () => {};
+  const first = new Promise<void>((r) => (go = r));
+  d.transport.beforePush = () => first;
+  two.model.perform("Color", (b) => R.setColor(b, new Set([C3]), 3));
+  const there = async () => {
+    const store = new Store({ ...emptyState(), server: d.store.state.server, space: d.store.state.space, secret: d.store.state.secret });
+    await new SyncEngine(store, { transport: () => new FakeTransport(d.transport.server), now: d.clock.now }).sync();
+    return store.board(d.b1);
+  };
+  return { ...one, go, there };
+}
+
+test("a card dropped into a lane that is dragged at once is pushed with its lane, at the drag's end (#704)", async () => {
+  const d = await setup();
+  const L = id(0xa1);
+  const one = d.open(d.b1);
+  one.model.perform("New Lane", (b) => b.lanes.push({ id: L, x: 960, y: 0, w: 480, h: 720, title: "" }));
+  await d.settle();
+  const { model, session, binding, go, there } = await midSync(d, one);
+  model.begin();
+  session.hold(new Set([C1]));
+  model.update(move(C1, 984));
+  model.end("Move");
+  model.begin();
+  session.hold(new Set([L, C1]));
+  model.update((b) => ((R.lane(b, L)!.x = 1440), (R.card(b, C1)!.x = 1464)));
+  binding.flush();
+  go();
+  await d.settle();
+  await d.settle();
+  const at = (b: Board) => [R.card(b, C1)!.x, R.lane(b, L)!.x];
+  assert.deepEqual(at(await there()), [0, 960]);
+  assert.deepEqual([...d.other.taken()].sort(), [C1, L].sort());
+  model.end("Move Lane");
+  await d.settle();
+  assert.deepEqual(at(await there()), [1464, 1440]);
+  assert.equal(d.other.taken().size, 0);
+});
+
+test("a card dropped and opened at once is pushed where it was dropped while its edit is open (#704)", async () => {
+  const d = await setup();
+  const { model, session, go, there } = await midSync(d);
+  model.begin();
+  session.hold(new Set([C1]));
+  model.update(move(C1, 24));
+  model.end("Move");
+  model.begin();
+  session.hold(new Set([C1]));
+  go();
+  await d.settle();
+  await d.settle();
+  assert.equal(R.card(await there(), C1)!.x, 24);
+  assert.deepEqual([...d.other.taken()], [C1]);
+  model.end("Edit Card");
+  await d.settle();
+  assert.equal(d.other.taken().size, 0);
+});
+
 test("tick releases holds that no gesture or finish explains, on the second idle tick", async () => {
   const d = await setup();
   const { model, session } = d.open(d.b1);
