@@ -218,6 +218,8 @@ export class Binding {
     this.waiting = null;
     const raw = this.store.board(this.id), b = structuredClone(raw);
     this.restack(b);
+    // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
+    for (const id of this.taken()) if (id !== open) this.keep(b, raw, id);
     // without `open`'s place, which is written when it differs
     this.seen = structuredClone(b);
     this.keep(b, raw, open);
