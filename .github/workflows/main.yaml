@@ -88,8 +88,32 @@ jobs:
         echo "build_timestamp=$(date --iso-8601=seconds)" >> "${GITHUB_OUTPUT}"
     - name: Make sure build did not change anything
       run: git diff --exit-code
+  # whether the change needs one of GitHub's Macs (scripts/mac-changes.sh): a pull request waited for one for 77 % of its
+  # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift
+  changes:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mac: ${{ steps.mac.outputs.mac }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # a pull request's merge commit and its parents, which the script tells the changed files by
+        fetch-depth: 2
+        persist-credentials: false
+    - id: mac
+      env:
+        EVENT: ${{ github.event_name }}
+      run: echo "mac=$(scripts/mac-changes.sh "$EVENT")" >> "${GITHUB_OUTPUT}"
   macos:
-    needs: version
+    needs:
+    - changes
+    - version
+    # on every push to main, and on a pull request unless it is known to touch nothing the Mac app builds or reads: with
+    # no answer from the changes job, it runs
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.changes.outputs.mac != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -252,8 +276,10 @@ jobs:
       run: git diff --exit-code
   # The platform replays in Chromium, WebKit and Firefox, and the smoke cases (scenarios/smoke.ts) on real devices against
   # sync.php and the relay: the web app in Chromium with the Debug Mac app watching, driven through -BreezyControl, each
-  # case run once. The gate's share of the real devices; every case on every pair runs nightly
+  # case run once. On main, after the merge, as a pull request waited longest for its Mac and it was red 32 times from
+  # 2026-12-19 to 2026-12-23, 2 of them for a fault of the app; every case on every pair runs nightly
   desktop:
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: macos-latest
     timeout-minutes: 25
     permissions:
@@ -606,6 +632,7 @@ jobs:
   required-status-check:
     name: main.required-status-check
     needs:
+    - changes
     - macos
     - web
     - sync
@@ -619,8 +646,10 @@ jobs:
     timeout-minutes: 5
     steps:
     - run: echo "Use this job as the required status check of this workflow"
+    # a skip counts on a pull request alone: desktop's, and macos's where the changes job succeeded and said false
     - name: Check that all jobs were successful
       env:
+        EVENT: ${{ github.event_name }}
         RESULTS: ${{ toJSON(needs) }}
       run: |
-        echo "$RESULTS" | jq --exit-status 'all(.result == "success")' || exit 1
+        echo "$RESULTS" | jq --exit-status --arg event "$EVENT" '. as $n | (["android", "changes", "desktop", "macos", "sync", "web"] - keys == []) and (to_entries | all(.value.result == "success" or ($event == "pull_request" and .value.result == "skipped" and (.key == "desktop" or (.key == "macos" and $n.changes.result == "success" and $n.changes.outputs.mac == "false")))))' || exit 1
