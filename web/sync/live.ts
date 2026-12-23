@@ -423,6 +423,7 @@ export class Live {
 
   /** Closes: the relay drops what it held, and `connect` asks again for what a gesture still under way holds. */
   close(): void {
+    if (this.ws) this.note("relay closed", { holding: this.mine.size });
     this.wanted = false;
     this.leaving = 0;
     // opening again, as when the app shows again, need not wait out a back-off
