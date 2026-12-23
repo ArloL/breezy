@@ -38,3 +38,4 @@ Known to need a Mac so far: ⌘⌫ (delete to the line's start) in WebKit, which
 20:54 ten runs: run 4 part 1 done, exit 0
 20:56 ten runs: run 4 part 2 done, exit 0
 20:58 ten runs: run 4 part 3 done, exit 0
+21:01 ten runs: run 4 part 4 done, exit 0
