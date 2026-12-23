@@ -659,7 +659,8 @@ extension SelfTest {
   }
 
   /// A board opened where it was left goes to its cards when they turn out, with its first sync, to have been moved
-  /// away; but once its person has touched it, no sync moves the view.
+  /// away; but once its person has touched it, no sync moves the view. One opened empty goes to the first thing that
+  /// comes, once.
   @MainActor fileprivate static func firstSync(_ d: Driver) {
     let name = "first-sync"
     func menu(_ d: Driver) {
@@ -703,7 +704,49 @@ extension SelfTest {
         o.click(NSPoint(x: 120, y: 24))
         o.key("\u{7f}", code: 51)
         if o.board.cards.count != 1 { finish(name, "deleted: \(o.board.cards.count) cards left") }
-        synced("deleted", o, space) { finish(name, $0 ? "the cards in sight deleted, the view went to the one left" : nil) }
+        synced("deleted", o, space) {
+          if $0 { finish(name, "the cards in sight deleted, the view went to the one left") }
+          empty(0)
+        }
+      }
+    }
+    func empty(_ i: Int) {
+      let cases = ["empty", "empty, clicked", "empty, the first in sight", "empty, reopened"]
+      guard i < cases.count else { finish(name, nil) }
+      let what = cases[i]
+      opened(what, []) { o, space, id in
+        /// Someone else puts a card at `x` in place of any there; says whether the view moved, and whether it shows the card.
+        @MainActor func add(_ x: Double, _ o: Driver) -> (moved: Bool, seen: Bool) {
+          let card = Card(id: newID(), x: x, y: 0, text: what), was = o.canvas.showing
+          var changes: [String: Change] = [card.id: .fields(Records.card(card, board: id, order: "a\(i)").fields)]
+          for old in o.board.cards { changes[old.id] = .deleted("card") }
+          elsewhere(space, id) { space.store.apply(changes) }
+          return (o.canvas.showing != was, o.canvas.showing.intersects(o.canvas.doc(o.canvas.frontRect(card))))
+        }
+        @MainActor func look(_ o: Driver) {
+          switch i {
+          case 1: if add(90_000, o).moved { finish(name, "\(what): the view moved") }
+          case 2:
+            if add(0, o) != (false, true) { finish(name, "\(what): the view moved, or lost it") }
+            if add(90_000, o).moved { finish(name, "\(what): a second card moved the view") }
+          default:
+            if !add(90_000, o).seen { finish(name, "\(what): the first card is out of sight") }
+            if add(-90_000, o).moved { finish(name, "\(what): a second card moved the view") }
+          }
+          Library.shared.leave(space)
+          empty(i + 1)
+        }
+        // the first sync brings nothing, and ends no wait
+        if !HeldServer.release() { finish(name, "\(what): no sync was waiting") }
+        if i == 1 { o.click(bare) }
+        d.later(0.4) {
+          MainActor.assumeIsolated {
+            if i != 3 { return look(o) }
+            o.wc.close()
+            guard let wc = Library.shared.open(id) else { finish(name, "\(what): the board does not open again") }
+            d.later(0.4) { MainActor.assumeIsolated { look(Driver(wc)) } }
+          }
+        }
       }
     }
     func next(_ i: Int) {
