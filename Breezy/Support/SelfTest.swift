@@ -43,6 +43,7 @@ enum SelfTest {
     case "find-undo": MainActor.assumeIsolated { findUndo(d) }
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
+    case "grid-dots": gridDots(d)
     case "caret-click": caretClick(d)
     case "edit-in-place": editInPlace(d)
     case "notes-below-title": notesBelowTitle(d)
@@ -246,6 +247,37 @@ enum SelfTest {
       }
     }
     check(1.5) { check(1) { finish(name, nil) } }
+  }
+
+  /// The dot grid is a few hundred layers at most, as the window server slows its events to half for thousands, and its
+  /// dots are in the middles of the world's cells, to a pixel's half, hidden below 40 %.
+  private static func gridDots(_ d: Driver) {
+    let name = "grid-dots", grid = d.wc.grid
+    /// The layers the window server composites, a replicator's copies each counted.
+    func copies(_ l: CALayer) -> Int {
+      if l.isHidden { return 0 }
+      return 1 + (l.sublayers ?? []).reduce(0) { $0 + copies($1) } * ((l as? CAReplicatorLayer)?.instanceCount ?? 1)
+    }
+    func check(_ zooms: [CGFloat]) {
+      guard let zoom = zooms.first else { finish(name, nil) }
+      d.wc.place(origin: NSPoint(x: -317.3 / zoom, y: -211.7 / zoom), zoom: zoom)
+      d.later(0.3) {
+        let n = copies(grid.layer!), shown = d.wc.scrollView.magnification >= 0.4
+        if n > 300 { finish(name, "the grid is \(n) layers at \(zoom)") }
+        if (n > 10) != shown { finish(name, "the grid is \(n) layers at \(zoom)") }
+        if shown {
+          let t = CGFloat(Metrics.grid) * d.wc.scrollView.magnification, origin = grid.convert(NSPoint.zero, from: d.canvas)
+          let paper = grid.paperFrame, half = 0.5 / d.window.backingScaleFactor + 0.001
+          func off(_ v: CGFloat, _ o: CGFloat) -> CGFloat { abs((v - o - t / 2).remainder(dividingBy: t)) }
+          for l in grid.rows {
+            let x = paper.minX + l.frame.minX + t / 2, y = paper.minY + l.frame.midY
+            if off(x, origin.x) > half || off(y, origin.y) > half { finish(name, "a row of dots at \(x), \(y) is off the grid at \(zoom)") }
+          }
+        }
+        check(Array(zooms.dropFirst()))
+      }
+    }
+    check([0.41, 0.5, 1, 1.37, 2, 0.39])
   }
 
   /// Cards are as tall as their lines: a title, three lines, a title that wraps, a long back.
