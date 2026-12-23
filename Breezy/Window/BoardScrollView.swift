@@ -30,6 +30,14 @@ final class BoardScrollView: NSScrollView {
       (Self.willStartLiveScrollNotification, \.scrolling, true), (Self.didEndLiveScrollNotification, \.scrolling, false),
       (Self.willStartLiveMagnifyNotification, \.magnifying, true), (Self.didEndLiveMagnifyNotification, \.magnifying, false),
     ]
+    for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+      nc.addObserver(forName: name, object: nil, queue: nil) { [weak self] n in
+        MainActor.assumeIsolated {
+          // the Find field takes text back without saying so, which left the hits on what it held before
+          if let editor = self?.findEditor, editor.undoManager === n.object as? UndoManager { editor.didChangeText() }
+        }
+      }
+    }
     for (name, flag, now) in flags {
       nc.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated {
@@ -71,6 +79,23 @@ final class BoardScrollView: NSScrollView {
   /// Closing Find gives the board the keyboard, which AppKit has just handed to a scroller, wherever it was.
   override var isFindBarVisible: Bool {
     didSet { if oldValue, !isFindBarVisible { window?.makeFirstResponder(documentView) } }
+  }
+
+  private var findEditor: NSTextView? {
+    guard let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor, let bar = findBarView,
+          (editor.delegate as? NSView)?.isDescendant(of: bar) == true else { return nil }
+    return editor
+  }
+
+  /// The Find field's undo manager goes on to the board's: ⌘Z with no typing left, and ⇧⌘Z even with some to bring back,
+  /// changed the board unseen (#709). AppKit asks here on its way to the window's `undo:`, so that link is cut first.
+  override func responds(to selector: Selector!) -> Bool {
+    let cut = NSSelectorFromString("setNextUndoManager:")
+    if selector == Selector(("undo:")) || selector == Selector(("redo:")),
+       let typing = findEditor?.undoManager, typing.responds(to: cut) {
+      typing.perform(cut, with: nil)
+    }
+    return super.responds(to: selector)
   }
 
   /// Whether the view moves of itself, on a spring.
