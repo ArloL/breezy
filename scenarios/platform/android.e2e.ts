@@ -396,7 +396,7 @@ async function kept(was: string, typed: string) {
   assert.match(text, new RegExp(`${was.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?${typed}`));
 }
 
-test("E7 on android: Back during an edit puts the keyboard away, and a second leaves the board with the text kept", { skip }, async () => {
+test("E7 on android: Back during an edit puts the keyboard away, a second goes to the list of boards and a third leaves, with the text kept", { skip }, async () => {
   try {
     await page.goto(`http://localhost:${WEB}/?demo`);
     const was = await typedOnBoard("z", "x", "c");
@@ -404,12 +404,24 @@ test("E7 on android: Back during an edit puts the keyboard away, and a second le
     key(4);
     await sleep(1500);
     assert.deepEqual([keyboardShown(), await page.evaluate(() => !!document.querySelector(".card.editing")), page.url()], [false, true, url], "after one Back");
-    key(4);
-    await sleep(2000);
-    assert.equal(page.url(), `http://localhost:${WEB}/?demo`, "after a second Back");
+    const failed: unknown[] = [];
+    try {
+      // since #628 from a board to the list, the board's entry being the page's own
+      key(4);
+      await sleep(2000);
+      assert.deepEqual([await page.evaluate(() => document.body.dataset.screen), page.url()], ["boards", url], "after a second Back");
+      key(4);
+      await sleep(2000);
+      assert.equal(page.url(), `http://localhost:${WEB}/?demo`, "after a third Back");
+    } catch (e) {
+      failed.push(e);
+    }
+    // whatever Back did: a failure above hid whether the text was kept
     await launch();
     await board();
-    await kept(was, "zxc");
+    await kept(was, "zxc").catch((e: unknown) => failed.push(e));
+    if (failed.length === 1) throw failed[0];
+    if (failed.length) throw new AggregateError(failed, failed.map((e) => (e as Error).message).join("\n"));
   } finally {
     adb("shell", "ime", "set", IME);
   }
