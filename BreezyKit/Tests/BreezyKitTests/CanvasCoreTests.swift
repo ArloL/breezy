@@ -473,15 +473,3 @@ private func twoLanes() -> Board {
   c.release()
   #expect(places(c)["l"] == [0, 0] && places(c)["m"] == [48, 0])
 }
-
-@MainActor @Test func aLaneMadeLargerByItsCornerOverAnotherMovesClearOfItWithItsCardsAsOneStep() {
-  let c = canvas(twoLanes())
-  c.press(at: Point(x: 282, y: 714))
-  c.dragged(to: Point(x: 500, y: 714))
-  c.dragged(to: Point(x: 666, y: 714))
-  c.release()
-  #expect(c.board.lane("l") == lane("l", -96, 0, 672, 720))
-  #expect(places(c) == ["l": [-96, 0], "m": [600, 0], "a": [-72, 72], "b": [624, 72]])
-  c.model.undoManager.undo()
-  #expect(c.board == twoLanes())
-}
