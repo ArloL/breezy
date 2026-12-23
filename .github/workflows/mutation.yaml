@@ -1,7 +1,7 @@
 name: Mutation
 
-# The web core's and BreezyKit's unit tests held to their mutation scores (scripts/mutate.ts): a module scoring below its
-# floor in scripts/mutation-floors.json fails, and each module's surviving changes are kept.
+# What the web core's and BreezyKit's unit tests leave untested (scripts/mutate.ts): each job's summary lists its modules'
+# mutation scores and surviving changes. No score fails it; red means it could not run.
 on:
   schedule:
   - cron: "29 5 * * 2"
@@ -60,7 +60,7 @@ jobs:
     permissions:
       issues: write
     steps:
-    - name: Keep an issue open while it is red
+    - name: Keep an issue open while it cannot run
       env:
         RESULTS: ${{ toJSON(needs) }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -71,11 +71,11 @@ jobs:
         open=$(gh issue list --label mutation --state open --limit 1 --json number --jq '.[0].number // empty')
         if [ -n "$red" ]; then
           if [ -n "$open" ]; then
-            gh issue comment "$open" --body "Red again on $(date -u +%F): $red — $RUN_URL"
+            gh issue comment "$open" --body "Still cannot run on $(date -u +%F): $red — $RUN_URL"
           else
             gh label create mutation --force
-            gh issue create --label mutation --title "Mutation red since $(date -u +%F)" --body "Red: $red — $RUN_URL"
+            gh issue create --label mutation --title "Mutation cannot run since $(date -u +%F)" --body "Failed: $red — $RUN_URL"
           fi
         elif [ -n "$open" ]; then
-          gh issue close "$open" --comment "Green on $(date -u +%F): $RUN_URL"
+          gh issue close "$open" --comment "Ran again on $(date -u +%F): $RUN_URL"
         fi

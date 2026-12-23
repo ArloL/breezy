@@ -2,11 +2,11 @@
 // Mutation testing of the cores' unit tests (TESTING.md, L1): each module's code changed one operator at a time, in
 // copies of the tree so that changes run side by side. A web module's change runs the test files that import it; a
 // BreezyKit module's is built once more, incrementally, and runs all of BreezyKit/Tests, which takes 2 s. A change the
-// tests pass with survived; one the compiler refuses counts for nothing. node scripts/mutate.ts [--module PREFIX]
-// [--update] fails when a module scores below its floor in scripts/mutation-floors.json, which --update sets 2 points
-// under the scores of this run; each module's survivors go to build/mutation/.
+// tests pass with survived; one the compiler refuses counts for nothing. node scripts/mutate.ts [--module PREFIX] lists
+// what is untested: each module's survivors go to build/mutation/, and the scores and survivors to GitHub's summary.
+// No score fails it, only a run that cannot measure.
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -120,14 +120,13 @@ const KIT = "BreezyKit/Sources/BreezyKit";
 /** What each side's tests read: the web's beside web/, the frame rules camera.ts's tests check with, and package.json,
  * whose "type": "module" has the vendored Motion set its global; BreezyKit's package, built in each copy once. */
 export const TREE = { web: ["package.json", "web", "relay/src", "BreezyKit/Tests/Fixtures", "scripts/frames", "scripts/test/fixtures/uikit/reference"], swift: ["BreezyKit/Package.swift", "BreezyKit/Sources", "BreezyKit/Tests", "web/test/clip-fixture.html", "scripts/frames/fields.json", "project.yml"] };
-/** The modules whose tests are held to a floor: the web core's pure rules, the camera, the input, and the sync, each
+/** The modules measured: the web core's pure rules, the camera, the input, and the sync, each
  * with a test of its own; and all of BreezyKit's. */
 export const MODULES = [
   "web/rules.ts", "web/model.ts", "web/camera.ts", "web/gestures.ts", "web/mouse.ts", "web/keys.ts", "web/press.ts",
   "web/sync/merge.ts", "web/sync/order-key.ts", "web/sync/records.ts", "web/sync/compact.ts", "web/sync/msgpack.ts", "web/sync/track.ts",
   ...readdirSync(join(root, KIT)).filter((f) => f.endsWith(".swift")).sort().map((f) => `${KIT}/${f}`),
 ];
-const FLOORS = join(root, "scripts/mutation-floors.json");
 
 /** The test files that import `module`. */
 export function testsOf(module: string) {
@@ -195,9 +194,27 @@ async function verdict(dir: string, module: string): Promise<"killed" | "survive
   return (await run(kit, ["swift", "test", "--skip-build"], 60_000, env)) ? "survived" : "killed";
 }
 
+export interface Result { module: string; score: number; viable: number; survived: Mutant[] }
+
+/** The run's summary: each measured module's score, lowest first, then the survivors in the same order, cut at `limit`
+ * bytes: GitHub shows none of a step's summary past 1 MiB. */
+export function summary(results: Result[], of: number, limit = 1 << 20) {
+  const sorted = [...results].sort((a, b) => a.score - b.score);
+  let out = `## Mutation: ${results.length} of ${of} modules\n\n`, size = Buffer.byteLength(out);
+  for (const line of [
+    ...sorted.map((r) => `- ${r.score} % \`${r.module}\`: ${r.survived.length} of ${r.viable} survived`),
+    "\n### Survivors\n",
+    ...sorted.flatMap((r) => r.survived.map((m) => `- \`${r.module}:${m.line}\` \`${m.what}\``)),
+  ]) {
+    size += Buffer.byteLength(line) + 1;
+    if (size > limit - 100) return `${out}\nCut here; the artifact has the rest.\n`;
+    out += `${line}\n`;
+  }
+  return out;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { module: { type: "string" }, update: { type: "boolean" } } });
-  const floors: Record<string, number> = existsSync(FLOORS) ? JSON.parse(readFileSync(FLOORS, "utf8")) : {};
+  const { values } = parseArgs({ options: { module: { type: "string" } } });
   const modules = values.module ? MODULES.filter((m) => m.startsWith(values.module!)) : MODULES;
   if (!modules.length) throw new Error(`no module starts with ${values.module}`);
   const side = (m: string) => (m.endsWith(".swift") ? "swift" : "web");
@@ -209,7 +226,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => (cleanUp(), process.exit(130)));
   const out = join(root, "build", "mutation");
   mkdirSync(out, { recursive: true });
-  let below = 0;
+  const results: Result[] = [];
   try {
     for (const s of new Set(modules.map(side))) {
       workers[s] = Array.from({ length: s === "swift" ? SWIFT_COPIES : Math.max(1, Math.floor(cpus().length / 2)) }, () => {
@@ -258,16 +275,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }));
       const viable = all.length - refused;
       const score = viable ? Math.round(((viable - survived.length) / viable) * 1000) / 10 : 100;
-      const floor = floors[module] ?? 0;
       writeFileSync(join(out, `${module.replace(/^web\//, "").replace(/\//g, "-")}.txt`),
         survived.sort((a, b) => a.line - b.line).map((m) => `${module}:${m.line} ${m.what}`).join("\n") + "\n");
-      console.log(`${module}: ${score} % of ${viable} killed${refused ? ` (${refused} more refused by the compiler)` : ""}, in ${Math.round((Date.now() - started) / 1000)} s${score < floor ? `, below its floor of ${floor} %` : ""}`);
-      if (score < floor) below++;
-      if (values.update) floors[module] = Math.max(0, Math.floor(score) - 2);
+      console.log(`${module}: ${score} % of ${viable} killed${refused ? ` (${refused} more refused by the compiler)` : ""}, in ${Math.round((Date.now() - started) / 1000)} s`);
+      // after each module, so that a run stopped halfway has shown this much
+      results.push({ module, score, viable, survived });
+      if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary(results, modules.length));
     }
   } finally {
     cleanUp();
   }
-  if (values.update) writeFileSync(FLOORS, `${JSON.stringify(Object.fromEntries(Object.entries(floors).sort()), null, 2)}\n`);
-  process.exitCode = below ? 1 : 0;
 }

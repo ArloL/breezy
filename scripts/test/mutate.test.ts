@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { MODULES, mutants, removeCopy, run, testsOf, TREE } from "../mutate.ts";
+import { MODULES, mutants, removeCopy, run, summary, testsOf, TREE } from "../mutate.ts";
 
 test("what BreezyKit's tests read from the repo is in the copy they run in", () => {
   const root = new URL("../../", import.meta.url).pathname;
@@ -67,7 +67,7 @@ test("Swift's strings are left alone but the code they interpolate is not", () =
   assert.deepEqual(ms.map((m) => `${m.line} ${m.what}`), ["1 == → !=", "1 + → -"]);
 });
 
-// one platform's code is not built on the other, where its mutants would survive: Clock.swift scored 50 %, its floor 98
+// one platform's code is not built on the other, where its mutants would survive: Clock.swift scored 50 %
 test("Swift's code for one platform is left alone, its every branch, and what is around it is not", () => {
   const src = [
     "let a = b + c",
@@ -143,4 +143,13 @@ test("a copy with a folder a killed test left read-only is removed", () => {
   chmodSync(folder, 0o500);
   removeCopy(dir);
   assert.equal(existsSync(dir), false);
+});
+
+test("the summary lists the lowest score first, then the survivors, and is cut at its limit", () => {
+  const of = (module: string, score: number) => ({ module, score, viable: 2, survived: [{ line: 3, what: "< → <=", source: "" }] });
+  const results = [of("high.ts", 90), of("low.ts", 10)];
+  const all = summary(results, 3);
+  assert.match(all, /2 of 3 modules[^]*10 % `low\.ts`[^]*90 % `high\.ts`[^]*`low\.ts:3` `< → <=`[^]*`high\.ts:3`/);
+  const cut = summary(results, 3, 250);
+  assert.ok(Buffer.byteLength(cut) <= 250 && cut.includes("Cut here") && !cut.includes("high.ts:3"), cut);
 });

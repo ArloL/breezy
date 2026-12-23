@@ -86,7 +86,7 @@ Every run keeps what each device's app recorded (`web/flight.ts`, and in the sam
 
 | Level | Proven by | Runs |
 |---|---|---|
-| L1 | plants (`scripts/plants.ts`), and a mutation score per module of the web core and of BreezyKit held to its floor in `scripts/mutation-floors.json` (`scripts/mutate.ts`, which keeps the survivors under build/mutation) | weekly, `.github/workflows/plants.yaml` and `.github/workflows/mutation.yaml` |
+| L1 | plants (`scripts/plants.ts`), and a list of what the unit tests leave untested: a mutation score and the surviving changes per module of the web core and of BreezyKit, in the run's summary and under build/mutation (`scripts/mutate.ts`; no score fails it, red means it could not run) | weekly, `.github/workflows/plants.yaml` and `.github/workflows/mutation.yaml` |
 | L2 | the hub's field drifted on purpose, its keys telling the app nothing, fails its contract (`scenarios/field-contract.test.ts`); the drawn steps fail on the plant `stale-hover` (`scripts/plants.ts`); the hub's web fake measuring each card 60 lines taller than a browser draws it decides otherwise than Chromium (`tall-fake-cards`) | push, weekly |
 | L3, L4 | plants | weekly, `.github/workflows/plants.yaml` |
 | L5 | plants, in Chromium, WebKit and Firefox | nightly, `.github/workflows/nightly.yaml` |
