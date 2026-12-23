@@ -119,11 +119,31 @@ enum DebugLaunch {
   }
 
   /// The window as the window server composites it, frame included; an app may capture its own windows.
+  /// While another window comes or goes the window server can hand out one with only parts of it drawn, the rest clear,
+  /// though the screen shows it whole: it is captured again then, for up to 2 s.
   static func image(of window: NSWindow) -> CGImage? {
     typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
     guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
-    let create = unsafeBitCast(sym, to: Capture.self)
-    // optionIncludingWindow; boundsIgnoreFraming | bestResolution
-    return create(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
+    let create = unsafeBitCast(sym, to: Capture.self), end = Date(timeIntervalSinceNow: 2)
+    while true {
+      // optionIncludingWindow; boundsIgnoreFraming | bestResolution
+      let image = create(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
+      guard let image, !isWhole(image, corner: Int(32 * window.backingScaleFactor)), Date() < end else { return image }
+      Thread.sleep(forTimeInterval: 0.05)
+    }
+  }
+
+  /// Whether nothing of a window's capture is clear but its round corners, by every eighth pixel across and down.
+  private static func isWhole(_ image: CGImage, corner: Int) -> Bool {
+    let w = image.width / 8, h = image.height / 8, corner = corner / 8
+    var alpha = [UInt8](repeating: 0, count: w * h)
+    guard w > 0, h > 0, let c = CGContext(data: &alpha, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return true }
+    c.interpolationQuality = .none
+    c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return alpha.indices.allSatisfy { i in
+      let x = i % w, y = i / w
+      return alpha[i] > 0 || min(x, w - 1 - x) < corner && min(y, h - 1 - y) < corner
+    }
   }
 }

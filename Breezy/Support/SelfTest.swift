@@ -1820,8 +1820,17 @@ extension SelfTest {
       })
     }
     let before = bar()
-    func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), from x: Int = 0) -> Int {
-      (x..<b.w).reduce(0) { n, x in n + (0..<b.h).filter { y in zip(before.at(x, y), b.at(x, y)).contains { abs($0 - $1) > 0.02 } }.count }
+    /// The columns New Lane is in.
+    let newLane = before.w - Int(64 * scale)..<before.w
+    /// The pixels in `columns` that differ from before by more than `limit`, and by how much at most.
+    func changed(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), in columns: Range<Int>, by limit: CGFloat) -> (count: Int, most: CGFloat) {
+      let by = columns.flatMap { x in (0..<b.h).map { y in zip(before.at(x, y), b.at(x, y)).map { abs($0 - $1) }.max()! } }
+      return (by.filter { $0 > limit }.count, by.max()!)
+    }
+    func checkNewLane(_ b: (w: Int, h: Int, at: (Int, Int) -> [CGFloat]), _ n: Int) {
+      // moved, its lines and letters differ by far more than another shade of its glass does
+      let c = changed(b, in: newLane, by: 0.1)
+      if c.count > 0 { finish(name, "New Lane moved with \(n) others: \(c.count) pixels there differ, by up to \(c.most)") }
     }
     /// The texts VoiceOver finds in the window, each with its help; macOS 26 has the item's own label among them.
     func texts(_ element: Any) -> [(text: String, help: String)] {
@@ -1840,7 +1849,7 @@ extension SelfTest {
     func check(_ n: Int) {
       checkTexts(n)
       let b = bar()
-      if changed(b, from: b.w - Int(64 * scale)) > 0 { finish(name, "New Lane moved with \(n) others") }
+      checkNewLane(b, n)
       // only the badges have colour: each column's first and last coloured row, and the rows between without, its initial's
       func colour(_ x: Int, _ y: Int) -> CGFloat { let c = b.at(x, y); return c.max()! - c.min()! }
       let columns = (0..<b.w).map { x in
@@ -1879,8 +1888,10 @@ extension SelfTest {
         d.wc.showPeople([])
         d.later(1) {
           checkTexts(0)
-          let left = changed(bar())
-          finish(name, left == 0 ? nil : "\(left) pixels of the toolbar are not as before anyone came")
+          let b = bar()
+          checkNewLane(b, 0)
+          let left = changed(b, in: 0..<newLane.lowerBound, by: 0.02)
+          finish(name, left.count == 0 ? nil : "\(left.count) pixels of the toolbar are not as before anyone came, by up to \(left.most)")
         }
       }
     }
