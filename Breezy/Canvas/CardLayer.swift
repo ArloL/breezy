@@ -80,6 +80,7 @@ final class CardLayer: CALayer {
   private(set) var refining = false
   /// Raised by a drag: a little larger, with a deeper shadow.
   private(set) var lifted = false
+  private var taken = false
   /// The ring, only while selected, held or selected by someone else: most cards never are, and a layer each is a layer
   /// more to commit and keep.
   private var ring: CALayer?
@@ -128,6 +129,14 @@ final class CardLayer: CALayer {
     a.fromValue = NSValue(caTransform3D: from)
     a.toValue = NSValue(caTransform3D: transform)
     add(a, forKey: "lift")
+  }
+
+  /// Someone else holds the card, or has let it go: then it stays over the others as one let go here does.
+  func setTaken(_ on: Bool, animated: Bool) {
+    guard on != taken else { return }
+    taken = on
+    removeAnimation(forKey: "above")
+    if !on && animated { stayAbove() }
   }
 
   /// Let go, the card is drawn over the others until its springs rest, under any lifted since.
@@ -182,6 +191,7 @@ final class CardLayer: CALayer {
     removeAllAnimations()
     transform = CATransform3DIdentity
     lifted = false
+    taken = false
     deferred = false
     refining = false
     ring?.removeFromSuperlayer()

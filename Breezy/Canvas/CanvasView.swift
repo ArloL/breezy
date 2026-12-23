@@ -476,7 +476,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       live.insert(c.id)
       let isNew = cardLayers[c.id] == nil
       let l = cardLayers[c.id] ?? takeLayer(c.id)
-      l.zPosition = CGFloat(i) + (raised.contains(c.id) ? 1e6 : 0) + (c.id == turned || turning != nil ? 2e6 : 0)
+      // what someone else holds lies over the resting cards, as on their screen (#647), under what is lifted here
+      let theirs = presence.taken[c.id] != nil
+      l.zPosition = CGFloat(i) + (raised.contains(c.id) ? 1e6 : theirs ? 5e5 : 0) + (c.id == turned || turning != nil ? 2e6 : 0)
       // cards off screen wait for the zoom to settle; on screen, a bitmap a step covers will do
       let keep = !isNew && !settle && (!r.intersects(v) || zooming && step(l.contentsScale) == scale)
       let s = keep ? l.contentsScale : scale
@@ -488,12 +490,13 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       // not the frame, which a lift's scale would distort
       l.bounds = CGRect(origin: .zero, size: f.size)
       l.position = CGPoint(x: f.midX, y: f.midY)
-      if isHeld || presence.taken[c.id] != nil {
+      if isHeld || theirs {
         l.stopMoving()
       } else if animate, !isNew, let old {
         l.springMove(from: CGSize(width: old.minX - r.minX, height: old.minY - r.minY))
       }
       l.setLifted(raised.contains(c.id), animated: animate && !isNew)
+      l.setTaken(theirs, animated: animate && !isNew)
       if isNew && animate && appearing.contains(c.id) { l.appear() }
       let backSize = { CGSize(width: Metrics.backWidth, height: Double(TextMetrics.backHeight(c))) }
       let look = CardLayer.Look(card: c, back: c.id == turned, editing: c.id == editingID, dark: dark,
