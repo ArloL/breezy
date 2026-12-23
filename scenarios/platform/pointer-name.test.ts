@@ -49,7 +49,8 @@ for (const engine of ENGINES) test(`the name at another's pointer covers no text
 
   for (const zoom of ["75 %", "100 %"]) {
     if (zoom === "100 %") {
-      await page.keyboard.press("Control+0");
+      // ⇧0 is the reset on either platform; Ctrl+0 is none where the page takes itself for a Mac, as WebKit does on Linux too
+      await page.keyboard.press("Shift+Digit0");
       await page.waitForFunction(() => new DOMMatrix(document.querySelector<HTMLElement>(".world")!.style.transform).a === 1);
     }
     for (const name of ["Mo", "Alexandra Bartholomew"]) for (const line of [0, 2, -1]) {
