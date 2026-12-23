@@ -1,9 +1,17 @@
-started
-19:26 read the docs; installing browsers
-19:29 running each platform file by itself on Linux (1/n)
-19:34 per-file pass on Linux: 9 of 44 files done, all green so far
-19:39 per-file pass: through lane-name; keys 32 red (Mac chords), harness 1 red (Mac ps/log)
-19:43 per-file pass: 21 of 44 files; red: keys 32, harness 1, link 1, looks 2
-19:46 per-file pass: 24 of 44 files; new-lane 3 red
-19:50 per-file pass: 40 of 44 files; text 3 red
-19:52 step 1: the list of failures by cause
+# pages-on-linux: in progress (not done)
+
+## 1. Why they fail on Linux (first pass, each file by itself, main d4096bf1, Ubuntu 24.04, 4 CPUs)
+
+44 files, 733 cases, 1367 s one after another; 37 files green; 52 cases red in 7 files; no file hung
+(`agent.test.ts` 2 s, `sight-reader.test.ts` 1 s).
+
+| Cause | Cases | Where |
+|---|---|---|
+| A Mac key pressed on Linux: the test presses the Mac's own text chords (⌥←, ⌘←, ⌘↑, ⌥⌫, ⌘⌫, ⌥⌦) or ⌘ for a command, where Linux edits with Ctrl+←, Home, Ctrl+Home, Ctrl+⌫, Ctrl+⇧⌫ and the page takes Ctrl | 44 | `keys` 32 (11 Chromium, 11 Firefox, 10 WebKit), `undo` 9 (D5 stretches ×6, D5 "takes it all back" ×3), `text` 3 (C1 emoji) |
+| B a browser that differs: Playwright's WebKit says "Macintosh" in its user agent on Linux too, so the page takes ⌘ where the test's `ControlOrMeta` presses Ctrl | 7 | WebKit only: `new-lane` 3, `link` 1, `looks` 2 (faint icon, G7), `undo` 1 (lane's name) |
+| C the machine: `held.ts` keeps what a hung case's machine did with macOS's `ps -Aro` and `log show` | 1 | `harness` 1 |
+| D the test's own fault | 0 | |
+| E a real fault of the app | 0 | |
+
+Known to need a Mac so far: ⌘⌫ (delete to the line's start) in WebKit, which has no key for it on Linux
+(Ctrl+⇧⌫ gives `deleteSoftLineBackward` in Chromium and Firefox, nothing in WebKit): 2 cases of `keys`.
