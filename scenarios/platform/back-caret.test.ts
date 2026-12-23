@@ -98,7 +98,7 @@ async function written(page: Page, side: "front" | "back", n: number) {
   assert.deepEqual(await line(), [n, 9]);
   await inView(page, "as a letter is put in the middle");
   // an empty last line, and lines on from it
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   for (let i = 1; i <= 4; i++) {
     await page.keyboard.press("Enter");
     assert.deepEqual(await line(), [n + i, n + i]);
