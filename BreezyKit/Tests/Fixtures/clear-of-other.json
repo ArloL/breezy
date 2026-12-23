@@ -1,0 +1,9 @@
+{
+  "copies": [
+    { "name": "a copy alone: the nearest free place", "cards": { "a": [0, 0, 1] }, "live": { "t": { "kind": "card", "pos": [600, 600], "text": "" } }, "copy": ["a"], "want": [0, -72] },
+    { "name": "a copy, the other making a card where it would go: the next free place", "cards": { "a": [0, 0, 1] }, "live": { "t": { "kind": "card", "pos": [0, -72], "text": "" } }, "copy": ["a"], "want": [0, 72] },
+    { "name": "a copy, the other dragging a card to where it would go: the next free place", "cards": { "a": [0, 0, 1], "b": [480, 0, 1] }, "live": { "b": { "pos": [0, -72] } }, "copy": ["a"], "want": [0, 72] },
+    { "name": "a card cut and pasted, the other's new card where it stood: the nearest free place", "cards": { "a": [0, 0, 1] }, "live": { "t": { "kind": "card", "pos": [0, 0], "text": "" } }, "copy": ["a"], "cut": true, "want": [0, -72] },
+    { "name": "a card of another board pasted under the lines the other is adding to a loose card: below them", "cards": { "w": [0, 0, 1] }, "live": { "w": { "text": "w\nmore\nmore\nmore" } }, "elsewhere": [120, 120], "want": [0, 144] }
+  ]
+}

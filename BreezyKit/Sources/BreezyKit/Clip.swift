@@ -139,10 +139,10 @@ extension Board {
   /// of that lane's column at or below where it stood; the rest, their originals gone, go where those
   /// stood if no card or lane is on any of these places, else they move as a block to the clear space
   /// nearest their originals, or on another board nearest `centre`. Lane copies go one at a time, the
-  /// board settled after each, so that a run of cut cards finds its places among those put back. As
-  /// the web app's `paste`.
+  /// board settled after each, so that a run of cut cards finds its places among those put back. `also`
+  /// is taken too: what others have not finished, where it is drawn. As the web app's `paste`.
   @discardableResult
-  public mutating func paste(_ clip: Clip, board: String, centre: Point, heightOf measured: HeightOf) -> [String] {
+  public mutating func paste(_ clip: Clip, board: String, centre: Point, heightOf measured: HeightOf, also: [Rect] = []) -> [String] {
     let same = clip.board == board
     let ids = clip.cards.map { _ in newID() }
     // A copy is as tall as its clip card until the board is measured afresh: it carries the text measured.
@@ -175,11 +175,11 @@ extension Board {
       let x0 = free.map(\.0.x).min()!, y0 = free.map(\.0.y).min()!
       let w = free.map { $0.0.x + $0.0.w }.max()! - x0, h = free.map { $0.0.y + $0.0.h }.max()! - y0
       let at = same ? Point(x: x0, y: y0) : Point(x: centre.x - w / 2, y: centre.y - h / 2)
-      let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
+      let taken = rects(heightOf) + also
       let back = same && free.allSatisfy { k, _ in
         card(k.id) == nil && !taken.contains { $0.intersects(Rect(x: k.x, y: k.y, w: k.w, h: k.h)) }
       }
-      let s = back ? (x: x0, y: y0) : openSpot(w: w, h: h, near: at.x, at.y, heightOf: heightOf)
+      let s = back ? (x: x0, y: y0) : openSpot(w: w, h: h, near: at.x, at.y, heightOf: heightOf, also: also)
       for (k, var c) in free {
         c.x = k.x + s.x - x0
         c.y = k.y + s.y - y0
