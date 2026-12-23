@@ -187,10 +187,20 @@ jobs:
     # ditto rather than zip: it keeps the bundle's symlinks and extended
     # attributes, which the ad-hoc code signature depends on. Sparkle's
     # generate_appcast skipped an app failing the signature's checks; the
-    # appcast job, on Linux, cannot check it
+    # appcast job, on Linux, cannot check it. A release without its version or update feed would never be updated
     - name: Package
       if: ${{ github.event_name != 'pull_request' }}
+      env:
+        NEW_VERSION: ${{ needs.version.outputs.new_version }}
       run: |
+        for key in CFBundleVersion CFBundleShortVersionString; do
+          got=$(plutil -extract "$key" raw build/Build/Products/Release/Breezy.app/Contents/Info.plist) || got=
+          [ -n "$got" ] && [ "$got" = "$NEW_VERSION" ] || { echo "::error::$key is '$got', not '$NEW_VERSION'"; exit 1; }
+        done
+        for key in SUFeedURL SUPublicEDKey; do
+          got=$(plutil -extract "$key" raw build/Build/Products/Release/Breezy.app/Contents/Info.plist) || got=
+          [ -n "$got" ] || { echo "::error::$key is empty or missing"; exit 1; }
+        done
         codesign --verify --deep --strict build/Build/Products/Release/Breezy.app
         [ "$(lipo -archs build/Build/Products/Release/Breezy.app/Contents/MacOS/Breezy)" = arm64 ]
         mkdir artifacts
