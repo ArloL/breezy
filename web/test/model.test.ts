@@ -187,3 +187,12 @@ test("a step that only looked at a stacked board is none", () => {
   m.end("Move");
   assert.equal(m.undos.length, 1);
 });
+
+test("a gesture that changed nothing stacks nothing, as none was made", () => {
+  const m = unstacked();
+  m.board.cards.push({ id: "a", x: 24, y: 300, w: 240, text: "t", color: 1 });
+  m.begin();
+  m.end("Move Lane");
+  m.perform("Colour", () => {});
+  assert.equal(m.board.cards[0].y, 300);
+});
