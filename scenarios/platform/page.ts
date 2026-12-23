@@ -165,7 +165,6 @@ export function demo(launch: LaunchOptions = {}) {
       await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
       await still(page);
-      if (process.env.LOAD_CPU) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: +process.env.LOAD_CPU });
       await body(page);
       if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
     } finally {
