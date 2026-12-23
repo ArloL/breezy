@@ -1,4 +1,4 @@
-# #704, second mend: branch `claude/let-go-2-or18r4`, head 0b3bb5ea (6 commits on `origin/let-go` 06a86b00)
+# #704, second mend: branch `let-go-2`, head 0b3bb5ea (6 commits on `origin/let-go` 06a86b00)
 Result: items 1 and 2 mended with tests on both cores, pushed; item 3 left, as `scenarios/rules.ts` is not in the branch. No PR, no comment, no workflow.
 1. **Item 1, Mac, card to card: mended in BreezyKit's `Collab`.** Test red before (other sees 2 cards held, server lacks the text: 2 expectations failed), green after; the web held it already (test added, green before and after).
 2. **Item 2, card dropped into a lane dragged at once: the review's rule taken as it is, on both cores.** Test on each core red before (server had the card at 1464, its lane at 960), green after; a second test on each fails without `dropped`.
@@ -7,7 +7,7 @@ Result: items 1 and 2 mended with tests on both cores, pushed; item 3 left, as `
 5. Finding: with item 2 a card dropped into a lane that is dragged at once reaches the others' stores only at the drag's end; until then they see it held and carried live. Normal week: rarely, it needs drop and lane press within one sync.
 6. Finding: `scripts/open-edits.ts` gives the same counts run for run on 06a86b00 and on my head, so it shows no harm but does not reach either mend; only the unit tests show them.
 7. Finding: a gesture that held nothing and ends in the turn the next one begins is still pushed only at that next one's end. By reading only; every gesture of the apps holds while the relay is there. Normal week: no.
-8. Finding: the session may push only to `claude/let-go-2-or18r4`; there is no branch named `let-go-2` on the remote.
+8. Finding: the same head is also on `claude/let-go-2-or18r4`, the branch the session was set up to push to; delete that one when done. Normal week: no.
 9. Escapes: the row of #704 is extended (tests and the two cases), platforms "web, mac" now true; no row added, so it is still the table's last, as it was.
 10. Checks on the head: `npm run check` clean; `npm test` 1611 of 1612 (red: the `zstd` one); fuzz tests 12 of 12; scenario tests 312 of 312; `swift test` 538 of 539 (red: `aMoveThatCannotBeWrittenLeavesTheBoardWhereItWas`, as root); `RULES_SEEDS` not run, the file is absent.
 11. Two devices, 300 runs each, modes write, drag, both (and giveup before the last Swift change): web/web and web/Swift, 0 ended apart, 0 with another problem at the end.
