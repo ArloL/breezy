@@ -20,3 +20,4 @@ Known to need a Mac so far: ⌘⌫ (delete to the line's start) in WebKit, which
 20:01 writing the pages job: split script done, timing a part
 20:08 pushed the pages job (4 parts on ubuntu-latest), its filter, split and tests; docs next, then plants and ten runs
 20:09 docs pushed; planting faults next
+20:14 plants: 5 new ones red on Linux; running the repo's css-grid, focus-away, native-no-settle
