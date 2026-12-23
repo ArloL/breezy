@@ -3,23 +3,24 @@
 # the Macs go to the newest commit and to pull requests. Never fails: whatever it cannot tell, it leaves alone.
 set -uo pipefail
 
-# a run may be ended once these are listed, so that no deploy or test is yet to be created, and every job not completed
-# is queued for a Mac with no runner and no step; a run with a red job is left to read, a re-run to whoever asked for it
+# a run may be ended once deploy and relay are listed, and release too unless macos still waits, so that no job that
+# publishes is yet to be created, and every job not completed is queued for a Mac with no runner; a run with a red job is
+# left to read, a re-run to whoever asked for it
 # shellcheck disable=SC2016
 waiting='.total_count == (.jobs | length)
-  and (["android", "deploy", "relay", "sync"] - [.jobs[].name] == [])
+  and (["deploy", "relay"] - [.jobs[].name] == [])
+  and any(.jobs[]; .name == "release" or (.name == "macos" and .status == "queued"))
   and ([.jobs[] | select(.status != "completed")] | length > 0 and all(
-    .status == "queued" and (.runner_id // 0) == 0 and (.steps // []) == [] and any(.labels[]; startswith("macos"))))
+    .status == "queued" and (.runner_id // 0) == 0 and any(.labels[]; startswith("macos"))))
   and all(.jobs[] | select(.status == "completed"); .conclusion == "success" or .conclusion == "skipped")'
 # so that commits coming faster than Macs still get a release and a desktop run: after this many ended in a row, the next
-# is left to its Macs
-limit=3
+# is left to its Macs. One, so every second run keeps them: with more, releases may lie four Mac waits apart
+limit=1
 
 api() { timeout 30 gh api "repos/${GITHUB_REPOSITORY}/$1" "${@:2}"; }
 
 runs=$(api 'actions/workflows/main.yaml/runs?branch=main&event=push&per_page=50' \
-  | jq -r --argjson own "$GITHUB_RUN_NUMBER" '.workflow_runs | map(select(.run_number < $own and .event == "push"
-      and .head_branch == "main")) | sort_by(.run_number)[] | [.id, .head_sha, .status, .conclusion // "-", .run_attempt] | @tsv') \
+  | jq -r --argjson own "$GITHUB_RUN_NUMBER" '.workflow_runs | map(select(.run_number < $own)) | sort_by(.run_number)[] | [.id, .head_sha, .status, .conclusion // "-", .run_attempt] | @tsv') \
   || exit 0
 
 ended=0
@@ -43,4 +44,3 @@ while read -r id sha state conclusion attempt; do
     echo "::notice::ended run ${id} of ${sha}, which waited for a Mac: this run covers it"
   fi
 done <<< "$runs"
-exit 0

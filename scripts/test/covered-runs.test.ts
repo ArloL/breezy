@@ -13,7 +13,7 @@ const script = join(root, "scripts/end-covered-runs.sh");
 const main = readFileSync(join(root, ".github/workflows/main.yaml"), "utf8");
 setTimeout(() => { console.error("covered-runs ran past 60 s"); process.exit(1); }, 60_000).unref();
 
-type Job = { name: string; status: string; conclusion: string | null; runner_id: number; labels: string[]; steps: { status: string }[] };
+type Job = { name: string; status: string; conclusion: string | null; runner_id: number; labels: string[] };
 type Jobs = { total_count: number; jobs: Job[] };
 const recorded = (name: string): Jobs => JSON.parse(readFileSync(join(root, `scripts/test/fixtures/covered-runs/${name}.json`), "utf8"));
 const waiting = () => recorded("waiting");
@@ -28,7 +28,14 @@ const without = (name: string): Jobs => {
   return { total_count: jobs.length, jobs };
 };
 
-type Run = { id: number; status?: string; conclusion?: string; event?: string; head_branch?: string; run_attempt?: number; run_number?: number; jobs?: Jobs };
+/** The waiting run once macos is green, `created` of the jobs that follow it green too and only desktop waiting. */
+const built = (...created: string[]): Jobs => {
+  const jobs = changed("macos", { status: "completed", conclusion: "success" }).jobs;
+  jobs.push(...created.map((name): Job => ({ name, status: "completed", conclusion: "success", runner_id: 1, labels: ["ubuntu-latest"] })));
+  return { total_count: jobs.length, jobs };
+};
+
+type Run = { id: number; status?: string; conclusion?: string; run_attempt?: number; run_number?: number; jobs?: Jobs };
 type World = { head?: string; compare?: string; fails?: string };
 
 /** The ids the script asks to end, for a run numbered 100 of commit "new" among `runs`, numbered as they stand. */
@@ -36,7 +43,7 @@ function ends(runs: Run[], { head = "new", compare = "ahead", fails }: World = {
   const dir = mkdtempSync(join(tmpdir(), "covered-runs-"));
   try {
     const write = (name: string, data: unknown) => writeFileSync(join(dir, name), JSON.stringify(data));
-    write("runs", { workflow_runs: runs.map((r, i) => ({ run_number: i + 1, event: "push", head_branch: "main", head_sha: `sha${r.id}`, status: "queued", conclusion: null, run_attempt: 1, ...r })).reverse() });
+    write("runs", { workflow_runs: runs.map((r, i) => ({ run_number: i + 1, head_sha: `sha${r.id}`, status: "queued", conclusion: null, run_attempt: 1, ...r })).reverse() });
     for (const r of runs) write(`jobs-${r.id}`, r.jobs ?? waiting());
     write("compare", { status: compare });
     write("head", { object: { sha: head } });
@@ -44,7 +51,7 @@ function ends(runs: Run[], { head = "new", compare = "ahead", fails }: World = {
 url="$2"
 [[ -n "${fails ?? ""}" && "$url" == *"${fails ?? ""}"* ]] && exit 1
 case "$url" in
-*/workflows/main.yaml/runs\\?branch=main\\&event=push*) cat "${dir}/runs" ;;
+*/workflows/main.yaml/runs\\?branch=main\\&event=push*) jq --argjson n "\${url##*per_page=}" '.workflow_runs |= .[:$n]' "${dir}/runs" ;;
 */jobs\\?*) id=\${url#*/runs/}; cat "${dir}/jobs-\${id%%/*}" ;;
 */compare/sha*...new\\?*) cat "${dir}/compare" ;;
 */git/ref/heads/main) cat "${dir}/head" ;;
@@ -62,30 +69,32 @@ esac
 }
 
 test("an older run whose every unfinished job waits for a Mac is ended", () => {
-  assert.deepEqual(ends([{ id: 1 }, { id: 2 }]), [1, 2]);
+  assert.deepEqual(ends([{ id: 1 }, { id: 2 }]), [1]);
   // GitHub calls such a run in progress once any job of it has run
   assert.deepEqual(ends([{ id: 1, status: "in_progress" }]), [1]);
+  assert.deepEqual(ends([{ id: 1, jobs: built("appcast", "release") }]), [1], "release done");
 });
 
 test("a run with anything else unfinished, started, red or yet to be created is left alone", () => {
   const left: [string, Jobs][] = [
     ["a Mac job running", recorded("running")],
     ["a job with a runner", changed("macos", { runner_id: 7 })],
-    ["a job with a step", changed("macos", { steps: [{ status: "pending" }] })],
     ["a job in progress", changed("desktop", { status: "in_progress" })],
-    ["a deploy waiting its turn", changed("deploy", { status: "pending", conclusion: null, runner_id: 0, steps: [], labels: ["ubuntu-slim"] })],
-    ["a Linux job waiting", changed("web", { status: "queued", conclusion: null, runner_id: 0, steps: [] })],
+    ["a deploy waiting its turn", changed("deploy", { status: "pending", conclusion: null, runner_id: 0, labels: ["ubuntu-slim"] })],
+    ["a Linux job waiting", changed("web", { status: "queued", conclusion: null, runner_id: 0 })],
+    ["an appcast not yet created", built()],
+    ["a release not yet created", built("appcast")],
     ["a red job", changed("web", { conclusion: "failure" })],
     ["a deploy not yet created", without("deploy")],
     ["a relay not yet created", without("relay")],
     ["jobs past the page", { ...waiting(), total_count: 101 }],
-    ["nothing unfinished", { total_count: 8, jobs: waiting().jobs.filter((j) => j.status === "completed") }],
+    ["nothing unfinished", { total_count: 11, jobs: built("appcast", "release").jobs.filter((j) => j.status === "completed") }],
   ];
   for (const [what, jobs] of left) assert.deepEqual(ends([{ id: 1, jobs }]), [], what);
 });
 
 test("only an older push to main is looked at, on its first attempt", () => {
-  for (const other of [{ event: "pull_request" }, { event: "schedule" }, { head_branch: "topic" }, { run_number: 100 }, { run_number: 101 }, { run_attempt: 2 }, { status: "completed" }])
+  for (const other of [{ run_number: 100 }, { run_number: 101 }, { run_attempt: 2 }, { status: "completed" }])
     assert.deepEqual(ends([{ id: 1, ...other }]), [], JSON.stringify(other));
 });
 
@@ -98,18 +107,17 @@ test("no answer from GitHub ends nothing and fails nothing", () => {
   for (const fails of ["workflows", "/jobs", "compare", "git/ref", "force-cancel"]) assert.deepEqual(ends([{ id: 1 }], { fails }), [], fails);
 });
 
-test("after three runs ended in a row the next keeps its place for a Mac", () => {
+test("after a run ended the next keeps its place for a Mac", () => {
   const cancelled = { status: "completed", conclusion: "cancelled" };
-  assert.deepEqual(ends([1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id }))), [1, 2, 3, 5, 6, 7]);
-  assert.deepEqual(ends([{ id: 1, ...cancelled }, { id: 2, ...cancelled }, { id: 3, ...cancelled }, { id: 4 }, { id: 5 }]), [5]);
-  assert.deepEqual(ends([{ id: 1, ...cancelled }, { id: 2, ...cancelled }, { id: 3, status: "completed", conclusion: "success" }, { id: 4 }]), [4]);
+  assert.deepEqual(ends([1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id }))), [1, 3, 5, 7]);
+  assert.deepEqual(ends([{ id: 1, ...cancelled }, { id: 2 }, { id: 3 }]), [3]);
+  assert.deepEqual(ends([{ id: 1, ...cancelled }, { id: 2, status: "completed", conclusion: "success" }, { id: 3 }]), [3]);
 });
 
-test("a planted fault is caught: the newest-commit question, the runner or the steps left unasked", () => {
+test("a planted fault is caught: the newest-commit question or the runner left unasked", () => {
   const plants: [string, string, () => number[]][] = [
     ['= "$GITHUB_SHA" ] || exit 0', '!= "" ] || exit 0', () => ends([{ id: 1 }], { head: "newer" }, planted)],
     ["(.runner_id // 0) == 0 and", "", () => ends([{ id: 1, jobs: changed("macos", { runner_id: 7 }) }], {}, planted)],
-    ["(.steps // []) == [] and", "", () => ends([{ id: 1, jobs: changed("macos", { steps: [{ status: "pending" }] }) }], {}, planted)],
   ];
   const dir = mkdtempSync(join(tmpdir(), "covered-plant-"));
   const planted = join(dir, "planted.sh");
@@ -132,7 +140,12 @@ test("the job alone may write actions, fails no run, holds no job up and runs fo
   assert.match(job, /^    if: \$\{\{ github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' \}\}$/m);
   assert.match(job, /^    runs-on: ubuntu-slim\n    timeout-minutes: 5\n    continue-on-error: true$/m);
   assert.match(job, /^        sparse-checkout: scripts\/end-covered-runs\.sh$/m);
+  assert.match(job, /^      run: scripts\/end-covered-runs\.sh$/m);
   assert.doesNotMatch(main, /needs:(\n    - [\w-]+)*\n    - covered-runs|needs: covered-runs/);
-  // the jobs the script waits to see listed are Linux jobs of this workflow, so one renamed ends nothing unnoticed
-  for (const name of ["android", "deploy", "relay", "sync"]) assert.match(main, new RegExp(`^  ${name}:\\n(?:    .*\\n)*?    runs-on: ubuntu`, "m"), name);
+  // the jobs the script asks for by name are listed under their ids, so one renamed or named ends nothing unnoticed
+  for (const name of ["deploy", "macos", "relay", "release"]) {
+    const block = new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)*`, "m").exec(main)?.[0];
+    assert.ok(block, name);
+    assert.doesNotMatch(block, /^    name:/m, name);
+  }
 });
