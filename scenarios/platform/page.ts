@@ -50,13 +50,15 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
   throw new Error(`no ${text} in ${id}`);
 }, [text, id]);
 
-/** Once the camera has stood still for 100 ms and through two frames drawn since it was asked, or since it last moved:
+/** Once the camera, and a native board's scroll, have stood still for 100 ms and through two frames drawn since it was asked, or since it last moved:
  * a camera yet to move stands still as well, and CI's Chromium drew no frame while 25 lines were typed, the caret then
  * read 527 pt under the screen (run 51385946884). Opening an edit at the sample's 75 % zooms to 100 %, at once here, as
  * the pages ask for less motion, which took the spring's second off each test. */
 let asked = 0;
 export const still = (page: Page) => page.waitForFunction((ask) => {
-  const w = window as unknown as { cam?: string; since?: number; ask?: number; count?: number; frames?: number }, now = document.querySelector<HTMLElement>(".world")!.style.transform;
+  // a native board's camera is its scroll, which its coast moves with the transform unchanged
+  const w = window as unknown as { cam?: string; since?: number; ask?: number; count?: number; frames?: number }, board = document.querySelector(".native");
+  const now = `${document.querySelector<HTMLElement>(".world")!.style.transform} ${board?.scrollLeft} ${board?.scrollTop}`;
   if (now !== w.cam || ask !== w.ask) {
     if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
     const count = w.count = (w.count ?? 0) + 1, frame = () => void (w.count === count && ++w.frames! < 2 && requestAnimationFrame(frame));
@@ -163,6 +165,7 @@ export function demo(launch: LaunchOptions = {}) {
       await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
       await still(page);
+      if (process.env.LOAD_CPU) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: +process.env.LOAD_CPU });
       await body(page);
       if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
     } finally {
