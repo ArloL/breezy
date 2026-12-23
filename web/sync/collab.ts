@@ -34,21 +34,31 @@ export class Collab {
   group: Group;
   holds: GestureHolds;
   sessions: Set<Session>;
+  /** What gestures held whose finish is not through: pushed, though a gesture open by now may hold it again. */
+  dropped: Set<string>;
 
   /** `group`: a Spaces group; `holds`: the GestureHolds shared by the device's groups. */
   constructor(group: Group, holds: GestureHolds) {
     this.group = group;
     this.holds = holds;
     this.sessions = new Set();
+    this.dropped = new Set();
     // others follow a held gesture live, and see its intermediate states pushed as changes they restack around; with the
-    // relay gone, someone else may hold its items by now
-    group.engine.holdBack = () => this.busy && !!group.live && group.live.mine.size > 0;
+    // relay gone, someone else may hold its items by now. What a gesture that ended changed goes all the same, as others
+    // wait for it (#704), without what the open ones hold
+    group.engine.holdBack = () => this.busy && !!group.live && group.live.mine.size > 0 && !holds.running.get(group.space ?? "");
+    group.engine.withheld = (id) => !this.dropped.has(id) && this.kept.has(id);
     group.store.keeps = (id) => !!group.live?.current && group.live.mine.has(id) && [...this.sessions].some((s) => s.binding.editing() === id);
   }
 
   /** Whether a board open on the group is in a gesture. */
   get busy(): boolean {
     return [...this.sessions].some((s) => s.model.inGesture);
+  }
+
+  /** What the gestures not finished yet hold. */
+  get kept(): Set<string> {
+    return new Set([...this.sessions].flatMap((s) => [...(s.held ?? [])]));
   }
 
   /** Board `id` open in `model` and `binding`; `items(start, board, mine, id)` is what a gesture sends live, and
@@ -85,15 +95,15 @@ class Session {
   declare items: LiveItemsOf;
   /** The model was in a gesture at the last edit. */
   gesturing: boolean;
-  /** A gesture asked for holds and has not finished yet. */
-  unfinished: boolean;
+  /** What a gesture asked to hold and has not finished yet. */
+  held: Set<string> | null;
   /** The fields others were seen changing live since no gesture was under way here, by item. */
   watched: Map<string, Set<string>>;
 
   constructor(collab: Collab, id: string, model: SessionModel, binding: SessionBinding, caret: () => Caret | null, items: LiveItemsOf) {
     Object.assign(this, { collab, id, model, binding, caret, items });
     this.gesturing = false;
-    this.unfinished = false;
+    this.held = null;
     this.watched = new Map();
   }
 
@@ -101,8 +111,8 @@ class Session {
   hold(ids: Iterable<string>): void {
     const live = this.collab.group.live;
     if (!live) return;
-    this.unfinished = true;
-    live.hold(ids);
+    this.held = new Set([...(this.held ?? []), ...ids]);
+    live.hold(this.held);
     // what the gesture did before it held, such as making the card it edits, shows now rather than at its next change
     this.edited();
   }
@@ -120,7 +130,7 @@ class Session {
     }
     const ended = this.gesturing;
     this.gesturing = false;
-    if (!ended || !this.unfinished) {
+    if (!ended || !this.held) {
       const before = binding.seen;
       if (!binding.flush() || !group.space) return;
       // shown only when its push goes now, as others would see it undone when the preview lapses
@@ -130,13 +140,14 @@ class Session {
       if (live && now && !planted("edit-after-push")) live.sendEdit(id, liveFields(before, model.board, ids, id));
       return;
     }
-    this.unfinished = false;
+    const { collab } = this;
+    for (const i of this.held) collab.dropped.add(i);
+    this.held = null;
     if (!group.space) return;
     holds.finish(group.space, {
       flush: () => binding.flush(),
       sync: () => group.engine.sync(),
-      busy: () => this.collab.busy,
-      release: () => group.live?.release(),
+      release: () => (collab.dropped.clear(), group.live?.release(collab.kept)),
     });
   }
 

@@ -150,20 +150,70 @@ test("a press holds; moves send live bodies; nothing is pushed until the end; th
   assert.equal(d.other.taken().size, 0);
 });
 
-test("a gesture's end while another started on the same space does not release", async () => {
+test("a gesture's end lets go of its card alone while the next gesture is open (#704)", async () => {
   const d = await setup();
   const one = d.open(d.b1), two = d.open(d.b2);
   one.model.begin();
   one.session.hold(new Set([C1]));
   one.model.update(move(C1, 24));
+  one.model.end("Move");
   two.model.begin();
   two.session.hold(new Set([C3]));
-  one.model.end("Move");
   await d.settle();
-  assert.deepEqual([...d.live.mine].sort(), [C1, C3].sort());
+  assert.deepEqual([...d.live.mine], [C3]);
+  assert.deepEqual([...d.other.taken()], [C3]);
   two.model.end("Move");
   await d.settle();
   assert.equal(d.live.mine.size, 0);
+  assert.equal(d.other.taken().size, 0);
+});
+
+test("a card dropped and at once taken up again stays held throughout", async () => {
+  const d = await setup();
+  const { model, session } = d.open(d.b1);
+  const taken: string[][] = [];
+  d.other.onChange = () => taken.push([...d.other.taken()]);
+  for (const x of [24, 48]) {
+    model.begin();
+    session.hold(new Set([C1]));
+    model.update(move(C1, x));
+    await d.settle();
+    if (x === 24) model.end("Move");
+  }
+  await d.settle();
+  assert.deepEqual([...new Set(taken.map(String))], [C1]);
+  model.end("Move");
+  await d.settle();
+  assert.equal(d.other.taken().size, 0);
+});
+
+test("a drop that waited for a sync under way is pushed while the next gesture is open, without what that one holds, and then let go (#704)", async () => {
+  const d = await setup();
+  const { model, session, binding } = d.open(d.b1), two = d.open(d.b2);
+  let go = () => {};
+  const first = new Promise<void>((r) => (go = r));
+  d.transport.beforePush = () => first;
+  two.model.perform("Color", (b) => R.setColor(b, new Set([C3]), 3));
+  model.begin();
+  session.hold(new Set([C1]));
+  model.update(move(C1, 24));
+  model.end("Move");
+  model.begin();
+  session.hold(new Set([C2]));
+  model.update(move(C2, 504));
+  binding.flush();
+  go();
+  await d.settle();
+  await d.settle();
+  const there = new Store({ ...emptyState(), server: d.store.state.server, space: d.store.state.space, secret: d.store.state.secret });
+  await new SyncEngine(there, { transport: () => new FakeTransport(d.transport.server), now: d.clock.now }).sync();
+  assert.deepEqual([xOf(there, d.b1, C1), xOf(there, d.b1, C2)], [24, 480]);
+  assert.deepEqual([...d.other.taken()], [C2]);
+  assert.equal(d.engine.holdBack(), true);
+  model.end("Move");
+  await d.settle();
+  assert.equal(xOf(d.store, d.b1, C2), 504);
+  assert.equal(d.other.taken().size, 0);
 });
 
 test("tick releases holds that no gesture or finish explains, on the second idle tick", async () => {
