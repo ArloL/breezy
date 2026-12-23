@@ -350,6 +350,18 @@ class WebDevice {
         this.open!.app.newCard({ x: o.x, y: o.y }, "corner");
         return this.typeAndFinish(o.text);
       }
+      case "edit": {
+        const a = this.open!.app;
+        if (!a.state.editing) {
+          const [id] = this.items("cards", o.n);
+          if (!id || m.inGesture) return null;
+          this.noteTaken();
+          a.beginEdit(id);
+        }
+        return a.state.editing ? (a.view as FakeView).focused!.type(o.text) : null;
+      }
+      case "done":
+        return this.open!.app.state.editing ? this.finish() : null;
       case "laneTitle": {
         // as a person renames one through the app: its title typed over, then Return
         const [lid] = this.items("lanes", o.n);
@@ -494,7 +506,14 @@ class WebDevice {
     if (!a.state.editing || !f) return null;
     f.value = "";
     f.type(text);
-    a.endEditing();
+    return this.finish();
+  }
+
+  /** Ends the edit: on a phone by Done on its keys bar, which deselects the card (#610). */
+  finish() {
+    const a = this.open!.app;
+    if (this.screen) a.leaveEditing();
+    else a.endEditing();
     return null;
   }
 
