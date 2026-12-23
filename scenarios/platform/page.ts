@@ -152,6 +152,26 @@ export async function ink(page: Page): Promise<number[]> {
   }, png.toString("base64"));
 }
 
+/** Goes to `url`, and where that fails says what had loaded: CI's Firefox on Linux now and then took over 10 s for
+ * 'load' (runs 51449566511 and 51452424960), where no run elsewhere has, so what it waits for is not known. */
+async function loads(page: Page, url: string) {
+  const t0 = Date.now(), seen: string[] = [], note = (what: string) => seen.push(`${Date.now() - t0} ms ${what}`);
+  const path = (u: string) => new URL(u).pathname;
+  page.on("request", (r) => note(`asked ${path(r.url())}`));
+  page.on("requestfinished", (r) => note(`got ${path(r.url())}`));
+  page.on("requestfailed", (r) => note(`failed ${path(r.url())}: ${r.failure()?.errorText}`));
+  page.once("domcontentloaded", () => note("DOMContentLoaded"));
+  try {
+    await page.goto(url);
+  } catch (e) {
+    // a page that answers nothing keeps evaluate waiting without end
+    const state = await Promise.race([page.evaluate(() => document.readyState).catch((e: Error) => e.message), new Promise<string>((r) => setTimeout(r, 5000, "no answer in 5 s").unref())]);
+    // a new error, as the old one's stack holds its message as it was
+    throw new Error(`${(e as Error).message}\nthe page: ${state}\n${seen.join("\n")}`);
+  }
+  page.removeAllListeners("request").removeAllListeners("requestfinished").removeAllListeners("requestfailed");
+}
+
 /** One build of the app and one browser of each kind for a test file; the function opens a page of one on `query`, runs
  * `body` with it, and fails on any error the page threw. */
 export function demo(launch: LaunchOptions = {}) {
@@ -180,7 +200,7 @@ export function demo(launch: LaunchOptions = {}) {
       page.setDefaultTimeout(10_000);
       page.on("pageerror", (e) => thrown.push(e.message));
       if (process.env.BREEZY_PLANT) await page.addInitScript((p) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
-      await page.goto(`http://localhost:${(site.address() as AddressInfo).port}/${query}`);
+      await loads(page, `http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
       await still(page);
       await body(page);
