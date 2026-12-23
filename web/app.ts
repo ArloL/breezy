@@ -7,7 +7,7 @@ import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
 import type { Board, Cam, Card, Clip, Point, Rect } from "./types.ts";
-import { inside, seenFrom } from "./camera.ts";
+import { inside, revealing, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, fitted } from "./place.ts";
@@ -688,6 +688,23 @@ export class App {
     const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
     this.view.reveal({ x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y }, "top", 48);
     return ids;
+  }
+
+  /** The view follows cards a drop sent out of sight: let go at `was`, they rest more than a grid step from there, as
+   * at the end of a lane's stack, which may be far above the screen. It glides the least that shows them whole; what
+   * fills the screen, along or across, shows all it can. Cards that rest where they were let go, or in sight, even a
+   * point from an edge, move nothing: a drop that moves the board for no reason is worse. */
+  follow(was: readonly (Point & { id: string })[]) {
+    const at = was.map((w) => [w, R.card(this.model.board, w.id)] as const).filter((p): p is readonly [Point, Card] => Boolean(p[1]));
+    if (!at.some(([w, c]) => Math.abs(c.x - w.x) > R.GRID || Math.abs(c.y - w.y) > R.GRID)) return;
+    const rs = at.map(([, c]) => this.view.rectOf(c)), cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom;
+    const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
+    const fill = (lo: number, size: number, from: number, to: number) => lo <= from && lo + size >= to ? [from + 1 / z, to - from - 2 / z] as const : [lo, size] as const;
+    const [x, w] = fill(x0, Math.max(...rs.map((r) => r.x + r.w)) - x0, (a.left - cam.x) / z, (a.right - cam.x) / z);
+    const [y, h] = fill(y0, Math.max(...rs.map((r) => r.y + r.h)) - y0, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
+    if (!revealing(cam, { x, y, w, h }, a, "top", 0)) return;
+    const pan = this.view.reveal({ x, y, w, h });
+    if (pan) this.flight.note("decision", "reveal", { path: "drop", pan: [Math.round(pan.x), Math.round(pan.y)] });
   }
 
   /** The card side or lane's title being typed in. */
