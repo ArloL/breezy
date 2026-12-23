@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Uploads a site from scripts/build-site.sh to breezy.k5d.de over FTPS: scripts/deploy.py SITE
+"""Uploads a site from scripts/build-site.sh over FTPS: scripts/deploy.py SITE
 
-Needs BREEZY_WEB_USER, BREEZY_WEB_PASSWORD, BREEZY_DATABASE_USER and BREEZY_DATABASE_PASSWORD:
-locally from mise.local.toml (mise exec -- scripts/deploy.py SITE), in CI from the production
-environment. Only files whose hash differs from the live version.json go up; the files that
+Takes everything from the BREEZY_* variables below: locally from mise.local.toml (mise exec --
+scripts/deploy.py SITE), in CI from the production environment, whose values drifty-arlol holds. The
+logs are public: output names no host, user or error text that may contain one. cclogged's
+scripts/deploy.py works the same way; keep the two alike. Only files whose hash differs from the live version.json go up; the files that
 announce a new version go last, so the service worker never sees a version whose files are not
 there yet. Every command times out, and a file that fails is retried on a new connection. A site older
 than the live one is left alone, as two pushes' deploys may come in either order.
 
 The deploy account is an additional FTP user on netcup's Plesk: FTPS only, no SSH or SFTP. SSH is
-only for the plan's main system user, hosting129385. PHP's open_basedir is httpdocs, so config.php
+only for the plan's main system user. PHP's open_basedir is the web root, so config.php
 sits next to sync.php rather than above it.
 """
 
@@ -27,24 +28,37 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-HOST = os.environ.get("BREEZY_FTP_HOST", "a2e13.netcup.net")
-SITE_URL = os.environ.get("BREEZY_SITE_URL", "https://breezy.k5d.de")
+VARIABLES = ["BREEZY_SITE_URL", "BREEZY_FTP_HOST", "BREEZY_FTP_DIRECTORY", "BREEZY_FTP_USER", "BREEZY_FTP_PASSWORD",
+             "BREEZY_DATABASE_DSN", "BREEZY_DATABASE_USER", "BREEZY_DATABASE_PASSWORD"]
+SITE_URL = os.environ.get("BREEZY_SITE_URL", "")
 RELAY = os.environ.get("BREEZY_RELAY", "wss://breezy-relay.blissfulbird.workers.dev/")
-DSN = "mysql:host={};dbname={};charset=utf8mb4".format(
-    os.environ.get("BREEZY_DATABASE_HOST", "10.35.46.20"), os.environ.get("BREEZY_DATABASE_NAME", "k115653_breezy"))
 LAST = ["index.html", "sw.js", "version.json"]
 TIMEOUT = 30
 ATTEMPTS = 4
+
+
+def describe(error):
+    """The error's type and, for a refusal by the FTP or web server, its code."""
+    code = re.match(r"\d{3}\b", str(error)) if isinstance(error, ftplib.Error) else None
+    code = code.group() if code else getattr(error, "code", "")
+    # urllib wraps what went wrong, such as a timeout
+    reason = getattr(error, "reason", None)
+    return f"{type(reason if isinstance(reason, Exception) else error).__name__} {code}".strip()
 
 
 class FTPS(ftplib.FTP_TLS):
     """ProFTPD expects data connections to reuse the control connection's TLS session; without it
     some transfers hang."""
 
+    def __init__(self, host):
+        # Python's default for FTP checks no certificate
+        self.verifying = ssl.create_default_context()
+        super().__init__(host, timeout=TIMEOUT, context=self.verifying)
+
     def ntransfercmd(self, cmd, rest=None):
         conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
         if self._prot_p:
-            conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
+            conn = self.verifying.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
         return conn, size
 
 
@@ -57,12 +71,14 @@ class Uploader:
     def connect(self):
         self.close()
         self.phase = "connect"
-        self.ftp = FTPS(HOST, timeout=TIMEOUT, context=ssl.create_default_context())
+        self.ftp = FTPS(os.environ["BREEZY_FTP_HOST"])
         self.phase = "login"
-        self.ftp.login(os.environ["BREEZY_WEB_USER"], os.environ["BREEZY_WEB_PASSWORD"])
+        self.ftp.login(os.environ["BREEZY_FTP_USER"], os.environ["BREEZY_FTP_PASSWORD"])
         self.phase = "prot_p"
         self.ftp.prot_p()
-        self.dirs = {"httpdocs"}
+        self.phase = "cwd"
+        self.ftp.cwd(os.environ["BREEZY_FTP_DIRECTORY"])
+        self.dirs = set()
 
     def close(self):
         if self.ftp:
@@ -85,6 +101,7 @@ class Uploader:
             self.dirs.add(d)
 
     def upload(self, data, remote):
+        """Under another name first: half a PHP file can answer 200 without having done anything."""
         for attempt in range(1, ATTEMPTS + 1):
             start = time.monotonic()
             try:
@@ -93,12 +110,14 @@ class Uploader:
                 self.phase = "mkd"
                 self.makedirs(remote)
                 self.phase = "STOR"
-                self.ftp.storbinary("STOR " + remote, io.BytesIO(data))
+                self.ftp.storbinary(f"STOR {remote}.new", io.BytesIO(data))
+                self.phase = "rename"
+                self.ftp.rename(f"{remote}.new", remote)
                 print("uploaded", remote, flush=True)
                 return
             except (OSError, EOFError, ftplib.Error) as error:
                 # which step hung, as "timed out" alone could not tell a host refusing connections from a stalled transfer
-                error = f"{error} in {self.phase} after {time.monotonic() - start:.1f} s"
+                error = f"{describe(error)} in {self.phase} after {time.monotonic() - start:.1f} s"
                 self.close()
                 if attempt == ATTEMPTS:
                     raise SystemExit(f"could not upload {remote}: {error}")
@@ -122,32 +141,47 @@ def older(version, live):
 
 
 def config_php():
-    details = json.dumps({"dsn": DSN, "user": os.environ["BREEZY_DATABASE_USER"],
+    details = json.dumps({"dsn": os.environ["BREEZY_DATABASE_DSN"], "user": os.environ["BREEZY_DATABASE_USER"],
                           "password": os.environ["BREEZY_DATABASE_PASSWORD"], "relay": RELAY})
     encoded = base64.b64encode(details.encode()).decode()
     return f"<?php return json_decode(base64_decode('{encoded}'), true);\n".encode()
+
+
+def get(path, headers=None):
+    url = f"{SITE_URL}/{path}{'&' if '?' in path else '?'}t={time.time_ns()}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=TIMEOUT) as r:
+        return r.read()
+
+
+def check(what, test):
+    for attempt in range(ATTEMPTS):
+        try:
+            problem = test()
+        except OSError as e:
+            problem = describe(e)
+        if not problem:
+            return
+        time.sleep(3 * (attempt + 1))
+    sys.exit(f"check failed: {what}: {problem}")
+
+
+def check_config_is_protected():
+    """Apache answers 403 even while the file is missing, so this can come before any secret goes up."""
+
+    def forbidden(name):
+        try:
+            get(name)
+            return "it is served"
+        except urllib.error.HTTPError as e:
+            return None if e.code == 403 else f"it answered {e.code}"
+    for name in ("config.php", "config.php.new"):
+        check(f"{name} is not kept from browsers", lambda: forbidden(name))
 
 
 def verify(version, files):
     """What browsers get now: the new version.json, each file uploaded as built, and sync.php answering a pull from its
     database for a space nobody has, which writes nothing. A deploy that broke the site fails here, not for its users;
     each check is tried a few times, as one request may fail on the way."""
-
-    def get(path, headers=None):
-        url = f"{SITE_URL}/{path}{'&' if '?' in path else '?'}t={time.time_ns()}"
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=TIMEOUT) as r:
-            return r.read()
-
-    def check(what, test):
-        for attempt in range(ATTEMPTS):
-            try:
-                problem = test()
-            except OSError as e:
-                problem = str(e)
-            if not problem:
-                return
-            time.sleep(3 * (attempt + 1))
-        sys.exit(f"deployed, but {what}: {problem}")
 
     def live_version():
         live = json.loads(get("version.json"))["version"]
@@ -172,24 +206,28 @@ def verify(version, files):
 
 
 def main():
+    missing = [name for name in VARIABLES if not os.environ.get(name)]
+    if missing:
+        sys.exit("not set: " + ", ".join(missing))
     site = Path(sys.argv[1])
     version = json.loads((site / "version.json").read_text())
     site_now = live_site()
     if older(version["version"], site_now.get("version")):
-        print(f"::notice::{SITE_URL} has {site_now['version']} already, newer than {version['version']}: not deployed")
+        print(f"::notice::the site has {site_now['version']} already, newer than {version['version']}: not deployed")
         return
     live = site_now.get("files", {})
     changed = [f for f, h in sorted(version["files"].items()) if live.get(f) != h and f not in LAST]
     started = time.time()
     up = Uploader()
     # the database's details sit next to sync.php, after the .htaccess that keeps them from browsers
-    up.upload((site / ".htaccess").read_bytes(), "httpdocs/.htaccess")
-    up.upload(config_php(), "httpdocs/config.php")
+    up.upload((site / ".htaccess").read_bytes(), ".htaccess")
+    check_config_is_protected()
+    up.upload(config_php(), "config.php")
     for f in ["sync.php", "diag.php"] + changed + LAST:
-        up.upload((site / f).read_bytes(), "httpdocs/" + f)
+        up.upload((site / f).read_bytes(), f)
     up.close()
     verify(version, changed + [f for f in LAST if f in version["files"]])
-    print(f"deployed {version['version']} to {SITE_URL}: {len(changed)} changed files in {time.time() - started:.1f}s, checked")
+    print(f"deployed {version['version']}: {len(changed)} changed files in {time.time() - started:.1f}s, checked")
 
 
 if __name__ == "__main__":
