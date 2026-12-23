@@ -21,8 +21,15 @@ import BreezyKit
   /// Puts the view where the stroke began: at its zoom, as far from the board's centre as the reference's was from its
   /// board's, or from its top left for a stroke at the corner or an edge, or bottom left for `edge-corner`.
   static func start(_ s: Stroke, _ wc: BoardWindowController) {
-    let view = wc.scrollView.contentView.frame.size, b = wc.canvas.steadyBoard
+    let view = wc.scrollView.contentView.frame.size, sv = wc.scrollView
+    var b = wc.canvas.bounds
     let z = s.start[0], name = s.context?["name"] ?? ""
+    // the owner's strokes of 2612.0.270 began on its board, 1,194 pt round the cards: where he was over them, not as far
+    // from this board's edge
+    if name.hasPrefix("edge-looked-") {
+      let m = BoardBounds.margin(w: sv.frame.width, h: sv.frame.height, leastZoom: sv.minMagnification) - 1194
+      b = b.insetBy(dx: m, dy: m)
+    }
     let centred = name != "pinch-corner" && !name.hasPrefix("edge-")
     let refAt = { (side: Double, view: Double) in centred ? side / 2 - view / z / 2 : 0 }
     let dx = s.start[1] - refAt(referenceBoard, referenceView.width), dy = s.start[2] - refAt(referenceBoard, referenceView.height)

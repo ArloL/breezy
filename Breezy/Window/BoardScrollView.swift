@@ -16,11 +16,6 @@ final class BoardScrollView: NSScrollView {
   private(set) var scrolling = false
   private(set) var magnifying = false
   var live: Bool { scrolling || magnifying }
-  /// Called as a gesture ends, for the board to rest once the view is still.
-  var onGestureEnd: (() -> Void)?
-  /// Called as a pinch begins, before AppKit's first step of it.
-  var onPinchBegin: (() -> Void)?
-  private var settingMagnification = 0
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -41,40 +36,13 @@ final class BoardScrollView: NSScrollView {
     for (name, flag, now) in flags {
       nc.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated {
-          guard let self else { return }
-          self[keyPath: flag] = now
-          if !now { self.onGestureEnd?() }
-          if now && name == Self.willStartLiveMagnifyNotification { self.onPinchBegin?() }
+          self?[keyPath: flag] = now
         }
       }
     }
   }
 
   required init?(coder: NSCoder) { fatalError() }
-
-  /// Whether the view zooms now: a pinch under way, or a magnification being set. Only then does the clip view grow
-  /// the board to what it would show; a pan, however soon after, stops at the edge.
-  var zooming: Bool { magnifying || settingMagnification > 0 }
-
-  private func zoom(_ set: () -> Void) {
-    settingMagnification += 1
-    defer { settingMagnification -= 1 }
-    set()
-  }
-
-  // dynamic, each override `animator()` reaches: this class is final, so Swift called the setter itself on the proxy, whose
-  // super call handed AppKit the proxy as the scroll view and faulted, and `zoom` counted in the proxy's memory, past its
-  // end (#504); through the runtime the proxy animates it, as AppKit means
-  override dynamic var magnification: CGFloat {
-    get { super.magnification }
-    set { zoom { super.magnification = newValue } }
-  }
-
-  override dynamic func setMagnification(_ magnification: CGFloat, centeredAt point: NSPoint) {
-    zoom { super.setMagnification(magnification, centeredAt: point) }
-  }
-
-  override dynamic func magnify(toFit rect: NSRect) { zoom { super.magnify(toFit: rect) } }
 
   /// Closing Find gives the board the keyboard, which AppKit has just handed to a scroller, wherever it was.
   override var isFindBarVisible: Bool {
@@ -100,54 +68,6 @@ final class BoardScrollView: NSScrollView {
 
   /// Whether the view moves of itself, on a spring.
   var animating: Bool { spring != nil || pan != nil }
-
-  // MARK: scrollers over the steady board
-
-  /// The scrollers measure the view against the board its cards make, not the document, which grows for each zoom and
-  /// lets that go at rest: AppKit's knobs, over the document, changed size as it did, at a steady zoom.
-  override func reflectScrolledClipView(_ cliView: NSClipView) {
-    super.reflectScrolledClipView(cliView)
-    steadyKnobs()
-  }
-
-  override func tile() {
-    super.tile()
-    steadyKnobs()
-  }
-
-  private func steadyKnobs() {
-    guard let canvas = documentView as? CanvasView else { return }
-    let b = canvas.steadyBoard, v = documentVisibleRect
-    func set(_ s: NSScroller?, _ board: (CGFloat, CGFloat), _ view: (CGFloat, CGFloat)) {
-      guard let s else { return }
-      let (b0, bw) = board, (v0, vw) = view
-      s.knobProportion = bw > vw ? vw / bw : 1
-      s.doubleValue = bw > vw ? Double(min(1, max(0, (v0 - b0) / (bw - vw)))) : 0
-      if s.action != #selector(scrolled(_:)) { (s.target, s.action) = (self, #selector(scrolled(_:))) }
-    }
-    set(horizontalScroller, (b.minX, b.width), (v.minX, v.width))
-    set(verticalScroller, (b.minY, b.height), (v.minY, v.height))
-  }
-
-  /// A knob dragged or a scroller's track clicked, over the steady board as the knobs show it.
-  @objc private func scrolled(_ s: NSScroller) {
-    guard let canvas = documentView as? CanvasView else { return }
-    let b = canvas.steadyBoard, v = documentVisibleRect, across = s === horizontalScroller
-    let (b0, bw, v0, vw) = across ? (b.minX, b.width, v.minX, v.width) : (b.minY, b.height, v.minY, v.height)
-    var to = v0
-    switch s.hitPart {
-    case .knob, .knobSlot: to = b0 + CGFloat(s.doubleValue) * max(0, bw - vw)
-    case .decrementPage: to = v0 - vw * 0.9
-    case .incrementPage: to = v0 + vw * 0.9
-    default: return
-    }
-    stopSpring()
-    stopPan()
-    var at = v.origin
-    if across { at.x = to } else { at.y = to }
-    contentView.scroll(to: clip(at))
-    reflectScrolledClipView(contentView)
-  }
 
   /// From the clip view's points to the document's.
   private var offset: CGVector {
@@ -262,29 +182,13 @@ final class BoardScrollView: NSScrollView {
   }
 }
 
-/// Keeps the board under all the view shows while it zooms or resizes: the board grows to take in what it would show
-/// first. A pan stops at the edge, or pulls past it, where AppKit's rubber band stretches and springs back. AppKit asks
-/// here as it sets the bounds, a size and then an origin, and as it measures a stretch, sometimes with no rect at all.
+/// A window resized, or a find bar shown or hidden: the board, whose margin is the view's, is fitted first, and reaches
+/// what the view will show, so that one made larger at the board's edge shifts nothing back inside.
 final class BoardClipView: NSClipView {
-  private var resizing = 0
-
-  /// A window resized, or a find bar shown or hidden: what the view shows now grows the board, as a zoom's does.
   override func setFrameSize(_ newSize: NSSize) {
-    resizing += 1
-    defer { resizing -= 1 }
-    super.setFrameSize(newSize)
-  }
-
-  override func constrainBoundsRect(_ proposed: NSRect) -> NSRect {
-    guard let canvas = documentView as? CanvasView, [proposed.minX, proposed.minY, proposed.width, proposed.height].allSatisfy(\.isFinite)
-    else { return super.constrainBoundsRect(proposed) }
-    if canvas.rebasing { return proposed }
-    var r = proposed
-    if (enclosingScrollView as? BoardScrollView)?.zooming == true || resizing > 0 || proposed.size != bounds.size {
-      let d = canvas.takeIn(proposed, of: self)
-      r.origin.x += d.dx
-      r.origin.y += d.dy
+    if let canvas = documentView as? CanvasView, let z = enclosingScrollView?.magnification, frame.size != .zero {
+      canvas.fitBoard(showing: NSRect(origin: canvas.showing.origin, size: NSSize(width: newSize.width / z, height: newSize.height / z)))
     }
-    return super.constrainBoundsRect(r)
+    super.setFrameSize(newSize)
   }
 }

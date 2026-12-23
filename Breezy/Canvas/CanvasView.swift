@@ -105,10 +105,6 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var floating: Records.Floating? { core.floating }
   /// The last reveal noted, to note the next only when it decides otherwise, not on every key.
   var revealed = ""
-  /// What the view showed, which the board takes in as the web app's does.
-  var reach = BoardBounds()
-  /// While the board's bounds and the scroll position move together, the clip view takes them as they are.
-  private(set) var rebasing = false
 
   init(model: BoardModel) {
     self.model = model
@@ -203,102 +199,20 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   // MARK: the board's edge
 
-  /// The board, as far as its cards and lanes, the margin, and what the view showed.
-  /// The board as its cards and lanes and their margin make it, whatever the view showed: what the scrollers measure.
-  var steadyBoard: NSRect {
+  /// Fits the canvas to the board: its cards and lanes and a margin of the scroll view's longer side at the least
+  /// zoom, whatever the view showed since, so that the scrollers and the edge are AppKit's own over a document that
+  /// stays. It also reaches `shown`, by default what shows now, where that is past the margin: a view placed there, or
+  /// left there by a card undone or moved away elsewhere, stays; not while a gesture holds the view, past the edge on
+  /// AppKit's band. Grown or shrunk at its left or top, the clip view's points move under what shows, and its scroll
+  /// position moves by as much in the same pass, so that nothing on screen moves.
+  func fitBoard(showing shown: NSRect? = nil) {
+    let sv = enclosingScrollView as? BoardScrollView, size = sv?.frame.size ?? .zero
     let content = BoardBounds.extent(board.cards.map(drawnRect) + board.lanes.map(\.rect))
-    let b = BoardBounds.board(content, seen: nil).outward
-    return NSRect(x: b.x, y: b.y, width: b.w, height: b.h)
-  }
-
-  /// What the cards and lanes span, as `fitBoard` last measured them.
-  private var content = Rect(x: 0, y: 0, w: 0, h: 0)
-  /// How often they were measured, for the bounded-board check.
-  private(set) var measures = 0
-
-  func reachedBoard(measuring: Bool = true) -> NSRect {
-    if measuring {
-      content = BoardBounds.extent(board.cards.map(drawnRect) + board.lanes.map(\.rect))
-      measures += 1
-    }
-    let b = reach.board(content)
-    return NSRect(x: b.x, y: b.y, width: b.w, height: b.h)
-  }
-
-  /// The view came to rest showing `shown`, in world points, by default what it shows now: the board keeps that and
-  /// lets go of what it showed before, as the web app's does when a scroll ends. Not where AppKit would settle it: for
-  /// a document smaller than the view that is its top left, wherever the view is.
-  func rest(_ shown: NSRect? = nil) {
-    guard let sv = enclosingScrollView else { return }
-    var r = shown ?? showing
-    // as far as the view without scrollers that take room: a board sized to the view with them hid them, the view
-    // grew, the board with it, and they came back, every 125 ms for good; overlay scrollers take none
-    if sv.scrollerStyle == .legacy {
-      let room = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) / sv.magnification
-      if sv.verticalScroller?.isHidden == false { r.size.width += room }
-      if sv.horizontalScroller?.isHidden == false { r.size.height += room }
-    }
-    reach.rest(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    let was = bounds
-    fitBoard()
-    let rect = { (b: NSRect) in JSONValue.array([b.minX, b.minY, b.width, b.height].map { .number(($0 * 10).rounded() / 10) }) }
-    core.flight.note(.decision, "board rest", ["shown": rect(r), "board": rect(bounds), "was": rect(was), "zoom": .number(sv.magnification)])
-  }
-
-  /// A zoom or a resize proposes that the clip view show `proposed`, in its own points: the board grows to take it in,
-  /// so that zooming out never shows its edge. Returns how far the clip view's points moved under it, as its bounds
-  /// did, so that a proposal in the old points can follow.
-  func takeIn(_ proposed: NSRect, of clip: NSClipView) -> CGVector {
-    let r = convert(proposed, from: clip)
-    reach.takeIn(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    return fitBoard(measuring: false)
-  }
-
-  /// A pinch begins: the board grows at once to all it could show, zoomed out about the cursor, where AppKit zooms a
-  /// pinch, to a little past the least zoom, where AppKit's band stretches it. Grown at its top or left mid-pinch, the
-  /// board left the view at its edge, and AppKit's next step slipped it up to 15 pt from under the fingers.
-  func reachPinch() {
-    guard !rebasing, let sv = enclosingScrollView, let w = window else { return }
-    let p = convert(w.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil), s = showing
-    let k = sv.magnification / (sv.minMagnification * 0.9)
-    guard k > 1 else { return }
-    let r = NSRect(x: p.x + (s.minX - p.x) * k, y: p.y + (s.minY - p.y) * k, width: s.width * k, height: s.height * k)
-    reach.takeIn(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    fitBoard()
-  }
-
-  /// A board smaller than the view, which no zoom should leave, or a zoom showing past the board: a pinch's steps
-  /// propose the clip view an origin of 0, 0 and put it past the board's top left after. It takes in what shows at once,
-  /// where a pan could not reach the rest of it.
-  func coverView() {
-    guard !rebasing, let sv = enclosingScrollView as? BoardScrollView else { return }
-    let clip = sv.contentView
-    let smaller = frame.width < clip.bounds.width - 0.5 || frame.height < clip.bounds.height - 0.5
-    guard smaller || sv.zooming && !bounds.insetBy(dx: -0.01, dy: -0.01).contains(showing) else { return }
-    let r = showing
-    reach.takeIn(Rect(x: r.minX, y: r.minY, w: r.width, h: r.height))
-    fitBoard(measuring: false)
-  }
-
-  /// Fits the canvas to the board. Grown or shrunk at its left or top, the clip view's points move under what shows,
-  /// and its scroll position moves by as much in the same pass, so that nothing on screen moves; returns how far.
-  /// A zoom moves no card, so its steps do not measure them again.
-  @discardableResult
-  func fitBoard(measuring: Bool = true) -> CGVector {
-    var b = reachedBoard(measuring: measuring)
-    let old = bounds
-    guard b != old else { return .zero }
-    // while zooming, grown or shrunk at its left or top by whole pixels too, which AppKit then leaves where they are
-    if old != .zero, let sv = enclosingScrollView as? BoardScrollView, sv.zooming, let w = window {
-      let q = Double(w.backingScaleFactor * sv.magnification)
-      let ex = BoardBounds.onPixels(old.minX - b.minX, pixelsPerPoint: q), ey = BoardBounds.onPixels(old.minY - b.minY, pixelsPerPoint: q)
-      if ex > 0 || ey > 0 {
-        reach.takeIn(Rect(x: b.minX - ex, y: b.minY - ey, w: 1, h: 1))
-        b = reachedBoard(measuring: false)
-      }
-    }
-    rebasing = true
-    defer { rebasing = false }
+    let margin = BoardBounds.margin(w: size.width, h: size.height, leastZoom: Double(sv?.minMagnification ?? 1))
+    let s = shown ?? (sv == nil || sv?.live == true || bounds == .zero ? nil : showing)
+    let r = BoardBounds.board(content, margin: margin, shown: s.map { Rect(x: $0.minX, y: $0.minY, w: $0.width, h: $0.height) })
+    let b = NSRect(x: r.x, y: r.y, width: r.w, height: r.h), old = bounds
+    guard b != old else { return }
     let d = old == .zero ? .zero : CGVector(dx: old.minX - b.minX, dy: old.minY - b.minY)
     let clip = enclosingScrollView?.contentView
     let at = clip?.bounds.origin
@@ -318,7 +232,6 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       clip.setBoundsOrigin(NSPoint(x: at.x + d.dx, y: at.y + d.dy))
       enclosingScrollView?.reflectScrolledClipView(clip)
     }
-    return d
   }
 
   /// Moves a point to the nearest whole pixel on screen; one conversion for many points.

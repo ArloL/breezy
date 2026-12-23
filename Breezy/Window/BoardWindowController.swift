@@ -22,8 +22,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   var touched = false
   /// Of a board opened with nothing in it, until its first things come: going to them.
   private var onFirst: (() -> Void)?
-  /// The board takes in what shows once the view has been still this long, as the web app's once a wheel stops.
-  private var resting: DispatchWorkItem?
+  /// Keeps where the board is, once the view has been still a moment.
+  private var keeping: DispatchWorkItem?
   let finder = BoardFinder()
   private lazy var finderClient = BoardFinderClient(canvas: canvas)
 
@@ -78,9 +78,6 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     grid.frame = root.bounds
     scrollView.frame = root.bounds
     scrollView.contentView.postsBoundsChangedNotifications = true
-    // a rest that fell due during the gesture waited for its end
-    scrollView.onGestureEnd = { [weak self] in self?.restLater() }
-    scrollView.onPinchBegin = { [weak self] in self?.canvas.reachPinch() }
     NotificationCenter.default.addObserver(
       self, selector: #selector(viewMoved), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
     for v in [canvas, grid] as [NSView] {
@@ -120,11 +117,11 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   required init?(coder: NSCoder) { fatalError() }
 
-  /// Shows the board from world point `origin` at the top left, at `zoom`, and rests there.
+  /// Shows the board from world point `origin` at the top left, at `zoom`: past the board's margin too.
   func place(origin: NSPoint, zoom: CGFloat) {
     scrollView.magnification = zoom
     let clip = scrollView.contentView
-    canvas.rest(NSRect(origin: origin, size: clip.bounds.size))
+    canvas.fitBoard(showing: NSRect(origin: origin, size: clip.bounds.size))
     clip.scroll(to: canvas.clipPoint(origin))
     scrollView.reflectScrolledClipView(clip)
     viewMoved()
@@ -189,34 +186,16 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     // a zoom step moves the bounds more than once; the cards follow once, when the frame is laid out
     if planted("layout-each-move") { canvas.layoutCards() } else { canvas.needsLayout = true }
     window?.invalidateRestorableState()
-    // while zooming at once, or the frame drawn in between shows the board's edge
-    if scrollView.zooming { canvas.coverView() } else { DispatchQueue.main.async { [weak self] in self?.canvas.coverView() } }
-    restLater()
+    keeping?.cancel()
+    let keep = DispatchWorkItem { [weak self] in self?.keepPlace() }
+    keeping = keep
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: keep)
   }
 
   /// The dots and the paper where the board is now: as the view moves, and as the board or the window grows under it.
   @objc func updateGrid() {
     grid.update(origin: grid.convert(NSPoint.zero, from: canvas), zoom: scrollView.magnification,
                 board: grid.convert(canvas.bounds, from: canvas))
-  }
-
-  private func restLater(_ delay: Double = 0.12, anyway: Bool = false) {
-    resting?.cancel()
-    let rest = DispatchWorkItem { [weak self] in self?.rest(anyway: anyway) }
-    resting = rest
-    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: rest)
-  }
-
-  /// The board takes in what shows when the view has come to rest: not while a gesture or a spring moves it, which
-  /// rests it again when it ends. AppKit does not end every gesture it starts, so one that has held the view still
-  /// for a second rests too; but fingers may hold it stretched past the board's edge, and once the board had taken the
-  /// stretch in, it no longer sprang back.
-  private func rest(anyway: Bool = false) {
-    guard !scrollView.animating else { return }
-    let stretched = scrollView.frames?.fingersScroll == true && !canvas.bounds.insetBy(dx: -0.5, dy: -0.5).contains(canvas.showing)
-    if scrollView.live && (!anyway || stretched) { return restLater(1, anyway: true) }
-    canvas.rest()
-    keepPlace()
   }
 
   /// The capsule sits at the top of the board, below the toolbar and any find bar.
@@ -321,7 +300,6 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     let pad = r.insetBy(dx: -48, dy: -48)
     scrollView.magnify(toFit: NSRect(origin: canvas.clipPoint(pad.origin), size: pad.size))
     if scrollView.magnification > 1 { scrollView.setMagnification(1, centeredAt: canvas.clipPoint(NSPoint(x: r.midX, y: r.midY))) }
-    canvas.rest()
     viewMoved()
   }
 
