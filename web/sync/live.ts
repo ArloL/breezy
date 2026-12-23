@@ -965,9 +965,12 @@ export class Live {
     if (this.connected && this.mine.size <= MAX_HELD) this.frame({ t: "hold", ids: fresh.sort() });
   }
 
-  release(): void {
-    if (!this.mine.size) return;
-    this.mine.clear();
+  /** Lets go of all it holds but `keep`, which a gesture still open holds: that one's live bodies go on. */
+  release(keep: ReadonlySet<string> = new Set()): void {
+    const ids = [...this.mine].filter((id) => !keep.has(id)).sort();
+    if (!ids.length) return;
+    for (const id of ids) this.mine.delete(id);
+    if (this.mine.size) return void (this.connected && this.frame({ t: "release", ids }));
     this.lastLive = null;
     for (const p of this.pipes) p.restart();
     if (this.connected) this.frame({ t: "release" });
