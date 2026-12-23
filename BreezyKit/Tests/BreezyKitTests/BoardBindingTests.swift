@@ -624,3 +624,16 @@ private func whatWasTypedLastIsWrittenAsTheNextGestureBeginsAndKeptWhateverItEnd
   d.model.update { $0.setText("a", "xy") }
   #expect(d.binding.flush())
 }
+
+@MainActor @Test func typingTakenBackAfterAnotherDevicesChangeMergedIsTakenBackForThemToo() {
+  let d = Shared([card("a", 24, 72, "x"), card("b", 24, 144, "x")])
+  d.binding.editing = { "a" }
+  d.model.begin()
+  d.model.update { $0.setText("a", "xy") }
+  var theirs = card("b", 24, 144, "x")
+  theirs.color = 3
+  d.theirs(theirs)
+  d.model.update { $0.setText("a", "x") }
+  d.binding.flush()
+  #expect(d.store.board(d.id).card("a")!.text == "x")
+}
