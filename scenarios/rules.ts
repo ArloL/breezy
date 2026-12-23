@@ -80,9 +80,6 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       const more = open[s.by] === "edit" && (s.do === "open" || s.do === "write");
       if (open[s.by] && !more) {
         await letGo(s.by, s.do === "letGo" && s.giveUp);
-        // #704: a card stays locked for the other when its owner acts again before the drop has synced; the wait goes once
-        // that is mended
-        await ds[s.by]!.wait(300);
       }
       const d = ds[s.by]!, sc = await d.scene(), l = sc.lanes[0];
       if (s.by) stray(sc);
