@@ -422,3 +422,64 @@ import Testing
   c.release()
   #expect(["a", "b", "d"].map { c.board.card($0)!.y } == [216, 144, 72])
 }
+
+private func twoLanes() -> Board {
+  board([card("a", 24, 72), card("b", 624, 72)], [lane("l", 0, 0, 288), lane("m", 600, 0, 288)])
+}
+
+@MainActor private func places(_ c: CanvasCore) -> [String: [Double]] {
+  Dictionary(uniqueKeysWithValues: c.board.lanes.map { ($0.id, [$0.x, $0.y]) } + c.board.cards.map { ($0.id, [$0.x, $0.y]) })
+}
+
+/// As input.test.ts has it for the web.
+@MainActor @Test func aLaneLetGoLyingOnAnotherMovesClearOfItWithItsCardsAsOneStep() {
+  let c = canvas(twoLanes())
+  c.press(at: Point(x: 100, y: 10))
+  c.dragged(to: Point(x: 400, y: 10))
+  c.dragged(to: Point(x: 652, y: 10))
+  #expect(places(c)["l"] == [552, 0], "held, it lies where it is held")
+  c.release()
+  #expect(places(c) == ["l": [288, 0], "m": [600, 0], "a": [312, 72], "b": [624, 72]])
+  c.model.undoManager.undo()
+  #expect(c.board == twoLanes())
+  c.model.undoManager.redo()
+  #expect(places(c) == ["l": [288, 0], "m": [600, 0], "a": [312, 72], "b": [624, 72]])
+}
+
+@MainActor @Test func aLaneLetGoOnALaneAnotherHoldsElsewhereMovesClearOfWhereThatIsDrawn() {
+  let c = canvas(twoLanes())
+  // the other drags "m" to 1200, which this device draws and its board does not have yet
+  c.shown = { [unowned c] in
+    var b = c.board
+    b.lanes = b.lanes.map { $0.id == "m" ? lane("m", 1200, 0, 288) : $0 }
+    return b
+  }
+  c.press(at: Point(x: 100, y: 10))
+  c.dragged(to: Point(x: 400, y: 10))
+  c.dragged(to: Point(x: 1252, y: 10))
+  c.release()
+  // left of there it would lie on where the board has "m"
+  #expect(places(c)["l"] == [1512, 0])
+  #expect(places(c)["m"] == [600, 0])
+}
+
+@MainActor @Test func aLaneOnAnotherPressedAndLetGoWhereItWasStays() {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 48, 0, 288)]))
+  c.press(at: Point(x: 320, y: 10))
+  c.dragged(to: Point(x: 340, y: 10))
+  c.dragged(to: Point(x: 320, y: 10))
+  c.release()
+  #expect(places(c)["l"] == [0, 0] && places(c)["m"] == [48, 0])
+}
+
+@MainActor @Test func aLaneMadeLargerByItsCornerOverAnotherMovesClearOfItWithItsCardsAsOneStep() {
+  let c = canvas(twoLanes())
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 500, y: 714))
+  c.dragged(to: Point(x: 666, y: 714))
+  c.release()
+  #expect(c.board.lane("l") == lane("l", -96, 0, 672, 720))
+  #expect(places(c) == ["l": [-96, 0], "m": [600, 0], "a": [-72, 72], "b": [624, 72]])
+  c.model.undoManager.undo()
+  #expect(c.board == twoLanes())
+}

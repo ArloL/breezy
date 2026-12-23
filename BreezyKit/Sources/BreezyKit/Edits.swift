@@ -117,8 +117,13 @@ extension Board {
 
   /// The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane, and of `also`.
   public func openSpot(w: Double, h: Double, near x: Double, _ y: Double, heightOf: HeightOf, also: [Rect] = []) -> (x: Double, y: Double) {
+    Board.clearSpot(of: rects(heightOf) + also, w: w, h: h, near: x, y)
+  }
+
+  /// The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of all `taken`; of two as near, the one
+  /// further left, then up.
+  static func clearSpot(of taken: [Rect], w: Double, h: Double, near x: Double, _ y: Double) -> (x: Double, y: Double) {
     let g = Metrics.grid
-    let taken = rects(heightOf) + also
     func down(_ v: Double) -> Double { (v / g).rounded(.down) * g }
     func up(_ v: Double) -> Double { (v / g).rounded(.up) * g }
     // The nearest spot lies at (x, y) or against an item on each axis.
@@ -127,6 +132,21 @@ extension Board {
     let spots = xs.flatMap { px in ys.map { (x: px, y: $0) } }
       .sorted { (hypot($0.x - x, $0.y - y), $0.x, $0.y) < (hypot($1.x - x, $1.y - y), $1.x, $1.y) }
     return spots.first { s in !taken.contains { $0.intersects(Rect(x: s.x - g, y: s.y - g, w: w + 2 * g, h: h + 2 * g)) } }!
+  }
+
+  /// Lane `id`, let go lying on another lane, goes with its cards `carried` to the nearest place a grid clear of every
+  /// other lane, as a loose pile finds one, and nothing else moves; lying on none it stays. `also` count as lanes: those
+  /// others hold or make, where they are drawn.
+  public mutating func clearLane(_ id: String, carrying carried: [String], also: [Rect] = []) {
+    guard let li = laneIndex(id) else { return }
+    let l = lanes[li], taken = lanes.indices.filter { $0 != li }.map { lanes[$0].rect } + also
+    guard taken.contains(where: { $0.intersects(l.rect) }) else { return }
+    let s = Board.clearSpot(of: taken, w: l.w, h: l.h, near: l.x, l.y)
+    for i in cards.indices where carried.contains(cards[i].id) {
+      cards[i].x += s.x - l.x
+      cards[i].y += s.y - l.y
+    }
+    (lanes[li].x, lanes[li].y) = (s.x, s.y)
   }
 
   /// Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still

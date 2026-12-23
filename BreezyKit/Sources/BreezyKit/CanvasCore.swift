@@ -368,6 +368,9 @@ public struct Hit: Sendable {
     if board == before.0 && held != before.1 { onFloat() }
   }
 
+  /// Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet.
+  func lanesBeside(_ id: String) -> [Rect] { shown().lanes.filter { $0.id != id }.map(\.rect) }
+
   public func release() {
     guard let d = drag else { return }
     flight.note(.input, "release")
@@ -393,12 +396,22 @@ public struct Hit: Sendable {
         openLink(link)
       }
     case .lane:
+      // let go on another lane it moves clear of it, but not let go where it was: lanes that overlap already stay
+      if let o = d.laneOrigin, let l = board.lane(o.id), l.x != o.x || l.y != o.y {
+        let also = lanesBeside(o.id)
+        model.update { $0.clearLane(o.id, carrying: d.origins.map(\.id), also: also) }
+      }
       // a loose card the lane came over now belongs to it: the step's end stacks it
       model.end("Move Lane")
     case .resize:
+      // made larger over another lane it moves clear of it, with the cards it had; then,
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
       if d.moved {
+        if let id = d.id, let l = board.lane(id), l.w > d.size.dx || l.h > d.size.dy {
+          let had = model.start?.cardsInLane(id, heightOf: heightOf).map(\.id) ?? [], also = lanesBeside(id)
+          model.update { $0.clearLane(id, carrying: had, also: also) }
+        }
         model.update {
           var h = 0.0
           while let now = $0.lane(d.id!)?.h, now > h {
