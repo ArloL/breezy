@@ -54,6 +54,7 @@ enum SelfTest {
     case "fades": MainActor.assumeIsolated { fades(d) }
     case "diagonal-pan": diagonalPan(d)
     case "people": people(d)
+    case "pointer-name": MainActor.assumeIsolated { pointerName(d) }
     case "other-above": MainActor.assumeIsolated { otherAbove(d) }
     default: finish(name, "unknown check")
     }
@@ -1826,6 +1827,37 @@ extension SelfTest {
         finish(name, rows.contains { ($0[dy] ?? 0) != 0 } ? nil : "a scroll taken from the queue never reached the recording: \(rows.count) frames")
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// The name at another's pointer is hidden while they write in a card, as it covered what they write; the arrow stays,
+  /// and a pointer only moving keeps its name. A card just opened is held with its caret, so that others hide ours before
+  /// anything is typed.
+  @MainActor fileprivate static func pointerName(_ d: Driver) {
+    let name = "pointer-name"
+    let writer = Person(device: "AA", name: "Ida"), pointer = Person(device: "BB", name: "Eder")
+    /// Whether each cursor's arrow and its name are drawn.
+    func shown() -> [String: [Bool]] {
+      Dictionary(uniqueKeysWithValues: (d.canvas.presenceView.layer?.sublayers ?? []).compactMap { l in
+        (l.sublayers?.last as? CATextLayer).map { (($0.string as! NSAttributedString).string, [!l.isHidden, !$0.isHidden]) }
+      })
+    }
+    func check(_ writing: Bool, _ when: String) {
+      let want = [writer.name: [true, !writing], pointer.name: [true, true]]
+      if shown() != want { finish(name, "\(when), the arrows and names shown are \(shown()), want \(want)") }
+    }
+    d.canvas.presence.cursors = [.init(key: "w", person: writer, x: 40, y: 40), .init(key: "p", person: pointer, x: 90, y: 90)]
+    check(false, "with two pointers moving")
+    d.canvas.presence.carets = [.init(key: "w", person: writer, caret: Caret(id: "a", back: false, at: 1))]
+    check(true, "as one writes")
+    d.canvas.presence.carets = []
+    check(false, "once they are done")
+    var sent: [Caret?] = []
+    d.canvas.hold = { _ in sent.append(d.canvas.caret()) }
+    d.canvas.beginEdit("a")
+    let want = [Caret(id: "a", back: false, at: 4)]
+    finish(name, sent == want ? nil : "a card opened is held with \(sent), want \(want)")
   }
 }
 

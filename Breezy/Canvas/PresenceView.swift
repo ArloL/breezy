@@ -50,6 +50,8 @@ final class PresenceView: NSView {
     var person: Person
     /// A cursor's tip or a label's bottom left as the origin, or a caret's rect.
     var rect: NSRect
+    /// A cursor's name is drawn beside its arrow.
+    var named = true
   }
 
   /// Each mark's layer, with the person it was made for: a new name or colour makes it again.
@@ -84,6 +86,7 @@ final class PresenceView: NSView {
       case .cursor, .label:
         l.transform = CATransform3DMakeScale(1 / zoom, 1 / zoom, 1)
         l.position = m.rect.origin
+        if m.kind == .cursor { l.sublayers?.last?.isHidden = !m.named }
       }
       CATransaction.commit()
     }

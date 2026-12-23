@@ -60,7 +60,6 @@ extension CanvasView {
   func beginEdit(_ id: String, name: String = "Edit Card") {
     guard let c = board.card(id), presence.taken[id] == nil else { return }
     model.beginTyping()
-    hold?([id])
     let back = turned == id
     // TextKit 1: lighter per keystroke than TextKit 2, and it breaks lines as TextMetrics measures
     let tv = EditorTextView(usingTextLayoutManager: false)
@@ -95,6 +94,8 @@ extension CanvasView {
     layoutCards()
     window?.makeFirstResponder(tv)
     tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
+    // after the editor, so that what others are sent has its caret
+    hold?([id])
     revealEditing()
   }
 

@@ -584,8 +584,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   /// Puts others' cursors and the names over what they hold where the board shows them.
   func showPresence() {
+    // the name covered what they write; the card they hold has it above
+    let writing = Set(presence.carets.map(\.key))
     var marks = presence.cursors.map {
-      PresenceView.Mark(key: "cursor " + $0.key, kind: .cursor, person: $0.person, rect: NSRect(x: $0.x, y: $0.y, width: 0, height: 0))
+      PresenceView.Mark(key: "cursor " + $0.key, kind: .cursor, person: $0.person, rect: NSRect(x: $0.x, y: $0.y, width: 0, height: 0),
+                        named: !writing.contains($0.key))
     }
     let s = shown
     for (id, holder) in presence.taken {
