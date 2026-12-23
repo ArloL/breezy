@@ -199,10 +199,10 @@ test("the cards below one another is making in a lane, or drags within it, stand
   assert.equal(d.kept(), kept);
   await d.givesUp();
   assert.deepEqual(d.drawn(), AT, "given up");
-  await d.has({ [A]: { pos: [30, 222] } });
-  assert.deepEqual(d.drawn(), { b: 72, c: 144, a: 222 }, "a dragged below c");
-  await d.has({ [A]: { pos: [30, 150] } });
-  assert.deepEqual(d.drawn(), { b: 72, a: 150, c: 216 }, "and up to over it");
+  await d.has({ [A]: { pos: [30, 260] } });
+  assert.deepEqual(d.drawn(), { b: 72, c: 144, a: 260 }, "a dragged below c");
+  await d.has({ [A]: { pos: [30, 200] } });
+  assert.deepEqual(d.drawn(), { b: 72, a: 200, c: 216 }, "and up to between b and c");
   assert.equal(d.kept(), kept);
   await d.givesUp();
   assert.deepEqual(d.drawn(), AT);
