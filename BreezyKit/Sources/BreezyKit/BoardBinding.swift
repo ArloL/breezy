@@ -214,6 +214,8 @@ public final class BoardBinding {
     let now = store.board(id)
     var b = now
     restack?(&b)
+    // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
+    for held in taken().sorted() where held != open { keep(held, in: &b, raw: now) }
     // without `open`'s place, which is written when it differs
     seen = b
     if let open { keep(open, in: &b, raw: now) }
