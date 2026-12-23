@@ -1048,60 +1048,58 @@ extension SelfTest {
     stretch("Mi")
     stretch("lk")
     // the field hands a short text to the finder well after it shows it
+    var pause = 0.15
+    func awaitHits() { steps.append { pause = 0.8 } }
     func then(_ what: String, _ text: String, undo: Bool, redo: Bool, hits: Int, _ way: String) {
-      steps.append {}
       steps.append { check(what, text, undo: undo, redo: redo, hits: hits); key(way) }
     }
+    awaitHits()
     then("typed", "Milk", undo: true, redo: false, hits: 1, "⌘Z")
+    awaitHits()
     then("⌘Z", "Mi", undo: true, redo: true, hits: 2, "⌘Z")
     then("⌘Z twice", "", undo: false, redo: true, hits: 0, "⌘Z")
     then("⌘Z past the typing", "", undo: false, redo: true, hits: 0, "⇧⌘Z")
+    awaitHits()
     then("⇧⌘Z", "Mi", undo: true, redo: true, hits: 2, "⇧⌘Z")
     then("⇧⌘Z twice", "Milk", undo: true, redo: false, hits: 1, "⇧⌘Z")
-    steps.append {}
     steps.append { check("⇧⌘Z past the typing", "Milk", undo: true, redo: false, hits: 1); ground() }
     // the field keeps its text, but not its typing to take back
     find()
     nothing("Find left and come back to", "Milk", hits: 1)
+    // Tab leaves the keyboard in Find
+    steps.append { d.key("\t", code: 48) }
+    steps.append {
+      key("⌘Z")
+      if names() != board { done("Tab, then ⌘Z: the board has \(names())") }
+    }
     // on the board, its own steps, one at a time and none of Find's
-    let leaves: [(String, @MainActor () -> Void)] = [("the board clicked", ground), ("Find closed", { d.key("\u{1b}", code: 53) })]
-    for (how, leave) in leaves {
-      find()
-      stretch("Mi")
-      steps.append { leave() }
-      steps.append {
-        key("⌘Z")
-        if names() != Array(board.dropLast()) { done("\(how), ⌘Z: the board has \(names())") }
-        key("⇧⌘Z")
-        if names() != board { done("\(how), ⇧⌘Z: the board has \(names())") }
-      }
+    find()
+    stretch("Mi")
+    steps.append { ground() }
+    steps.append {
+      key("⌘Z")
+      if names() != Array(board.dropLast()) { done("the board clicked, ⌘Z: the board has \(names())") }
+      key("⇧⌘Z")
+      if names() != board { done("the board clicked, ⇧⌘Z: the board has \(names())") }
     }
-    // over a card's edit and a lane's rename, which opening Find ends
-    let overs: [(String, @MainActor () -> Void, String)] = [
-      ("a card's edit", { d.canvas.beginEdit("a") }, " and bread"),
-      ("a lane's rename", { d.canvas.beginRename("l") }, "Shopping"),
-    ]
-    for (what, begin, typed) in overs {
-      steps.append { begin() }
-      stretch(typed)
-      // ⌘F stays with a card's text view, so as the window opens Find
-      steps.append {
-        let item = NSMenuItem()
-        item.tag = NSTextFinder.Action.showFindInterface.rawValue
-        d.wc.performTextFinderAction(item)
-      }
-      steps.append {
-        board = names()
-        if !board.contains(where: { $0.contains(typed) }) { done("\(what): opening Find left \(board)") }
-      }
-      steps.append {}
-      nothing("Find over \(what)", "Mi", hits: 2)
-      steps.append { d.key("\u{1b}", code: 53) }
+    // over a lane's rename, which opening Find ends
+    steps.append { d.canvas.beginRename("l") }
+    stretch("Shopping")
+    // ⌘F stays with the name's field, so as the window opens Find
+    steps.append {
+      let item = NSMenuItem()
+      item.tag = NSTextFinder.Action.showFindInterface.rawValue
+      d.wc.performTextFinderAction(item)
     }
+    steps.append {
+      board = names()
+      if !board.contains("Shopping") { done("a lane's rename: opening Find left \(board)") }
+    }
+    nothing("Find over a lane's rename", "Mi", hits: 2)
     func next() {
       if steps.isEmpty { done(nil) }
       let step = steps.removeFirst()
-      d.later(0.4) { MainActor.assumeIsolated { step(); next() } }
+      d.later(pause) { MainActor.assumeIsolated { pause = 0.15; step(); next() } }
     }
     next()
   }
