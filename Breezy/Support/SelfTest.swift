@@ -716,23 +716,30 @@ extension SelfTest {
       guard i < cases.count else { finish(name, nil) }
       let what = cases[i]
       opened(what, []) { o, space, id in
+        /// The view before and after the last card added, for a failure to say.
+        var went = ""
         /// Someone else puts a card at `x` in place of any there; says whether the view moved, and whether it shows the card.
         @MainActor func add(_ x: Double, _ o: Driver) -> (moved: Bool, seen: Bool) {
           let card = Card(id: newID(), x: x, y: 0, text: what), was = o.canvas.showing
           var changes: [String: Change] = [card.id: .fields(Records.card(card, board: id, order: "a\(i)").fields)]
           for old in o.board.cards { changes[old.id] = .deleted("card") }
           elsewhere(space, id) { space.store.apply(changes) }
-          return (o.canvas.showing != was, o.canvas.showing.intersects(o.canvas.doc(o.canvas.frontRect(card))))
+          let now = o.canvas.showing
+          // by a point or more: an empty board is fitted about the origin, on half a point in a view of odd size, and
+          // AppKit puts it on a whole pixel at its next layout, on a display of one pixel a point as CI's
+          let moved = [now.minX - was.minX, now.minY - was.minY, now.width - was.width, now.height - was.height].contains { abs($0) >= 1 }
+          went = "from \(was) to \(now)"
+          return (moved, now.intersects(o.canvas.doc(o.canvas.frontRect(card))))
         }
         @MainActor func look(_ o: Driver) {
           switch i {
-          case 1: if add(90_000, o).moved { finish(name, "\(what): the view moved") }
+          case 1: if add(90_000, o).moved { finish(name, "\(what): the view moved, \(went)") }
           case 2:
-            if add(0, o) != (false, true) { finish(name, "\(what): the view moved, or lost it") }
-            if add(90_000, o).moved { finish(name, "\(what): a second card moved the view") }
+            if add(0, o) != (false, true) { finish(name, "\(what): the view moved, or lost it, \(went)") }
+            if add(90_000, o).moved { finish(name, "\(what): a second card moved the view, \(went)") }
           default:
             if !add(90_000, o).seen { finish(name, "\(what): the first card is out of sight") }
-            if add(-90_000, o).moved { finish(name, "\(what): a second card moved the view") }
+            if add(-90_000, o).moved { finish(name, "\(what): a second card moved the view, \(went)") }
           }
           Library.shared.leave(space)
           empty(i + 1)
