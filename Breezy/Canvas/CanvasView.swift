@@ -86,7 +86,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   /// Heights of cards whose text others are typing, as drawn.
   var overlayHeights: [String: Double] = [:]
   /// What the canvas draws: the board, with others' live edits over it.
-  var shown: Board { board.overlaid(presence.overlay) }
+  var shown: Board { core.drawn() }
   /// This Mac's pointer over the board, in world points; nil when it left.
   var onPointer: ((NSPoint?) -> Void)?
   /// After the selection changes, for others to see.
@@ -129,6 +129,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     model.onChange = { [weak self] before in self?.boardChanged(from: before) }
     core.taken = { [unowned self] in Set(presence.taken.keys) }
     core.shown = { [unowned self] in shown }
+    core.overlay = { [unowned self] in presence.overlay }
+    core.tallOf = { [unowned self] in overlayHeights[$0.id] ?? Double(TextMetrics.frontHeight($0.text, width: CGFloat($0.w))) }
     core.zoom = { [unowned self] in Double(zoom) }
     core.heightOf = { [unowned self] in height($0) }
     core.drawnRect = { [unowned self] in drawnRect($0) }

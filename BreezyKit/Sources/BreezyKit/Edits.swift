@@ -10,6 +10,8 @@ public struct Layout: Equatable, Sendable {
 public struct Room {
   public var base: Layout
   public var heightOf: HeightOf
+  /// Made among cards drawn below one another is writing in, which the board does not keep.
+  var live = false
 
   public init(base: Layout, heightOf: @escaping HeightOf) {
     self.base = base

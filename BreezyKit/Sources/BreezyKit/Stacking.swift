@@ -42,6 +42,19 @@ extension Board {
     lanes.removeLast(lanes.count - l)
   }
 
+  /// Makes room, for the screen alone, for the cards another is writing in, `tall` their heights as typed: what stands
+  /// below one in its lane stands below it, and the lane grows, as once the edit is saved. Nothing goes up, so the
+  /// places kept for cards `held` in a drag here stay free.
+  public mutating func makeRoom(_ tall: [String: Double], heightOf: HeightOf, held: Set<String> = []) {
+    func h(_ id: String) -> Double { tall[id] ?? heightOf(id) }
+    var part = Board(cards: cards.filter { !held.contains($0.id) }, lanes: [])
+    part.lanes = lanes.filter { l in part.cards.contains { tall[$0.id] != nil && l.rect.takes($0.rect(height: h($0.id))) } }
+    guard !part.lanes.isEmpty else { return }
+    part.settle(h, own: 0)
+    for c in part.cards { cards[cardIndex(c.id)!].y = c.y }
+    for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
+  }
+
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
   /// centre below the next one's; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and

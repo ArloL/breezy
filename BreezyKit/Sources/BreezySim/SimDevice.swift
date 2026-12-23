@@ -375,7 +375,8 @@ import Foundation
     model.onChange = { [unowned model, unowned self] _ in heights = self.heights(model.board) }
     canvas.heightOf = { heights($0) }
     canvas.taken = { g.live?.taken ?? [] }
-    canvas.shown = { binding.shown() }
+    canvas.overlay = { session.overlay() }
+    canvas.tallOf = { Self.height($0.text) }
     canvas.hold = { session.hold($0) }
     open = Open(id: id, group: g, model: model, binding: binding, session: session, canvas: canvas)
     showLive(g)

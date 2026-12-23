@@ -38,6 +38,8 @@ public final class BoardModel {
   }
 
   public var inGesture: Bool { gestureStart != nil }
+  /// The board as the gesture under way began on it, or as others left it since.
+  var start: Board? { gestureStart }
 
   public func perform(_ name: String, _ change: (inout Board) -> Void) {
     let before = board

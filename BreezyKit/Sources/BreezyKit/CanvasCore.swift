@@ -70,6 +70,11 @@ public struct Hit: Sendable {
   public var taken: () -> Set<String> = { [] }
   /// What the app draws: the board, with others' changes over it.
   public var shown: () -> Board
+  /// Others' live edits of the board, from the app.
+  public var overlay: () -> [String: LiveFields] = { [:] }
+  /// How tall a card another is writing in is drawn, by what is typed so far; a line and a half more than its lines, as the
+  /// web's fake view has it.
+  public var tallOf: (Card) -> Double = { Double(1 + $0.text.split(separator: "\n", omittingEmptySubsequences: false).count) * Metrics.grid }
   /// The zoom, for the distance a press must move to become a drag.
   public var zoom: () -> Double = { 1 }
   /// A card's front height, which stacking uses for turned cards too.
@@ -135,6 +140,34 @@ public struct Hit: Sendable {
       return Rect(x: c.x, y: c.y, w: Metrics.backWidth, h: max(Metrics.backMinHeight, Double(lines + 2) * Metrics.grid))
     }
     turn = { [unowned self] in turned = $0 }
+    shown = { [unowned self] in drawn() }
+  }
+
+  /// The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
+  /// stands below it on this screen alone, as nothing of it is in the model, the store or what is sent (#645).
+  public func drawn() -> Board {
+    let o = overlay(), tall = board.tall(o, measure: tallOf)
+    guard !tall.isEmpty else { return board.overlaid(o) }
+    var b = board
+    b.makeRoom(tall, heightOf: heightOf, held: held.ids)
+    return b.overlaid(o)
+  }
+
+  /// The room a drag of cards `ids` has, on the board as it began or as others left it since: among the cards as drawn,
+  /// so that a card lands where it is let go.
+  private func room(_ ids: Set<String>) -> Room {
+    var b = model.start ?? board
+    let tall = board.tall(overlay(), measure: tallOf), heightOf = heightOf
+    guard !tall.isEmpty else { return Room(base: b.layout(excluding: ids), heightOf: heightOf) }
+    b.makeRoom(tall, heightOf: heightOf, held: ids)
+    var r = Room(base: b.layout(excluding: ids), heightOf: { tall[$0] ?? heightOf($0) })
+    r.live = true
+    return r
+  }
+
+  /// The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it.
+  private func roomNow(_ d: Drag) -> Room? {
+    d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id))) : d.room
   }
 
   // MARK: hits
@@ -220,12 +253,12 @@ public struct Hit: Sendable {
       let held = board.cards.filter { selection.contains($0.id) }
       model.begin { [weak self] b in
         guard let self, let d = drag, let p = pointer else { return }
-        drag!.room = Room(base: b.layout(excluding: Set(d.origins.map(\.id))), heightOf: heightOf)
+        drag!.room = room(Set(d.origins.map(\.id)))
         if d.moved { b.moveCards(d.origins, dx: p.x - d.start.x, dy: p.y - d.start.y, room: drag!.room) }
       }
       hold(Set(held.map(\.id)))
       drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
-                  room: Room(base: board.layout(excluding: Set(held.map(\.id))), heightOf: heightOf), link: option ? nil : seen.link)
+                  room: room(Set(held.map(\.id))), link: option ? nil : seen.link)
       return
     }
     if let l = handle {
@@ -291,8 +324,10 @@ public struct Hit: Sendable {
     switch d.kind {
     case .cards:
       let o = d.origins[0]
+      let room = roomNow(d)
+      drag?.room = room
       model.update {
-        $0.moveCards(d.origins, dx: dx, dy: dy, room: d.room)
+        $0.moveCards(d.origins, dx: dx, dy: dy, room: room)
         held.offset = offset(o, $0.card(o.id)?.x, $0.card(o.id)?.y)
       }
     case .lane:
@@ -324,8 +359,12 @@ public struct Hit: Sendable {
     held = Grip()
     switch d.kind {
     case .cards:
-      if d.moved, let room = d.room {
-        model.update { $0.land(Set(d.origins.map(\.id)), room: room) }
+      if d.moved, let room = roomNow(d) {
+        model.update {
+          $0.land(Set(d.origins.map(\.id)), room: room)
+          // as without what another is still writing, which is not this device's to store
+          if room.live { $0.gravity(heightOf, beside: model.beside) }
+        }
         onLand()
       } else if let id = d.id {
         selection = [id]
