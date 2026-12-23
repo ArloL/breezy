@@ -32,7 +32,7 @@ const order = (s: Scene) => s.cards.toSorted((a, b) => a.y - b.y || a.x - b.x ||
 const box = (c: SceneItem) => `${c.id.slice(0, 4)} at ${c.y}+${c.h}`;
 
 /** The first rule a device's scene at rest breaks, but for the cards `kept`, which someone holds or writes (#649). */
-function wrong(s: Scene, kept: Set<string>): [rule: string, what: string] | null {
+export function wrong(s: Scene, kept: Set<string>): [rule: string, what: string] | null {
   for (const l of s.lanes) {
     // a card is a lane's by its middle, as a loose card beside others is not; a turned card shows its back, larger
     const cards = s.cards.filter((c) => !kept.has(c.id) && c.id !== s.turned && c.x + c.w / 2 > l.x && c.x + c.w / 2 < l.x + l.w && c.y + c.h / 2 > l.y && c.y < l.y + l.h);
@@ -68,19 +68,25 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
         if (by) dropped = pressed;
       }
     };
+    const stray = (phone: Scene) => {
+      const lay = dropped && phone.cards.find((x) => x.id === dropped!.id);
+      if (dropped) strayed = lay?.x === dropped.x && lay.y === dropped.y ? dropped.id : null;
+      dropped = null;
+    };
     for (const [at, s] of steps.entries()) {
+      if (open[s.by] && !(s.do === "open" && open[s.by] === "edit")) {
+        await letGo(s.by, s.do === "letGo" && s.giveUp);
+        // a hand needs a moment for its next act
+        await ds[s.by]!.wait(300);
+      }
       const d = ds[s.by]!, sc = await d.scene(), l = sc.lanes[0];
+      if (s.by) stray(sc);
       // undone
       if (!l) continue;
       const c = "card" in s ? sc.cards[s.card % Math.max(1, sc.cards.length)] : undefined;
       /** As the device's operations count its cards. */
       const n = c ? sc.cards.map((x) => x.id).sort().indexOf(c.id) : 0;
       const grip = c && { x: c.x + c.w / 2, y: c.y + 12 }, to = "fx" in s ? { x: l.x + 60 + s.fx * 100, y: l.y + 50 + s.fy * Math.max(60, l.h) } : null;
-      if (open[s.by] && !(s.do === "open" && open[s.by] === "edit")) {
-        await letGo(s.by, s.do === "letGo" && s.giveUp);
-        // a hand needs a moment for its next act
-        await d.wait(300);
-      }
       if (s.do === "make") await d.op({ op: "newCard", ...to!, text: text(s.lines) });
       else if (s.do === "undo") await d.op({ op: "undo" });
       else if (s.do === "letGo") {}
@@ -107,11 +113,7 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       log(`${at} ${JSON.stringify(s)}: ${scenes.map((x) => x.cards.map((c) => `${box(c)}${c.held ? "h" : ""}${c.raised ? "r" : ""}${c.selected ? "s" : ""}`).join(" ")).join(" | ")}`);
       const kept = new Set([...theirs[0]!, ...theirs[1]!, ...[sc, ...scenes].flatMap((x) => x.cards.filter((c) => c.held || c.raised).map((c) => c.id))]);
       const lies = (x: Scene) => places({ ...x, cards: x.cards.filter((c) => !kept.has(c.id)) });
-      if (dropped) {
-        const lay = scenes[1].cards.find((x) => x.id === dropped!.id);
-        strayed = lay?.x === dropped.x && lay.y === dropped.y ? dropped.id : null;
-        dropped = null;
-      }
+      stray(scenes[1]);
       if (s.do === "swipe" && c!.id !== strayed && lies(scenes[1]) !== lies(sc)) return { at, rule: "a swipe that takes no hold moves no card", what: `${lies(sc)} > ${lies(scenes[1])}` };
       for (const [i, x] of scenes.entries()) {
         const found = wrong(x, kept);
