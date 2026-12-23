@@ -32,6 +32,7 @@ VARIABLES = ["BREEZY_SITE_URL", "BREEZY_FTP_HOST", "BREEZY_FTP_DIRECTORY", "BREE
              "BREEZY_DATABASE_DSN", "BREEZY_DATABASE_USER", "BREEZY_DATABASE_PASSWORD"]
 SITE_URL = os.environ.get("BREEZY_SITE_URL", "")
 RELAY = os.environ.get("BREEZY_RELAY", "wss://breezy-relay.blissfulbird.workers.dev/")
+SCHEMA = Path(__file__).resolve().parent.parent / "server/schema.sql"
 LAST = ["index.html", "sw.js", "version.json"]
 TIMEOUT = 30
 ATTEMPTS = 4
@@ -140,9 +141,9 @@ def older(version, live):
     return bool(a and b) and tuple(map(int, a.groups())) < tuple(map(int, b.groups()))
 
 
-def config_php():
+def config_php(schema=None):
     details = json.dumps({"dsn": os.environ["BREEZY_DATABASE_DSN"], "user": os.environ["BREEZY_DATABASE_USER"],
-                          "password": os.environ["BREEZY_DATABASE_PASSWORD"], "relay": RELAY})
+                          "password": os.environ["BREEZY_DATABASE_PASSWORD"], "relay": RELAY, **({"schema": schema} if schema else {})})
     encoded = base64.b64encode(details.encode()).decode()
     return f"<?php return json_decode(base64_decode('{encoded}'), true);\n".encode()
 
@@ -178,6 +179,24 @@ def check_config_is_protected():
         check(f"{name} is not kept from browsers", lambda: forbidden(name))
 
 
+def pull(token):
+    """What sync.php answers for a space nobody has, which writes nothing."""
+    space, token = (base64.urlsafe_b64encode(b).decode().rstrip("=") for b in (os.urandom(16), token))
+    return json.loads(get(f"sync.php?space={space}", {"Authorization": f"Bearer {token}"}))
+
+
+def create_missing_tables(up, site):
+    """Has sync.php run schema.sql, as nothing but PHP reaches the database, for a token that config.php names meanwhile."""
+    token = os.urandom(32)
+    schema = {"hash": hashlib.sha256(token).hexdigest(), "sql": SCHEMA.read_text()}
+    try:
+        up.upload(config_php(schema), "config.php")
+        up.upload((site / "sync.php").read_bytes(), "sync.php")
+        check("sync.php does not create the missing tables", lambda: None if pull(token).get("records") == [] else "its answer has records")
+    finally:
+        up.upload(config_php(), "config.php")
+
+
 def verify(version, files):
     """What browsers get now: the new version.json, each file uploaded as built, and sync.php answering a pull from its
     database for a space nobody has, which writes nothing. A deploy that broke the site fails here, not for its users;
@@ -190,9 +209,7 @@ def verify(version, files):
     check("version.json is not the new one", live_version)
     for f in files:
         check(f"{f} is not as built", lambda f=f: None if hashlib.sha256(get(f)).hexdigest() == version["files"][f] else "its hash differs")
-    pull = lambda: json.loads(get("sync.php?space=" + base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("="),
-                                  {"Authorization": "Bearer " + base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=")}))
-    check("sync.php does not answer a pull", lambda: None if pull().get("records") == [] else "its answer has records")
+    check("sync.php does not answer a pull", lambda: None if pull(os.urandom(32)).get("records") == [] else "its answer has records")
 
     def refused():
         # PHP running refuses a space nobody has; PHP not running would serve its source
@@ -222,8 +239,8 @@ def main():
     # the database's details sit next to sync.php, after the .htaccess that keeps them from browsers
     up.upload((site / ".htaccess").read_bytes(), ".htaccess")
     check_config_is_protected()
-    up.upload(config_php(), "config.php")
-    for f in ["sync.php", "diag.php"] + changed + LAST:
+    create_missing_tables(up, site)
+    for f in ["diag.php"] + changed + LAST:
         up.upload((site / f).read_bytes(), f)
     up.close()
     verify(version, changed + [f for f in LAST if f in version["files"]])

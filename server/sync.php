@@ -50,6 +50,18 @@ function query(PDO $db, string $sql, array $params): PDOStatement {
   return $st;
 }
 
+/** Creates the tables and indexes that are missing, and changes none that exist. */
+function create_missing(PDO $db, string $schema): void {
+  foreach (array_filter(array_map('trim', explode(';', $schema))) as $sql) {
+    try {
+      $db->exec($sql);
+    } catch (PDOException $e) {
+      // MySQL's codes for a table and an index that exist; it has no CREATE INDEX IF NOT EXISTS
+      if (!in_array($e->errorInfo[1] ?? null, [1050, 1061], true) && !str_contains($e->getMessage(), 'already exists')) throw $e;
+    }
+  }
+}
+
 /** Raw DEFLATE `$data` inflated; 413 past MAX_REQUEST, 400 when it is not DEFLATE. */
 function inflated(string $data): string {
   $z = inflate_init(ZLIB_ENCODING_RAW);
@@ -105,6 +117,8 @@ $db = new PDO($config['dsn'], $config['user'] ?? null, $config['password'] ?? nu
 $lock = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
 
 if ($method === 'GET') {
+  // only while a deploy runs, and only for its own token: nothing but PHP reaches the database
+  if (isset($config['schema']) && hash_equals($config['schema']['hash'], bin2hex($hash))) create_missing($db, $config['schema']['sql']);
   $since = filter_var($_GET['since'] ?? '0', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
   if ($since === false) reply(400, ['error' => 'since']);
   $row = query($db, 'SELECT token_hash, epoch FROM spaces WHERE id = ?', [$space])->fetch(PDO::FETCH_ASSOC);
