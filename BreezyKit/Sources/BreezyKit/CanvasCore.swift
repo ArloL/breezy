@@ -153,11 +153,11 @@ public struct Hit: Sendable {
     return b.overlaid(o)
   }
 
-  /// The room a drag of cards `ids` has, on the board as it began or as others left it since: among the cards as drawn,
-  /// so that a card lands where it is let go.
-  private func room(_ ids: Set<String>) -> Room {
-    var b = model.start ?? board
-    let tall = board.tall(overlay(), measure: tallOf), heightOf = heightOf
+  /// The room a drag of cards `ids` has on `b`, the board as it began or as others left it since: among the cards as
+  /// drawn, so that a card lands where it is let go.
+  private func room(_ ids: Set<String>, on b: Board) -> Room {
+    var b = b
+    let tall = b.tall(overlay(), measure: tallOf), heightOf = heightOf
     guard !tall.isEmpty else { return Room(base: b.layout(excluding: ids), heightOf: heightOf) }
     b.makeRoom(tall, heightOf: heightOf, held: ids)
     var r = Room(base: b.layout(excluding: ids), heightOf: { tall[$0] ?? heightOf($0) })
@@ -167,7 +167,7 @@ public struct Hit: Sendable {
 
   /// The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it.
   private func roomNow(_ d: Drag) -> Room? {
-    d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id))) : d.room
+    d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id)), on: model.start ?? board) : d.room
   }
 
   // MARK: hits
@@ -253,12 +253,12 @@ public struct Hit: Sendable {
       let held = board.cards.filter { selection.contains($0.id) }
       model.begin { [weak self] b in
         guard let self, let d = drag, let p = pointer else { return }
-        drag!.room = room(Set(d.origins.map(\.id)))
+        drag!.room = room(Set(d.origins.map(\.id)), on: b)
         if d.moved { b.moveCards(d.origins, dx: p.x - d.start.x, dy: p.y - d.start.y, room: drag!.room) }
       }
       hold(Set(held.map(\.id)))
       drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
-                  room: room(Set(held.map(\.id))), link: option ? nil : seen.link)
+                  room: room(Set(held.map(\.id)), on: board), link: option ? nil : seen.link)
       return
     }
     if let l = handle {
