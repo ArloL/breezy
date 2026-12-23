@@ -378,6 +378,10 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+    # a connection whose own port is a server's keeps that server from starting: without this, field-contract.test.ts
+    # found its 58562 taken in 1 of 40 parts played on 2026-12-23
+    - name: Keep the servers' ports free
+      run: scripts/reserve-ports.sh
     - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
     - name: Install the web toolchain
       run: npm ci

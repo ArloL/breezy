@@ -103,6 +103,8 @@ test("the pages job plays its part of the set on Linux, as many parts as its mat
   assert.match(pages, /^      timeout-minutes: \d+\n      env:\n        PART: \$\{\{ matrix\.part \}\}\n      run: node scripts\/pages-parts\.ts "\$PART\/\$PARTS" \| xargs node --test --test-force-exit$/m);
   assert.match(pages, /npx playwright-core install --with-deps chromium firefox webkit$/m);
   assert.doesNotMatch(pages, /--test-only|test-name-pattern|test-skip-pattern/);
+  // some of the files serve on fixed ports, which a connection must not have taken
+  assert.ok(pages.indexOf("      run: scripts/reserve-ports.sh\n") > 0 && pages.indexOf("      run: scripts/reserve-ports.sh\n") < pages.indexOf("xargs node --test"));
 });
 
 test("the desktop job plays on its Mac the cases only macOS can play, from each file that marks one, and the night the whole set", () => {
