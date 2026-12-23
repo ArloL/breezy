@@ -279,9 +279,11 @@ function clearFrom(b: Board, r: Rect, at: "x" | "y", size: "w" | "h", heightOf: 
 export const rects = (b: Board, heightOf: HeightOf): Rect[] => [...b.cards.map((c) => cardRect(c, heightOf(c.id))), ...b.lanes.map(laneRect)];
 
 /** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane, and of `also`. */
-export function openSpot(b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf, also: Rect[] = []) {
+export const openSpot = (b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf, also: Rect[] = []) => clearSpot([...rects(b, heightOf), ...also], w, h, x, y);
+
+/** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of all `taken`; of two as near, the one further left, then up. */
+function clearSpot(taken: Rect[], w: number, h: number, x: number, y: number) {
   const g = GRID;
-  const taken = [...rects(b, heightOf), ...also];
   const down = (v: number) => Math.floor(v / g) * g;
   const up = (v: number) => Math.ceil(v / g) * g;
   // The nearest spot lies at (x, y) or against an item on each axis.
@@ -291,6 +293,19 @@ export function openSpot(b: Board, w: number, h: number, x: number, y: number, h
   spots.sort((p, q) => p.d - q.d || p.x - q.x || p.y - q.y);
   const s = spots.find((s) => !taken.some((r) => intersects(r, { x: s.x - g, y: s.y - g, w: w + 2 * g, h: h + 2 * g })));
   return { x: s!.x, y: s!.y };
+}
+
+/** Lane `id`, let go lying on another lane, goes with its cards `carried` to the nearest place a grid clear of every
+ * other lane, as a loose pile finds one, and nothing else moves; lying on none it stays. `also` count as lanes: those
+ * others hold or make, where they are drawn. */
+export function clearLane(b: Board, id: string, carried: readonly string[], also: Rect[] = []) {
+  const l = lane(b, id);
+  if (!l) return;
+  const taken = [...b.lanes.filter((m) => m !== l).map(laneRect), ...also];
+  if (!taken.some((t) => intersects(t, l))) return;
+  const s = clearSpot(taken, l.w, l.h, l.x, l.y), dx = s.x - l.x, dy = s.y - l.y;
+  for (const c of b.cards) if (carried.includes(c.id)) Object.assign(c, { x: c.x + dx, y: c.y + dy });
+  Object.assign(l, s);
 }
 
 /** Moves lane `origin.id` by the snapped delta and carries `carried` with it. */
