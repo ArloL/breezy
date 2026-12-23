@@ -410,6 +410,8 @@ extension SelfTest {
         key([.command, .shift])
         let redone = d.board.lanes.map(\.title)
         if redone.sorted() != named.sorted() { finish(name, "\(what), then Return, ⌘Z and ⇧⌘Z: the lanes are \(redone), not \(named)") }
+        // back as before, for the next
+        key(.command)
       }
     }
     func next() {
