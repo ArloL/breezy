@@ -45,10 +45,13 @@ public final class BoardModel {
 
   public func perform(_ name: String, _ change: (inout Board) -> Void) {
     let before = board
-    change(&board)
+    // a copy, set once stacked: a view takes a card the model's board holds as measured
+    var b = board
+    change(&b)
     // within a gesture, its end does
-    if board != before && !inGesture { board = stacked() }
-    guard board != before else { return }
+    if b != before && !inGesture { restack?(&b) }
+    guard b != before else { return }
+    board = b
     notify(before)
     record(before, name)
   }

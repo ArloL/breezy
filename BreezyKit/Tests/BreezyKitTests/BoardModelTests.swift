@@ -267,3 +267,29 @@ private func unstacked() -> BoardModel {
   m.undoManager.undo()
   #expect(m.board.cards.isEmpty && !m.undoManager.canUndo)
 }
+
+@Test func aPastedCardOfSeveralLinesMakesRoomForAllOfThem() {
+  func measured(_ text: String) -> Double { Double(text.split(separator: "\n").count) * 24 + 24 }
+  var b = Board()
+  b.addLane(x: 0, y: 0)
+  b.cards = [card("a", 24, 72, "1\n2\n3\n4\n5"), card("b", 24, 240, "one")]
+  let m = BoardModel(board: b)
+  // as the Mac's view: heights kept, filled as it is told of a change, and as it stacks only the changed measured
+  var heights: [String: Double] = [:]
+  let keep = { [unowned m] in heights = Dictionary(uniqueKeysWithValues: m.board.cards.map { ($0.id, measured($0.text)) }) }
+  keep()
+  m.onChange = { _ in keep() }
+  m.restack = { [unowned m] new in
+    let was = Dictionary(uniqueKeysWithValues: m.board.cards.map { ($0.id, $0) })
+    let h = Dictionary(uniqueKeysWithValues: new.cards.map {
+      ($0.id, was[$0.id]?.text == $0.text && was[$0.id]?.w == $0.w ? heights[$0.id] ?? 48 : measured($0.text))
+    })
+    new.gravity { h[$0] ?? 48 }
+  }
+  let heightOf: HeightOf = { heights[$0] ?? 48 }
+  let clip = m.board.clip(board: "x", ids: ["a"], heightOf: heightOf)!
+  var ids: [String] = []
+  m.perform("Paste") { ids = $0.paste(clip, board: "x", centre: Point(x: 0, y: 0), heightOf: heightOf) }
+  #expect(m.board.card(ids[0])!.y == 240)
+  #expect(m.board.card("b")!.y == 408)
+}
