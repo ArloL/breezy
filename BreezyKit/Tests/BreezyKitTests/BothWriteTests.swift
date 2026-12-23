@@ -30,6 +30,9 @@ private func heights(_ b: Board) -> HeightOf {
   let canvas: CanvasCore
   var editing: String?
   var others: () -> [Writer] = { [] }
+  /// What the others see it hold: let go only once its last change is merged and pulled, as GestureHolds does.
+  var holds: Set<String> = []
+  var inHand: Set<String> { canvas.held.ids.union(editing.map { [$0] } ?? []) }
 
   init(_ store: Store, _ id: String) {
     (self.store, self.id) = (store, id)
@@ -38,7 +41,7 @@ private func heights(_ b: Board) -> HeightOf {
     binding = BoardBinding(id: id, model: model, store: store) { _, _ in }
     binding.restack = { [unowned model] in $0.gravity(heights($0), beside: model.beside) }
     binding.editing = { [unowned self] in editing }
-    binding.taken = { [unowned self] in Set(others().compactMap(\.editing)) }
+    binding.taken = { [unowned self] in others().reduce(into: Set()) { $0.formUnion($1.holds) } }
     binding.shown = { [unowned self] in shown }
     var measured = heights(model.board)
     model.onChange = { [unowned model] _ in measured = heights(model.board) }
@@ -124,6 +127,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
       case "press": d.canvas.press(at: d.grip(on))
       case "drag": d.canvas.dragged(to: d.grip(on, y: Double(w[2])!))
       case "release": d.canvas.release()
+      case "cancel": d.canvas.cancel()
       case "undo": d.model.undoManager.undo()
       default:
         d.model.perform(w[0]) {
@@ -132,6 +136,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
         }
       }
     }
+    for o in all { o.holds.formUnion(o.inHand) }
     for o in all {
       o.binding.flush()
       if o.model.inGesture { continue }
@@ -146,6 +151,8 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
         x.binding.pull()
       }
     }
+    // let go after the push, as in the app
+    for o in all { o.holds.formIntersection(o.inHand) }
     for o in all { o.binding.held() }
     // but under a drag, which floats over them
     for o in all where o.canvas.held.ids.isEmpty { clear(o.model.board, "after \(step)") }
@@ -167,4 +174,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
     #expect(column(stored) == shown, "stored")
     clear(o.shown, "shown")
   }
+  // and all draw them so, nothing held
+  let ends = all.map { column($0.canvas.drawn()).map { name($0.id) } }
+  for e in ends { #expect(e == ends[0], "drawn at the end") }
 }
