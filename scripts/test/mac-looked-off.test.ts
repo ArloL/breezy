@@ -5,25 +5,56 @@
 //     --out scripts/test/fixtures/mac-looked-off --board scripts/test/fixtures/mac-looked-off/board.breezy
 // and into AppKit with a document of the board's size (reference-replay: BreezyReference --edge --board 6048x3901 and
 // 6943x3983, --stage 1512x883, the stroke's start against that document).
-// The first two tests are red on that build: each is one of the owner's faults, not yet fixed.
+// main-<sha> is what the rules must find: the owner's faults, as is reference, his own recording. edge-<sha> is the
+// build whose board is its cards and a view's margin, whatever the view showed, taken the same way.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { track } from "../frames/check.ts";
-import { answers, edgeLeaps } from "../frames/rules.ts";
+import { answers, edgeLeaps, knobs, type Finding } from "../frames/rules.ts";
+import { column } from "../frames/track.ts";
+import type { FrameTrack } from "../../web/flight.ts";
 
 const set = new URL("./fixtures/mac-looked-off/", import.meta.url).pathname;
-const build = readdirSync(set).find((d) => d.startsWith("main-"))!;
+const dir = (p: string) => readdirSync(set).find((d) => d.startsWith(p))!;
+const broken = dir("main-"), build = dir("edge-");
 const strokes = readdirSync(`${set}${build}`).map((f) => f.replace(".json", "")).sort();
-const said = (who: string, rule: typeof answers) => strokes.flatMap((s) => { try { return rule(track(`${set}${who}/${s}.json`)).map((f) => `${s}: ${f.say}`); } catch { return []; } });
+const found = (who: string, rule: (t: FrameTrack) => Finding[]) => strokes.flatMap((s) => { try { const t = track(`${set}${who}/${s}.json`); return rule(t).map((f) => ({ s, t, f })); } catch { return []; } });
+const said = (who: string, rule: (t: FrameTrack) => Finding[]) => found(who, rule).map(({ s, f }) => `${s}: ${f.say}`);
 setTimeout(() => { console.error("mac-looked-off ran past 60 s"); process.exit(1); }, 60_000).unref();
 
+/** Whether the pinch of `f` began mid-coast: inside the board, with the view on its way in that very frame, as AppKit
+ * coasts on by its own law after momentum's events. AppKit starts no magnify then, on any document (100, 200 and 400 ms
+ * after a flick with no edge within 17,000 pt; it took the one 800 ms after). */
+function midCoast(t: FrameTrack, f: Finding): boolean {
+  const n = (k: string) => column(t, k).map((v) => v ?? 0), [ts, z, x, y, w, h, bx, by, bw, bh] = ["t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH"].map(n);
+  const i = ts.indexOf(f.from);
+  const inside = x[i] >= bx[i] && y[i] >= by[i] && x[i] + w[i] / z[i] <= bx[i] + bw[i] && y[i] + h[i] / z[i] <= by[i] + bh[i];
+  return i > 0 && inside && Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) * z[i] > 1;
+}
+
 test("every pinch zooms, also after a pan that ended at the board's edge", () => {
-  assert.deepEqual(said(build, answers), []);
+  // but three, one a stroke, each begun 50 to 110 ms after a flick's last event, mid-coast: plain AppKit's, named
+  // here singly, and none of them among main's seven, which all stood at the board's edge
+  const dead = found(build, answers);
+  assert.deepEqual(dead.map(({ s, t, f }) => `${s} at ${((f.from - (column(t, "t")[0] ?? 0)) / 1000).toFixed(1)} s`),
+    ["edge-looked-flicks-1 at 9.7 s", "edge-looked-pinches-1 at 5.0 s", "edge-looked-quarter-1 at 4.9 s"]);
+  for (const { s, t, f } of dead) assert.ok(midCoast(t, f), `${s}: ${f.say}, and not mid-coast`);
+  assert.equal(said(broken, answers).length, 7);
+  assert.equal(found(broken, answers).filter(({ t, f }) => midCoast(t, f)).length, 0);
+  assert.equal(said("reference", answers).length, 8);
 });
 
 test("a flick let go near the board's edge reaches it by its coast, not in one frame", () => {
   assert.deepEqual(said(build, edgeLeaps), []);
+  assert.equal(said(broken, edgeLeaps).length, 3);
+  assert.equal(said("reference", edgeLeaps).length, 2);
+});
+
+test("the knobs travel with every pan, and none fills its track over a board larger than the view", () => {
+  assert.deepEqual(said(build, knobs), []);
+  for (const who of [broken, "reference"]) for (const s of strokes) assert.ok(said(who, knobs).some((l) => l.startsWith(s) && l.includes("filled its track")), `${who}, ${s}`);
+  assert.deepEqual(said("reference-replay", knobs), []);
 });
 
 test("AppKit does the first two itself, with a document of the board's size: the reference is no measure for them", () => {

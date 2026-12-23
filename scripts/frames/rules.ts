@@ -1,11 +1,13 @@
 // What must hold on every frame of a gesture, as pure functions over a frame track: what the owner reports off is made
 // to fail one of these before it is fixed, and each must pass on the platform's reference
-// (docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md).
+// (docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md), but two: `answers` and `edgeLeaps` fail on
+// AppKit's own replay over a document near its view's size, and rightly, as the owner minds what AppKit does there
+// (2612.0.270, scripts/test/mac-looked-off.test.ts).
 import { column } from "./track.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
 export interface Finding {
-  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "edgeLeaps";
+  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "edgeLeaps" | "knobs";
   /** The first and last frame's `t`, in ms. */
   from: number;
   to: number;
@@ -425,6 +427,25 @@ export function edgeLeaps(t: FrameTrack, min = 160): Finding[] {
     return step > min && past(i, across) > 0 && past(i - 1, across) <= 0.5
       ? [{ rule: "edgeLeaps" as const, from: f.from, to: f.to, say: `one frame took the view ${step.toFixed(0)} pt ${across ? "across" : "down"} to the board's edge, ${past(i, across).toFixed(0)} pt past it` }] : [];
   });
+}
+
+/** A scroller's knob says where the view is on the board: it is not as long as its track while the board is larger
+ * than the view, and it moves when the camera does, at a steady zoom inside the board, by at least half of what the
+ * camera's step is of the board's room. On 2612.0.270 the knobs measured the board the cards make and AppKit scrolled a
+ * larger one: the owner's knob across filled its track through 30 s of pans. */
+export function knobs(t: FrameTrack): Finding[] {
+  const [ts, z, x, y, w, h, bx, by, bw, bh, kh, kv, ah, av] = ["t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH", "knobH", "knobV", "knobHAt", "knobVAt"].map((f) => column(t, f).map(num));
+  const past = pastBoard(t), out: Finding[] = [];
+  for (const [across, c, v, b, k, at] of [[true, x, w, bw, kh, ah], [false, y, h, bh, kv, av]] as const) {
+    const room = (i: number) => b[i] - v[i] / z[i], way = across ? "across" : "down";
+    const steady = (i: number) => i > 0 && Math.abs(z[i] - z[i - 1]) < 1e-9 && past[i] <= 0.5 && past[i - 1] <= 0.5 && b[i] === b[i - 1];
+    const full = ts.map((_, i) => room(i) > 1 && k[i] >= 0.999 && past[i] <= 0.5);
+    const due = (i: number) => Math.abs(c[i] - c[i - 1]) / room(i);
+    const stuck = ts.map((_, i) => steady(i) && room(i) > 1 && due(i) > 0.002 && Math.abs(at[i] - at[i - 1]) < due(i) / 2);
+    out.push(...runs(ts, full, "knobs", (i, j) => `the knob ${way} filled its track for ${j - i + 1} frame${j > i ? "s" : ""}, the board ${room(i).toFixed(0)} pt larger than the view`));
+    out.push(...runs(ts, stuck, "knobs", (i, j) => `the knob ${way} stood at ${at[j].toFixed(3)} for ${j - i + 1} frame${j > i ? "s" : ""} while the camera moved ${Math.abs(c[j] - c[i - 1]).toFixed(0)} pt`));
+  }
+  return out;
 }
 
 /** How often a coast's events reach the app: the median gap, in ms, between its frames that hold a wheel's delta; null
