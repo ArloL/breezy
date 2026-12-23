@@ -159,7 +159,7 @@ test("on main the Intel job releases the app it builds for arm64, and the releas
   // the built app has the version and the update feed, or the step is red
   const pack = step(build, "Package");
   assert.match(pack, /^        NEW_VERSION: \$\{\{ needs\.version\.outputs\.new_version \}\}$/m);
-  assert.match(pack, /for key in CFBundleVersion CFBundleShortVersionString; do\n.*plutil -extract "\$key" raw .*Breezy\.app\/Contents\/Info\.plist\) \|\| got=\n +\[ -n "\$got" \] && \[ "\$got" = "\$NEW_VERSION" \] \|\| \{ .*; exit 1; \}\n +done$/m);
+  assert.match(pack, /for key in CFBundleVersion CFBundleShortVersionString; do\n.*plutil -extract "\$key" raw .*Breezy\.app\/Contents\/Info\.plist\) \|\| got=\n +if \[ -z "\$got" \] \|\| \[ "\$got" != "\$NEW_VERSION" \]; then\n +echo .*\n +exit 1\n +fi\n +done$/m);
   assert.match(pack, /for key in SUFeedURL SUPublicEDKey; do\n.*plutil -extract "\$key" raw .*Breezy\.app\/Contents\/Info\.plist\) \|\| got=\n +\[ -n "\$got" \] \|\| \{ .*; exit 1; \}\n +done$/m);
   assert.match(step(build, "Package"), /codesign --verify --deep --strict/);
   assert.match(step(build, "Package"), /lipo -archs .*\)" = arm64 \]$/m);

@@ -195,7 +195,10 @@ jobs:
       run: |
         for key in CFBundleVersion CFBundleShortVersionString; do
           got=$(plutil -extract "$key" raw build/Build/Products/Release/Breezy.app/Contents/Info.plist) || got=
-          [ -n "$got" ] && [ "$got" = "$NEW_VERSION" ] || { echo "::error::$key is '$got', not '$NEW_VERSION'"; exit 1; }
+          if [ -z "$got" ] || [ "$got" != "$NEW_VERSION" ]; then
+            echo "::error::$key is '$got', not '$NEW_VERSION'"
+            exit 1
+          fi
         done
         for key in SUFeedURL SUPublicEDKey; do
           got=$(plutil -extract "$key" raw build/Build/Products/Release/Breezy.app/Contents/Info.plist) || got=
