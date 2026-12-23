@@ -133,8 +133,9 @@ import Foundation
     weak var binding: BoardBinding?
     let caret: () -> Caret?
     let items: Items
-    /// The model was in a gesture at the last edit.
+    /// The model was in a gesture at the last edit, and in which of its gestures.
     private var gesturing = false
+    private var gesture = 0
     /// What a gesture asked to hold and has not finished yet.
     fileprivate var held: Set<String>?
     /// The fields others were seen changing live since no gesture was under way here, by item.
@@ -152,6 +153,7 @@ import Foundation
     /// Asks the relay to hold `ids` for the gesture starting.
     public func hold(_ ids: Set<String>) {
       guard let live = collab.group.live else { return }
+      next()
       held = (held ?? []).union(ids)
       live.hold(ids)
       // what the gesture did before it held, such as making the card it edits, shows now rather than at its next change
@@ -163,7 +165,9 @@ import Foundation
       guard let model, let binding else { return }
       let group = collab.group, live = group.live
       if let start = model.gestureStartBoard {
+        next()
         gesturing = true
+        gesture = model.begun
         guard let live, !live.mine.isEmpty else { return }
         live.sendLive(board: id, items: items(start, model.board, live.mine, id), caret: caret(),
                       starts: Records.startPositions(start, ids: live.mine))
@@ -171,7 +175,7 @@ import Foundation
       }
       let ended = gesturing
       gesturing = false
-      guard ended, let held else {
+      guard ended, held != nil else {
         let before = binding.seen
         guard binding.flush(), group.space != nil else { return }
         // shown only when its push goes now, as others would see it undone when the preview lapses
@@ -182,7 +186,22 @@ import Foundation
         if let live, now { live.sendEdit(board: id, items: Records.liveFields(from: before, to: b, ids: ids, board: id)) }
         return
       }
-      let collab = collab
+      finish()
+    }
+
+    /// The model is in another gesture than at the last edit: the press that ends an edit on the Mac begins the next
+    /// gesture in the same turn, and the binding tells the end a turn later. The gesture before finishes now, rather
+    /// than as a part of this one, held and unpushed until its end (#704).
+    private func next() {
+      guard gesturing, let model, model.inGesture, model.begun != gesture else { return }
+      gesturing = false
+      finish()
+    }
+
+    /// The gesture that held ended: what it changed is pushed, then what it held let go.
+    private func finish() {
+      guard let held, let binding else { return }
+      let collab = collab, group = collab.group
       collab.dropped.formUnion(held)
       self.held = nil
       guard let space = group.space else { return }
