@@ -192,6 +192,31 @@ test("a card dropped and at once taken up again stays held throughout", async ()
   assert.equal(d.other.taken().size, 0);
 });
 
+test("an edit ended in the turn the next gesture begins is pushed and its card let go while that one is open (#704)", async () => {
+  const d = await setup();
+  const { model, session } = d.open(d.b1);
+  model.begin();
+  session.hold(new Set([C1]));
+  model.update((b) => (R.card(b, C1)!.text = "typed"));
+  await d.settle();
+  // a press on another card straight out of an edit
+  model.end("Edit Card");
+  model.begin();
+  session.hold(new Set([C2]));
+  model.update(move(C2, 504));
+  await d.settle();
+  await d.settle();
+  assert.deepEqual([...d.other.taken()], [C2]);
+  const there = new Store({ ...emptyState(), server: d.store.state.server, space: d.store.state.space, secret: d.store.state.secret });
+  await new SyncEngine(there, { transport: () => new FakeTransport(d.transport.server), now: d.clock.now }).sync();
+  assert.equal(R.card(there.board(d.b1), C1)!.text, "typed");
+  assert.equal(xOf(there, d.b1, C2), 480);
+  model.end("Move");
+  await d.settle();
+  assert.equal(d.other.taken().size, 0);
+  assert.equal(model.undos.length, 2);
+});
+
 test("a drop that waited for a sync under way is pushed while the next gesture is open, without what that one holds, and then let go (#704)", async () => {
   const d = await setup();
   const { model, session, binding } = d.open(d.b1), two = d.open(d.b2);
