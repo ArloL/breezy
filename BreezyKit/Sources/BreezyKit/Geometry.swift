@@ -63,6 +63,21 @@ public struct Rect: Equatable, Sendable {
     return s
   }
 
+  /// How far what `area` shows moves after a lane a drop sent out of sight, as the web app's `followDrop`: the lane rests
+  /// here and was let go at `held`, all in screen points. Nothing unless more of it is hidden than there, by `step` or
+  /// more; else as `revealShift`, for the whole lane, so that of one too big the top left and title show.
+  public func followDropShift(from held: Point, in area: Rect, step: Double) -> Vector {
+    func stays(_ at: Double, _ was: Double, _ size: Double, _ from: Double, _ room: Double) -> Bool {
+      func cut(_ lo: Double) -> Double { max(0, from - lo) + max(0, lo + size - from - room) }
+      return at <= from && at + size >= from + room || cut(at) < cut(was) + step
+    }
+    var unseen = self
+    // an axis to stay has nothing to ask for, 17 within the 16 a reveal keeps from each edge
+    if stays(x, held.x, w, area.x, area.w) { (unseen.x, unseen.w) = (area.x + 17, area.w - 34) }
+    if stays(y, held.y, h, area.y, area.h) { (unseen.y, unseen.h) = (area.y + 17, area.h - 34) }
+    return unseen.revealShift(in: area, pad: 0) == Vector() ? Vector() : revealShift(in: area)
+  }
+
   /// How far the view goes with the card one writes in, here before, as others' changes put it at `now`, so that it
   /// stays where it is on the screen: all the way, as the web app's camera (`App.stay`), but not while its person moves
   /// the view, nor for a card of which nothing shows in `view`.

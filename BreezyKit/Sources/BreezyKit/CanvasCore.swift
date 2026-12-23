@@ -99,6 +99,8 @@ public struct Hit: Sendable {
   public var onFloat: () -> Void = {}
   /// Cards landed where a drag dropped them.
   public var onLand: () -> Void = {}
+  /// A lane's drag was let go: the lane's id, and where it was let go, before it moved clear of any other.
+  public var onLaneDrop: (String, Point) -> Void = { _, _ in }
 
   public var selection: Set<String> = [] {
     didSet {
@@ -396,6 +398,7 @@ public struct Hit: Sendable {
         openLink(link)
       }
     case .lane:
+      let at = d.laneOrigin.flatMap { board.lane($0.id) }
       // let go on another lane it moves clear of it, but not let go where it was: lanes that overlap already stay
       if let o = d.laneOrigin, let l = board.lane(o.id), l.x != o.x || l.y != o.y {
         let also = lanesBeside(o.id)
@@ -403,6 +406,7 @@ public struct Hit: Sendable {
       }
       // a loose card the lane came over now belongs to it: the step's end stacks it
       model.end("Move Lane")
+      if let at { onLaneDrop(at.id, Point(x: at.x, y: at.y)) }
     case .resize:
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
