@@ -76,7 +76,7 @@ public struct Peer: Equatable, Sendable {
   var cursorTrack: Track?
   /// Tracks of the overlay's moving fields, keyed "id field".
   var motion: [String: Track] = [:]
-  /// Overlay ids whose live body last came, at this time, while it did not hold them.
+  /// Overlay or caret ids whose live body last came, at this time, while it did not hold them.
   var unheld: [String: Date] = [:]
   /// The `seq` of each of those bodies.
   var unheldSeq: [String: Int] = [:]
@@ -912,6 +912,11 @@ public struct Peer: Equatable, Sendable {
         }
       }
       p.caret = Self.caret(b["caret"])
+      // its card's hold may come after it too
+      if let id = p.caret?.id, holds[from]?.contains(id) != true {
+        p.unheld[id] = t
+        p.unheldSeq[id] = Self.integral(b["seq"]?.number) ?? .max
+      }
       // a cursor inside a live body counts as a cursor body with its seq
       if let board, let xy = b["cursor"]?.array, xy.count == 2,
          let c = Self.cursor(.object(["board": .string(board), "x": xy[0], "y": xy[1]])),
@@ -958,7 +963,7 @@ public struct Peer: Equatable, Sendable {
       guard p.awaiting <= storeCursor || t.timeIntervalSince(p.awaitingAt) >= Self.pushedWait else { continue }
       p.awaiting = 0
       let held = holds[conn] ?? []
-      for id in p.overlay.keys {
+      for id in Set(p.overlay.keys).union(p.unheld.keys) {
         if held.contains(id) {
           p.unheld[id] = nil
           p.unheldSeq[id] = nil

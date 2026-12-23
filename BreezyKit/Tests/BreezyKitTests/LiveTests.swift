@@ -926,6 +926,36 @@ private func unpack(_ m: PeerMessage?) -> [Pack] { data(m).flatMap { try? Pack.u
   #expect(Array(ls[1].overlay(on: B1).keys) == [C1])
 }
 
+/// `a` opens card C1, its caret coming to `b` direct, before the relay says C1 is held.
+@MainActor private func openedDirectFirst() -> (FakeRelay, Clock, Live, Live) {
+  let (relay, clock, ts, ls) = direct()
+  open(ts, ls, 0, 1)
+  ls[0].hold([C1])
+  ls[0].sendLive(board: B1, items: [:], caret: Caret(id: C1, back: false, at: 3))
+  clock.advance(0)
+  _ = deliver(ts, ls)
+  return (relay, clock, ls[0], ls[1])
+}
+
+@MainActor @Test func theCaretOfACardJustOpenedComeDirectBeforeItsHoldIsKeptAndGoesAtOnceAsTheHoldEnds() {
+  let (relay, _, a, b) = openedDirectFirst()
+  relay.run()
+  #expect(b.carets(on: B1).count == 1)
+  a.release()
+  relay.run()
+  #expect(b.carets(on: B1).isEmpty)
+}
+
+@MainActor @Test func aCaretWhoseHoldNeverComesGoesAfterASecond() {
+  let (_, clock, _, b) = openedDirectFirst()
+  clock.advance(0.999)
+  b.tick()
+  #expect(b.carets(on: B1).count == 1)
+  clock.advance(0.001)
+  b.tick()
+  #expect(b.carets(on: B1).isEmpty)
+}
+
 @MainActor @Test func aChannelThatDiesAsksTheRelayToAnswerAtOnce() {
   let (relay, _, ts, ls) = direct()
   open(ts, ls, 0, 1)
