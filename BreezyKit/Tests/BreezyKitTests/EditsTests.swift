@@ -139,3 +139,21 @@ struct NewLane: Decodable {
     #expect([s.x, s.y] == c.want, "\(c.name)")
   }
 }
+
+private struct LanesClear: Decodable {
+  var name: String, lanes: [[Double]], cards: [[Double]]?, loose: [[Double]]?, also: [[Double]]?, want: [Double], cardsWant: [[Double]]?
+  enum CodingKeys: String, CodingKey { case name, lanes, cards, loose, also, want, cardsWant = "cards want" }
+}
+
+/// The first lane let go there with `cards`, `also` where others' lanes are drawn; rules.test.ts plays the same.
+@Test func aLaneLetGoOnAnotherMovesClearOfIt() throws {
+  for c in try JSONDecoder().decode([LanesClear].self, from: fixture("lanes-clear.json")) {
+    let cards = (c.cards ?? []).enumerated().map { card("c\($0)", $1[0], $1[1]) }, loose = (c.loose ?? []).enumerated().map { card("f\($0)", $1[0], $1[1]) }
+    var b = board(cards + loose, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
+    let before = b
+    b.clearLane("0", carrying: cards.map(\.id), also: (c.also ?? []).map { Rect(x: $0[0], y: $0[1], w: $0[2], h: $0[3]) })
+    #expect(b.lanes[0] == lane("0", c.want[0], c.want[1], c.lanes[0][2], c.lanes[0][3]), "\(c.name)")
+    #expect(b.cards.prefix(cards.count).map { [$0.x, $0.y] } == c.cardsWant ?? c.cards ?? [], "\(c.name)")
+    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()) && Array(b.cards.dropFirst(cards.count)) == loose, "\(c.name)")
+  }
+}
