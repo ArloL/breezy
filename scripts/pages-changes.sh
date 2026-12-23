@@ -6,7 +6,7 @@
 set -uo pipefail
 
 # What neither the web app's build (scripts/build-site.sh, which copies the server's sync.php), the tests under
-# scenarios/ nor the job itself read, held to them by scripts/test/pages-changes.test.ts: the Swift apps, the relay,
+# scenarios/ nor the job itself read, held to them by scripts/test/pages.test.ts: the Swift apps, the relay,
 # the docs and the instructions. All else needs it: web, scenarios, scripts, server, the workflows, the tools' pins
 spared() {
   case "$1" in
