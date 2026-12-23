@@ -196,3 +196,11 @@ test("a gesture that changed nothing stacks nothing, as none was made", () => {
   m.perform("Colour", () => {});
   assert.equal(m.board.cards[0].y, 300);
 });
+
+test("a change the stacking takes back is no step", () => {
+  const m = unstacked();
+  m.perform("New Card", loose);
+  m.perform("Move", (b) => (b.cards[0].y = 0));
+  assert.equal(m.board.cards[0].y, 72);
+  assert.equal(m.undos.length, 1);
+});
