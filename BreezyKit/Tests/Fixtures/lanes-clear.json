@@ -1,0 +1,15 @@
+[
+  { "name": "clear of every lane: stays", "lanes": [[336, 0, 288, 720], [0, 0, 288, 720]], "want": [336, 0] },
+  { "name": "flush against another, on none: stays", "lanes": [[288, 0, 288, 720], [0, 0, 288, 720]], "want": [288, 0] },
+  { "name": "on another, a little right of it: right of it, a grid clear", "lanes": [[48, 0, 288, 720], [0, 0, 288, 720]], "want": [312, 0] },
+  { "name": "on another, a little left of it: left of it", "lanes": [[-48, 0, 288, 720], [0, 0, 288, 720]], "want": [-312, 0] },
+  { "name": "right on another: left of it, of two places as near", "lanes": [[0, 0, 288, 720], [0, 0, 288, 720]], "want": [-312, 0] },
+  { "name": "on another's end: below it", "lanes": [[0, 696, 288, 720], [0, 0, 288, 720]], "want": [0, 744] },
+  { "name": "on another by a corner, up as near as right: the place further left", "lanes": [[96, 96, 600, 96], [0, 0, 288, 720]], "want": [96, -120] },
+  { "name": "between two with too little room: past the nearer one", "lanes": [[48, 0, 288, 720], [0, 0, 288, 720], [600, 0, 288, 720]], "want": [-312, 0] },
+  { "name": "with its cards: they go with it", "lanes": [[48, 0, 288, 720], [0, 0, 288, 720]], "cards": [[72, 72], [72, 144]], "want": [312, 0], "cards want": [[336, 72], [336, 144]] },
+  { "name": "with a loose card where it goes: there, as lanes alone count", "lanes": [[48, 0, 288, 720], [0, 0, 288, 720]], "loose": [[336, 96]], "want": [312, 0] },
+  { "name": "on a lane the other holds, where that is drawn: clear of it there, and of where it is on the board", "lanes": [[648, 0, 288, 720], [0, 0, 288, 720]], "also": [[600, 0, 288, 720]], "want": [912, 0] },
+  { "name": "on a lane the other holds, where it is on the board: clear of it there, and of where that is drawn", "lanes": [[48, 0, 288, 720], [0, 0, 288, 720]], "also": [[600, 0, 288, 720]], "want": [-312, 0] },
+  { "name": "on a lane the other makes, drawn only: clear of it", "lanes": [[48, 0, 288, 720]], "also": [[0, 0, 288, 720]], "want": [312, 0] }
+]

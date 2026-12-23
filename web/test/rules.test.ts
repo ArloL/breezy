@@ -437,3 +437,17 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     assert.deepEqual(c.clip.map((id) => at(ids[k.cards.findIndex((q) => q.id === id)])), c.want);
   });
 }
+
+type LanesClear = { name: string; lanes: [x: number, y: number, w: number, h: number][]; cards?: [x: number, y: number][]; loose?: [x: number, y: number][]; also?: [x: number, y: number, w: number, h: number][]; want: [x: number, y: number]; "cards want"?: [x: number, y: number][] };
+/** The first lane let go there with `cards`, `also` where others' lanes are drawn; EditsTests.swift plays the same. */
+for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/lanes-clear.json", import.meta.url), "utf8")) as LanesClear[]) {
+  test(`a lane let go ${c.name}`, () => {
+    const cards = (c.cards ?? []).map(([x, y], i) => card(`c${i}`, x, y)), loose = (c.loose ?? []).map(([x, y], i) => card(`f${i}`, x, y));
+    const b = board([...cards, ...loose], c.lanes.map((l, i) => lane(`${i}`, ...l)));
+    const others = structuredClone([b.lanes.slice(1), loose]);
+    R.clearLane(b, "0", cards.map((x) => x.id), (c.also ?? []).map(([x, y, w, h]) => ({ x, y, w, h })));
+    assert.deepEqual([b.lanes[0]!.x, b.lanes[0]!.y, b.lanes[0]!.w, b.lanes[0]!.h], [...c.want, c.lanes[0]![2], c.lanes[0]![3]]);
+    assert.deepEqual(cards.map((x) => [x.x, x.y]), c["cards want"] ?? c.cards ?? []);
+    assert.deepEqual([b.lanes.slice(1), loose], others);
+  });
+}

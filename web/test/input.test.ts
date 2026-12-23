@@ -537,3 +537,67 @@ test("a link is none under its card's corner, nor on a card someone else holds",
   a.state.taken.set("a", { device: "b", name: "Bo", colour: "#000" } as never);
   assert.equal(a.input.linkAt({ x: 700, y: 90 }), null);
 });
+
+const twoLanes = (): Board => ({
+  cards: [
+    { id: "a", x: 24, y: 72, w: 240, text: "a", color: 1 },
+    { id: "b", x: 624, y: 72, w: 240, text: "b", color: 1 },
+  ],
+  lanes: [
+    { id: "l", x: 0, y: 0, w: 288, h: 720, title: "Lane" },
+    { id: "m", x: 600, y: 0, w: 288, h: 720, title: "Lane" },
+  ],
+});
+const places = (a: App) => Object.fromEntries([...a.model.board.lanes, ...a.model.board.cards].map((x) => [x.id, [x.x, x.y]]));
+
+test("a lane let go lying on another moves clear of it with its cards, the other staying; one undo takes both back", () => {
+  const a = new App(twoLanes(), fakePorts);
+  const mouse = new Mouse(a);
+  mouse.down({ x: 100, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 400, y: 10 });
+  mouse.move({ x: 652, y: 10 });
+  assert.deepEqual(places(a).l, [552, 0], "held, it lies where it is held");
+  mouse.up({ x: 652, y: 10 });
+  assert.deepEqual(places(a), { l: [288, 0], m: [600, 0], a: [312, 72], b: [624, 72] });
+  a.undo();
+  assert.deepEqual(a.model.board, twoLanes());
+  a.redo();
+  assert.deepEqual(places(a), { l: [288, 0], m: [600, 0], a: [312, 72], b: [624, 72] });
+});
+
+test("a lane let go on a lane another holds elsewhere moves clear of where that is drawn", () => {
+  const a = new App(twoLanes(), fakePorts);
+  // the other drags "m" to 1200, which this device draws and its board does not have yet
+  a.view.shown = () => ({ ...a.model.board, lanes: a.model.board.lanes.map((l) => (l.id === "m" ? { ...l, x: 1200 } : l)) });
+  const mouse = new Mouse(a);
+  mouse.down({ x: 100, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 400, y: 10 });
+  mouse.up({ x: 1252, y: 10 });
+  // left of there it would lie on where the board has "m"
+  assert.deepEqual(places(a).l, [1512, 0]);
+  assert.deepEqual(places(a).m, [600, 0]);
+});
+
+test("a lane on another, pressed and let go where it was, stays", () => {
+  const b = twoLanes();
+  b.lanes[1]!.x = 48;
+  b.cards.pop();
+  const a = new App(b, fakePorts);
+  const mouse = new Mouse(a);
+  mouse.down({ x: 400, y: 10, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 420, y: 10 });
+  mouse.up({ x: 400, y: 10 });
+  assert.deepEqual([places(a).l, places(a).m], [[0, 0], [48, 0]]);
+});
+
+test("a lane made larger by its corner over another moves clear of it with its cards, as one step", () => {
+  const a = new App(twoLanes(), fakePorts);
+  const mouse = new Mouse(a);
+  mouse.down({ x: 282, y: 714, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 500, y: 714 });
+  mouse.up({ x: 666, y: 714 });
+  assert.deepEqual(a.model.board.lanes[0], { id: "l", x: -96, y: 0, w: 672, h: 720, title: "Lane" });
+  assert.deepEqual(places(a), { l: [-96, 0], m: [600, 0], a: [-72, 72], b: [624, 72] });
+  a.undo();
+  assert.deepEqual(a.model.board, twoLanes());
+});
