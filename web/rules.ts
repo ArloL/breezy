@@ -352,6 +352,15 @@ export function gravity(b: Board, heightOf: HeightOf, by?: Beside, base: Layout 
   settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length, base });
 }
 
+/** Makes room in `b`, for the screen alone, for the cards another is writing in, `tall` their heights as typed: what
+ * stands below one in its lane stands below it, and the lane grows, as once the edit is saved. Nothing goes up, so the
+ * places kept for cards `held` in a drag here stay free. */
+export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: HeightOf, held: ReadonlySet<string> = new Set()) {
+  const h = (id: string) => tall.get(id) ?? heightOf(id), cards = b.cards.filter((c) => !held.has(c.id));
+  const lanes = b.lanes.filter((l) => cards.some((c) => tall.has(c.id) && inLane(l, cardRect(c, h(c.id)))));
+  if (lanes.length) settle({ cards, lanes }, h, { own: 0 });
+}
+
 interface Box {
   index: number;
   rect: Rect;

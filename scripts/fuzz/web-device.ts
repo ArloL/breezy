@@ -170,6 +170,7 @@ class WebDevice {
       });
       this.spaces.onLive = () => {
         this.open?.binding.held();
+        this.open?.app.stay();
         this.updateLive();
       };
       this.spaces.onRefused = (_, ids) => this.open?.app.refused(ids);
@@ -253,7 +254,7 @@ class WebDevice {
     const binding = new Binding(g.store, model, id, (x) => this.restack(x));
     binding.taken = () => g.live?.taken() ?? new Set();
     const session = this.collab!.open(id, model, binding);
-    app.view.shown = () => binding.shown();
+    app.overlay = () => session.overlay();
     app.space = { hold: (ids) => session.hold(new Set(ids)), edited: () => session.edited() };
     const drawn = model.onChange;
     model.onChange = () => {

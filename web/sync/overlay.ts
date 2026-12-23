@@ -88,6 +88,17 @@ export function startPositions(start: Board | null, ids: Set<string>): Starts {
 const pair = (v: unknown): number[] | null => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? v : null);
 const colour = (v: number) => Math.trunc(Math.min(5, Math.max(1, v)));
 
+/** How tall the cards of `board` are that others are writing in or widening, by `measure`; none that the overlay also moves,
+ * as one dragged is. */
+export function tallOf(board: Board, overlay: Map<string, Fields>, measure: (text: string, w: number) => number): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [id, f] of overlay) {
+    const c = (typeof f.text === "string" || Number.isFinite(f.w)) && !f.gone && !f.pos && board.cards.find((c) => c.id === id);
+    if (c) out.set(id, measure(typeof f.text === "string" ? f.text : c.text, Number.isFinite(f.w) ? (f.w as number) : c.w));
+  }
+  return out;
+}
+
 /** `board` as others' live edits show it, a copy; a new card or lane appears, a deleted one goes, other unknown ids
  * are left out. */
 export function overlaid(board: Board, overlay: Map<string, Fields>): Board {

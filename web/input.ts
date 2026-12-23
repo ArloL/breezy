@@ -215,16 +215,17 @@ export class Input {
     app.flight.note("transition", "drag", { action, ids: s.selection.size });
     if (action === "move") {
       if (!s.selection.has(h.id!)) app.select([h.id!]);
-      const ids = new Set(app.selectedCards().map((c) => c.id));
-      d.origins = app.selectedCards().map((c) => ({ id: c.id, x: c.x, y: c.y }));
-      d.room = { base: R.layout(b, ids), heightOf: app.heightOf };
+      const ids = new Set(app.selectedCards().map((c) => c.id)), at = app.view.shown();
+      // from where it is drawn, which is lower below a card another is writing in
+      d.origins = app.selectedCards().map((c) => ({ id: c.id, x: c.x, y: R.card(at, c.id)?.y ?? c.y }));
       s.held = new Set(ids);
       s.lifted = new Set(ids);
       app.model.begin((b) => {
         const w = app.view.toWorld(d.last), measured = (id: string) => { const c = R.card(b, id); return c ? app.view.frontHeight(c.text, c.w) : 0; };
-        d.room = { base: R.layout(b, ids), heightOf: app.heightOf };
-        R.moveCards(b, d.origins!, w.x - d.w0.x, w.y - d.w0.y, { ...d.room, heightOf: measured });
+        d.room = app.room(ids);
+        R.moveCards(b, d.origins!, w.x - d.w0.x, w.y - d.w0.y, app.room(ids, measured));
       });
+      d.room = app.room(ids);
       app.hold(ids);
     } else if (action === "lane") {
       app.select([h.id!]);
@@ -269,7 +270,7 @@ export class Input {
     const dx = w.x - d.w0.x;
     const dy = w.y - d.w0.y;
     if (d.action === "move") {
-      app.model.update((b) => R.moveCards(b, d.origins!, dx, dy, d.room));
+      app.model.update((b) => R.moveCards(b, d.origins!, dx, dy, this.roomOf(d)));
       this.float(d.origins![0], R.card(app.model.board, d.origins![0].id), dx, dy);
     }
     if (d.action === "lane") {
@@ -289,6 +290,13 @@ export class Input {
       app.select([...d.base!, ...R.cardsInRect(app.model.board, r, app.heightOf).map((c) => c.id)]);
     }
     this.edgeScroll(p);
+  }
+
+  /** The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it. */
+  private roomOf(d: Drag) {
+    const { app } = this;
+    if (d.room!.heightOf !== app.heightOf || app.tall().size) d.room = app.room(new Set(d.origins!.map((o) => o.id)));
+    return d.room!;
   }
 
   /** What a finger holds follows it exactly; the board keeps it on the grid, where it lands on release. */
@@ -319,7 +327,11 @@ export class Input {
     s.float = null;
     if (d.action === "pan" && !this.native) this.coastFrom(v);
     if (d.action === "move") {
-      app.model.update((b) => R.land(b, new Set(d.origins!.map((o) => o.id)), d.room!));
+      app.model.update((b) => {
+        R.land(b, new Set(d.origins!.map((o) => o.id)), this.roomOf(d));
+        // as without what another is still writing, which is not this device's to store
+        if (d.room!.heightOf !== app.heightOf) app.stack(b);
+      });
       app.model.end("Move");
       this.app.ui.haptic();
     }
