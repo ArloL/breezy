@@ -56,7 +56,7 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
       R.makeRoom(at, tall, heightOf, ids);
       const room = { base: R.layout(at, ids), heightOf: (id: string) => tall.get(id) ?? heightOf(id) };
       R.moveCards(b, Object.entries(c.drop).map(([id, [x, y]]) => ({ id, x, y })), 0, 0, room);
-      R.landDrawn(b, ids, room, was, heightOf);
+      R.landDrawn(b, ids, structuredClone(b), room.heightOf, was, heightOf);
     } else R.makeRoom(b, tall, heightOf, new Set(c.held));
     assert.deepEqual(places(b), Object.fromEntries(Object.entries(c.want).sort()));
     assert.equal(b.lanes[0].h, c.h);

@@ -74,25 +74,23 @@ extension Board {
     keep(part)
   }
 
-  /// Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let
-  /// go, and all else is as without those lines, which are not this device's to store, by `heightOf` and from `start`,
-  /// the board the drag began on: a lane is as long as it was or as its cards need, and a card it reached only as drawn
-  /// stands where it stood.
-  public mutating func landDrawn(_ ids: Set<String>, room: Room, start: Board, heightOf: HeightOf, beside by: Beside = Beside()) {
-    land(ids, room: room)
-    func rect(_ c: Card) -> Rect { c.rect(height: heightOf(c.id)) }
-    let was = Dictionary(start.cards.map { ($0.id, $0) }) { $1 }
-    func free(_ c: Card) -> Bool { !ids.contains(c.id) && was[c.id].map { s in !start.lanes.contains { $0.rect.takes(rect(s)) } } == true }
-    for i in cards.indices where free(cards[i]) { cards[i].y = was[cards[i].id]!.y }
-    // up the lanes as drawn, which hold them all, and only then the lanes as short as stored
-    var own = Board(cards: cards.filter { !free($0) }, lanes: lanes)
-    own.settle(heightOf)
-    for c in own.cards { cards[cardIndex(c.id)!].y = c.y }
-    for (i, l) in own.lanes.enumerated() {
-      guard let s = start.lanes.first(where: { $0.id == l.id }) else { continue }
-      lanes[i].h = own.cards.map(rect).filter { l.rect.takes($0) }.map { $0.lineBelow - l.y }.reduce(s.h, max)
+  /// Ends a drag on a board drawn other than stored, for what others have in hand: on `shown`, the board as drawn with
+  /// the held where they are let go, `tall` its heights. Each lands below the card of its lane it lands below there, on
+  /// the board as without what is only drawn, which is not this device's to store: the others as on `start`, the board
+  /// the drag began on, where a lane has the cards it had.
+  public mutating func landDrawn(_ ids: Set<String>, on shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf) {
+    var shown = shown
+    shown.settle(tall, held: ids, land: true)
+    let base = start.layout(excluding: ids)
+    func rect(_ c: Card) -> Rect { c.rect(height: tall(c.id)) }
+    for (i, c) in shown.cards.filter({ ids.contains($0.id) }).sorted(by: { $0.y < $1.y }).enumerated() {
+      guard let l = shown.lanes.first(where: { $0.rect.takes(rect(c)) }), let was = start.lane(l.id), let at = cardIndex(c.id) else { continue }
+      func stood(_ n: Card) -> Bool { base.cardY[n.id] != nil && was.rect.takes(start.card(n.id)!.rect(height: heightOf(n.id))) }
+      let above = shown.cards.filter { $0.y < c.y && rect($0).sharesColumn(with: rect(c)) && stood($0) }.max { $0.y < $1.y }
+      // its top just after that one's, or the first of its column: stacking orders by tops
+      (cards[at].x, cards[at].y) = (c.x, (above.map { base.cardY[$0.id]! + 1 } ?? was.y + Metrics.stackTop - 1) + Double(i) / 1000)
     }
-    gravity(heightOf, beside: by)
+    settle(heightOf, base: base)
   }
 
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
