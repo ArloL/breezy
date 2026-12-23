@@ -167,7 +167,7 @@ extension Notification.Name {
           if remote && documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
           continue
         }
-        if remote { d.binding.pull() } else { d.windowController?.touched = true }
+        if remote { d.windowController?.canvas.staying { d.binding.pull() } ?? d.binding.pull() } else { d.windowController?.touched = true }
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
     }
