@@ -1476,9 +1476,10 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// The scroll view's document is the board: its cards and lanes, 1,194 pt round them, and what showed at rest, so
-  /// that its edge shows only while the view is pulled past it, and AppKit springs it back. Grown at its left and top
-  /// and shrunk back, by a card or by a zoom, nothing on screen moves. With -BreezyShots <dir> it captures each step.
+  /// The scroll view's document is the board: its cards and lanes and a margin round them of the view's longer side
+  /// at the least zoom, whatever the view showed, so that its edge shows only while the view is pulled past it, and
+  /// AppKit springs it back. Grown at its left and top and shrunk back, by a card, nothing on screen moves. With
+  /// -BreezyShots <dir> it captures each step.
   /// Two fingers moving left and up together pan the view both ways together: an NSScrollView takes a scroll along the
   /// axis it starts on only, unless told otherwise, and the owner's diagonal pans each moved one way (2611.0.205).
   fileprivate static func diagonalPan(_ d: Driver) {
@@ -1523,10 +1524,9 @@ extension SelfTest {
     func bounded(_ when: String) {
       let content = BoardBounds.extent(d.board.cards.map(c.drawnRect) + d.board.lanes.map(\.rect))
       let s = c.showing, b = c.bounds
-      let want = BoardBounds.board(content, seen: Rect(x: s.minX, y: s.minY, w: s.width, h: s.height)).outward
-      // past its bottom and right by at most a legacy scroller, which shows or hides with the size and moves the view
-      let slack = sv.scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) / sv.magnification + 1 : 0
-      if b.minX != want.x || b.minY != want.y || !(want.w...want.w + slack).contains(b.width) || !(want.h...want.h + slack).contains(b.height) {
+      let margin = BoardBounds.margin(w: sv.frame.width, h: sv.frame.height, leastZoom: sv.minMagnification)
+      let want = BoardBounds.board(content, margin: margin, shown: Rect(x: s.minX, y: s.minY, w: s.width, h: s.height))
+      if b != NSRect(x: want.x, y: want.y, width: want.w, height: want.h) {
         finish(name, "\(when): the document is \(b), the board \(want); the view \(s) at \(sv.magnification), scrolling \(sv.scrolling), magnifying \(sv.magnifying), scrollers hidden \(sv.horizontalScroller?.isHidden ?? true) \(sv.verticalScroller?.isHidden ?? true)")
       }
       if c.frame.size != b.size { finish(name, "\(when): the document's frame is \(c.frame.size), the board's \(b.size)") }
@@ -1554,10 +1554,11 @@ extension SelfTest {
     if d.board.card("far") != nil { finish(name, "undo left the far card") }
     if c.bounds != corner { finish(name, "the board is \(c.bounds) once the far card went, was \(corner)") }
     if !near(c.showing.origin, shown.origin) || !near(screen("a"), a) { finish(name, "shrinking moved what shows") }
-    // zoomed out around the middle, the view shows past the top left: the board takes it in, and the middle holds
-    let mid = centre(), measures = c.measures
+    // zoomed out around the middle over the cards, the board holds all the view shows as it is, and the middle holds
+    d.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 1)
+    let mid = centre()
     sv.setMagnification(0.25, centeredAt: c.clipPoint(mid))
-    if c.measures != measures { finish(name, "zooming out measured every card \(c.measures - measures) times, though none moved") }
+    if c.bounds != corner { finish(name, "zooming out changed the board to \(c.bounds), was \(corner)") }
     if !centred(mid) { finish(name, "zooming out moved the middle from \(mid) to \(centre())") }
     if !c.bounds.insetBy(dx: -0.01, dy: -0.01).contains(c.showing) { finish(name, "zoomed out, the view shows \(c.showing) past the board \(c.bounds)") }
     d.later(0.4) {
@@ -1566,9 +1567,9 @@ extension SelfTest {
       sv.setMagnification(1, centeredAt: c.clipPoint(mid))
       if !centred(mid) { finish(name, "zooming in moved the middle from \(mid) to \(centre())") }
       d.later(0.4) {
-        // at rest again, the board lets go of what the zoom showed
         bounded("zoomed back in")
         if c.bounds != corner { finish(name, "the board is \(c.bounds) after zooming back, was \(corner)") }
+        d.wc.place(origin: corner.origin, zoom: 1)
         pull(d, name: name, down: true, held: 1.5, edgeShows: edgeShows, shot: shot) {
           bounded("after the pull down")
           pull(d, name: name, down: false, edgeShows: edgeShows, shot: shot) {
@@ -1667,15 +1668,14 @@ extension SelfTest {
       sv.scrollWheel(with: n)
     }
     // what the recording holds from the pull on, for a failure to show: the frames' view and board tops and phases,
-    // the board's rests, and the scrollers
+    // and the scrollers
     let began = ProcessInfo.processInfo.systemUptime * 1000
     @MainActor func evidence(since t0: Double) -> String {
       let r = c.core.flight.recording(), f = Flight.frameFields
       let rows = (r.frames?.rows ?? []).filter { ($0[0] ?? 0) >= t0 }.map { row in
         ["t", "zoom", "camY", "boardY", "boardH", "wheelPhase", "momentumPhase"].map { k in row[f.firstIndex(of: k)!].map { String(format: "%.1f", k == "t" ? $0 - t0 : $0) } ?? "-" }.joined(separator: " ")
       }
-      let rests = r.entries.filter { $0.what == "board rest" }.suffix(4).map { "\($0.data ?? [:])" }
-      return "scrollers \(sv.scrollerStyle == .legacy ? "legacy" : "overlay"), scale \(d.window.backingScaleFactor); frames (t zoom camY boardY boardH wheel momentum): \(rows.joined(separator: " | ")); rests: \(rests.joined(separator: " | "))"
+      return "scrollers \(sv.scrollerStyle == .legacy ? "legacy" : "overlay"), scale \(d.window.backingScaleFactor); frames (t zoom camY boardY boardH wheel momentum): \(rows.joined(separator: " | "))"
     }
     scroll(.began, 0)
     var steps = 12
@@ -1732,19 +1732,17 @@ extension SelfTest {
   }
 
   /// Whatever got the view there, at rest it shows no edge: after a trackpad's pinch out at the corner and back in,
-  /// after a zoom the board missed (as one left the owner's board smaller than the view at 25 %, stuck and centred),
-  /// with a gesture whose end AppKit never told, and as the window grows at the board's bottom right, at once.
+  /// and as the window grows at the board's bottom right, at once.
   fileprivate static func boundedAnyway(_ d: Driver, name: String, corner: NSRect, bounded: @escaping (String) -> Void,
                                         then: @escaping () -> Void) {
-    let sv = d.wc.scrollView, clip = sv.contentView, c = d.canvas, nc = NotificationCenter.default
+    let sv = d.wc.scrollView, clip = sv.contentView, c = d.canvas
     func pinch(_ deltas: [Double], at p: NSPoint, then next: @escaping () -> Void) {
       var events: [(Int64, Double)] = [(1, 0)] + deltas.map { (2, $0) } + [(4, 0)]
       // AppKit zooms a pinch about the cursor
       let screen = d.window.convertPoint(toScreen: p)
       CGWarpMouseCursorPosition(CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y))
       let held = c.convert(p, from: nil)
-      // the scrollers' knobs change with the zoom only, as AppKit's over a document that stays: not as the board grows
-      // for the pinch as it begins, nor as it lets that go at rest
+      // the scrollers' knobs change with the zoom only, as AppKit's over a document that stays
       func knobs() -> [CGFloat] { [sv.horizontalScroller, sv.verticalScroller].map { $0.map { $0.knobProportion } ?? 0 } }
       func steady(_ was: [CGFloat], _ when: String) {
         if zip(was, knobs()).contains(where: { abs($0 - $1) > 0.002 }) { finish(name, "\(when), at a steady zoom, the scrollers' knobs went from \(was) to \(knobs())") }
@@ -1763,33 +1761,13 @@ extension SelfTest {
         if phase == 1 { steady(before, "a pinch begun") }
         before = knobs()
         d.later(0.016) {
-          // the board under the view at every step, not only at rest: AppKit puts the view past the board's top left
-          // while it proposes the clip view an origin of 0, 0
-          let px = 1 / (d.window.backingScaleFactor * sv.magnification) + 0.01
-          if !c.bounds.insetBy(dx: -px, dy: -px).contains(c.showing) {
-            finish(name, "pinching \(m < 0 ? "out" : "in") at \(sv.magnification), the view shows \(c.showing) past the board \(c.bounds)")
-          }
-          // and the board point under the fingers stays there, as the board grows under it
+          // the board point under the fingers stays there; at the board's corner AppKit shows past the edge for it
           let under = c.convert(p, from: nil), slip = hypot(under.x - held.x, under.y - held.y) * sv.magnification
           if slip > 1 { finish(name, "pinching \(m < 0 ? "out" : "in") at \(sv.magnification), the board slipped \(slip) pt from under the fingers") }
           step()
         }
       }
       step()
-    }
-    // a zoom that left the board under the view, at 25 %
-    func missed(_ when: String, wait: Double, then next: @escaping () -> Void) {
-      d.wc.place(origin: NSPoint(x: corner.minX - 800, y: corner.minY - 300), zoom: 0.25)
-      d.later(0.4) {
-        let at = c.showing.origin
-        c.reach.rest(Rect(x: 0, y: 0, w: 1, h: 1))
-        c.fitBoard()
-        d.later(wait) {
-          bounded(when)
-          if c.showing.origin != at { finish(name, "\(when), the view moved from \(at) to \(c.showing.origin)") }
-          next()
-        }
-      }
     }
     func grow(_ zoom: CGFloat, then next: @escaping () -> Void) {
       let w = d.window, frame = w.frame
@@ -1847,14 +1825,7 @@ extension SelfTest {
         pinch(Array(repeating: 0.06, count: 20), at: p) {
           if sv.magnification < out * 1.5 { finish(name, "a pinch in from \(out) zoomed to \(sv.magnification)") }
           bounded("after a pinch back in")
-          missed("after a zoom the board missed", wait: 0.4) {
-            // AppKit brackets some scrolls with no end
-            nc.post(name: NSScrollView.willStartLiveScrollNotification, object: sv)
-            missed("after a zoom the board missed, in a gesture that never ended", wait: 1.6) {
-              nc.post(name: NSScrollView.didEndLiveScrollNotification, object: sv)
-              grow(1) { grow(0.25, then: then) }
-            }
-          }
+          grow(1) { grow(0.25, then: then) }
         }
       }
     }
