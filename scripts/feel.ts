@@ -329,6 +329,14 @@ await waitFor("the board name prompt", () => a.run(`!document.querySelector("#sh
 await a.run(`document.querySelector("#sheet input").value = "Feel"`);
 await a.click('#sheet [data-sheet="ok"]');
 await waitFor("the board on a", () => a.click(".boards-group[data-group^=\"space:\"] li[data-board] .open"));
+await joinSpace(b, "Bo");
+await waitFor("the board on b", () => b.click(".boards-group[data-group^=\"space:\"] li[data-board] .open"));
+await waitFor("the board open on b", () => b.run(`document.body.dataset.screen === "board"`));
+// one camera on both screens, which the measures take them to share: a board first opened is fitted to its cards, and one
+// opened empty again as its first sync brings some, unless its camera has moved. So both open it empty and zoom to
+// 100 % about the same middle, ⇧0, before it has a card
+for (const br of [a, b]) await br.send("Input.dispatchKeyEvent", { type: "keyDown", key: ")", code: "Digit0", modifiers: 8 });
+await sleep(1000);
 // one card, made and left on a
 await a.mouse("mouseMoved", 300, 300);
 await a.doubleClick(300, 300);
@@ -336,12 +344,11 @@ await waitFor("a card in edit", () => a.run(`!!document.querySelector("[contente
 await a.send("Input.dispatchKeyEvent", { type: "char", text: "x" });
 await a.run(`document.activeElement.blur()`);
 await a.mouse("mousePressed", 900, 700, { clickCount: 1 }); await a.mouse("mouseReleased", 900, 700, { clickCount: 1 });
-await joinSpace(b, "Bo");
-await waitFor("the board on b", () => b.click(".boards-group[data-group^=\"space:\"] li[data-board] .open"));
 await waitFor("the card on b", () => b.run(`!!document.querySelector(".card")`), 20_000);
 await sleep(opt.direct ? 4000 : 1500);
 
 const now = () => a.run<number>("__now()");
+
 const pct = (xs: number[], p: number) => { const s = [...xs].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor((s.length - 1) * p + 0.5))]; };
 /** Mean with a 95 % CI over runs (t for small n). */
 const T = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13, 2.12, 2.11, 2.10, 2.09, 2.09];
@@ -591,7 +598,9 @@ if (only.has("launch")) {
   group = "launch";
   const known = [];
   for (let r = 0; r < RUNS; r++) {
-    // b starts again, as a phone does after the system ended it, on the board list
+    // b starts again, as a phone does after the system ended it, on the board list: the app opens on the board its tab
+    // had open, here none, as in scripts/launch.ts
+    await b.run(`sessionStorage.setItem("breezy.tab", JSON.stringify({ tab: crypto.randomUUID(), open: null }))`);
     await b.go("http://localhost:58565/");
     const t = await b.run<number>("performance.timeOrigin");
     // a missed presence counts as 20 s, as outages count as the time given up after, rather than ending the run
