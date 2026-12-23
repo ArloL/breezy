@@ -64,7 +64,7 @@ interface Peer {
   cursorTrack: Track | null;
   motion: Map<string, Track>;
   seqs: { cursor?: number; live?: number };
-  /** Overlay id → `{at, seq}` of its last live body that came while its sender did not hold it. */
+  /** Overlay or caret id → `{at, seq}` of its last live body that came while its sender did not hold it. */
   unheld: Map<string, { at: number; seq: number }>;
 }
 /** The live body of this device's gesture, or of an edit outside one (`once`). */
@@ -804,6 +804,8 @@ export class Live {
           }
         }
         p.caret = caretOf(b.caret as Body | null);
+        // its card's hold may come after it too
+        if (p.caret && !this.holds.get(from)?.has(p.caret.id)) p.unheld.set(p.caret.id, { at: now, seq: integral(b.seq) ? b.seq : Infinity });
         // a cursor inside a live body counts as a cursor body with its seq
         const c = Array.isArray(b.cursor) && pointOf({ board, x: b.cursor[0], y: b.cursor[1] });
         if (c && integral(b.seq) && b.seq > (p.seqs.cursor ?? 0)) {
@@ -848,7 +850,7 @@ export class Live {
       if (p.awaiting > this.storeCursor && now - p.awaitingAt < PUSHED_WAIT_MS) continue;
       p.awaiting = 0;
       const held = this.holds.get(conn) ?? new Set();
-      for (const id of [...p.overlay.keys()]) {
+      for (const id of new Set([...p.overlay.keys(), ...p.unheld.keys()])) {
         const u = p.unheld.get(id);
         if (held.has(id)) p.unheld.delete(id);
         // one shown ahead of a push this device now has, as for an edit outside a gesture, goes at once
