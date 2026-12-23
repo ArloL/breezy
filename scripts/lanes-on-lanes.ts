@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // How often two devices dropping lanes on lanes end with lanes lying on each other, or with boards that differ: the
 // fuzzer's hub with its own draw of operations, no faults. Four lanes side by side, then cards, and lanes dragged
-// far enough to meet. Nobody acts while another's gesture runs, unless --together.
+// onto each other. Nobody begins anything while another's gesture runs, unless --together; --verbose names, for a run
+// that ends so, what first left a device with lanes on lanes, and with DBG=1 its lanes before and after.
 //   node scripts/lanes-on-lanes.ts [--seeds 1-300] [--steps 60] [--web 2] [--swift 0] [--together] [--verbose]
+// On 2026-12-23, seeds 1-300, before and after a lane let go on another moves clear of it: web and web 300 and 3 runs
+// with lanes on lanes, 8 and 0 with boards that differ; web and Swift 299 and 4, 9 and 0.
 import { parseArgs } from "node:util";
-import { Hub } from "./fuzz/hub.ts";
+import { Hub, type Snapshot } from "./fuzz/hub.ts";
 import * as V from "./fuzz/virtual.ts";
 
 const { values: a } = parseArgs({
@@ -18,7 +21,6 @@ class Lanes extends Hub {
   made = 0;
   drops = 0;
   overlap = false;
-  lanes: unknown;
 
   override async randomOp(d: Device) {
     const r = this.rngOps;
@@ -26,7 +28,7 @@ class Lanes extends Hub {
     if (!a.together && this.gestures > 0) return;
     if (this.made < 4) return this.op(d, { op: "addLane", x: this.made++ * 312, y: 0 });
     const n = r.int(1000);
-    switch (r.weighted({ addCard: 4, drag: 3, dragLane: 6, undo: 1 })) {
+    switch (r.weighted({ addCard: 8, drag: 2, dragLane: 6, undo: 1 })) {
       case "addCard":
         return this.op(d, { op: "addCard", x: r.int(4) * 312 + 24, y: 72 + r.int(20) * 24 });
       case "drag":
@@ -68,27 +70,42 @@ class Lanes extends Hub {
     });
   }
 
+  /** With --verbose, what first left a device with lanes on lanes: its own operation, or what came from another. */
+  first = "";
+  was = new Map<Device, Snapshot>();
+
+  override async op<O extends Parameters<Hub["op"]>[1]>(d: Device, o: O, extra = {}) {
+    const r = await super.op(d, o, extra);
+    if (a.verbose && !this.first) {
+      for (const x of this.devices) {
+        if (!x.opened) continue;
+        const s = await this.command(x, { cmd: "state" }), was = this.was.get(x);
+        this.was.set(x, s);
+        if (!s.shown?.overlap) continue;
+        this.first ||= `${x.kind} ${x === d ? "its own" : "the other's"} ${o.op}${"phase" in o ? ` ${o.phase}` : ""}`;
+        if (process.env.DBG) for (const y of [was, s]) console.log(JSON.stringify(Object.values(y?.boards ?? {}).map((b) => b.lanes.map((l) => [l.id.slice(0, 3), l.x, l.y, l.w, l.h]))), JSON.stringify(y?.shown?.places.map(([id, v]) => [id.slice(0, 3), v])));
+      }
+    }
+    return r as never;
+  }
+
   override async check() {
     this.overlap = false;
     for (const d of this.devices) this.overlap ||= !!(await this.command(d, { cmd: "state" })).shown?.overlap;
-    this.lanes = Object.values((await this.command(this.devices[0], { cmd: "state" })).boards).map((b) => b.lanes.map((l) => [l.x, l.y, l.w, l.h]));
     return super.check();
   }
 }
 
-let last: unknown;
 let overlapping = 0, differing = 0, other = 0, drops = 0;
 for (let seed = lo; seed <= hi; seed++) {
   const h = new Lanes({ seed, steps: Number(a.steps), web: Number(a.web), swift: Number(a.swift), faults: false, restore: false, probes: 0, log: () => {} });
   const r = await h.run();
-  last = [r.stats.ops, h.lanes];
   const differs = r.problems.filter((p) => /differ|other than device|other than its store|stacked/.test(p.problem));
   drops += h.drops;
   if (h.overlap) overlapping++;
   if (differs.length) differing++;
   else if (!r.ok) other++;
-  if (a.verbose && (h.overlap || !r.ok)) console.log(`seed ${seed}:${h.overlap ? " lanes overlap;" : ""} ${r.problems.map((p) => p.problem).join("; ").slice(0, 300)}`);
+  if (a.verbose && (h.overlap || !r.ok)) console.log(`seed ${seed}:${h.overlap ? ` lanes overlap, first after ${h.first};` : ""} ${r.problems.map((p) => p.problem).join("; ").slice(0, 300)}`);
 }
-if (a.verbose) console.log(JSON.stringify(last));
 console.log(`${hi - lo + 1} runs, ${drops} lanes dropped: ${overlapping} end with lanes on lanes, ${differing} with boards that differ, ${other} with another problem`);
 process.exit(0);

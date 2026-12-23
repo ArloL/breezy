@@ -22,6 +22,7 @@ A native Mac app for the Breezy whiteboard: sticky-note cards and lanes on an in
 - `L` creates a 480 × 720 lane at the pointer; the toolbar's New Lane button creates one at the window centre.
 - Dragging the header moves the lane with every card whose centre lies inside it when the drag starts. Dragging the bottom-right corner resizes it, snapped. Double-clicking the header renames it.
 - Lanes draw behind all cards. Removing a lane keeps its cards.
+- No lane is let go on another (2026-12-23): a lane whose drag ends with it lying on another lane goes, with its cards, to the nearest place a grid clear of every other lane, found as a pasted pile's place is; the lane that was there stays. So does a lane made larger by its corner over another. A lane another person holds or makes counts where it is drawn, and where the board has it. Lanes that overlap already stay until one of them is dropped, and a lane that grows over another under its cards stays too.
 
 ### Stacking in lanes
 - A card belongs to the lane its centre is in. Lane cards float up their column (cards overlapping horizontally) to 72 pt below the lane top, keeping their order, a grid line at least 12 pt apart. Lanes grow to fit and never shrink by themselves. Cards on the open canvas stay where they are put.
