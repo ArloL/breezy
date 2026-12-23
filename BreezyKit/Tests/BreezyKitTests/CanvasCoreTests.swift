@@ -412,3 +412,13 @@ import Testing
   c.release()
   #expect(c.board.card("a").map { ($0.x, $0.y) }! == (24, 300))
 }
+
+/// Only a drag while another writes lands as drawn (#645).
+@MainActor @Test func aCardDraggedWhileNobodyWritesLandsByWhereTheOthersStoodAsItBegan() {
+  let c = canvas(board([card("a", 120, 144), card("d", 216, 144), card("b", 48, 72)], [lane("l", 0, 0, 288, 144)]))
+  c.press(at: Point(x: 230, y: 160))
+  c.dragged(to: Point(x: -58, y: -8))
+  #expect(c.held.ids == ["d"])
+  c.release()
+  #expect(["a", "b", "d"].map { c.board.card($0)!.y } == [216, 144, 72])
+}
