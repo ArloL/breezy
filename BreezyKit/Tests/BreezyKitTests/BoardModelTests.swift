@@ -235,3 +235,31 @@ import Testing
   #expect(ended == 1)
   #expect(!m.undoManager.canUndo)
 }
+
+/// A model with a lane, stacking as a device with cards 48 tall: a card put over the lane's header belongs at 72.
+private func unstacked() -> BoardModel {
+  var b = Board()
+  b.addLane(x: 0, y: 0)
+  let m = BoardModel(board: b)
+  m.restack = { $0.gravity({ _ in 48 }) }
+  return m
+}
+
+@Test func aStepEndsStackedThoughTheOperationThatMadeItForgotTo() {
+  let m = unstacked()
+  m.perform("New Card") { $0.addCard(x: 24, y: 0) }
+  #expect(m.board.cards[0].y == 72)
+  m.undoManager.undo()
+  #expect(m.board.cards.isEmpty && !m.undoManager.canUndo, "the stacking is in the step")
+
+  m.begin()
+  m.update { $0.addCard(x: 24, y: 0) }
+  #expect(m.board.cards[0].y == 0, "not while the gesture is under way: a held card stays under the pointer")
+  var told: [Double] = []
+  m.onChange = { [unowned m] _ in told += m.board.cards.map(\.y) }
+  m.end("New Card")
+  #expect(m.board.cards[0].y == 72 && told == [72])
+  m.onChange = nil
+  m.undoManager.undo()
+  #expect(m.board.cards.isEmpty && !m.undoManager.canUndo)
+}
