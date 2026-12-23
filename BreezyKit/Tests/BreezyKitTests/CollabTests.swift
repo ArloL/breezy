@@ -272,6 +272,90 @@ private func move(_ c: String, _ x: Double) -> (inout Board) -> Void {
   #expect(d.other.taken.isEmpty)
 }
 
+/// `d`'s board `b1` open, and a sync under way that waits at its push until `go`.
+@MainActor private final class MidSync {
+  let model: BoardModel
+  let session: Collab.Session
+  let binding: BoardBinding
+  private let d: Setup
+  private var waiting: CheckedContinuation<Void, Never>?
+
+  init(_ d: Setup) async {
+    self.d = d
+    (model, session) = d.open(d.b1)
+    binding = d.bindings.last!
+    let two = d.open(d.b2)
+    var first = true
+    d.transport.beforePush = { [unowned self] in
+      guard first else { return }
+      first = false
+      await withCheckedContinuation { self.waiting = $0 }
+    }
+    two.model.perform("Color") { $0.setColor([C3], 3) }
+    await d.settle()
+  }
+
+  func go() async {
+    waiting?.resume()
+    await d.settle()
+    await d.settle()
+  }
+
+  /// What the server has of the board.
+  func there() async -> Board {
+    var state = SpaceState()
+    (state.server, state.space, state.secret) = (d.store.state.server, d.store.state.space, d.store.state.secret)
+    let there = Store(state: state), clock = d.clock, t = FakeTransport(d.transport.server)
+    await SyncEngine(store: there, now: { clock.now }, transport: { _, _ in t }).sync()
+    return there.board(d.b1)
+  }
+}
+
+@MainActor @Test func aCardDroppedIntoALaneThatIsDraggedAtOnceIsPushedWithItsLaneAtTheDragsEnd() async {
+  let L = id(0xa1)
+  let d = await Setup(board([card(C1, 0, 0), card(C2, 480, 0)], [lane(L, 960, 0)]))
+  let m = await MidSync(d), model = m.model
+  model.begin()
+  m.session.hold([C1])
+  model.update(move(C1, 984))
+  model.end("Move")
+  model.begin()
+  m.session.hold([L, C1])
+  model.update {
+    $0.lanes[0].x = 1440
+    move(C1, 1464)(&$0)
+  }
+  m.binding.flush()
+  await m.go()
+  var b = await m.there()
+  #expect(b.card(C1)?.x == 0)
+  #expect(b.lane(L)?.x == 960)
+  #expect(d.other.taken == [C1, L])
+  model.end("Move Lane")
+  await d.settle()
+  b = await m.there()
+  #expect(b.card(C1)?.x == 1464)
+  #expect(b.lane(L)?.x == 1440)
+  #expect(d.other.taken.isEmpty)
+}
+
+@MainActor @Test func aCardDroppedAndOpenedAtOnceIsPushedWhereItWasDroppedWhileItsEditIsOpen() async {
+  let d = await Setup()
+  let m = await MidSync(d), model = m.model
+  model.begin()
+  m.session.hold([C1])
+  model.update(move(C1, 24))
+  model.end("Move")
+  model.begin()
+  m.session.hold([C1])
+  await m.go()
+  #expect(await m.there().card(C1)?.x == 24)
+  #expect(d.other.taken == [C1])
+  model.end("Edit Card")
+  await d.settle()
+  #expect(d.other.taken.isEmpty)
+}
+
 @MainActor @Test func tickReleasesHoldsThatNoGestureOrFinishExplainsOnTheSecondIdleTick() async {
   let d = await Setup()
   let (model, session) = d.open(d.b1)
