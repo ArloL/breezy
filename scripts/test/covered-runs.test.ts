@@ -16,7 +16,12 @@ setTimeout(() => { console.error("covered-runs ran past 60 s"); process.exit(1);
 type Job = { name: string; status: string; conclusion: string | null; runner_id: number; labels: string[] };
 type Jobs = { total_count: number; jobs: Job[] };
 const recorded = (name: string): Jobs => JSON.parse(readFileSync(join(root, `scripts/test/fixtures/covered-runs/${name}.json`), "utf8"));
-const waiting = () => recorded("waiting");
+/** The waiting run as recorded, with macos-build waiting too, as since it builds the release. */
+const waiting = (): Jobs => {
+  const { jobs } = recorded("waiting");
+  jobs.push({ name: "macos-build", status: "queued", conclusion: null, runner_id: 0, labels: ["macos-26-intel"] });
+  return { total_count: jobs.length, jobs };
+};
 /** The waiting run with its job `name` changed. */
 const changed = (name: string, change: Partial<Job>): Jobs => {
   const a = waiting();
@@ -28,9 +33,9 @@ const without = (name: string): Jobs => {
   return { total_count: jobs.length, jobs };
 };
 
-/** The waiting run once macos is green, `created` of the jobs that follow it green too and only desktop waiting. */
+/** The waiting run once macos-build is green, `created` of the jobs that follow it green too and only macos and desktop waiting. */
 const built = (...created: string[]): Jobs => {
-  const jobs = changed("macos", { status: "completed", conclusion: "success" }).jobs;
+  const jobs = changed("macos-build", { status: "completed", conclusion: "success", runner_id: 1 }).jobs;
   jobs.push(...created.map((name): Job => ({ name, status: "completed", conclusion: "success", runner_id: 1, labels: ["ubuntu-latest"] })));
   return { total_count: jobs.length, jobs };
 };
@@ -73,6 +78,7 @@ test("an older run whose every unfinished job waits for a Mac is ended", () => {
   // GitHub calls such a run in progress once any job of it has run
   assert.deepEqual(ends([{ id: 1, status: "in_progress" }]), [1]);
   assert.deepEqual(ends([{ id: 1, jobs: built("appcast", "release") }]), [1], "release done");
+  assert.deepEqual(ends([{ id: 1, jobs: changed("macos", { status: "completed", conclusion: "success", runner_id: 1 }) }]), [1], "the release's build waiting");
 });
 
 test("a run with anything else unfinished, started, red or yet to be created is left alone", () => {
@@ -143,7 +149,7 @@ test("the job alone may write actions, fails no run, holds no job up and runs fo
   assert.match(job, /^      run: scripts\/end-covered-runs\.sh$/m);
   assert.doesNotMatch(main, /needs:(\n    - [\w-]+)*\n    - covered-runs|needs: covered-runs/);
   // the jobs the script asks for by name are listed under their ids, so one renamed or named ends nothing unnoticed
-  for (const name of ["deploy", "macos", "relay", "release"]) {
+  for (const name of ["deploy", "macos-build", "relay", "release"]) {
     const block = new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)*`, "m").exec(main)?.[0];
     assert.ok(block, name);
     assert.doesNotMatch(block, /^    name:/m, name);

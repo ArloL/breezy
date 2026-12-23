@@ -3,13 +3,13 @@
 # the Macs go to the newest commit and to pull requests. Never fails: whatever it cannot tell, it leaves alone.
 set -uo pipefail
 
-# a run may be ended once deploy and relay are listed, and release too unless macos still waits, so that no job that
-# publishes is yet to be created, and every job not completed is queued for a Mac with no runner; a run with a red job is
+# a run may be ended once deploy and relay are listed, and release too unless macos-build still waits, so that no job
+# that publishes is yet to be created, and every job not completed is queued for a Mac with no runner; a run with a red job is
 # left to read, a re-run to whoever asked for it
 # shellcheck disable=SC2016
 waiting='.total_count == (.jobs | length)
   and (["deploy", "relay"] - [.jobs[].name] == [])
-  and any(.jobs[]; .name == "release" or (.name == "macos" and .status == "queued"))
+  and any(.jobs[]; .name == "release" or (.name == "macos-build" and .status == "queued"))
   and ([.jobs[] | select(.status != "completed")] | length > 0 and all(
     .status == "queued" and (.runner_id // 0) == 0 and any(.labels[]; startswith("macos"))))
   and all(.jobs[] | select(.status == "completed"); .conclusion == "success" or .conclusion == "skipped")'
