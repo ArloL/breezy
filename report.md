@@ -5,3 +5,4 @@ Geometry tests added; Swift modules measuring
 Rebase cases added
 Edits cases added
 Collab, BoardModel tests added
+BoardBinding tests added; re-measuring
