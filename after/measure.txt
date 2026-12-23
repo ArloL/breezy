@@ -1,0 +1,20 @@
+Mo opened, nothing typed: {"zoom":0.75,"label":null,"who":"Mo","covered":[]}
+lines 7
+Mo opening first: {"zoom":0.75,"label":null,"who":"Mo","covered":[]}
+Mo opening middle: {"zoom":0.75,"label":null,"who":"Mo","covered":[]}
+Mo opening last: {"zoom":0.75,"label":null,"who":"Mo","covered":[]}
+lines 7
+Mo 100 first: {"zoom":1,"label":null,"who":"Mo","covered":[]}
+Mo 100 middle: {"zoom":1,"label":null,"who":"Mo","covered":[]}
+Mo 100 last: {"zoom":1,"label":null,"who":"Mo","covered":[]}
+Mo done writing: label visible block
+Alexandra Bartholomew opened, nothing typed: {"zoom":0.75,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+lines 7
+Alexandra Bartholomew opening first: {"zoom":0.75,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+Alexandra Bartholomew opening middle: {"zoom":0.75,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+Alexandra Bartholomew opening last: {"zoom":0.75,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+lines 7
+Alexandra Bartholomew 100 first: {"zoom":1,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+Alexandra Bartholomew 100 middle: {"zoom":1,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+Alexandra Bartholomew 100 last: {"zoom":1,"label":null,"who":"Alexandra Bartholomew","covered":[]}
+Alexandra Bartholomew done writing: label visible block
