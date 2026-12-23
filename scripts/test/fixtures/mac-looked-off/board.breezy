@@ -1,0 +1,6 @@
+{"format": 1,
+ "lanes": [{"id": "l", "x": 336, "y": 72, "w": 998, "h": 1032, "title": "One"}],
+ "cards": [{"id": "a", "x": 360, "y": 144, "w": 240, "text": "First", "color": 1},
+           {"id": "b", "x": 648, "y": 144, "w": 240, "text": "Second", "color": 2},
+           {"id": "c", "x": 936, "y": 144, "w": 240, "text": "Third", "color": 3},
+           {"id": "d", "x": 360, "y": 480, "w": 240, "text": "Fourth", "color": 4}]}

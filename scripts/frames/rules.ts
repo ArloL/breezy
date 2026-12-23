@@ -5,7 +5,7 @@ import { column } from "./track.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
 export interface Finding {
-  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome";
+  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "edgeLeaps";
   /** The first and last frame's `t`, in ms. */
   from: number;
   to: number;
@@ -386,4 +386,60 @@ export function editorHolds(t: FrameTrack, max = 10): Finding[] {
 export function chrome(t: FrameTrack): Finding[] {
   const c = maybe(t, "coverTop").map(num);
   return runs(column(t, "t"), c.map((v) => v > 0), "chrome", (a, b) => `the board painted over the top bar for ${b - a + 1} frame${b > a ? "s" : ""}`);
+}
+
+/** A pinch zooms: one whose steps ask for more than `min` of zoom, Σ|ln(1 + magnify)|, moves the zoom at all. AppKit
+ * starts no magnify while a scroll it began is live, and zoomed out its bounce stops a few pt short of a document's edge
+ * and never ends the scroll: eight of the owner's pinches on 2612.0.270 did nothing, each after a pan at the board's edge.
+ * AppKit's own replay fails this too; the owner asks more than it gives. */
+export function answers(t: FrameTrack, min = 0.1): Finding[] {
+  const ts = column(t, "t").map(num), z = column(t, "zoom").map(num), m = column(t, "magnify").map(num), g = column(t, "gesture").map(num);
+  const out: Finding[] = [];
+  for (let i = 0; i < ts.length; i++) {
+    if (!g[i] && !m[i]) continue;
+    let j = i, asked = 0, last = i;
+    for (; j < ts.length && ts[j] - ts[last] < 120; j++) if (g[j] || m[j]) { asked += Math.abs(Math.log(1 + m[j])); last = j; }
+    const zs = z.slice(i, last + 1);
+    if (asked > min && Math.max(...zs) - Math.min(...zs) < 1e-4)
+      out.push({ rule: "answers", from: ts[i], to: ts[last], say: `a pinch asked for ${asked.toFixed(2)} of zoom and the zoom stayed at ${z[i].toFixed(4)}, the view ${Math.max(0, pastBoard(t)[i]).toFixed(1)} pt past the board` });
+    i = last;
+  }
+  return out;
+}
+
+/** A pan let go reaches the board's edge by its coast, not in one frame: of continuity's frames, those that take the
+ * view from inside the board to past its edge by more than `min` pt, where a hard flick's own frame is 80 to 160. AppKit
+ * puts a flick let go some 500 pt from a document's edge on that edge at once, at any zoom, so its own replay fails this
+ * too; on 2612.0.270 the owner saw 198, 521 and 538 pt go in a frame. */
+export function edgeLeaps(t: FrameTrack, min = 160): Finding[] {
+  const [ts, z, x, y, w, h, bx, by, bw, bh] = ["t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH"].map((f) => column(t, f).map(num));
+  // how far the view reaches past the board along one axis, in view pt
+  const past = (i: number, across: boolean) => {
+    const [c, v, b0, b1] = across ? [x[i], w[i], bx[i], bx[i] + bw[i]] : [y[i], h[i], by[i], by[i] + bh[i]];
+    return Math.max(b0 - c, c + v / z[i] - b1) * z[i];
+  };
+  return continuity(t).flatMap((f) => {
+    const i = ts.indexOf(f.to);
+    if (i < 1 || f.to - f.from >= 34) return [];
+    const dx = (x[i] - x[i - 1]) * z[i], dy = (y[i] - y[i - 1]) * z[i], across = Math.abs(dx) > Math.abs(dy), step = Math.abs(across ? dx : dy);
+    return step > min && past(i, across) > 0 && past(i - 1, across) <= 0.5
+      ? [{ rule: "edgeLeaps" as const, from: f.from, to: f.to, say: `one frame took the view ${step.toFixed(0)} pt ${across ? "across" : "down"} to the board's edge, ${past(i, across).toFixed(0)} pt past it` }] : [];
+  });
+}
+
+/** How often a coast's events reach the app: the median gap, in ms, between its frames that hold a wheel's delta; null
+ * with fewer than 20. The trackpad's come every 8 ms; with the dot grid at its densest, from 40 % up, the window server
+ * hands them over every 17 to 29, here as on the owner's other Mac. */
+export function cadence(t: FrameTrack): number | null {
+  const ts = column(t, "t").map(num), dx = column(t, "wheelDX").map(num), dy = column(t, "wheelDY").map(num), ph = column(t, "wheelPhase").map(num), mo = column(t, "momentumPhase").map(num);
+  const gaps: number[] = [];
+  let last: number | null = null;
+  for (let i = 0; i < ts.length; i++) {
+    if (ph[i] !== 0 || (mo[i] !== 1 && mo[i] !== 4)) { if (ph[i] !== 0) last = null; continue; }
+    if (dx[i] === 0 && dy[i] === 0) continue;
+    if (last !== null && ts[i] - last < 60) gaps.push(ts[i] - last);
+    last = ts[i];
+  }
+  gaps.sort((a, b) => a - b);
+  return gaps.length < 20 ? null : gaps[gaps.length >> 1];
 }
