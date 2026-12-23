@@ -4,3 +4,4 @@ started
 19:34 per-file pass on Linux: 9 of 44 files done, all green so far
 19:39 per-file pass: through lane-name; keys 32 red (Mac chords), harness 1 red (Mac ps/log)
 19:43 per-file pass: 21 of 44 files; red: keys 32, harness 1, link 1, looks 2
+19:46 per-file pass: 24 of 44 files; new-lane 3 red
