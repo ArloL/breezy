@@ -20,6 +20,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   private var restored = false
   /// Whether its person has scrolled, zoomed, clicked, pressed a key, chosen a menu command or edited since it opened.
   var touched = false
+  /// Of a board opened with nothing in it, until its first things come: going to them.
+  private var onFirst: (() -> Void)?
   /// The board takes in what shows once the view has been still this long, as the web app's once a wheel stops.
   private var resting: DispatchWorkItem?
   let finder = BoardFinder()
@@ -35,6 +37,10 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     window.minSize = NSSize(width: 480, height: 320)
     super.init(window: window)
     window.delegate = self
+    if model.board.cards.isEmpty && model.board.lanes.isEmpty {
+      let left = Library.shared.places[boardID]
+      onFirst = { [weak self] in self?.reopen(at: left) }
+    }
     let toolbar = NSToolbar(identifier: "board")
     toolbar.delegate = self
     toolbar.displayMode = .iconAndLabel
@@ -106,7 +112,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       // showed, and a row of it read as the zoom's flicker in every replayed stroke
       scrollView.frames = FrameRecorder(scrollView: scrollView, flight: canvas.core.flight)
       scrollView.frames?.fading = { [weak canvas = self.canvas] in Double(canvas?.host.layer?.animationKeys()?.count ?? 0) }
-      if !restored { reopen() }
+      if !restored { reopen(at: Library.shared.places[boardID]) }
       // from here on, a new zoom shows
       shownZoom = Self.percent(scrollView.magnification)
     }
@@ -124,10 +130,17 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     viewMoved()
   }
 
+  /// Something came from elsewhere: the first things of a board opened empty, if out of sight, are gone to.
+  func arrived() {
+    guard let go = onFirst, !(canvas.board.cards.isEmpty && canvas.board.lanes.isEmpty) else { return }
+    onFirst = nil
+    if !touched && shown(here) == nil { go() }
+  }
+
   /// Opens the board where this Mac left it, what was in the middle of its window in the middle of this one; fitted when
   /// it was never open here, or with nothing in sight there any more.
-  func reopen() {
-    guard let left = Library.shared.places[boardID], let shown = shown(left) else { return fit() }
+  func reopen(at left: Place?) {
+    guard let left, let shown = shown(left) else { return fit() }
     place(origin: canvas.doc(shown.rect).origin, zoom: shown.zoom)
   }
 
