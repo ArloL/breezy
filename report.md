@@ -17,3 +17,4 @@ Known to need a Mac so far: ⌘⌫ (delete to the line's start) in WebKit, which
 (Ctrl+⇧⌫ gives `deleteSoftLineBackward` in Chromium and Firefox, nothing in WebKit): 2 cases of `keys`.
 19:59 pushed the key mend: keys, undo, text, new-lane, link, looks green on Linux; harness next
 19:59 all 7 red files green on Linux and pushed; now native.e2e.ts on Linux and the jobs
+20:01 writing the pages job: split script done, timing a part
