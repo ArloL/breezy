@@ -356,13 +356,20 @@ export function gravity(b: Board, heightOf: HeightOf, by?: Beside, base: Layout 
   settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length, base });
 }
 
-/** Makes room in `b`, for the screen alone, for the cards another is writing in, `tall` their heights as typed: what
+/** Makes room in `b`, for the screen alone, for the cards others have in hand, `tall` their heights as typed: what
  * stands below one in its lane stands below it, and the lane grows, as once the edit is saved. Nothing goes up, so the
- * places kept for cards `held` in a drag here stay free. */
-export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: HeightOf, held: ReadonlySet<string> = new Set()) {
-  const h = (id: string) => tall.get(id) ?? heightOf(id), cards = b.cards.filter((c) => !held.has(c.id));
+ * places kept for cards `held` in a drag here stay free. With `was`, the board `b` shows others' edits over, also for a
+ * card another is making, which comes first at its top, and for one they moved from where `was` has it: what it left in
+ * its lane comes up, and where it is the others make room as their drag has them, by where it is on the grid. */
+export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: HeightOf, held: ReadonlySet<string> = new Set(), was?: Board) {
+  const h = (id: string) => tall.get(id) ?? heightOf(id), at = (c: Card) => was && tall.has(c.id) ? card(was, c.id) ?? null : undefined;
+  const moved = new Set(b.cards.filter((c) => at(c) && (at(c)!.x !== c.x || at(c)!.y !== c.y)).map((c) => c.id));
+  const left = b.lanes.filter((l) => was?.cards.some((c) => moved.has(c.id) && inLane(l, cardRect(c, h(c.id)))));
+  if (left.length) settle({ cards: b.cards.filter((c) => !moved.has(c.id)), lanes: left }, h, { held });
+  // copies of theirs, which stay as they show
+  const cards = b.cards.filter((c) => !held.has(c.id)).map((c) => (moved.has(c.id) ? { ...c, x: snap(c.x), y: snap(c.y) } : at(c) === null ? { ...c, y: c.y - 0.001 } : c));
   const lanes = b.lanes.filter((l) => cards.some((c) => tall.has(c.id) && inLane(l, cardRect(c, h(c.id)))));
-  if (lanes.length) settle({ cards, lanes }, h, { own: 0 });
+  if (lanes.length) settle({ cards, lanes }, h, { own: 0, held: moved });
 }
 
 /** Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let

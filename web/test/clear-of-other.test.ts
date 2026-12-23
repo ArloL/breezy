@@ -52,3 +52,27 @@ for (const c of fixtures.copies as Copy[]) {
     assert.deepEqual(app.model.board, was);
   });
 }
+
+/** A lane `[w, h]` at the origin with `cards`, and what another has in hand; `want`: each card's top as drawn, `h` the lane's length. */
+interface Room {
+  name: string;
+  lane: [number, number];
+  cards: Cards;
+  live: LiveOf;
+  want: { [id: string]: number };
+  h: number;
+}
+
+for (const c of fixtures.room as Room[]) {
+  test(c.name, () => {
+    const b: Board = { cards: cards(c.cards), lanes: [{ id: "l", x: 0, y: 0, w: c.lane[0], h: c.lane[1], title: "L" }] };
+    const app = new App(structuredClone(b), fakePorts), live = new Map(Object.entries(c.live));
+    assert.deepEqual(app.model.board, b, "the board is stacked");
+    app.overlay = () => live;
+    const drawn = app.view.shown();
+    assert.deepEqual(Object.fromEntries(drawn.cards.map((x) => [x.id, x.y] as const).sort()), Object.fromEntries(Object.entries(c.want).sort()));
+    assert.equal(drawn.lanes[0].h, c.h);
+    assert.deepEqual(app.model.board, b, "drawn only");
+    assert.equal(app.model.canUndo, false);
+  });
+}
