@@ -47,7 +47,7 @@ public final class BoardModel {
     let before = board
     change(&board)
     // within a gesture, its end does
-    if board != before && !inGesture { restack?(&board) }
+    if board != before && !inGesture { board = stacked() }
     guard board != before else { return }
     notify(before)
     record(before, name)
@@ -116,7 +116,10 @@ public final class BoardModel {
   public func end(_ name: String) {
     guard let start = gestureStart else { return }
     // a click changed nothing, and stacks nothing (#558)
-    if board != start { update { restack?(&$0) } }
+    if board != start {
+      let b = stacked()
+      update { $0 = b }
+    }
     cancelGesture()
     record(start, name)
     onGestureEnd?()
@@ -158,6 +161,13 @@ public final class BoardModel {
     let before = board
     board = new
     notify(before)
+  }
+
+  /// The board stacked, from a copy: a view measures against the model's board as it stacks.
+  private func stacked() -> Board {
+    var b = board
+    restack?(&b)
+    return b
   }
 
   private func cancelGesture() {
