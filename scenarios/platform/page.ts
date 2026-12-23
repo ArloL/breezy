@@ -50,13 +50,21 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
   throw new Error(`no ${text} in ${id}`);
 }, [text, id]);
 
-/** Once the camera has stood still for 100 ms: opening an edit at the sample's 75 % zooms to 100 %, at once here, as
+/** Once the camera has stood still for 100 ms and through two frames drawn since it was asked, or since it last moved:
+ * a camera yet to move stands still as well, and CI's Chromium drew no frame while 25 lines were typed, the caret then
+ * read 527 pt under the screen (run 51385946884). Opening an edit at the sample's 75 % zooms to 100 %, at once here, as
  * the pages ask for less motion, which took the spring's second off each test. */
-export const still = (page: Page) => page.waitForFunction(() => {
-  const w = window as unknown as { cam?: string; since?: number }, now = document.querySelector<HTMLElement>(".world")!.style.transform;
-  if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
-  return performance.now() - w.since! >= 100;
-});
+let asked = 0;
+export const still = (page: Page) => page.waitForFunction((ask) => {
+  const w = window as unknown as { cam?: string; since?: number; ask?: number; count?: number; frames?: number }, now = document.querySelector<HTMLElement>(".world")!.style.transform;
+  if (now !== w.cam || ask !== w.ask) {
+    if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
+    const count = w.count = (w.count ?? 0) + 1, frame = () => void (w.count === count && ++w.frames! < 2 && requestAnimationFrame(frame));
+    [w.ask, w.frames] = [ask, 0];
+    requestAnimationFrame(frame);
+  }
+  return w.frames! >= 2 && performance.now() - w.since! >= 100;
+}, ++asked);
 
 /** Double-clicks at `at`. Presses the page gets more than the app's DOUBLE_MS apart, as a loaded runner's first in Firefox
  * may come, are two clicks, and are made again; `press` makes them. */
