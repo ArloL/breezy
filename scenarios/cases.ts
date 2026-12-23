@@ -772,8 +772,17 @@ export const cases: Case[] = [
       // the drag leaves it deselected (#629), and the camera where it was, the lane above a short screen's top
       const dropped = item(await a.scene(), card);
       assert.ok(!dropped.selected, "the card is not selected after its drag");
-      const { y } = await a.screen(press(dropped));
-      if (y < 160) await pan(a, await a.screen(centre(item(at, lane))), 160 - y);
+      // swiped down to 200 from the top, by empty board in sight on every phone, right of the lane and under the top
+      // bar, a screen's height at a time: the lane's middle was under the bar on Android and above the page in Safari
+      // on an iPhone, and the board stayed
+      const from = item(at, lane), size = await a.size(), x = Math.min((await a.screen({ x: from.x + from.w, y: from.y })).x + 30, size.w - 16);
+      for (let y = (await a.screen(press(dropped))).y; y < 160;) {
+        const dy = Math.min(200 - y, size.h - 320);
+        await pan(a, { x, y: 160 }, dy);
+        const now = (await a.screen(press(dropped))).y;
+        assert.ok(now - y >= dy / 2, `the board did not scroll with a swipe ${Math.round(dy)} down from ${Math.round(x)},160 on a page of ${size.w} × ${size.h}: the card at ${Math.round(now)}, from ${Math.round(y)}`);
+        y = now;
+      }
       await a.tap(press(dropped));
       await a.tapOn('[data-act="duplicate"]');
       const text = item(await a.scene(), card).text;
