@@ -89,18 +89,35 @@ for (const engine of ENGINES) {
       front.nextElementSibling!.remove();
       const all = () => Array.from({ length: front.textContent!.length + 1 }, (_, at) => {
         const r = View.prototype.caretRect.call({ els: new Map([[id, { el }]]), state: { turned: null }, cam: { x: 0, y: 0, zoom: 1 } } as never, id, false, at)!;
-        return [r.x, r.y, r.h].map(Math.round).join();
+        return [r.x, r.y, r.h].map(Math.round);
       });
-      const links = all(), r = front.querySelector(".link")!.getClientRects()[0]!, link = [r.x, r.y, r.height].map(Math.round).join();
-      for (const l of front.querySelectorAll(".link")) l.replaceWith(l.textContent!);
+      // every box of the text as it is drawn, unrounded
+      const boxes = () => {
+        const range = document.createRange();
+        range.selectNodeContents(front);
+        return [...range.getClientRects()].map((r) => [r.x, r.y, r.width, r.height].join());
+      };
+      const spans = [...front.querySelectorAll(".link")], r = spans[0]!.getClientRects()[0]!, link = [r.x, r.y, r.height].map(Math.round);
+      const links = all(), drawn = boxes();
+      // the text split where the link splits it, so that only the link's own style can move it
+      for (const l of spans) l.removeAttribute("class");
+      const unstyled = boxes();
+      for (const l of spans) l.replaceWith(l.textContent!);
       front.normalize();
-      return { texts: [links, all()], link };
+      return { texts: [links, all()], link, drawn, unstyled };
     }, CARD);
+    assert.deepEqual(carets.drawn, carets.unstyled);
+    // WebKit answers a caret in whole pixels, counted from where its run of text starts, which a link's end moves: each is
+    // within a pixel of its glyph, so two of the same one are at most 1 apart. Measured with DejaVu Sans on Ubuntu 26.04,
+    // where the period after this link was drawn at the same 210.75 either way, its caret at 210 and 211
+    const near = engine === "webkit" ? 1 : 0;
+    const apart = (a: number[], b: number[]) => Math.abs(a[0]! - b[0]!) > near || a[1] !== b[1] || a[2] !== b[2];
     // where the link starts a line of its own, Chromium puts the text's caret at the end of the line above
     const at = WITH.indexOf(LINK), [start] = carets.texts[0]!.splice(at, 1);
     carets.texts[1]!.splice(at, 1);
-    assert.deepEqual(carets.texts[0], carets.texts[1]);
-    assert.equal(start, carets.link, "the caret before the link is at its start");
+    assert.equal(carets.texts[0]!.length, carets.texts[1]!.length);
+    assert.deepEqual(carets.texts[0]!.flatMap((c, i) => apart(c, carets.texts[1]![i]!) ? [{ i, linked: c, plain: carets.texts[1]![i] }] : []), []);
+    assert.ok(!apart(start!, carets.link), `the caret before the link is at ${start}, its start at ${carets.link}`);
   }));
 }
 
