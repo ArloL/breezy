@@ -210,7 +210,7 @@ final class BoardScrollView: NSScrollView {
     stopPan()
   }
 
-  private func stopPan() {
+  func stopPan() {
     pan?.link.invalidate()
     pan = nil
   }

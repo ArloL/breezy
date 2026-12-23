@@ -71,6 +71,18 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS drop-on-top")
   }
 
+  /// The app's own check of the view gliding after a lane that moved clear out of sight.
+  func testTheViewFollowsALaneThatMovedClearOutOfSight() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1,
+     "lanes": [{"id": "m", "x": 0, "y": 0, "w": 288, "h": 480, "title": "Stays"}, {"id": "l", "x": 336, "y": 0, "w": 288, "h": 480, "title": "Dropped"}],
+     "cards": [{"id": "a", "x": 360, "y": 72, "w": 240, "text": "Comes along", "color": 1}]}
+    """#, ["-BreezySelfTest", "drop-follow", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS drop-follow")
+  }
+
   /// The app's own check of the press that ends an edit, whose merge no other device here could time.
   func testThePressThatEndsAnEditTakesTheCardDrawnThere() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
