@@ -76,6 +76,8 @@ import Testing
   c.press(at: Point(x: 10, y: 10))
   #expect(c.drag == nil)
   #expect(c.selection.isEmpty)
+  // only the double-click, which would edit, is refused
+  #expect(c.refused == nil)
 }
 
 @MainActor @Test func keysTypedAfterARefusedEditGoNowhere() {
