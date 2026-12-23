@@ -668,7 +668,8 @@ extension SelfTest {
       m.addItem(withTitle: "Nothing", action: #selector(NSObject.isProxy), keyEquivalent: "").target = d.canvas
       m.performActionForItem(at: 0)
     }
-    let bare = NSPoint(x: 120, y: 300)
+    // under no card and, on CI's 768 pt screen, above the scroller: at y 300 an empty board's press took its knob and hung
+    let bare = NSPoint(x: 120, y: 150)
     let touches: [(what: String, touch: ((Driver) -> Void)?)] = [
       ("untouched", nil),
       ("scrolled", { d in
