@@ -694,3 +694,123 @@ func whatWasTypedOfflineAsTheMacSleepsIsStillThereWhenItWakes(taken: Bool) async
   await sleep(d)
   #expect(await elsewhere(d) == ["C1 t"])
 }
+
+// MARK: what another is writing makes room on this screen alone (#645), as web/test/other-grows.test.ts
+
+private let (A, B, C, L) = (id(0xa1), id(0xb2), id(0xd4), id(0x11))
+private func lines(_ id: String, _ n: Int) -> String { ([id] + Array(repeating: "more", count: n - 1)).joined(separator: "\n") }
+private let lower = [A: 72.0, B: 264, C: 336]
+
+/// A device with cards A, B and C in a lane, its board open and drawn by a CanvasCore, and Bo's, who writes in A.
+@MainActor private final class Two {
+  let d: Setup
+  let model: BoardModel
+  let canvas: CanvasCore
+  var b1: String { d.b1 }
+  var drawn: [String: Double] { Dictionary(uniqueKeysWithValues: canvas.shown().cards.map { ($0.id, $0.y) }) }
+  var places: [String: Double] { Dictionary(uniqueKeysWithValues: model.board.cards.map { ($0.id, $0.y) }) }
+  /// What this device has stored, and has sent or would send, of the cards' places.
+  var kept: String { "\(places.sorted { $0.key < $1.key }.map(\.value)) \(d.store.board(b1).cards.map(\.y)) \(d.store.board(b1).lanes[0].h) \(d.store.pending.count) \(d.pushes)" }
+
+  init(h: Double = 720) async {
+    d = await Setup(board([card(A, 24, 72, "a"), card(B, 24, 144, "b"), card(C, 24, 216, "c")], [lane(L, 0, 0, 288, h)]))
+    let (model, session) = d.open(d.b1), binding = d.bindings[0]
+    self.model = model
+    let heights = { (b: Board) -> HeightOf in { id in Double(24 * (1 + (b.card(id)?.text.split(separator: "\n").count ?? 1))) } }
+    binding.restack = { $0.gravity(heights($0)) }
+    canvas = CanvasCore(model: model)
+    // by the store's lines, as the model's board is not to be read while it changes
+    canvas.heightOf = { [store = d.store, b1 = d.b1] in heights(store.board(b1))($0) }
+    canvas.overlay = { session.overlay() }
+    d.store.onChange = { _, remote in if remote { binding.pull() } }
+  }
+
+  /// Bo has typed `n` lines into card A.
+  func types(_ n: Int) {
+    d.other.hold([A])
+    d.other.sendLive(board: b1, items: [A: ["text": .string(lines("a", n))]], caret: nil)
+    d.relay.run()
+    d.clock.advance(1)
+  }
+
+  /// Bo ends the edit without a change.
+  func givesUp() async {
+    d.other.release()
+    await d.settle()
+    d.clock.advance(5)
+  }
+
+  /// Bo's edit ends with `n` lines in card A, saved and pulled here.
+  func saves(_ n: Int) async {
+    await elsewhere(d) { $0.apply([A: .fields(["text": .string(lines("a", n))])]) }
+    await d.engine.sync()
+    await givesUp()
+    #expect(d.live.overlay(on: b1).isEmpty)
+  }
+}
+
+@MainActor @Test func theCardsBelowOneAnotherWritesInStandBelowItAsItGrowsAndShrinksAndNothingOfItIsKeptOrSent() async {
+  let t = await Two(), kept = t.kept, at = t.places
+  t.types(6)
+  #expect(t.drawn == lower, "five lines added")
+  #expect(t.canvas.hit(at: Point(x: 144, y: 280)).card == B, "a click hits B where it is drawn")
+  t.types(1)
+  #expect(t.drawn == at, "and removed")
+  t.types(6)
+  #expect(t.drawn == lower)
+  #expect(t.kept == kept)
+  await t.givesUp()
+  #expect(t.drawn == at, "given up")
+  #expect(t.kept == kept)
+  t.types(6)
+  await t.saves(6)
+  #expect(t.drawn == lower && t.places == lower, "saved")
+  #expect(t.d.store.pending.isEmpty)
+}
+
+@MainActor @Test func aLaneNoLongerThanItsCardsIsDrawnLongerWhileAnotherWritesInIt() async {
+  let t = await Two(h: 288)
+  t.types(6)
+  #expect(t.canvas.shown().lanes[0].h == 408)
+  #expect(t.model.board.lanes[0].h == 288)
+  t.types(1)
+  #expect(t.canvas.shown().lanes[0].h == 288)
+  t.types(6)
+  await t.saves(6)
+  #expect(t.canvas.shown().lanes[0].h == 408)
+}
+
+@MainActor @Test func theCardOneWritesInGoesLowerOnTheBoardWithThoseAnothersLinesPush() async {
+  let t = await Two()
+  t.d.bindings[0].editing = { C }
+  t.model.begin()
+  t.model.update { $0.setText(C, "typed") }
+  let kept = t.places
+  t.types(6)
+  #expect(t.drawn == lower)
+  #expect(t.places == kept)
+  t.model.update { $0.setText(C, "typed on") }
+  #expect(t.drawn == lower)
+  await t.saves(6)
+  #expect(t.places == lower && t.model.inGesture)
+}
+
+@MainActor @Test func aCardDraggedBelowOneAnotherWritesInIsTakenWhereItIsDrawnAndLandsWhereItIsLetGo() async {
+  let t = await Two()
+  t.types(6)
+  // C, drawn at 336, to between A and B, drawn at 264
+  t.canvas.press(at: Point(x: 144, y: 360))
+  t.canvas.dragged(to: Point(x: 144, y: 264))
+  #expect(t.canvas.held.ids == [C], "taken up where it was drawn")
+  #expect(t.drawn == [A: 72, B: 336, C: 240], "B makes room below A's lines")
+  t.types(8)
+  t.canvas.dragged(to: Point(x: 144, y: 265))
+  #expect(t.drawn == [A: 72, B: 384, C: 240], "and for more of them, at the mouse's next move")
+  t.types(6)
+  t.canvas.release()
+  #expect(t.drawn == [A: 72, B: 336, C: 264], "let go")
+  #expect(t.places == [A: 72, B: 216, C: 144], "stored as without the other's lines")
+  await t.d.settle()
+  await t.saves(6)
+  #expect(t.places == [A: 72, B: 336, C: 264] && t.drawn == t.places)
+}

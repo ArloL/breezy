@@ -60,6 +60,19 @@ extension Records {
 }
 
 extension Board {
+  /// How tall the cards of this board are that others are writing in or widening, by `measure` of each as it shows; none
+  /// that the overlay also moves, as one dragged is.
+  public func tall(_ overlay: [String: LiveFields], measure: (Card) -> Double) -> [String: Double] {
+    var out: [String: Double] = [:]
+    for (id, f) in overlay where f["gone"] == nil && f["pos"] == nil {
+      let text = f["text"]?.string, w = f["w"]?.number.flatMap { $0.isFinite ? $0 : nil }
+      guard var c = card(id), text != nil || w != nil else { continue }
+      (c.text, c.w) = (text ?? c.text, w ?? c.w)
+      out[id] = measure(c)
+    }
+    return out
+  }
+
   /// This board as others' live edits show it; a new card appears, other unknown ids are left out.
   public func overlaid(_ overlay: [String: LiveFields]) -> Board {
     guard !overlay.isEmpty else { return self }
