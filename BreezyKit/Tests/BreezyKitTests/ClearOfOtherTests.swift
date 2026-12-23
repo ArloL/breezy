@@ -25,8 +25,20 @@ private struct ClearOfOther: Decodable {
     var testDescription: String { name }
   }
 
+  struct Drop: Decodable, CustomTestStringConvertible {
+    var name: String
+    var lanes: [[Double]]
+    var cards: [String: [Double]]
+    var live: [String: LiveFields]
+    var drag: [JSONValue]
+    var want: [String: [Double]]
+    var h: [Double]
+    var testDescription: String { name }
+  }
+
   var copies: [Copy]
   var room: [Room]
+  var drops: [Drop]
   static let all = try! JSONDecoder().decode(ClearOfOther.self, from: fixture("clear-of-other.json"))
 }
 
@@ -74,4 +86,20 @@ private func whatAnotherIsMakingOrMovingInALaneHasItsRoomOnTheScreenAlone(c: Cle
   #expect(drawn.lanes[0].h == c.h)
   #expect(core.board == was, "drawn only")
   #expect(!core.model.undoManager.canUndo)
+}
+
+@MainActor @Test(arguments: ClearOfOther.all.drops)
+private func aCardLandsWhereItIsLetGoAmongWhatIsDrawnAndAllElseIsAsStored(c: ClearOfOther.Drop) {
+  let core = core(c.cards, c.lanes.enumerated().map { lane("l\($0)", $1[0], $1[1], $1[2], $1[3]) }), was = core.board
+  core.overlay = { c.live }
+  let from = core.drawn().card(c.drag[0].string!)!, x = c.drag[1].number!, y = c.drag[2].number!
+  core.press(at: Point(x: from.x + 10, y: from.y + 10))
+  core.dragged(to: Point(x: (from.x + x) / 2, y: (from.y + y) / 2))
+  core.dragged(to: Point(x: x + 10, y: y + 10))
+  core.release()
+  #expect(Dictionary(uniqueKeysWithValues: core.board.cards.map { ($0.id, [$0.x, $0.y]) }) == c.want)
+  #expect(core.board.lanes.map(\.h) == c.h)
+  // one step
+  core.model.undoManager.undo()
+  #expect(core.board == was)
 }

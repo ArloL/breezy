@@ -372,23 +372,22 @@ export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: 
   if (lanes.length) settle({ cards, lanes }, h, { own: 0, held: moved });
 }
 
-/** Ends a drag among cards drawn lower for the lines another is adding, `room` theirs: the held land where they are let
- * go, and all else is as without those lines, which are not this device's to store, by `heightOf` and from `start`, the
- * board the drag began on: a lane is as long as it was or as its cards need, and a card it reached only as drawn stands
- * where it stood. */
-export function landDrawn(b: Board, ids: ReadonlySet<string>, room: Room, start: Board, heightOf: HeightOf, by?: Beside) {
-  land(b, ids, room);
-  const rect = (c: Card) => cardRect(c, heightOf(c.id)), was = new Map(start.cards.map((c) => [c.id, c]));
-  const free = (c: Card) => !ids.has(c.id) && was.has(c.id) && !start.lanes.some((l) => inLane(l, rect(was.get(c.id)!)));
-  const own = b.cards.filter((c) => !free(c));
-  for (const c of b.cards) if (free(c)) c.y = was.get(c.id)!.y;
-  // up the lanes as drawn, which hold them all, and only then the lanes as short as stored
-  settle({ cards: own, lanes: b.lanes }, heightOf);
-  for (const l of b.lanes) {
-    const s = start.lanes.find((x) => x.id === l.id);
-    if (s) l.h = Math.max(s.h, ...own.filter((c) => inLane(l, rect(c))).map((c) => lineBelow(rect(c)) - l.y));
+/** Ends a drag on a board drawn other than stored, for what others have in hand: on `shown`, the board as drawn with the
+ * held where they are let go, `tall` its heights. Each lands below the card of its lane it lands below there, on the
+ * board as without what is only drawn, which is not this device's to store: the others as on `start`, the board the drag
+ * began on, where a lane has the cards it had. */
+export function landDrawn(b: Board, ids: ReadonlySet<string>, shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf) {
+  settle(shown, tall, { held: ids, land: true });
+  const base = layout(start, ids), rect = (c: Card) => cardRect(c, tall(c.id));
+  for (const [i, c] of shown.cards.filter((c) => ids.has(c.id)).sort((p, q) => p.y - q.y).entries()) {
+    const l = shown.lanes.find((l) => inLane(l, rect(c))), was = l && lane(start, l.id);
+    if (!was) continue;
+    const stood = (n: Card) => base.cardY.has(n.id) && inLane(was, cardRect(card(start, n.id)!, heightOf(n.id)));
+    const above = shown.cards.filter((n) => n.y < c.y && sharesColumn(rect(n), rect(c)) && stood(n)).sort((p, q) => q.y - p.y)[0];
+    // its top just after that one's, or the first of its column: stacking orders by tops
+    Object.assign(card(b, c.id)!, { x: c.x, y: (above ? base.cardY.get(above.id)! + 1 : was.y + STACK_TOP - 1) + i / 1000 });
   }
-  gravity(b, heightOf, by);
+  settle(b, heightOf, { base });
 }
 
 interface Box {

@@ -26,7 +26,7 @@ private func whatStandsBelowACardAnotherIsWritingInMakesRoomForItOnTheScreenAlon
     at.makeRoom(tall, heightOf: heightOf, held: Set(drop.keys))
     let room = Room(base: at.layout(excluding: Set(drop.keys)), heightOf: { tall[$0] ?? heightOf($0) })
     b.moveCards(drop.map { Origin(id: $0.key, x: $0.value[0], y: $0.value[1]) }, dx: 0, dy: 0, room: room)
-    b.landDrawn(Set(drop.keys), room: room, start: was, heightOf: heightOf)
+    b.landDrawn(Set(drop.keys), on: b, tall: room.heightOf, start: was, heightOf: heightOf)
   } else {
     b.makeRoom(tall, heightOf: heightOf, held: Set(c.held ?? []))
   }

@@ -171,6 +171,17 @@ public struct Hit: Sendable {
     return r
   }
 
+  /// The board as drawn for the cards `ids` held here to be let go on, and its heights; nil when it is the model's.
+  /// Without what others move, which is no neighbour to land by.
+  private func landing(_ ids: Set<String>) -> (Board, HeightOf)? {
+    let o = overlay(), tall = board.tall(o, measure: tallOf), heightOf = heightOf
+    guard !tall.isEmpty else { return nil }
+    var b = board.overlaid(o)
+    b.makeRoom(tall, heightOf: heightOf, held: ids, was: board)
+    b.cards.removeAll { o[$0.id]?["pos"] != nil }
+    return (b, { tall[$0] ?? heightOf($0) })
+  }
+
   /// The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it.
   private func roomNow(_ d: Drag) -> Room? {
     d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id)), on: model.start ?? board) : d.room
@@ -368,9 +379,9 @@ public struct Hit: Sendable {
     switch d.kind {
     case .cards:
       if d.moved, let room = roomNow(d) {
-        let ids = Set(d.origins.map(\.id)), start = model.start
+        let ids = Set(d.origins.map(\.id)), start = model.start, at = landing(ids)
         model.update {
-          if room.live, let start { $0.landDrawn(ids, room: room, start: start, heightOf: heightOf, beside: model.beside) } else { $0.land(ids, room: room) }
+          if let at, let start { $0.landDrawn(ids, on: at.0, tall: at.1, start: start, heightOf: heightOf) } else { $0.land(ids, room: room) }
         }
         onLand()
       } else if let id = d.id {
