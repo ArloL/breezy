@@ -89,6 +89,9 @@ export const HOLD_GRACE_MS = 1_000;
 /** How long overlays wait at most for the pull of a version their sender pushed, past a slow network's retries: should it
  * never come, they would stay for good. */
 export const PUSHED_WAIT_MS = 60_000;
+/** How long a hidden app's live layer stays open at most for a push under way, as the push may never be answered. */
+export const LEAVE_MS = 2_000;
+let leaves = 0;
 export const IDLE_CURSOR_MS = 60_000;
 export const MAX_BACKOFF_MS = 30_000;
 export const PING_MS = 5_000;
@@ -240,6 +243,8 @@ export class Live {
   /** The last connection this layer had, which the next one replaces. */
   lastId: string | null;
   wanted: boolean;
+  /** Which `closeAfter` is waiting to close, 0 for none. */
+  leaving = 0;
   failures: number;
   retrying: boolean;
   /** Counts back-offs, so that one overtaken by an earlier reconnect does nothing. */
@@ -419,6 +424,7 @@ export class Live {
   /** Closes: the relay drops what it held, and `connect` asks again for what a gesture still under way holds. */
   close(): void {
     this.wanted = false;
+    this.leaving = 0;
     // opening again, as when the app shows again, need not wait out a back-off
     this.retrying = false;
     this.retries++;
@@ -428,6 +434,19 @@ export class Live {
     this.ws = null;
     ws?.close();
     this.reset();
+  }
+
+  /** Closes as the app is hidden: once `busy`, the sync cycle that pushes what was just written, has settled and what
+   * it announced has gone, LEAVE_MS from now at most, unless `connect` asks for the socket again meanwhile. Closing at
+   * once took the text off others' boards until their next poll, the `pushed` that brings it told to nobody (#578). */
+  closeAfter(busy: Promise<unknown> | null): void {
+    if (this.leaving && !this.wanted) return;
+    if (!busy || !this.connected) return this.close();
+    this.wanted = false;
+    const n = (this.leaving = ++leaves);
+    const end = () => n === this.leaving && (this.wanted ? (this.leaving = 0) : this.close());
+    this.schedule(LEAVE_MS, end);
+    busy.catch(() => {}).then(() => this.out).then(end);
   }
 
   open(): void {

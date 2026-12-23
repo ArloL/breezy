@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Collab } from "../sync/collab.ts";
 import { GestureHolds } from "../sync/gesture-holds.ts";
-import { Live } from "../sync/live.ts";
+import { Live, LEAVE_MS } from "../sync/live.ts";
 import { emptyState, Store } from "../sync/store.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { encode, decode } from "../sync/base64.ts";
@@ -301,6 +301,75 @@ test("an edit open while the app is out of sight is pushed only once it has its 
   assert.deepEqual([...d.other.taken()], [C1]);
   assert.equal(e.ended, false);
   assert.equal(d.pushes(), before);
+});
+
+/** `d` typing "t mine" into C1, and what the other device's overlay said of C1 as each `pushed` reached it. */
+async function typingWatched(d: Awaited<ReturnType<typeof setup>>) {
+  const e = await editing(d);
+  d.clock.advance(30);
+  e.type("t mine");
+  await d.relay.run();
+  d.clock.advance(200);
+  assert.deepEqual(d.other.overlay(d.b1).get(C1), { text: "t mine" });
+  const told: unknown[] = [];
+  d.other.onPushed = (_, extra) => told.push({ shown: d.other.overlay(d.b1).get(C1), records: extra?.records.length });
+  return { e, told };
+}
+
+test("text typed as the app is hidden is pushed and told to others before the live layer closes, their overlay showing it until then", async () => {
+  const d = await setup();
+  const { e, told } = await typingWatched(d);
+  e.model.end("Edit");
+  d.collab.hidden();
+  // the hold is not let go before the push, nor the socket closed
+  assert.deepEqual([d.live.connected, d.live.mine.size], [true, 1]);
+  await d.settle();
+  await d.settle();
+  assert.deepEqual(told, [{ shown: { text: "t mine" }, records: 1 }]);
+  assert.equal(d.live.connected, false);
+  assert.deepEqual([d.other.taken().size, d.other.people(d.b1).length], [0, 0]);
+  assert.deepEqual(await elsewhere(d), [["C1", "t mine"]]);
+});
+
+test("a hidden app whose push is not answered closes its live layer 2 s on, and pushes once when it is", async () => {
+  const d = await setup();
+  const { e, told } = await typingWatched(d);
+  const before = d.pushes();
+  let answer = () => {};
+  d.transport.beforePush = () => new Promise<void>((r) => (answer = r));
+  e.model.end("Edit");
+  d.collab.hidden();
+  await d.relay.run();
+  d.clock.advance(LEAVE_MS - 1);
+  assert.equal(d.live.connected, true);
+  d.clock.advance(1);
+  await d.relay.run();
+  assert.equal(d.live.connected, false);
+  assert.deepEqual([d.other.taken().size, d.other.people(d.b1).length, told.length], [0, 0, 0]);
+  answer();
+  await d.settle();
+  await d.settle();
+  assert.equal(d.pushes(), before + 1);
+  assert.deepEqual(await elsewhere(d), [["C1", "t mine"]]);
+});
+
+test("an app shown again before its push is answered keeps its live layer, and one hidden with nothing to push closes it at once", async () => {
+  const d = await setup();
+  const { e, told } = await typingWatched(d);
+  let answer = () => {};
+  d.transport.beforePush = () => new Promise<void>((r) => (answer = r));
+  e.model.end("Edit");
+  d.collab.hidden();
+  d.live.connect();
+  await d.relay.run();
+  answer();
+  await d.settle();
+  await d.settle();
+  d.clock.advance(LEAVE_MS);
+  assert.equal(d.live.connected, true);
+  assert.equal(told.length, 1);
+  d.collab.hidden();
+  assert.equal(d.live.connected, false);
 });
 
 test("a card another device took while the app was out of sight ends this one's edit alone", async () => {
