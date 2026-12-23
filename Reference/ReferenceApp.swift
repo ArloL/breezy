@@ -45,7 +45,7 @@ final class PlainBoard: NSView {
   override func updateLayer() { layer?.backgroundColor = NSColor.black.cgColor }
 }
 
-/// --zoom's dots, as main's GridView: one dot replicated across and down in the view's space, over the board only and
+/// --zoom's dots, as GridView drew them before 9a8e3131: one dot replicated across and down in the view's space, over the board only and
 /// hidden below 40 %, so a zoom step sets a spacing and draws nothing.
 final class ZoomGrid: NSView {
   private let rows = CAReplicatorLayer(), columns = CAReplicatorLayer(), dot = CALayer()
