@@ -141,6 +141,12 @@ public struct Hit: Sendable {
     }
     turn = { [unowned self] in turned = $0 }
     shown = { [unowned self] in drawn() }
+    // each step ends stacked as this core measures, until a binding stacks as its view does
+    if model.restack == nil {
+      model.restack = { [weak self, unowned model] b in
+        if let self { b.gravity(heightOf, beside: model.beside) }
+      }
+    }
   }
 
   /// The board as drawn: the model's with others' live edits over it. What stands below a card another is writing in
@@ -376,9 +382,7 @@ public struct Hit: Sendable {
         openLink(link)
       }
     case .lane:
-      // a loose card the lane came over now belongs to it: it takes its place now, not at the next change; a click is
-      // no change, as on the web, whose click begins no drag (#558)
-      if d.moved { model.update { $0.gravity(heightOf, beside: model.beside) } }
+      // a loose card the lane came over now belongs to it: the step's end stacks it
       model.end("Move Lane")
     case .resize:
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
@@ -466,7 +470,6 @@ public struct Hit: Sendable {
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
     model.update { $0.remove(ids) }
-    model.update { $0.gravity(heightOf, beside: model.beside) }
     model.end("Delete")
     selection = []
   }
@@ -485,7 +488,6 @@ public struct Hit: Sendable {
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
     model.update { $0.remove(ids) }
-    model.update { $0.gravity(heightOf, beside: model.beside) }
     model.end("Cut")
     selection = []
     flight.note(.transition, "cut", ["ids": .number(Double(ids.count))])
