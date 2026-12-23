@@ -387,3 +387,20 @@ export function chrome(t: FrameTrack): Finding[] {
   const c = maybe(t, "coverTop").map(num);
   return runs(column(t, "t"), c.map((v) => v > 0), "chrome", (a, b) => `the board painted over the top bar for ${b - a + 1} frame${b > a ? "s" : ""}`);
 }
+
+/** How often a coast's events reach the app: the median gap, in ms, between its frames that hold a wheel's delta; null
+ * with fewer than 20. The trackpad's come every 8 ms; with thousands of layers in the dot grid, the window server
+ * handed them over every 17 to 29, on two Macs. */
+export function cadence(t: FrameTrack): number | null {
+  const ts = column(t, "t").map(num), dx = column(t, "wheelDX").map(num), dy = column(t, "wheelDY").map(num), ph = column(t, "wheelPhase").map(num), mo = column(t, "momentumPhase").map(num);
+  const gaps: number[] = [];
+  let last: number | null = null;
+  for (let i = 0; i < ts.length; i++) {
+    if (ph[i] !== 0 || (mo[i] !== 1 && mo[i] !== 4)) { if (ph[i] !== 0) last = null; continue; }
+    if (dx[i] === 0 && dy[i] === 0) continue;
+    if (last !== null && ts[i] - last < 60) gaps.push(ts[i] - last);
+    last = ts[i];
+  }
+  gaps.sort((a, b) => a - b);
+  return gaps.length < 20 ? null : gaps[gaps.length >> 1];
+}

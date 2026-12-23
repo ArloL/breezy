@@ -1,0 +1,4 @@
+{"format": 1, "lanes": [],
+ "cards": [{"id": "a", "x": -18000, "y": -18000, "w": 240, "text": "Far", "color": 1},
+           {"id": "b", "x": 20000, "y": 20000, "w": 240, "text": "Away", "color": 2},
+           {"id": "c", "x": 360, "y": 144, "w": 240, "text": "First", "color": 3}]}
