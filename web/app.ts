@@ -694,8 +694,11 @@ export class App {
    * at the end of a lane's stack, which may be far above the screen. It glides the least that shows them whole; what
    * fills the screen, along or across, shows all it can. Cards that rest where they were let go, or in sight, even a
    * point from an edge, move nothing: a drop that moves the board for no reason is worse. */
-  follow(was: readonly (Point & { id: string })[]) {
-    const at = was.map((w) => [w, R.card(this.model.board, w.id)] as const).filter((p): p is readonly [Point, Card] => Boolean(p[1]));
+  followDrop(was: readonly (Point & { id: string })[]) {
+    const at = was.flatMap((w) => {
+      const c = R.card(this.model.board, w.id);
+      return c ? [[w, c] as const] : [];
+    });
     if (!at.some(([w, c]) => Math.abs(c.x - w.x) > R.GRID || Math.abs(c.y - w.y) > R.GRID)) return;
     const rs = at.map(([, c]) => this.view.rectOf(c)), cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom;
     const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));

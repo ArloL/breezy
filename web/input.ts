@@ -335,7 +335,7 @@ export class Input {
         else R.land(b, ids, room);
       });
       app.model.end("Move");
-      app.follow(was);
+      app.followDrop(was);
       this.app.ui.haptic();
     }
     if (d.action === "lane") {
