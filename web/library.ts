@@ -267,6 +267,8 @@ export class Library {
   open(id: string) {
     this.app.ui.closeMenu();
     this.keepPlace();
+    // off the board being left, where the others would see it stay
+    if (id !== this.id) this.pointerAt(null);
     this.binding?.flush();
     this.binding = null;
     this.session?.close();
@@ -340,6 +342,7 @@ export class Library {
   showList() {
     this.app.ui.closeMenu();
     this.keepPlace();
+    this.pointerAt(null);
     if (this.id) this.left.open = null;
     this.app.endEditing();
     this.binding?.flush();
