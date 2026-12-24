@@ -94,8 +94,9 @@ extension Board {
 
   /// Puts card `id`, being written here, where it was in its lane's column in `was`, now that others changed the lane to
   /// this, stored as `raw`: they stack around it but write no place for it, so where they moved cards past each other, the
-  /// room they left tells where it is for them; else it goes where it changes sides with the fewest cards. The lane's end
-  /// is room too, unless the card is `unsent`, made here and on no other board yet: nobody leaves that one any room.
+  /// room they left tells where it is for them; else it goes where it changes sides with the fewest cards, and of such
+  /// places to one with room. The lane's end has room for it, but tells no more than that, as no card stands below to show
+  /// a gap; and none if the card is `unsent`, made here and on no other board yet: nobody leaves that one any room.
   mutating func keepPlace(of id: String, raw: Board, was: Board, unsent: Bool = false) {
     guard let index = cardIndex(id), let l = stackedIn(cards[index]) else { return }
     let c = cards[index].rect(height: 0)
@@ -116,7 +117,7 @@ extension Board {
       }
       let full = (k == others.count ? unsent : raw.card(others[k].id)!.y - from < 3 * Metrics.grid) ? 1.0 : 0
       let crossed = Double(sides.enumerated().count { n, i in i.map { n < k ? $0 > at : $0 < at } ?? false })
-      let cost = moved ? full * 1e6 + crossed : crossed * 2 + full
+      let cost = (moved && (full > 0 || k == others.count) ? 1e6 : 0) + crossed * 2 + full
       if cost < least { (least, cards[index].y) = (cost, y) }
     }
   }
