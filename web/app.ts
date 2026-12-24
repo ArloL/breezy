@@ -71,6 +71,8 @@ export class App {
   readonly frames: FrameRecorder;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
+  /** What was turned before Find turned over another, until something else turns a card. */
+  private beforeFind: string | null | undefined;
   /** When a key last came, an edit was refused, or the other let go of what was refused. */
   private typed = 0;
   /** Where in its text a finger opened the card being edited, until it is typed in or its caret moved: the caret goes
@@ -177,6 +179,7 @@ export class App {
     const s = this.state;
     const next = id && R.card(this.model.board, id) ? id : null;
     if (next === s.turned) return;
+    this.beforeFind = undefined;
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
     // with room around it, as a back is turned to be read
@@ -802,7 +805,9 @@ export class App {
     s.found = m.id;
     const c = this.placed(m.id);
     // the hit's own pan is the only one, counted from what one was looking at
+    const before = this.beforeFind === undefined ? s.turned : this.beforeFind;
     this.turn(m.side === "back" ? m.id : null, false);
+    this.beforeFind = before;
     const l = !c && R.lane(b, m.id);
     if (c && !this.revealLine(c, m)) this.view.centreOn(this.view.rectOf(c));
     if (l) {
@@ -812,6 +817,13 @@ export class App {
       const part = (size: number, room: number, spare: number) => size * zoom + spare > room ? (room - 96) / zoom : size;
       this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left, 0), h: part(l.h, a.bottom - a.top, 32) });
     }
+    this.view.invalidate();
+  }
+
+  /** Shows no match, and turns back what Find turned. */
+  unfind() {
+    this.state.found = null;
+    if (this.beforeFind !== undefined) this.turn(this.beforeFind, false);
     this.view.invalidate();
   }
 
