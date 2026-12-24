@@ -71,3 +71,26 @@ for (const engine of ENGINES) test(`text put in a back that is still turning lea
   });
   assert.ok(line.top >= 0 && line.bottom <= line.height, `the caret's line is out of view: ${JSON.stringify(line)}`);
 }, { reducedMotion: "no-preference" }));
+
+// #742: grown as one types, the card lay under the cards below it, its new lines hidden
+for (const engine of ENGINES) test(`a loose card grown over another is drawn over it while written, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+  // the sample's loose cards, one under the other
+  await page.keyboard.press("Escape");
+  const at = (await page.locator('.cards [data-id="c-ideas"]').boundingBox())!;
+  await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
+  await still(page);
+  // cards take no pointer events, which the hit tests below go by
+  await page.addStyleTag({ content: ".cards * { pointer-events: auto !important }" });
+  const hidden = await page.evaluate(() => {
+    const mine = document.querySelector(".card.editing")!, a = mine.getBoundingClientRect();
+    return [...document.querySelectorAll(".cards .card:not(.editing)")].flatMap((o) => {
+      const b = o.getBoundingClientRect();
+      const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
+      const over = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom && y < innerHeight;
+      return over ? [!mine.contains(document.elementsFromPoint(x, y).find((e) => e.closest(".cards .card")) ?? null)] : [];
+    });
+  });
+  assert.ok(hidden.length, "the card grew over another");
+  assert.ok(!hidden.includes(true), "another card is drawn over the one written");
+}));

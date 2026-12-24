@@ -504,9 +504,9 @@ export class View {
     e.above = up || e.above && moving(e);
     el.style.width = `${r.w}px`;
     el.style.height = `${r.h}px`;
-    // the search's hit is drawn over the resting cards on this screen alone, whatever its place in the board's order; what is
-    // lifted, turned or dropped and moving, and an edit open beside the hit, stay over it (policy.ts's hitTest, as `front`)
-    el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : editing && s.found ? 850000 : s.found === c.id ? 800000 : i);
+    // the search's hit and the card being edited, which grows over those below, are drawn over the resting cards on this screen
+    // alone, whatever their place in the board's order, the edit on top; what is lifted, turned or dropped and moving stays over both (policy.ts's hitTest, as `front`)
+    el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : editing ? 850000 : s.found === c.id ? 800000 : i);
     const sheet = el.firstChild as Element;
     sheet.className = `sheet c${c.color}`;
     const [front, back, ear] = sheet.children as HTMLCollectionOf<HTMLElement>;
