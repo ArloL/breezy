@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { ENGINES } from "./page.ts";
-import { alike, each, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
+import { alike, each, keeping, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
 
 each("a board opens where it was left, after the list and after a reload, and the list if that was open", async (page, pan) => {
   const first = await start(page, pan);
@@ -146,3 +146,21 @@ for (const engine of ENGINES) test(`two tabs each come back to their own board, 
   await useHere(other);
   assert.deepEqual(await rested(other), { screen: "board" }, "the other tab its own, with no card on it");
 }));
+
+each("one's cursor is taken off a board one leaves for the list", async (page, pan) => {
+  await keeping(page, pan, [[0, 0]]);
+  // the list's device is in no space: a live layer that only records
+  await page.evaluate(async () => {
+    const { Library } = (await import("/library.js" as string)) as typeof import("../../web/library.ts");
+    const sent: boolean[] = [], none = () => [];
+    const live = { sendCursor: (_: string, x: number | null) => void sent.push(x !== null), setPresence: () => {}, selections: () => new Map(), cursors: none, carets: none, people: none, taken: none, overlay: () => new Map(), animating: () => false };
+    Object.assign(window, { sent });
+    Object.defineProperty(Library.prototype, "live", { get: () => live });
+  });
+  await pick(page, "Kept");
+  await page.mouse.move(600, 400);
+  await page.mouse.move(610, 410);
+  await toList(page);
+  const sent = await page.evaluate(() => (window as unknown as { sent: boolean[] }).sent);
+  assert.deepEqual([sent.includes(true), sent.at(-1)], [true, false]);
+});
