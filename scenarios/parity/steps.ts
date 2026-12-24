@@ -103,3 +103,24 @@ export function drawCorners(seed: number, n: number) {
   };
   return { setUp, steps: Array.from({ length: n }, one) };
 }
+
+/** Lanes with cards in them, and `n` drags of their corners, with a card dragged or a step undone between: what a
+ * corner's drag makes of a lane's column, and of the cards let go in it after. */
+export function drawColumns(seed: number, n: number) {
+  const r = new Rng(seed);
+  const lanes = Array.from({ length: 1 + r.int(2) }, (_, i) => ({ x: 200 + 620 * i + r.between(0, 100), y: r.between(380, 395) }));
+  const cards = Array.from({ length: 3 + r.int(4) }, () => ({ lane: r.int(lanes.length), dx: r.between(-100, 100), dy: r.between(-250, 200), loose: r.int(4) === 0 }));
+  const setUp: Steps = async (d, made) => {
+    for (const l of lanes) made.push(await d.addLane(l.x, l.y));
+    for (const c of cards) made.push(await d.addCard(lanes[c.lane]!.x + c.dx + (c.loose ? 330 : 0), lanes[c.lane]!.y + c.dy));
+  };
+  const one = (): Step => {
+    const fx = r.float(), fy = r.float(), to = { x: r.between(0, DESKTOP.w), y: r.between(0, DESKTOP.h) };
+    switch (r.weighted({ corner: 6, card: 3, undo: 1 })) {
+      case "corner": return { do: "drag", from: { lane: r.int(2), part: "corner", fx, fy }, to };
+      case "card": return { do: "drag", from: { card: r.int(8), fx, fy }, to };
+      default: return { do: "key", key: "z", meta: true };
+    }
+  };
+  return { setUp, steps: Array.from({ length: n }, one) };
+}
