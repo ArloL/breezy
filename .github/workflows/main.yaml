@@ -426,6 +426,9 @@ jobs:
       timeout-minutes: 9
       env:
         PART: ${{ matrix.part }}
+        # the browsers' profiles in memory: Firefox syncs its own to disk hundreds of times a case or two, and CI's
+        # disk can be slow (docs/escapes.md)
+        TMPDIR: /dev/shm
       run: node scripts/pages-parts.ts "$PART/$PARTS" | xargs node --test --test-force-exit
     # a failing native case's flight recording
     - if: ${{ failure() }}
