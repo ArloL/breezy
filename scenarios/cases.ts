@@ -1085,12 +1085,13 @@ export const cases: Case[] = [
       await a.pointer("move", { x: (from.x + to.x) / 2, y: from.y });
       await a.pointer("move", to);
       await s.settle();
-      const want = 24 + dw / 2;
+      // no narrower than a grid wider than its cards
+      const wide = Math.max(264, l.w + dw), want = (wide - 240) / 2;
       // the Swift core's scene is its model's, without what others hold: the Mac draws that in its view
-      if (!["swift", "mac"].includes(b.kind)) assert.deepEqual(await seen(), [want, want, l.w + dw], "while it is held");
+      if (!["swift", "mac"].includes(b.kind)) assert.deepEqual(await seen(), [want, want, wide], "while it is held");
       await a.pointer("up", to);
       await s.settle();
-      assert.deepEqual(await seen(), [want, want, l.w + dw], "let go");
+      assert.deepEqual(await seen(), [want, want, wide], "let go");
       at = await a.scene();
       await a.drag(centre(item(at, third)), centre(item(at, lane)));
       await s.settle();
