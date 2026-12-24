@@ -286,6 +286,13 @@ class WebDevice {
     return Array.from({ length: Math.min(count, ids.length) }, (_, i) => ids[(n + i) % ids.length]);
   }
 
+  /** Whether card or lane `id` is on the screen: another's live delete takes it off before the board loses it, and a
+   * person taps only what is there. */
+  drawn(id: string) {
+    const b = this.open!.app.view.shown();
+    return !!(R.card(b, id) || R.lane(b, id));
+  }
+
   op(o: Op) {
     const g = this.group;
     const m = this.open?.model;
@@ -336,8 +343,8 @@ class WebDevice {
       case "type": {
         // as a person edits through the app: the side wanted turned up, its text typed over, then finished
         const [id] = this.items("cards", o.n);
-        if (!id || m.inGesture) return null;
         const a = this.open!.app;
+        if (!id || m.inGesture || !this.drawn(id)) return null;
         this.noteTaken();
         a.turn(o.back ? id : null);
         a.beginEdit(id);
@@ -354,7 +361,7 @@ class WebDevice {
         const a = this.open!.app;
         if (!a.state.editing) {
           const [id] = this.items("cards", o.n);
-          if (!id || m.inGesture) return null;
+          if (!id || m.inGesture || !this.drawn(id)) return null;
           this.noteTaken();
           a.beginEdit(id);
         }
@@ -365,7 +372,7 @@ class WebDevice {
       case "laneTitle": {
         // as a person renames one through the app: its title typed over, then Return
         const [lid] = this.items("lanes", o.n);
-        if (!lid || m.inGesture) return null;
+        if (!lid || m.inGesture || !this.drawn(lid)) return null;
         const a = this.open!.app;
         this.noteTaken();
         a.beginRename(lid);

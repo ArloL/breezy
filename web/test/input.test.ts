@@ -636,3 +636,19 @@ test("a lane that moves clear leaves a loose card it was let go over", () => {
   dropAt(a, { x: 748, y: 634 });
   assert.deepEqual([places(a).l, places(a).a, places(a).f], [[648, 744], [672, 816], [792, 648]]);
 });
+
+test("a double tap off the notes being cleared, on a card with no title, takes the blank card away and no more", () => {
+  const b = board();
+  b.cards[0] = { ...b.cards[0]!, text: "", notes: "n" };
+  const a = new App(b, fakePorts);
+  a.turn("a");
+  a.beginEdit("a");
+  const f = (a.view as FakeView).focused!;
+  f.key("a", true);
+  f.key("Backspace", false);
+  a.input.doubleTap(a.view.toScreen({ x: 620, y: 80 }));
+  assert.deepEqual(a.model.board.cards, []);
+  assert.equal(a.state.editing, null);
+  assert.equal(a.state.turned, null);
+  assert.equal(a.model.inGesture, false);
+});

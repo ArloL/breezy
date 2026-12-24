@@ -401,10 +401,12 @@ export class App {
   /** Edits the side of card `id` facing up; focus stays synchronous so iOS shows the keyboard.
    * `tap` is where a finger opened it. */
   beginEdit(id: string, name = "Edit Card", tap?: Point) {
-    const c = R.card(this.model.board, id);
-    if (!c) return;
+    if (!R.card(this.model.board, id)) return;
     if (this.state.taken.has(id)) return this.refuse(id);
     this.endEditing();
+    // the edit's end takes a blank card away, this one too, and lets in what waited for it
+    const c = R.card(this.model.board, id);
+    if (!c) return this.state.turned === id ? this.turn(null) : undefined;
     this.model.begin();
     const back = this.state.turned === id;
     this.state.editing = { id, back, name };
