@@ -46,6 +46,8 @@ import Foundation
   private var visible = true
   /// What ⌘C or ⌘X last took.
   private var clip: Clip?
+  /// The card whose front is being written, as the Mac's editor holds it, and its undo step's name.
+  private var editing: (id: String, name: String)?
 
   init(_ index: Int, me: Person, seed: UInt64, directory: URL, host: SimHost) throws {
     self.index = index
@@ -198,6 +200,20 @@ import Foundation
     case "delete":
       let ids = Set(items(model.board.cards.map(\.id), try o.int("n"), try o.int("count")))
       model.perform("Delete") { $0.remove(ids) }
+    case "edit":
+      // as the Mac's editor: opened unless one is, then typed on at its end key by key; open until something ends it
+      if editing == nil {
+        guard !model.inGesture, let id = items(model.board.cards.map(\.id), try o.int("n"), 1).first else { break }
+        beginEdit(id)
+      }
+      guard let e = editing, var text = model.board.card(e.id)?.text else { break }
+      let heights = open.canvas.heightOf
+      for ch in try o.string("text") {
+        text.append(ch)
+        let tall = Self.height(text)
+        model.type(e.id, text, depth: 1, stepped: false) { $0 == e.id ? tall : heights($0) }
+      }
+    case "done": endEditing()
     case "type":
       let taken = open.group.live?.taken ?? []
       // as the apps, which begin, then hold, and edit nothing someone else holds
@@ -266,11 +282,18 @@ import Foundation
       pressedAt = nil
       open.canvas.release()
     case "cancel":
+      // an edit is given up, as a drag is
+      if editing != nil { cancelEditing() }
       pressedAt = nil
       open.canvas.cancel()
     case "key":
       // by name, as scenarios give them; ⌘Z and ⇧⌘Z as the Mac's Edit menu has them
       let key = try o.string("key"), shift = o["shift"]?.bool == true
+      // the editor has the keys: Esc finishes, and no other reaches the board
+      if editing != nil {
+        if key == "Escape" { endEditing() }
+        break
+      }
       if o["meta"]?.bool == true {
         switch key {
         case "c", "x": clip = (key == "c" ? open.canvas.copySelection(board: "") : open.canvas.cutSelection(board: "")) ?? clip
@@ -296,18 +319,58 @@ import Foundation
       let p = Point(x: try o.number("x"), y: try o.number("y"))
       switch try o.string("phase") {
       case "down":
-        canvas.press(at: p, clickCount: o["clicks"]?.int ?? 1, shift: o["shift"]?.bool == true, option: o["option"]?.bool == true)
+        // as the Mac's view: a press ends an edit, and takes what showed there before
+        let seen = canvas.hit(at: p)
+        endEditing()
+        canvas.press(at: p, on: seen, clickCount: o["clicks"]?.int ?? 1, shift: o["shift"]?.bool == true, option: o["option"]?.bool == true)
       case "move": if canvas.drag == nil { canvas.hover(at: p) } else { canvas.dragged(to: p) }
       case "up": canvas.release()
       case "cancel": canvas.cancel()
       case let phase: throw SimError("unknown phase \(phase)")
       }
     case "cursor": open.group.live?.sendCursor(board: open.id, x: o["x"]?.number, y: o["y"]?.number)
-    case "undo": if model.undoManager.canUndo { model.undoManager.undo() }
-    case "redo": if model.undoManager.canRedo { model.undoManager.redo() }
+    // the editor's own while it is open, which has nothing of the board's
+    case "undo": if editing == nil, model.undoManager.canUndo { model.undoManager.undo() }
+    case "redo": if editing == nil, model.undoManager.canRedo { model.undoManager.redo() }
     default: throw SimError("unknown op \(name)")
     }
     return .null
+  }
+
+  /// Edits card `id`'s front, as the Mac's `beginEdit`: nothing someone else holds.
+  private func beginEdit(_ id: String, name: String = "Edit Card") {
+    guard let open, open.model.board.card(id) != nil, !(open.group.live?.taken ?? []).contains(id) else { return }
+    open.model.beginTyping()
+    editing = (id, name)
+    open.session.hold([id])
+  }
+
+  /// Ends the edit in progress, if any, as the Mac's `endEditing`.
+  private func endEditing() {
+    guard let open, let e = editing else { return }
+    editing = nil
+    open.model.endTyping(e.id, e.name, heightOf: open.canvas.heightOf)
+  }
+
+  /// Gives the edit up, putting the board back as it began, or as `to`, as someone else has the card.
+  private func cancelEditing(to: Board? = nil) {
+    editing = nil
+    open?.model.cancel(to: to)
+  }
+
+  /// As the Mac's double-click: a card is edited, and off the lanes' headers and corners one is made and edited.
+  private func doubleClick(at p: Point) {
+    guard let open else { return }
+    let model = open.model, canvas = open.canvas
+    if let c = canvas.card(at: p) { return beginEdit(c.id) }
+    if let l = canvas.lane(at: p), p.y < l.y + Metrics.laneHeader || (p.x > l.x + l.w - 20 && p.y > l.y + l.h - 20) { return }
+    model.begin()
+    let shown = open.binding.shown()
+    model.beside = Beside(shown, over: model.board, heightOf: heights(shown))
+    var id = ""
+    model.update { id = $0.placeCard(x: p.x, y: p.y, heightOf: canvas.heightOf, beside: model.beside) }
+    canvas.selection = [id]
+    beginEdit(id, name: "New Card")
   }
 
   /// A point for `target`, as the web devices find one: the `n`th card's middle, the `n`th lane's header or corner, or the
@@ -376,6 +439,10 @@ import Foundation
     canvas.overlay = { session.overlay() }
     canvas.tallOf = { Self.height($0.text) }
     canvas.hold = { session.hold($0) }
+    canvas.editing = { [unowned self] in editing != nil }
+    canvas.onDoubleClick = { [unowned self] in doubleClick(at: $0) }
+    binding.editing = { [unowned self] in editing?.id }
+    binding.blocked = { [unowned self] in cancelEditing(to: $0) }
     open = Open(id: id, group: g, model: model, binding: binding, session: session, canvas: canvas)
     showLive(g)
     // as the apps do on opening a board
@@ -385,6 +452,7 @@ import Foundation
 
   private func close() {
     guard let o = open else { return }
+    endEditing()
     open = nil
     pressedAt = nil
     o.binding.flush()
