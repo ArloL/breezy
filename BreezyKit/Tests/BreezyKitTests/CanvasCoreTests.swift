@@ -590,6 +590,18 @@ private func twoLanes() -> Board {
   #expect(c.board == before)
 }
 
+/// As web/test/lane-column.test.ts: the columns are counted from where the cards stood as the drag began.
+@MainActor @Test func aLaneNarrowedToOneColumnAndWidenedPastWhereItBeganInOneDragHasItsCardsUnderWhereTheyStood() {
+  let c = canvas(board([card("a", 18, 72), card("p", 294, 72)], [lane("l", 0, 0, 552)]))
+  c.press(at: Point(x: 546, y: 714))
+  c.dragged(to: Point(x: 498, y: 714))
+  #expect(c.board.cards.map(\.x) == [132, 132])
+  c.dragged(to: Point(x: 570, y: 714))
+  #expect(c.board.cards.map(\.x) == [24, 312])
+  c.release()
+  #expect(c.board.cards.map { [$0.x, $0.y] } == [[24, 72], [312, 72]])
+}
+
 @MainActor @Test func aLanesCornerDraggedDownAloneMovesNoneOfItsCards() {
   let c = canvas(board([card("a", 24, 72), card("b", 36, 144)], [lane("l", 0, 0, 288)]))
   c.press(at: Point(x: 282, y: 714))

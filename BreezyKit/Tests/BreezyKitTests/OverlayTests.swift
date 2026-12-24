@@ -52,6 +52,17 @@ import Testing
   #expect(shown.lanes == [start.lanes[0], Lane(id: "m", x: 24, y: 48, w: 480, h: 240, title: "New")])
 }
 
+@Test func theCardsAnothersLaneTakesAlongMovedOrByItsCornerAreNotInThatOnesHand() {
+  let b = board([card("a", 24, 72)], [lane("l", 0, 0)])
+  let pos = { (x: Double, y: Double) in JSONValue.array([.number(x), .number(y)]) }
+  let tall = { (o: [String: LiveFields]) in b.tall(o) { _ in 48 }.keys.sorted() }
+  #expect(tall(["a": ["pos": pos(48, 72)]]) == ["a"])
+  #expect(tall(["l": ["pos": pos(24, 0)], "a": ["pos": pos(48, 72)]]) == [])
+  #expect(tall(["l": ["size": pos(528, 720)], "a": ["pos": pos(48, 72)]]) == [])
+  // one written in still is
+  #expect(tall(["l": ["size": pos(528, 720)], "a": ["pos": pos(48, 72), "text": .string("typed")]]) == ["a"])
+}
+
 @Test func heldItemsGoWhereTheyFloatOffTheGrid() {
   let b = board([card("a", 48, 24), card("b", 0, 0), card("c", 96, 0)], [lane("l", 0, 0)])
   let pos = { (x: Double, y: Double) in JSONValue.array([.number(x), .number(y)]) }
@@ -63,6 +74,8 @@ import Testing
   #expect(Records.floated(items, board: b, held: ["b"], by: .moved(0, 0))["b"] == nil)
   let resized = Records.floated([:], board: b, held: ["l"], by: .resized(7, 9))
   #expect(resized["l"] == ["size": pos(487, 729)])
+  // a lane's corner alone: the cards held with it are given no size
+  #expect(Records.floated(["a": ["pos": pos(48, 24)]], board: b, held: ["l", "a"], by: .resized(7, 9)) == ["a": ["pos": pos(48, 24)], "l": ["size": pos(487, 729)]])
   #expect(Records.floated(items, board: b, held: ["a"], by: nil) == items)
 }
 
