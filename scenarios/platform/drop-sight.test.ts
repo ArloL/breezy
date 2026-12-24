@@ -54,11 +54,13 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) {
 
   test(`on a phone, a card let go in a lane whose cards are above the screen comes to rest in sight, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
     const finger = new BrowserDevice(engine, page);
-    // the card reaching under the top bar, the lane beside it reaching in from the right, its cards above the screen:
-    // far enough that the card lands more than a grid step under the bar wherever within 16 pt the pan stops, as
-    // `followDrop` moves nothing for less
+    // the card reaching under the top bar, the lane beside it reaching in from the right, its cards above the screen
     const was = await panTo(page, finger, 250, -12);
     assert.ok(was.last.bottom < was.shows.top && was.lane.bottom > was.shows.top + 150, `the lane's cards are above the screen: ${JSON.stringify(was)}`);
+    // `followDrop` moves nothing for less than a grid step, and how far up the card lands is the font's doing: in CI's
+    // the last card's title wraps, a line more than in Inter
+    const step = 24 * 0.75, hides = was.shows.top - (was.last.bottom + step);
+    assert.ok(hides >= step, `the card would rest only ${hides} pt under the top bar: ${JSON.stringify(was)}`);
     // by its foot, which is clear of the bar
     await drag(finger, { x: was.card.left + 40, y: was.card.bottom - 4 }, { x: Math.min(340, was.lane.left + 100), y: was.lane.bottom - 80 }, 450);
     await still(page);
