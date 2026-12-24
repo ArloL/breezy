@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs a command that only needs the network, up to TRIES times: each try ended after LIMIT seconds, the Nth failed one
 # followed by N times WAIT seconds. Exits as the last try did, 124 when it was ended.
+# RETRY_CLEAN, if set, is run by bash before each further try, to remove what the last one left half done.
 # scripts/retry.sh TRIES LIMIT WAIT COMMAND…  (the Mac has no timeout, and bash 3.2)
 set -uo pipefail
 tries=$1 limit=$2 wait=$3
@@ -33,4 +34,5 @@ for ((try = 1; ; try++)); do
   fi
   echo "::warning::try $try of $tries failed with $rc, again in $((try * wait)) s: $*"
   sleep $((try * wait))
+  [ -z "${RETRY_CLEAN:-}" ] || bash -c "$RETRY_CLEAN"
 done
