@@ -83,9 +83,15 @@ extension Board {
         return (d.y < c.y) == (e.y < n.y)
       }
       guard kept else { continue }
-      // where the step has it in the same column, as far on as it was pushed
-      if let j = to.cards.firstIndex(where: { $0.id == c.id }), let tl = to.stackedIn(to.cards[j]), tl.id == l.id, to.cards[j].x - tl.x == c.x - l.x {
-        mine.cards[j].y += n.y - c.y
+      // where the step has it in the same column, as far on as it was pushed; a lane of another width has other
+      // columns, and it in one of them: no higher there than it stands, as two columns were stacked into one around what
+      // pushed it
+      if let j = to.cards.firstIndex(where: { $0.id == c.id }), let tl = to.stackedIn(to.cards[j]), tl.id == l.id {
+        if tl.w != l.w {
+          mine.cards[j].y = max(mine.cards[j].y + n.y - c.y, n.y)
+        } else if to.cards[j].x - tl.x == c.x - l.x {
+          mine.cards[j].y += n.y - c.y
+        }
       }
       base.cards[i].y = n.y
     }

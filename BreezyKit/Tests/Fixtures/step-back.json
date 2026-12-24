@@ -25,11 +25,11 @@
       "want": { "L": [24, 144], "a": [48, 72], "b": [48, 216], "c": [48, 288] }
     },
     {
-      "name": "an undo of two columns narrowed to one, a card let go on top since: each back in its own column, below that card",
+      "name": "an undo of two columns narrowed to one, a card let go on top since: each back in its own column, no higher than it stands, so below that card",
       "from": { "w": 528, "cards": { "a": [144, 72], "b": [144, 144] } },
       "to": { "w": 552, "cards": { "a": [18, 72], "b": [294, 72] } },
       "now": { "w": 528, "cards": { "L": [144, 72], "a": [144, 144], "b": [144, 216] } },
-      "want": { "L": [144, 72], "a": [18, 144], "b": [294, 144] }
+      "want": { "L": [144, 72], "a": [18, 144], "b": [294, 216] }
     }
   ],
   "keep": [
