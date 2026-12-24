@@ -1,1 +1,1 @@
-Found: flush lanes can't grow at all; candidate rule tried on web
+Parity, mutants, two-person sims fine so far; running the suites
