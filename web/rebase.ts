@@ -106,21 +106,25 @@ export function stepBack(from: Board, to: Board, now: Board): Board {
  * stored as `raw`: they stack around it but write no place for it, so where they moved cards past each other, the room
  * they left tells where it is for them; else it goes where it changes sides with the fewest cards, and of such places to
  * one with room. The lane's end has room for it, but tells no more than that, as no card stands below to show a gap; and
- * none if the card is `unsent`, made here and on no other board yet: nobody leaves that one any room.
+ * none if the card is `unsent`, made here and on no other board yet: nobody leaves that one any room. A card that was not
+ * in `was` changes sides with it too if `live` has it, by its top where its maker shows it, another's card not finished
+ * when it came: above the written card if not below its top, as one made at a card's place pushes that down.
  */
-export function keepPlace(b: Board, raw: Board, was: Board, id: string, unsent = false) {
+export function keepPlace(b: Board, raw: Board, was: Board, id: string, unsent = false, live: ReadonlyMap<string, number> = new Map()) {
   const c = b.cards.find((x) => x.id === id), l = c && stackedIn(b, c);
   if (!c || !l) return;
   const column = (x: Board) => x.cards.filter((d) => stackedIn(x, d)?.id === l.id && sharesColumn({ ...d, h: 0 }, { ...c, h: 0 })).sort((p, q) => p.y - q.y);
   const all = column(b), others = all.filter((d) => d !== c), before = column(was).map((d) => d.id), at = before.indexOf(id);
   if (at < 0) return;
-  const stored = new Map(raw.cards.map((d) => [d.id, d.y])), sides = others.map((d) => before.indexOf(d.id)), known = sides.filter((i) => i >= 0);
+  const stored = new Map(raw.cards.map((d) => [d.id, d.y])), known = others.map((d) => before.indexOf(d.id)).filter((i) => i >= 0), top = column(was)[at]!.y;
+  // half a place off the card's own: on one side of it, between no others
+  const sides = others.map((d) => (before.includes(d.id) ? before.indexOf(d.id) : live.has(d.id) ? at + (live.get(d.id)! > top ? 0.5 : -0.5) : null));
   const moved = known.some((i, n) => i < known[n - 1]!);
   let least = Infinity, y = c.y;
   for (let k = 0; k <= others.length; k++) {
     const prev = others[k - 1], next = others[k], after = prev && all[all.indexOf(prev) + 1];
     const from = prev ? stored.get(prev.id)! + (after ? after.y - prev.y : 0) : l.y + STACK_TOP;
-    const full = (next ? stored.get(next.id)! - from < 3 * GRID : unsent) ? 1 : 0, crossed = sides.filter((i, n) => i >= 0 && (n < k ? i > at : i < at)).length;
+    const full = (next ? stored.get(next.id)! - from < 3 * GRID : unsent) ? 1 : 0, crossed = sides.filter((i, n) => i !== null && (n < k ? i > at : i < at)).length;
     const cost = (moved && (full || !next) ? 1e6 : 0) + crossed * 2 + full;
     if (cost < least) [least, y] = [cost, prev ? prev.y + 1 : l.y + STACK_TOP - 1];
   }

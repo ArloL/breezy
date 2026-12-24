@@ -57,7 +57,8 @@ import Testing
 
 struct StepBackCases: Decodable {
   struct Undo: Decodable { var name: String, after: [Double], before: [Double], pushed: Double, want: [Double] }
-  struct Keep: Decodable { var name: String, was: [String: [Double]], now: [String: [Double]], open: String, want: Double }
+  /// `live`: the tops of others' unfinished cards, as the live layer has them.
+  struct Keep: Decodable { var name: String, was: [String: [Double]], now: [String: [Double]], live: [String: Double]?, open: String, want: Double }
   var lane: [Double], undo: [Undo], keep: [Keep]
 }
 
@@ -73,7 +74,7 @@ struct StepBackCases: Decodable {
   for c in cases.keep {
     let of = { (cards: [String: [Double]]) in board(cards.sorted { $0.key < $1.key }.map { card($0.key, $0.value[0], $0.value[1]) }, lanes) }
     var b = of(c.now)
-    b.keepPlace(of: c.open, raw: of(c.now), was: of(c.was))
+    b.keepPlace(of: c.open, raw: of(c.now), was: of(c.was), live: c.live ?? [:])
     #expect(b.card(c.open)!.y == c.want, "\(c.name)")
   }
 }
