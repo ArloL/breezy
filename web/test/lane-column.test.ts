@@ -1,0 +1,80 @@
+// A lane's cards stand in one column after its corner was dragged: those it had go along with it, as one step.
+// BreezyKit's CanvasCoreTests play the same drags.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { App } from "../app.ts";
+import { Mouse } from "../mouse.ts";
+import * as R from "../rules.ts";
+import type { Board, Card } from "../types.ts";
+import { fakePorts } from "./fakes.ts";
+
+globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
+globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+
+const card = (id: string, x: number, y: number): Card => ({ id, x, y, w: 240, text: id, color: 1 });
+const CORNER = { x: 282, y: 714 };
+
+/** Lane "l" with a and b stacked in it, z loose beside it and m a lane further right with n in it. */
+function open() {
+  const board: Board = { cards: [card("a", 24, 72), card("b", 24, 144), card("z", 1200, 72), card("n", 840, 72)], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "L" }, { id: "m", x: 816, y: 0, w: 288, h: 720, title: "M" }] };
+  const app = new App(board, fakePorts), mouse = new Mouse(app);
+  app.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  return { app, mouse, xs: (...ids: string[]) => ids.map((id) => R.card(app.model.board, id)!.x), was: structuredClone(board) };
+}
+
+for (const dw of [48, 24, -24, -48, 264]) {
+  test(`a lane's corner dragged ${dw} pt across takes its cards along, and a card made or dropped there later joins them`, () => {
+    const { app, mouse, xs, was } = open(), { model } = app;
+    mouse.down({ ...CORNER, shiftKey: false, altKey: false }, 0);
+    mouse.move({ x: CORNER.x + dw, y: CORNER.y + 48 });
+    const want = R.card(model.board, "a")!.x;
+    assert.notEqual(want, 24, "while it is dragged");
+    assert.deepEqual(xs("a", "b", "z", "n"), [want, want, 1200, 840], "while it is dragged");
+    assert.deepEqual([...app.state.held].sort(), ["a", "b", "l"], "held, for the other to see them go");
+    mouse.up({ x: CORNER.x + dw, y: CORNER.y + 48 });
+    assert.deepEqual(xs("a", "b", "z", "n"), [want, want, 1200, 840]);
+    assert.deepEqual(R.lane(model.board, "l")!.w, 288 + dw);
+
+    const resized = structuredClone(model.board);
+    model.undo();
+    assert.deepEqual(model.board, was, "one step back");
+    model.redo();
+    assert.deepEqual(model.board, resized);
+
+    const made = app.newCard({ x: (288 + dw) / 2, y: 400 }, "centre")!;
+    app.endEditing();
+    mouse.down({ x: 1210, y: 80, shiftKey: false, altKey: false }, 0);
+    mouse.move({ x: 150, y: 500 });
+    mouse.up({ x: 150, y: 500 });
+    assert.deepEqual(R.cardsInLane(model.board, "l", app.heightOf).map((c) => [c.id, c.x]).sort(), [["a", want], ["b", want], [made, want], ["z", want]].sort());
+  });
+}
+
+test("a lane's corner dragged down alone moves none of its cards, ragged as they may be", () => {
+  const { app, mouse, xs } = open();
+  app.model.perform("Move", (b) => (R.card(b, "b")!.x = 36));
+  mouse.down({ ...CORNER, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: CORNER.x + 4, y: CORNER.y + 96 });
+  mouse.up({ x: CORNER.x + 4, y: CORNER.y + 96 });
+  assert.deepEqual(xs("a", "b"), [24, 36]);
+  assert.equal(R.lane(app.model.board, "l")!.h, 816);
+});
+
+test("a lane's corner dragged across leaves the card another holds where it is, and takes the others along", () => {
+  const { app, mouse, xs } = open();
+  app.others(new Map([["b", { device: "d", name: "Other", colour: "#000" }]]), new Map());
+  mouse.down({ ...CORNER, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: CORNER.x + 48, y: CORNER.y });
+  assert.deepEqual(xs("a", "b"), [48, 24]);
+  assert.deepEqual([...app.state.held].sort(), ["a", "l"]);
+  mouse.up({ x: CORNER.x + 48, y: CORNER.y });
+  assert.deepEqual(xs("a", "b"), [48, 24]);
+});
+
+test("a lane's corner drag given up puts its cards back", () => {
+  const { app, mouse, was } = open();
+  mouse.down({ ...CORNER, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: CORNER.x + 48, y: CORNER.y });
+  mouse.cancel();
+  assert.deepEqual(app.model.board, was);
+});

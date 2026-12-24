@@ -452,19 +452,22 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
   });
 }
 
-type LaneResize = { name: string; lanes: [x: number, y: number, w: number, h: number][]; also?: [x: number, y: number, w: number, h: number][]; to: [w: number, h: number][]; want: [w: number, h: number]; drawn?: [w: number, h: number] };
+type LaneResize = { name: string; lanes: [x: number, y: number, w: number, h: number][]; also?: [x: number, y: number, w: number, h: number][]; cards?: [x: number, y: number][]; loose?: [x: number, y: number][]; to: [w: number, h: number][]; want: [w: number, h: number]; "cards want"?: [x: number, y: number][]; drawn?: [w: number, h: number] };
 /** The first lane's corner dragged to each size of `to` in turn, `also` where others' lanes are drawn; `drawn` is the
- * size it shows at the last, off the grid. EditsTests.swift plays the same. */
+ * size it shows at the last, off the grid. `cards` were in it when the drag began and go along, `loose` ones were not.
+ * EditsTests.swift plays the same. */
 for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/lane-resize.json", import.meta.url), "utf8")) as LaneResize[]) {
   test(`a lane resized ${c.name}`, () => {
-    const b = board([], c.lanes.map((l, i) => lane(`${i}`, ...l)));
-    const others = structuredClone(b.lanes.slice(1));
+    const cards = (c.cards ?? []).map(([x, y], i) => card(`c${i}`, x, y)), loose = (c.loose ?? []).map(([x, y], i) => card(`f${i}`, x, y));
+    const b = board([...cards, ...loose], c.lanes.map((l, i) => lane(`${i}`, ...l)));
+    const others = structuredClone([b.lanes.slice(1), loose]), carried = { w: c.lanes[0]![2], cards: cards.map(({ id, x, y }) => ({ id, x, y })) };
     let drawn = { w: NaN, h: NaN };
-    for (const [w, h] of c.to) drawn = R.resizeLane(b, "0", w, h, (c.also ?? []).map(([x, y, w, h]) => ({ x, y, w, h })))!;
+    for (const [w, h] of c.to) drawn = R.resizeLane(b, "0", w, h, (c.also ?? []).map(([x, y, w, h]) => ({ x, y, w, h })), carried)!;
     const l = b.lanes[0]!;
     assert.deepEqual([l.x, l.y, l.w, l.h], [c.lanes[0]![0], c.lanes[0]![1], ...c.want]);
     if (c.drawn) assert.deepEqual([drawn.w, drawn.h], c.drawn);
-    assert.deepEqual(b.lanes.slice(1), others);
+    assert.deepEqual(cards.map((x) => [x.x, x.y]), c["cards want"] ?? c.cards ?? []);
+    assert.deepEqual([b.lanes.slice(1), loose], others);
   });
 }
 

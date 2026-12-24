@@ -566,3 +566,42 @@ private func twoLanes() -> Board {
   c.release()
   #expect(c.board.lane("l")!.w == 312)
 }
+
+/// As web/test/lane-column.test.ts: the cards a lane had go along as its corner is dragged across, one step with it.
+@MainActor @Test(arguments: [48.0, 24, -24, -48, 264]) func aLanesCornerDraggedAcrossTakesItsCardsAlongAsOneStep(dw: Double) {
+  let before = board([card("a", 24, 72), card("b", 24, 144), card("z", 1200, 72), card("n", 840, 72)], [lane("l", 0, 0, 288), lane("m", 816, 0, 288)])
+  let c = canvas(before)
+  func xs() -> [Double] { ["a", "b", "z", "n"].map { c.board.card($0)!.x } }
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 282 + dw, y: 762))
+  let want = c.board.card("a")!.x
+  #expect(want != 24)
+  #expect(xs() == [want, want, 1200, 840])
+  #expect(c.held.ids == ["l", "a", "b"])
+  c.release()
+  #expect(xs() == [want, want, 1200, 840])
+  #expect(c.board.lane("l")!.w == 288 + dw)
+  // where a card let go there lands
+  #expect(c.board.lane("l")!.column(for: Rect(x: 20, y: 300, w: 240, h: 48)) == want)
+  c.model.undoManager.undo()
+  #expect(c.board == before)
+}
+
+@MainActor @Test func aLanesCornerDraggedDownAloneMovesNoneOfItsCards() {
+  let c = canvas(board([card("a", 24, 72), card("b", 36, 144)], [lane("l", 0, 0, 288)]))
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 286, y: 810))
+  c.release()
+  #expect(["a", "b"].map { c.board.card($0)!.x } == [24, 36])
+  #expect(c.board.lane("l")!.h == 816)
+}
+
+@MainActor @Test func aLanesCornerDraggedAcrossLeavesTheCardAnotherHoldsWhereItIs() {
+  let c = canvas(board([card("a", 24, 72), card("b", 24, 144)], [lane("l", 0, 0, 288)]))
+  c.taken = { ["b"] }
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 330, y: 714))
+  #expect(c.held.ids == ["l", "a"])
+  c.release()
+  #expect(["a", "b"].map { c.board.card($0)!.x } == [48, 24])
+}
