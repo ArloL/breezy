@@ -18,7 +18,7 @@ extension CanvasView {
     let chars = CanvasCore.latin(event.charactersIgnoringModifiers ?? "", code: event.keyCode)
     if chars == "l" || chars == "L" {
       let m = convert(window!.mouseLocationOutsideOfEventStream, from: nil)
-      return addLane(at: m)
+      return addLane(at: m, pointed: visibleRect.contains(m))
     }
     if !core.key(code: event.keyCode, chars: chars) { super.keyDown(with: event) }
   }
@@ -31,13 +31,13 @@ extension CanvasView {
 
   func setColor(_ color: Int) { core.setColor(color) }
 
-  /// A lane right of the last one made, else near `p`, its name ready to type; nothing during a drag.
-  func addLane(at p: NSPoint) {
+  /// A lane right of the last one made, else near `p`; with the pointer there, the last one counts only while seen, its name ready to type; nothing during a drag.
+  func addLane(at p: NSPoint, pointed: Bool = false) {
     endEditing()
     guard !model.inGesture else { return }
     model.begin()
     var id = ""
-    let v = visibleRect, view = Rect(x: v.minX, y: v.minY, w: v.width, h: v.height)
+    let v = visibleRect, view = pointed ? Rect(x: v.minX, y: v.minY, w: v.width, h: v.height) : nil
     let s = shown.laneSpot(near: Double(p.x) - Metrics.laneWidth / 2, Double(p.y) - Metrics.laneHeight / 2, after: madeLanes, in: view,
                            heightOf: { overlayHeights[$0] ?? height($0) })
     model.update { id = $0.addLane(x: s.x, y: s.y) }

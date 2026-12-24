@@ -161,10 +161,11 @@ extension Board {
   }
 
   /// Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still
-  /// there, tops level and a grid from every card and lane in its way, while that is seen in `view`; else the nearest open spot.
-  public func laneSpot(near x: Double, _ y: Double, after made: [String], in view: Rect, heightOf: HeightOf) -> (x: Double, y: Double) {
+  /// there, tops level and a grid from every card and lane in its way; else the nearest open spot. Where a pointer says where, `view` is what it sees, and the last lane counts only
+  /// while seen in it.
+  public func laneSpot(near x: Double, _ y: Double, after made: [String], in view: Rect? = nil, heightOf: HeightOf) -> (x: Double, y: Double) {
     let w = Metrics.laneWidth, h = Metrics.laneHeight, g = Metrics.grid
-    guard let l = made.last(where: { lane($0) != nil }).flatMap(lane), l.rect.seen(in: view) else { return openSpot(w: w, h: h, near: x, y, heightOf: heightOf) }
+    guard let l = made.last(where: { lane($0) != nil }).flatMap(lane), view.map(l.rect.seen) ?? true else { return openSpot(w: w, h: h, near: x, y, heightOf: heightOf) }
     let taken = cards.map { $0.rect(height: heightOf($0.id)) } + lanes.map(\.rect)
     var at = l.x
     while let t = taken.first(where: { $0.intersects(Rect(x: at - g, y: l.y, w: w + 2 * g, h: h)) }) {
