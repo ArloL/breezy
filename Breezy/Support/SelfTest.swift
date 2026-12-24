@@ -381,7 +381,16 @@ extension SelfTest {
           }
           back()
         }
-        finish(name, nil)
+        // and a zoom key: the view stays where the key caught it, about its middle
+        drop(at: 0)
+        let clip = sv.contentView, mid = d.canvas.visibleRect.center
+        d.wc.zoomOut(nil)
+        rest {
+          let now = d.canvas.visibleRect.center
+          // the zoom's spring alone drifts up to 5 pt; a glide going on moves over 100
+          if abs(now.x - mid.x) > 20 || abs(now.y - mid.y) > 20 { finish(name, "glided on under a zoom key, from \(mid) to \(now) at \(clip.bounds)") }
+          finish(name, nil)
+        }
       }
     }
   }

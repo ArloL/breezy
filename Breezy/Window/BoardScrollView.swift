@@ -151,6 +151,7 @@ final class BoardScrollView: NSScrollView {
   /// Springs the zoom to `zoom` keeping clip view point `centre` in place, in log space so zooming
   /// in and out feel alike.
   func springMagnification(to zoom: CGFloat, centeredAt centre: NSPoint) {
+    stopPan()
     let z = min(max(zoom, minMagnification), maxMagnification)
     guard !Spring.reduced else {
       stopSpring()
