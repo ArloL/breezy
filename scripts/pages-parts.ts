@@ -13,7 +13,7 @@ const SECONDS: Record<string, number> = {
   "agent": 1, "back-caret": 90, "back": 12, "click": 4, "done": 11, "drag": 8, "drop-sight": 16, "drop": 4,
   "field-contract": 17, "first-sync": 15, "found": 31, "grid": 18, "grow": 7, "harness": 5, "hidden": 2, "keys": 69, "killed": 17,
   "lane-name": 24, "left": 30, "let-go": 24, "link": 17, "long-card": 38, "looks": 10, "new-lane": 5, "notice": 2, "on-cards": 45,
-  "paste": 30, "pointer-name": 1, "replay": 19, "rows": 1, "scrolled": 39, "sight-reader": 1, "silent": 23, "swipe": 2,
+  "paste": 30, "pointer-name": 1, "replay": 19, "rows": 1, "scrolled": 39, "sheets": 20, "sight-reader": 1, "silent": 23, "swipe": 2,
   "taken": 2, "text": 7, "undo": 11, "update": 13, "wheel": 1, "native.e2e": 78,
 };
 
