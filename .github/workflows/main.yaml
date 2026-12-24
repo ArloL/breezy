@@ -113,7 +113,8 @@ jobs:
   # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift; and whether it needs the
   # browser tests on Linux (scripts/pages-changes.sh), which read nothing of the Swift apps, the relay or the docs. A push
   # to main needs the Mac that builds the release only where it differs from the latest release in what the app builds or
-  # reads: 5 of the 20 releases to 2026-12-24 differed in nothing of it, and each was an update to install
+  # reads, and of this file in what is above the jobs or in a job the release needs: 8 of the 20 releases to 2026-12-24
+  # differed in nothing of it, and each was an update to install
   changes:
     runs-on: ubuntu-slim
     timeout-minutes: 5
