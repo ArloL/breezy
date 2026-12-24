@@ -674,7 +674,9 @@ export class Library {
     const r = await ask({
       title: "Server",
       message: "The address of your Breezy server. Boards are encrypted on this device; the server can’t read them.",
-      value: this.spaces.lastServer ?? "", placeholder: "https://example.com/breezy/sync.php", takes: "address", ok: "Create",
+      // one who only joined has typed none
+      value: this.spaces.lastServer ?? this.spaces.spaces.find((g) => g.store.state.server)?.store.state.server ?? "",
+      placeholder: "https://example.com/breezy/sync.php", takes: "address", ok: "Create", needed: "Type your server’s address.",
     });
     const server = r?.value?.trim();
     if (!server) return;
@@ -702,7 +704,8 @@ export class Library {
     if (!known) {
       const host = new URL(invite.server).hostname;
       const title = invite.name ? `Join “${invite.name}” on ${host}?` : `Join the space on ${host}?`;
-      if (opened && !(await ask({ title, ok: "Join" }))) return this.keepInvite(null);
+      // only Cancel refuses it: a stray tap beside would lose the invite for good
+      if (opened && !(await ask({ title, ok: "Join", beside: false }))) return this.keepInvite(null);
     }
     const g = known ?? this.spaces.join(invite);
     if (this.invite && parseInvite(this.invite)?.space === invite.space) this.keepInvite(null);
