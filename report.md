@@ -1,1 +1,1 @@
-code read, toolchain in, building
+own cases run, reading them
