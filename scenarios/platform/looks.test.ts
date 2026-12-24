@@ -254,4 +254,12 @@ for (const engine of ENGINES) test(`on a narrow phone, the zoom a card opens to 
   await finger.gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]);
   await page.waitForSelector("#zoom-level:not([hidden])");
   assert.deepEqual(await underZoom(page), []);
+  // and with Find open, which is under the top bar
+  await ends(page);
+  await page.waitForSelector("#zoom-level", { state: "hidden" });
+  await page.tap('[data-act="search"]');
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await press(page, "Meta+Minus");
+  await page.waitForSelector("#zoom-level:not([hidden])");
+  assert.deepEqual(await underZoom(page), []);
 }, { hasTouch: true, viewport: { width: 375, height: 812 } }));
