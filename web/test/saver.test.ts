@@ -72,3 +72,50 @@ test("a failed save is reported, and tried again on the next flush", async () =>
   assert.equal(s.failed, false);
   assert.deepEqual(errors, ["closed"]);
 });
+
+/** A saver whose writes settle when the test says, in any order. */
+function held() {
+  const writes: { land(): void; fail(): void }[] = [];
+  const s = new Saver(() => new Promise<void>((land, reject) => writes.push({ land, fail: () => reject(new Error("closed")) })));
+  const write = async () => {
+    s.schedule();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  const settle = async (n: number, how: "land" | "fail") => {
+    writes[n]![how]();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { s, write, settle };
+}
+
+test("a write that lands late leaves failed set by a newer one", async () => {
+  const { s, write, settle } = held();
+  await write();
+  await write();
+  await settle(1, "fail");
+  await settle(0, "land");
+  assert.equal(s.failed, true);
+  assert.equal(s.dirty, true);
+});
+
+test("a write that fails late does not set failed after a newer one landed", async () => {
+  const { s, write, settle } = held();
+  await write();
+  await write();
+  await settle(1, "land");
+  await settle(0, "fail");
+  assert.equal(s.failed, false);
+});
+
+test("failed follows the newest write to have settled, while a newer one is under way", async () => {
+  const { s, write, settle } = held();
+  await write();
+  await write();
+  await write();
+  await settle(1, "fail");
+  assert.equal(s.failed, true);
+  await settle(0, "land");
+  assert.equal(s.failed, true);
+  await settle(2, "land");
+  assert.equal(s.failed, false);
+});
