@@ -1,6 +1,6 @@
 import * as R from "./rules.ts";
 import { track } from "./press.ts";
-import { Menus } from "./menu.ts";
+import { eatClicks, Menus } from "./menu.ts";
 import { haptic } from "./haptics.ts";
 import { animate } from "./motion.ts";
 import { clampZoom } from "./view.ts";
@@ -59,6 +59,12 @@ export class UI {
     }
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
+    // the click or double click that closed a sheet ends there: its second click would open the board beneath
+    this.$("#sheet").addEventListener("click", (e) => {
+      const at = e.target as Element;
+      if (at.id === "sheet" || at.closest("button")) eatClicks(true);
+    });
+    // and on Find's own glass, where its field is still to be clicked
     this.$("#find").addEventListener("mousedown", (e) => e.target === e.currentTarget && e.preventDefault());
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {

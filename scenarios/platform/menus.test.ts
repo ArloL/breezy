@@ -1,10 +1,10 @@
-// Menus whole and reachable, in headless Chromium, Firefox
+// Menus whole and reachable, and a click that closes a menu or a sheet going no further, in headless Chromium, Firefox
 // and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
 import { ENGINES } from "./page.ts";
-import { keeping, open, site } from "./left.ts";
+import { keeping, open, site, start, toList } from "./left.ts";
 
 /** Whether all of `menu` is in the window, and each of its buttons is what a press on it hits, once scrolled to. */
 const reachable = (menu: Locator) => menu.evaluate((m) => {
@@ -18,6 +18,7 @@ const reachable = (menu: Locator) => menu.evaluate((m) => {
   return { whole: r.top >= 0 && r.bottom <= innerHeight, hidden: hidden.map((b) => b.textContent) };
 });
 const WHOLE = { whole: true, hidden: [] };
+const screen = (page: Page) => page.evaluate(() => document.body.dataset.screen);
 const middle = async (at: Locator) => {
   const r = (await at.boundingBox())!;
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -73,4 +74,36 @@ for (const engine of ENGINES) {
     }));
   }
 
+  for (const touch of [false, true]) test(`a ${touch ? "tap" : "click"} beside the list's menu only closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await start(page, "camera");
+    await toList(page);
+    const press = async (at: Locator) => {
+      const { x, y } = await middle(at);
+      await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    };
+    await press(page.locator('#top [data-act="more"], #boards [data-act="more"]').filter({ visible: true }));
+    await page.locator(".menu.more").waitFor();
+    const row = page.locator(".boards-list .open", { hasText: "Sample" });
+    await press(row);
+    await page.locator(".menu.more").waitFor({ state: "hidden" });
+    assert.equal(await screen(page), "boards");
+    await press(row);
+    await page.waitForFunction(() => document.body.dataset.screen === "board");
+  }, { hasTouch: touch }));
+
+  for (const button of ["cancel", "ok"]) test(`a double click on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await start(page, "camera");
+    await toList(page);
+    await page.click(".boards-list li .edit");
+    const at = await middle(page.locator(`[data-sheet="${button}"]`));
+    const row = page.locator(".boards-list .open", { hasText: "Sample" });
+    // the list moved to have the board's row under the button
+    await page.locator(".boards-groups").evaluate((list, by) => void (list.style.translate = `0 ${by}px`), at.y - (await middle(row)).y);
+    await page.mouse.dblclick(at.x, at.y);
+    await page.locator("#sheet").waitFor({ state: "hidden" });
+    assert.equal(await screen(page), "boards");
+    await page.waitForTimeout(100);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForFunction(() => document.body.dataset.screen === "board");
+  }));
 }
