@@ -1,1 +1,1 @@
-reading done; installing Swift 6.3.1 and node modules into the checkout (bounded 8 min), then tests first
+web core done and green (rules + input tests), pushed to claude/lane-corner-stop-resize-2w631e; Swift core next
