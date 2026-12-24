@@ -117,8 +117,9 @@ export class Model {
     if (this.inGesture || !from.length) return;
     const step = from.pop()!;
     const b = stepBack(step.from, step.to, this.board);
-    // others' changes since may leave gaps; with none, the board is as it was
-    if (!same(step.from, this.board)) this.restack(b);
+    // others' changes since may leave gaps; with none, the board is as it was, but for what another has not finished
+    // since, which it was not stacked around then
+    if (!same(step.from, this.board) || this.beside.cards.length || this.beside.lanes.length) this.restack(b);
     // back again to what shows now, others' cards in their order
     to.push({ from: structuredClone(b), to: this.board, name: step.name });
     this.board = b;

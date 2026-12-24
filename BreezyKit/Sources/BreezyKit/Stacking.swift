@@ -35,11 +35,19 @@ extension Board {
     let (c, l) = (cards.count, lanes.count)
     let theirs = by.board.cards.filter { card($0.id) == nil }, ids = Set(theirs.map(\.id))
     let fresh = by.board.lanes.filter { lane($0.id) == nil }
-    cards += theirs
-    lanes += fresh
-    settle({ ids.contains($0) ? by.heights[$0]! : heightOf($0) }, base: base, own: c)
-    cards.removeLast(cards.count - c)
-    lanes.removeLast(lanes.count - l)
+    var base = base
+    // a card pushed down past one of theirs comes after it the next time, so again until all stay: a card stacked at
+    // one step is not moved by the next, which changed nothing of it
+    for _ in 0...c {
+      let was = self
+      cards += theirs
+      lanes += fresh
+      settle({ ids.contains($0) ? by.heights[$0]! : heightOf($0) }, base: base, own: c)
+      cards.removeLast(cards.count - c)
+      lanes.removeLast(lanes.count - l)
+      if theirs.isEmpty || (base == nil && self == was) { break }
+      base = nil
+    }
   }
 
   /// Makes room, for the screen alone, for the cards others have in hand, `tall` their heights as typed: what stands

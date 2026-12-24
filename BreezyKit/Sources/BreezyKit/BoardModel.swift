@@ -201,8 +201,9 @@ public final class BoardModel {
     let settled = gestureStart ?? now, ended = inGesture
     cancelGesture()
     var b = Board.stepBack(from: from, to: to, now: settled)
-    // others' changes since may leave gaps; with none, the board is as it was
-    if settled != from { restack?(&b) }
+    // others' changes since may leave gaps; with none, the board is as it was, but for what another has not finished
+    // since, which it was not stacked around then
+    if settled != from || !beside.ids.isEmpty { restack?(&b) }
     // back again to what shows now, others' cards in their order
     undoManager.registerUndo(withTarget: self) { [b] in $0.restore(from: b, to: settled, name) }
     undoManager.setActionName(name)
