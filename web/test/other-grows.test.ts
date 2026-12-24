@@ -9,6 +9,7 @@ import { Mouse } from "../mouse.ts";
 import * as R from "../rules.ts";
 import { encode } from "../sync/base64.ts";
 import { Collab } from "../sync/collab.ts";
+import { cardRecord } from "../sync/records.ts";
 import { randomBytes } from "../sync/crypto.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { GestureHolds } from "../sync/gesture-holds.ts";
@@ -113,14 +114,26 @@ async function two(h = 720, more: Card[] = []) {
   binding.under = (was, began) => app.follow(was, began);
   engine.flushLocal = () => binding.flush();
   store.onChange = (_, remote) => remote && binding.pull();
+  // as the Library: what came in is shown in the next frame, a hold and what its holder makes of it at once, and the card
+  // one writes in is held only when what others hold or have selected changed, or while they edit (showPresence)
+  const shown = () => JSON.stringify([[...mine.selections(id)].map(([item, p]) => [item, p.colour]), [...mine.taken()]]);
+  let presence = shown(), edits = 0, dirty = false;
   mine.onChange = () => {
     binding.held();
-    app.stay();
+    dirty = true;
+  };
+  const frame = () => {
+    if (!dirty) return;
+    dirty = false;
+    const key = shown(), overlay = session.overlay().size;
+    if (key !== presence || overlay || edits) app.stay();
+    [presence, edits] = [key, overlay];
   };
   view.setCamera({ x: 0, y: 0, zoom: 1 });
   const settle = async () => {
     await engine.running;
     await relay.run();
+    frame();
   };
   /** What this device has sent or would send of the cards' places, and has stored of them. */
   const kept = () => JSON.stringify([named(model.board), named(store.board(id)), model.board.lanes[0].h, store.board(id).lanes[0].h, store.pending().length, transport.log.filter((x) => x === "push").length]);
@@ -142,6 +155,7 @@ async function two(h = 720, more: Card[] = []) {
       bo.hold([A]);
       bo.sendLive(id, { [A]: { text: text("a", lines) } });
       await relay.run();
+      frame();
       clock.advance(1000);
     },
     /** Bo has `items` in hand, as live fields. */
@@ -149,7 +163,18 @@ async function two(h = 720, more: Card[] = []) {
       bo.hold(Object.keys(items));
       bo.sendLive(id, items);
       await relay.run();
+      frame();
       clock.advance(1000);
+    },
+    /** Bo's new card `t`, saved and pulled here while he still has it. */
+    async sends(t: Card) {
+      const { server: at, space, secret } = store.state, his = new Store({ ...emptyState(), server: at, space, secret });
+      const e = new SyncEngine(his, { transport: () => new FakeTransport(server), now: clock.now });
+      await e.sync();
+      his.apply({ [t.id]: { fields: cardRecord(t, id, "z") } });
+      await e.sync();
+      await engine.sync();
+      await settle();
     },
     /** Bo ends the edit without a change. */
     async givesUp() {
@@ -383,4 +408,39 @@ test("a card another writes in stays below the card before it, which lines added
   assert.equal(order(named(d.model.board)), "a b c");
   await d.has({ [C]: { text: "c\ntyped\non" } });
   assert.equal(order(d.drawn()), "a b c", "as the other types on");
+});
+
+for (const [what, at] of [["above it", 144], ["at its place", 216]] as const) {
+  test(`the card one writes in stays where it is on the screen as another makes a card ${what}, writes in it and saves it`, async () => {
+    const d = await two();
+    d.app.beginEdit(C);
+    d.view.focused!.type("typed");
+    await d.settle();
+    const top = d.view.topOf(C)!, t = { id: T, x: 24, y: at, w: 240, text: "", color: 1 };
+    await d.has({ [T]: { kind: "card", pos: [24, at], text: "" } });
+    assert.equal(d.drawn().c, 288);
+    assert.equal(d.view.topOf(C), top, "made");
+    await d.has({ [T]: { kind: "card", pos: [24, at], text: "x\ny\nz" } });
+    assert.equal(d.view.topOf(C), top, "three lines in it");
+    await d.sends({ ...t, text: "x\ny\nz" });
+    assert.equal(d.view.topOf(C), top, "sent");
+    await d.givesUp();
+    assert.equal(d.view.topOf(C), top, "done");
+    assert.equal(d.app.state.editing?.id, C);
+    assert.equal(d.view.focused!.text(), "ctyped");
+  });
+}
+
+test("the card one writes in again stays where it is on the screen, though another wrote above it the last time", async () => {
+  const d = await two();
+  d.app.beginEdit(C);
+  await d.types(6);
+  d.app.endEditing();
+  await d.givesUp();
+  d.app.beginEdit(C);
+  d.view.focused!.type("typed");
+  await d.settle();
+  const top = d.view.topOf(C)!;
+  await d.types(3);
+  assert.equal(d.view.topOf(C), top);
 });
