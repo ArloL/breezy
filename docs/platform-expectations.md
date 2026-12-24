@@ -48,7 +48,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | D12 | Hardware keyboard on a phone | – | – | 1 | untested |
 | D13 | Tab | 1 | 1 | 1 | Tab green in the same headless browsers and test, over and back with no tab typed; ⇧Tab leaves the card and ends its edit; mac green for Tab (`BreezyUITests/PlatformRows.swift`); green on android, sent by adb, to the notes |
 | E1 | Trackpad pinch | 3 | 1 | 1 | untested |
-| E2 | ⇧-wheel pans sideways; line-unit wheels | 1 | 1 | – | ⇧-wheel green in headless Firefox as it is off the Mac, which panned up and down, fixed, and sideways and upright wheels in headless Chromium, Firefox and WebKit (`scenarios/platform/wheel.test.ts`); wheels counting lines by `web/test/wheel.test.ts`; a mouse of its own, whose ⇧-wheel macOS turns, untested; on mac a wheel up and down green (`BreezyUITests/PlatformRows.swift`), ⇧ untested, as XCUITest's scroll reaches the app unturned |
+| E2 | ⇧-wheel pans sideways; line-unit wheels | 1 | 1 | – | ⇧-wheel green in headless Firefox as it is off the Mac, which panned up and down, fixed (`scenarios/platform/wheel.test.ts`); its rule, and wheels counting lines, by `web/test/wheel.test.ts`; on the page a sideways wheel by `scenarios/platform/left.test.ts`, an upright one by `lane-name.test.ts` and `long-card.test.ts`; a mouse of its own, whose ⇧-wheel macOS turns, untested; on mac a wheel up and down green (`BreezyUITests/PlatformRows.swift`), ⇧ untested, as XCUITest's scroll reaches the app unturned |
 | E3 | Middle-drag autoscroll (Windows) | – | – | – | untested |
 | E4 | Pen and stylus | – | – | 1 | untested |
 | E5 | Touch, mouse and keyboard mixed (Windows, Linux) | – | – | – | untested |
