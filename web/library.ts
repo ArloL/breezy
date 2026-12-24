@@ -4,7 +4,7 @@ import { isOpen, storage } from "./sync/idb.ts";
 import { orSilent } from "./silence.ts";
 import { Binding } from "./binding.ts";
 import { sampleBoard } from "./sample.ts";
-import { ask } from "./sheet.ts";
+import { ask, putAway } from "./sheet.ts";
 import { chip } from "./presence.ts";
 import { floated, liveFields } from "./sync/overlay.ts";
 import { statusLines } from "./sync/engine.ts";
@@ -50,7 +50,7 @@ export class Library {
           location.reload();
         },
         say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
-        unsay: () => (document.getElementById("sheet")!.hidden = true),
+        unsay: putAway,
       });
     } catch (error) {
       // saving now could overwrite boards that failed to load
@@ -579,7 +579,7 @@ export class Library {
       ? "Breezy couldn’t reach the server of a shared space. Try again once it can."
       : "Reports go through a shared space’s server, and you aren’t in a space.";
     await ask(sent
-      ? { title: "Sent", message: `Say what looked ${looked} to the person who runs this space.`, cancel: null, notice: true }
+      ? { title: "Sent", message: `Say what looked ${looked} to whoever runs your Breezy server.`, cancel: null, notice: true }
       : { title: "Not Sent", message: unsent, cancel: null, notice: true });
   }
 
@@ -737,7 +737,8 @@ export class Library {
     if (!invite) return;
     const link = inviteLink(invite);
     try {
-      await navigator.share({ title: "Breezy invite", text: `Anyone with this link can read and change every board in “${g!.name}”.`, url: link });
+      // the link inside the text and no url beside it: a phone's Copy may take either alone, or run both together
+      await navigator.share({ title: "Breezy invite", text: `Join “${g!.name}” in Breezy: ${link} — anyone with this link can read and change every board in it.` });
       return;
     } catch (error) {
       if ((error as Error | undefined)?.name === "AbortError") return;

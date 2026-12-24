@@ -11,6 +11,16 @@ export interface Answer {
 const TAP_SLOP = 40;
 /** How often a sheet has come or gone. */
 let changes = 0;
+/** Aborted as sheets are put away, taking their keys along. */
+let up = new AbortController();
+
+/** Takes a sheet away unanswered. */
+export function putAway() {
+  document.getElementById("sheet")!.hidden = true;
+  changes++;
+  up.abort();
+  up = new AbortController();
+}
 
 /**
  * A press that follows at once, on the same spot, one from before a sheet came or went was meant for what was there
@@ -96,7 +106,7 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
       e.stopPropagation();
       done(notice ? { value: field.value } : null);
     };
-    addEventListener("keydown", key, true);
+    addEventListener("keydown", key, { capture: true, signal: up.signal });
     // pressed and let go beside the card: a drag that began in the field and ends outside is not a cancel
     let downBeside = false;
     // in blocks, as an on- handler that returns false cancels its event: here the click Enter sends to the submit button

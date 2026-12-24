@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { demo, ENGINES } from "./page.ts";
+import { parseInvite } from "../../web/sync/crypto.ts";
 
 const open = demo();
 
@@ -138,6 +139,38 @@ for (const engine of ENGINES) {
     assert.equal(await hidden(page), false);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.getElementById("sheet")!.hidden, undefined, { timeout: 1500 });
+  }));
+
+  test(`a sheet put away leaves no keys behind: a held Enter is the page's again, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const site = new URL("/", page.url()).href;
+    await page.goto(site);
+    await loaded(page);
+    const other = await page.context().newPage();
+    await other.goto(site);
+    await asks(other, "Breezy is open in another tab");
+    await other.click('#sheet [data-sheet="ok"]');
+    await other.waitForFunction(() => document.getElementById("sheet")!.hidden && document.querySelector(".boards-list .new"));
+    await other.waitForTimeout(200);
+    assert.equal(await hidden(other), true);
+    assert.equal(await other.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }))), true);
+  }));
+
+  test(`Share Invite's text holds the link, with no url beside it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.addInitScript(() => (navigator.share = async (data) => void (document.body.dataset.shared = JSON.stringify(data))));
+    const site = new URL("/", page.url()).href;
+    await page.goto("about:blank");
+    await page.goto(site + invite);
+    await asks(page, "Your Name");
+    await page.locator("#sheet input").fill("Me");
+    await page.keyboard.press("Enter");
+    await asks(page, /^Join/);
+    await page.keyboard.press("Enter");
+    await page.click(".boards-group header .edit");
+    await page.click('[data-act="share"]');
+    const shared = await page.waitForFunction(() => document.body.dataset.shared).then((h) => h.jsonValue());
+    const { text, url } = JSON.parse(shared!) as ShareData;
+    assert.equal(url, undefined);
+    assert.equal(parseInvite(text!)?.space, "A".repeat(22));
   }));
 
   test(`Delete Board chosen by keys takes no second Enter, in ${engine}`, () => open(engine, "?demo", async (page) => {
