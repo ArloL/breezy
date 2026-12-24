@@ -1,1 +1,1 @@
-Swift core written; building and running BreezyKit's tests (bounded 9 min)
+both cores done and pushed; running parity/conformance on both cores (bounded 6 min)
