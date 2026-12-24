@@ -145,3 +145,42 @@ for (const engine of ENGINES) {
     assert.match(await named(), /textbox "Your Name"/);
   }));
 }
+
+/** The site itself, on its list of boards, which the sample board's pages have none of. */
+async function listed(page: Page) {
+  await page.goto(new URL("/", page.url()).href);
+  await page.locator(".boards-list .new").waitFor();
+}
+
+/** The contrast of `input`'s placeholder against the backgrounds of `under`, the lowest first, and whether any lets what is
+ * below it through. */
+const placeholder = (page: Page, input: string, under: string[]) => page.evaluate(([input, under]) => {
+  const x = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+  const light = () => {
+    const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  for (const q of under as string[]) {
+    x.fillStyle = getComputedStyle(document.querySelector(q)!).backgroundColor;
+    x.fillRect(0, 0, 1, 1);
+  }
+  const behind = light(), style = getComputedStyle(document.querySelector(input as string)!, "::placeholder");
+  x.globalAlpha = Number(style.opacity);
+  x.fillStyle = style.color;
+  x.fillRect(0, 0, 1, 1);
+  const [hi, lo] = [behind, light()].sort((a, b) => b - a);
+  return (hi! + 0.05) / (lo! + 0.05);
+}, [input, under] as const);
+
+for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as const) test(`${colorScheme}: board names in the text's colour, sheets let nothing through and placeholders read, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await press(page, "Meta+f");
+  const find = await placeholder(page, "#find input", ["body", "#find", "#find .field"]);
+  assert.ok(find >= 4.5, `Find's placeholder is at ${find.toFixed(2)}`);
+  await listed(page);
+  const colour = (q: string) => page.locator(q).first().evaluate((e) => getComputedStyle(e).color);
+  assert.equal(await colour(".boards-list .open"), await colour(".boards-top h1"), "a board's name");
+  await page.click(".boards-list .new");
+  for (const q of [".sheet-card", ".boards-list", ".menu.more"]) assert.match(await page.locator(q).first().evaluate((e) => getComputedStyle(e).backgroundColor), /^rgb\(/, `${q} is opaque`);
+  const sheet = await placeholder(page, "#sheet input", [".sheet-card", "#sheet input"]);
+  assert.ok(sheet >= 4.5, `a sheet's placeholder is at ${sheet.toFixed(2)}`);
+}, { colorScheme }));
