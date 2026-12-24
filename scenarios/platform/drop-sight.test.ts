@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
 import { readFlight, type Frame } from "../device.ts";
 import type { Point } from "../../web/types.ts";
-import { demo, ENGINES } from "./page.ts";
+import { demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const CARD = "c-dentist", LANE = "l-doing", LAST = "c-interview";
@@ -21,14 +21,6 @@ const drawn = (page: Page) => page.evaluate(([card, lane, last]) => {
   };
   return { shows: { top: box("#top").bottom, bottom: box("#bottom").top, left: 0, right: innerWidth }, card: box(`[data-id="${card}"]`), lane: box(`[data-id="${lane}"]`), last: box(`[data-id="${last}"]`) };
 }, [CARD, LANE, LAST]);
-
-/** Once the board and its cards have stood still for 200 ms: a card let go springs to its place, and the view after it. */
-const still = (page: Page) => page.waitForFunction(() => {
-  const w = window as unknown as { was?: string; since?: number };
-  const now = [...document.querySelectorAll<HTMLElement>(".world, .cards > [data-id]")].map((e) => e.style.transform).join() + document.querySelector(".world")!.getBoundingClientRect().y;
-  if (now !== w.was) [w.was, w.since] = [now, performance.now()];
-  return performance.now() - w.since! >= 200;
-});
 
 const drag = (finger: BrowserDevice, from: Point, to: Point, hold = 16) => finger.gesture([
   [0, "down", [[0, from]]],
@@ -62,10 +54,13 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) {
 
   test(`on a phone, a card let go in a lane whose cards are above the screen comes to rest in sight, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
     const finger = new BrowserDevice(engine, page);
-    // the card just under the top bar, the lane beside it reaching in from the right, its cards above the screen
-    const was = await panTo(page, finger, 250, 12);
+    // the card reaching under the top bar, the lane beside it reaching in from the right, its cards above the screen:
+    // far enough that the card lands more than a grid step under the bar wherever within 16 pt the pan stops, as
+    // `followDrop` moves nothing for less
+    const was = await panTo(page, finger, 250, -12);
     assert.ok(was.last.bottom < was.shows.top && was.lane.bottom > was.shows.top + 150, `the lane's cards are above the screen: ${JSON.stringify(was)}`);
-    await drag(finger, { x: was.card.left + 40, y: was.card.top + 20 }, { x: Math.min(340, was.lane.left + 100), y: was.lane.bottom - 80 }, 450);
+    // by its foot, which is clear of the bar
+    await drag(finger, { x: was.card.left + 40, y: was.card.bottom - 4 }, { x: Math.min(340, was.lane.left + 100), y: was.lane.bottom - 80 }, 450);
     await still(page);
     const now = await drawn(page), moved = now.card.left - now.lane.left;
     if (moved < 0 || moved > 100) assert.fail(`the card is not in the lane: ${JSON.stringify(now)}: ${JSON.stringify((await page.evaluate(readFlight))?.entries.filter(([, kind]) => kind === "input"))}`);
