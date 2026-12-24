@@ -77,8 +77,15 @@ export function beside(shown: Board, b: Board, heightOf: HeightOf): Beside {
 }
 
 /** `addCard`, then stacked, as if others' unfinished `by` were on `b`; but in a lane below one it would push down, as
- * that stays where its writer sees it. */
+ * that stays where its writer sees it. A lane reaches as far as theirs at its end do, which its height here does not tell
+ * before they are done: a card made below that end beside or on them is the lane's too, not a loose one drawn on them. */
 export function placeCard(b: Board, x: number, y: number, px: number, heightOf: HeightOf, by: Beside) {
+  for (const l of b.lanes) {
+    let end = l.y + l.h;
+    // sorted from the top, so each may stand on the one before
+    for (const o of by.cards) if (o.x + o.w / 2 > l.x && o.x + o.w / 2 < l.x + l.w && o.y >= l.y && o.y <= end) end = Math.max(end, lineBelow(cardRect(o, by.heights.get(o.id)!)));
+    if (px > l.x && px < l.x + l.w && y >= l.y + l.h && y < end) y = l.y + l.h - 1;
+  }
   const id = addCard({ cards: b.cards, lanes: [...b.lanes, ...by.lanes] }, x, y, px);
   gravity(b, heightOf, by);
   const c = card(b, id)!;
