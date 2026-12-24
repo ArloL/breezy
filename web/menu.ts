@@ -11,6 +11,21 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  */
 type Item = (item: HTMLElement) => void;
 
+/**
+ * Keeps clicks from what lies under what just closed: the next one, up to another press or key; with `repeats`, those
+ * that make a double or triple click of the one that closed it.
+ */
+export function eatClicks(repeats = false) {
+  const done = new AbortController(), o = { capture: true, signal: done.signal };
+  addEventListener("click", (e) => {
+    if (repeats && e.detail < 2) return done.abort();
+    if (!repeats) done.abort();
+    e.preventDefault();
+    e.stopPropagation();
+  }, o);
+  if (!repeats) for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => done.abort(), o);
+}
+
 export class Menus {
   pick: Item;
   hover: Item;
@@ -31,6 +46,8 @@ export class Menus {
         e.preventDefault();
         e.stopPropagation();
         this.close();
+        // the press's click still comes, and a list's row acts on it
+        eatClicks();
       },
       true,
     );
