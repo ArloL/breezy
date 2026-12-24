@@ -1779,6 +1779,30 @@ extension SelfTest {
       }
       step()
     }
+    // a card far out, gone while a gesture holds the view over it, as undone or deleted elsewhere mid-pan: the board
+    // stays under the view, which AppKit else puts back inside at its next step
+    func heldLive(then next: @escaping () -> Void) {
+      let nc = NotificationCenter.default, far = NSPoint(x: corner.maxX + 9000, y: corner.midY)
+      d.model.perform("Far") { $0.cards.append(Card(id: "far", x: Double(far.x), y: Double(far.y), text: "Far")) }
+      d.wc.place(origin: NSPoint(x: far.x - 300, y: far.y - 200), zoom: 1)
+      d.later(0.3) {
+        let at = c.showing.origin
+        nc.post(name: NSScrollView.willStartLiveScrollNotification, object: sv)
+        d.model.undoManager.undo()
+        func held(_ when: String) {
+          if d.board.card("far") != nil { finish(name, "undo left the far card") }
+          if !c.bounds.insetBy(dx: -0.01, dy: -0.01).contains(c.showing) || c.showing.origin != at {
+            finish(name, "a far card gone \(when), the view shows \(c.showing), was at \(at), on the board \(c.bounds)")
+          }
+        }
+        held("in a live scroll")
+        d.later(0.3) {
+          held("in a live scroll, a moment on")
+          nc.post(name: NSScrollView.didEndLiveScrollNotification, object: sv)
+          next()
+        }
+      }
+    }
     func grow(_ zoom: CGFloat, then next: @escaping () -> Void) {
       let w = d.window, frame = w.frame
       d.wc.place(origin: .zero, zoom: zoom)
@@ -1843,7 +1867,7 @@ extension SelfTest {
         }
       }
       both("over the cards", from: NSPoint(x: -300, y: -200), atEdge: false) {
-        both("at the top left", from: corner.origin, atEdge: true) { grow(1) { grow(0.25, then: then) } }
+        both("at the top left", from: corner.origin, atEdge: true) { heldLive { grow(1) { grow(0.25, then: then) } } }
       }
     }
   }
