@@ -62,3 +62,25 @@ for (const engine of ENGINES) test(`the name at another's pointer covers no text
     }
   }
 }, { viewport: { width: 375, height: 812 }, hasTouch: true }));
+
+for (const engine of ENGINES) test(`another's caret is drawn in its line while iOS has the board scrolled up under one's keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const off = await page.evaluate(async (id) => {
+    const { Presence } = (await import("/presence.js" as string)) as typeof import("../../web/presence.ts");
+    const { place } = Presence.prototype;
+    const presence = await new Promise<InstanceType<typeof Presence>>((seen) => {
+      Presence.prototype.place = function () {
+        Presence.prototype.place = place;
+        seen(this);
+        place.call(this);
+      };
+      dispatchEvent(new Event("resize"));
+    });
+    document.querySelector<HTMLElement>("#board")!.style.translate = "0 -60px";
+    presence.show({ cursors: [], carets: [{ key: "b", person: { device: "b", name: "Mo", colour: "#c33" }, id: id!, back: false, at: 0 }], people: [] });
+    const caret = document.querySelector(".presence .caret")!.getBoundingClientRect(), text = document.createRange();
+    text.selectNodeContents(document.querySelector(`[data-id="${id}"] .front`)!);
+    const line = text.getClientRects()[0]!;
+    return (caret.top + caret.bottom - line.top - line.bottom) / 2;
+  }, CARD);
+  assert.ok(Math.abs(off) < 3, `the caret is ${off} px from its line`);
+}, { viewport: { width: 375, height: 812 }, hasTouch: true }));
