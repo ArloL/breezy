@@ -181,7 +181,7 @@ export class Binding {
       return b;
     };
     const around = before(was), began = was ? structuredClone(around) : before({ ...now, text: "" });
-    this.keep(began, raw, id);
+    this.keep(began, raw, id, !was);
     const b = this.stored(id);
     // what is typed here pushes on is written once the gesture ends
     this.seen = { cards: this.seen.cards.map((c) => (c.id !== id && R.card(around, c.id)) || c), lanes: around.lanes };
@@ -229,13 +229,13 @@ export class Binding {
     for (const id of this.kept) this.keep(b, raw, id);
     // without `open`'s place, which is written when it differs
     this.seen = structuredClone(b);
-    this.keep(b, raw, open);
+    this.keep(b, raw, open, !!open && !!this.model.start && !R.card(this.model.start, open));
     this.raw = raw;
     return b;
   }
 
   /** Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`. */
-  private keep(b: Board, raw: Board, open: string) {
+  private keep(b: Board, raw: Board, open: string, unsent = false) {
     const was = R.card(this.raw, open), now = R.card(raw, open);
     // where someone else put it, it stays
     if (!now || !R.card(b, open) || was && (was.x !== now.x || was.y !== now.y)) return;
@@ -247,7 +247,7 @@ export class Binding {
     }
     const { board, beside } = this.model;
     // one made here is below what others were writing then
-    keepPlace(b, raw, { ...board, cards: [...board.cards, ...beside.cards.filter((x) => !R.card(board, x.id))] }, open);
+    keepPlace(b, raw, { ...board, cards: [...board.cards, ...beside.cards.filter((x) => !R.card(board, x.id))] }, open, unsent);
     this.restack(b);
   }
 }
