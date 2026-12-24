@@ -373,7 +373,6 @@ public struct Hit: Sendable {
     if board == before.0 && held != before.1 { onFloat() }
   }
 
-  /// Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet.
   /// The cards lane `id`, `w` wide as the drag of its corner began, had on `start`, the board that drag began on, others'
   /// changes since included: all but those another holds or writes in, which stay where that one sees them.
   func carried(_ id: String, w: Double, on start: Board) -> Carried {
@@ -381,6 +380,7 @@ public struct Hit: Sendable {
     return Carried(w: w, cards: start.cardsInLane(id, heightOf: heightOf).filter { !theirs.contains($0.id) }.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
   }
 
+  /// Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet.
   func lanesBeside(_ id: String) -> [Rect] { shown().lanes.filter { $0.id != id }.map(\.rect) }
 
   public func release() {

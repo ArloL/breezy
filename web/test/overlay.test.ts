@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveFields, overlaid, startPositions } from "../sync/overlay.ts";
+import { floated, liveFields, overlaid, startPositions, tallOf } from "../sync/overlay.ts";
 import type { Card, Lane } from "../types.ts";
 import type { Fields } from "../sync/overlay.ts";
 
@@ -52,4 +52,19 @@ test("a deleted item goes as gone, and an overlay takes it off the board and put
   const shown = overlaid(start, new Map([["b", { gone: true }], ["m", { kind: "lane", pos: [24, 48], size: [480, 240], title: "New" }]]));
   assert.deepEqual(shown.cards.map((c: Card) => c.id), ["a"]);
   assert.deepEqual(shown.lanes, [start.lanes[0], { id: "m", x: 24, y: 48, w: 480, h: 240, title: "New" }]);
+});
+
+test("a lane's corner floats off the grid alone: the cards held with it are given no size", () => {
+  const b = { cards: [card("a", 24, 72)], lanes: [lane("l", 0, 0)] };
+  const f = floated({ a: { pos: [48, 72] } }, b, new Set(["l", "a"]), { w: 7, h: 9 });
+  assert.deepEqual(f, { a: { pos: [48, 72] }, l: { size: [487, 729] } });
+});
+
+test("the cards another's lane takes along, moved or by its corner, are not in that one's hand", () => {
+  const b = { cards: [card("a", 24, 72)], lanes: [lane("l", 0, 0)] };
+  const tall = (o: Record<string, Fields>) => [...tallOf(b, new Map(Object.entries(o)), () => 48).keys()];
+  assert.deepEqual(tall({ a: { pos: [48, 72] } }), ["a"]);
+  assert.deepEqual(tall({ l: { pos: [24, 0] }, a: { pos: [48, 72] } }), []);
+  assert.deepEqual(tall({ l: { size: [528, 720] }, a: { pos: [48, 72] } }), []);
+  assert.deepEqual(tall({ l: { size: [528, 720] }, a: { pos: [48, 72], text: "typed" } }), ["a"], "one written in still is");
 });
