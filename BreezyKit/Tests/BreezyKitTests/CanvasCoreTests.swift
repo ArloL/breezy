@@ -344,6 +344,45 @@ import Testing
   #expect(c.board.cards.count == 200)
 }
 
+@MainActor @Test func textPastedMakesOneCardOfItInTheClearSpaceNearestTheMiddleSelectedAsOneUndoStep() {
+  let c = canvas(board([card("a", 400, 40)], [lane("l", 0, 0, 288)]))
+  // the middle on card a
+  c.paste(text: "Milk\nEggs\n\nBread", board: "x", centre: Point(x: 520, y: 64))
+  #expect(c.board.cards.count == 2)
+  guard let id = c.selection.first, c.selection.count == 1, let k = c.board.card(id) else {
+    Issue.record("selected \(c.selection)")
+    return
+  }
+  #expect(k.text == "Milk\nEggs\n\nBread" && k.color == 1 && k.w == 240 && k.notes == nil)
+  let r = k.rect(height: 48), g = Metrics.grid
+  #expect(!Rect(x: r.x - g, y: r.y - g, w: r.w + 2 * g, h: r.h + 2 * g).intersects(c.board.card("a")!.rect(height: 48)))
+  #expect(hypot(r.x + r.w / 2 - 520, r.y + r.h / 2 - 64) < 300)
+  #expect(!c.board.lanes.contains { $0.rect.intersects(r) })
+  #expect(c.model.undoManager.undoActionName == "Paste")
+  #expect(c.flight.recording().entries.map(\.what) == ["paste"])
+  c.model.undoManager.undo()
+  #expect(c.board.cards.map(\.id) == ["a"])
+  c.model.undoManager.redo()
+  #expect(c.board.cards.map(\.id) == ["a", id] && c.board.card(id)?.text == "Milk\nEggs\n\nBread")
+}
+
+@MainActor @Test func textPastedOnAnEmptyBoardStandsWithItsMiddleAtTheMiddleOfTheViewByItsMeasuredHeight() {
+  let c = canvas(board())
+  c.tallOf = { _ in 240 }
+  c.paste(text: "Milk", board: "", centre: Point(x: 600, y: 408))
+  let k = c.board.cards[0]
+  #expect(k.x + 120 == 600 && k.y + 120 == 408)
+}
+
+@MainActor @Test func textPastedDuringADragDoesNothingLeavingATurnedCardTurned() {
+  let c = canvas(board([card("a", 400, 40)]))
+  c.turned = "a"
+  c.model.begin()
+  c.paste(text: "Milk", board: "x", centre: Point(x: 0, y: 0))
+  #expect(c.board.cards.count == 1)
+  #expect(c.turned == "a")
+}
+
 @MainActor @Test func copyWithOnlyLanesSelectedReturnsNil() {
   let c = canvas(board([card("a", 400, 40)], [lane("l", 0, 0, 288)]))
   c.selection = ["l"]

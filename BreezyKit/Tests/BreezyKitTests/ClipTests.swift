@@ -225,3 +225,23 @@ private struct PasteHome: Decodable {
     #expect(at.map { [$0.x, $0.y] } == c.want, "\(c.name)")
   }
 }
+
+private struct PastedCase: Decodable {
+  let name: String, html: String?, text: String?, cards: [String]?, want: String?
+}
+
+/// What a pasteboard's HTML and text make on the board: Breezy's cards, one card's text, or nothing; clip.test.ts plays the same.
+@Test func whatIsPastedOnTheBoardIsBreezysCardsOrElseTheTextAsOneCard() throws {
+  for c in try JSONDecoder().decode([PastedCase].self, from: fixture("pasted.json")) {
+    let p = Pasted(html: c.html, text: c.text)
+    if let cards = c.cards {
+      guard case .cards(let clip) = p else {
+        Issue.record("\(c.name): \(String(describing: p))")
+        continue
+      }
+      #expect(clip.cards.map(\.text) == cards, "\(c.name)")
+    } else {
+      #expect(p == c.want.map(Pasted.text), "\(c.name)")
+    }
+  }
+}
