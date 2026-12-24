@@ -1,0 +1,13 @@
+diff --git a/web/keys.ts b/web/keys.ts
+index ce2c80ec..b1f7fa3c 100644
+--- a/web/keys.ts
++++ b/web/keys.ts
+@@ -72,7 +72,7 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
+   }
+   if (e.metaKey || e.ctrlKey || e.altKey) return null;
+   if (typing === "refused") return k === "Escape" || k.startsWith("Arrow") ? "end-edit" : null;
+-  if (typing === "card") return k === "Escape" ? "end-edit" : k === "Tab" && !e.shiftKey ? "switch-side" : null;
++  if (typing === "card") return k === "Escape" ? "end-edit" : null;
+   if (typing === "lane") return k === "Tab" || k === "Escape" ? "end-edit" : null;
+   if (typing) return null;
+   // by position, as ⇧0 types "=" on some layouts

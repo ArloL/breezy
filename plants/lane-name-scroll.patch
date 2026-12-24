@@ -1,0 +1,13 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..7dccf519 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -554,7 +554,7 @@ export class View {
+     el.className = flags;
+     // A name wider than its title scrolled to the caret while it was renamed, and Firefox keeps that offset when the
+     // renaming class goes: it is reset once the title is laid out as it is at rest.
+-    if (!renaming) el.querySelector<HTMLElement>(".title")!.scrollLeft = 0;
++    
+     el.style.setProperty("--who", mark);
+     el.dataset.who = who ? s.refused === l.id ? `${who.name} has it` : who.name : "";
+     this.place(e, l.x + f.x, l.y + f.y, s.held.has(l.id) || s.taken.has(l.id));

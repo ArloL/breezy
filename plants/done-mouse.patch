@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..9c049149 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -519,7 +519,7 @@ export class App {
+   leaveEditing() {
+     const card = this.state.editing;
+     this.endEditing();
+-    if (card && this.touching) this.select([]);
++    if (card) this.select([]);
+   }
+ 
+   /** The page is hidden: the edit or rename in progress ends as its field's `done` ends it, and with none nothing is

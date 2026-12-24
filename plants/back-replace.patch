@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..ea1f4df7 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -245,7 +245,7 @@ export class Library {
+     if (!this.id && at) {
+       this.going = true;
+       history.back();
+-    } else if (this.id && at && at !== this.id) history.replaceState({ board: this.id }, "");
++    } else if (this.id && at && at !== this.id) history.pushState({ board: this.id }, "");
+     else if (this.id && !at && navigator.userActivation?.hasBeenActive !== false) history.pushState({ board: this.id }, "");
+   }
+ 

@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..1439ba41 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -178,7 +178,7 @@ export class DomField implements Field {
+       // the browser's Edit ▸ Undo or a phone's shake, whose own history is wrong once the app has drawn the text again;
+       // WebKit asks once for each of its commands that one undo takes back
+       ev.preventDefault();
+-      if (!this.asked) this.step(ev.inputType === "historyUndo" ? "undo" : "redo");
++      
+       this.asked = true;
+       setTimeout(() => (this.asked = false));
+       return;

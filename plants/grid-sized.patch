@@ -1,0 +1,12 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..810f0b9b 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -242,7 +242,6 @@ export class View {
+   /** The view's size came or changed: the board takes in what shows, as native panning's layout does. A board opened from
+    * the list rests before its size is known, so it had taken in nothing (#525). */
+   private sized() {
+-    this.takeIn();
+     this.drawGrid();
+   }
+ 

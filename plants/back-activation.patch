@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..dbf57289 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -246,7 +246,7 @@ export class Library {
+       this.going = true;
+       history.back();
+     } else if (this.id && at && at !== this.id) history.replaceState({ board: this.id }, "");
+-    else if (this.id && !at && navigator.userActivation?.hasBeenActive !== false) history.pushState({ board: this.id }, "");
++    else if (this.id && !at) history.pushState({ board: this.id }, "");
+   }
+ 
+   /** The browser went to another entry: its Back or Forward, the app's own way back to the list, or an invite link. */

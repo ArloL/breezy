@@ -9,3 +9,10 @@ replay	focus-away, ime-keys, cr-kept	focus-away: here only, 2 traces, alike in 3
 paste	cr-kept	here only, in Fx alone (4 cases): Firefox keeps a pasted carriage return
 long-card	long-card-caret, long-card-top	caret: here (34 of 46) and 8 unit tests; top: here only (6). Alike in 3 browsers × 2 pannings × 2 phones
 scrolled	scrolled-page, scrolled-box	here only. page: 6, alike. box: lane case on the iPhone's size in all three, 25-lines case in Wk alone
+let-go	let-go-drop, let-go-copies	here and unit (6 and 4 tests of web/test); alike in 3 browsers × 2 pannings. The four Duplicate-tapped kinds (12 cases, 43 s) red under neither
+done	done-leave, done-mouse	here and unit (5 and 2 tests); alike in 3 browsers
+grid	css-grid, grid-sized	here only; css-grid: the zoom case ×3; grid-sized: the new-board case panning by camera ×3, by native green (28 s)
+back	back-replace, back-activation	here only, one kind each, alike in 3 browsers
+lane-name	lane-name-scroll, lane-name-reveal	scroll: here only (9); reveal: here (6) and 1 unit test; alike in 3 browsers
+undo	undo-typing, undo-menu (undo-asked: caught nowhere)	typing: here (31 of 37) and 16 unit tests; menu: here only (3). The guard against WebKit asking twice (undo-asked) is held by nothing on Linux
+keys	keys-tab, keys-last-line	tab: here and 1 unit test; last-line (db6ee2ec): here only and in Fx alone (5 cases)

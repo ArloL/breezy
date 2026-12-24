@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..06a66e39 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -581,7 +581,7 @@ export class App {
+     const n = this.state.renaming, l = n && R.lane(this.model.board, n);
+     if (l && this.isNew(l.id)) return void this.view.reveal({ ...R.laneRect(l), h: R.LANE_HEADER });
+     // up and down alone: the finger was on the header, and a wide one's left edge could put the caret off the screen
+-    if (l && this.touching) return void this.view.reveal({ x: this.view.toWorld(this.view.centre()).x, y: l.y, w: 0, h: R.LANE_HEADER });
++    
+     const e = this.state.editing;
+     const c = e && R.card(this.drawn(), e.id);
+     if (!c) return;

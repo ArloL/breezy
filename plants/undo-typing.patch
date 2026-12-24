@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..484deb88 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -757,7 +757,7 @@ export class App {
+ 
+   /** After typing, ends a rename first; when that recorded nothing, the undo is spent on it, not on an earlier step. */
+   undo() {
+-    if (this.typingStep("undo")) return;
++    
+     const top = this.model.undos.at(-1);
+     // a refused edit has nothing to undo
+     const editing = !this.state.refused && this.typing;
