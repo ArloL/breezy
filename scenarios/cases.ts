@@ -1065,6 +1065,46 @@ export const cases: Case[] = [
       assert.deepEqual({ w: seen.w, h: seen.h }, { w: l.w + 96, h: l.h - 96 });
     },
   },
+  // by even and odd steps of the grid, wider and narrower (#744)
+  ...[48, 24, -24, -48].map((dw): Case => ({
+    name: `a lane's corner dragged ${dw} pt across takes its cards along on the other device too, held and let go, a card let go there joins them, and ⌘Z puts all back`,
+    input: "mouse",
+    async run(s) {
+      const [a, b] = s.devices as [Device, Device];
+      const { lane, card } = await laneAndCard(s);
+      let at = await a.scene();
+      const l = item(at, lane);
+      await a.drag(centre(item(at, card)), centre(l));
+      const second = await a.addCard(l.x + l.w + 200, l.y + 400), third = await a.addCard(l.x + l.w + 200, l.y + 550);
+      await s.settle();
+      at = await a.scene();
+      await a.drag(centre(item(at, second)), centre(item(at, lane)));
+      await s.settle();
+      const was = await b.scene(), seen = async () => [(await within(b, lane, card)).x, (await within(b, lane, second)).x, Math.round(item(await b.scene(), lane).w)];
+      assert.deepEqual(await seen(), [24, 24, l.w]);
+      const from = await a.screen({ x: l.x + l.w - 6, y: l.y + l.h - 6 }), to = await a.screen({ x: l.x + l.w - 6 + dw, y: l.y + l.h - 6 });
+      await a.pointer("down", from);
+      await a.pointer("move", { x: (from.x + to.x) / 2, y: from.y });
+      await a.pointer("move", to);
+      await s.settle();
+      const want = 24 + dw / 2;
+      // the Swift core's scene is its model's, without what others hold: the Mac draws that in its view
+      if (!["swift", "mac"].includes(b.kind)) assert.deepEqual(await seen(), [want, want, l.w + dw], "while it is held");
+      await a.pointer("up", to);
+      await s.settle();
+      assert.deepEqual(await seen(), [want, want, l.w + dw], "let go");
+      at = await a.scene();
+      await a.drag(centre(item(at, third)), centre(item(at, lane)));
+      await s.settle();
+      assert.equal((await within(b, lane, third)).x, want, "one let go there later");
+      // the drop, then the corner's drag: one step, cards and all
+      await a.key("z", { meta: true });
+      await a.key("z", { meta: true });
+      await s.settle();
+      const now = await b.scene(), place = ({ x, y, w, h }: Box) => ({ x, y, w, h });
+      for (const id of [lane, card, second]) assert.deepEqual(place(item(now, id)), place(item(was, id)));
+    },
+  })),
   {
     name: "a card dragged out of a stack lets the one below it close up, on the other device too",
     input: "mouse",
