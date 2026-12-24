@@ -1,7 +1,6 @@
 **Verdict: merge after changes.** The order holds and more typing survives, but one failure case that `main` reports is now hidden. Three lines mend it.
-1b. **Blocked, mended since:** b21207e3 is red in `web`: `pages.test.ts` did not expect `TMPDIR` in the step. 69012e6e, pushed during this review, mends it.
-1. **Blocks:** a write that lands late clears `failed`, though a newer one failed. `Spaces.move` then deletes the source board while the copy is unsaved (shown with a fake store). Needs a write refused at once; I know no everyday cause.
-2. Not blocking, same cause: an older write failing last leaves `failed` set though all is saved, until the next write.
+1. **Blocks:** a write that lands late clears `failed`, though a newer one failed. `Spaces.move` then deletes the source board while the copy is unsaved (shown with a fake store). Needs a write refused at once; I know no everyday cause. The reverse, `failed` left set though all is saved, is harmless and has the same fix.
+2. Blocked, mended since: b21207e3 is red in `web`, as `pages.test.ts` did not expect `TMPDIR`; 69012e6e, pushed meanwhile, mends it.
 3. Not blocking: the order is kept. Even a retried older write cannot put an old state back, as it stores the live state.
 4. Not blocking: writes do pile up on a slow store (13 against 1), at one copy of all boards each. `main` made as many writes, holding one copy.
 5. Not blocking: in Chromium a write queued behind another transaction still dies with the page, as on `main`.
