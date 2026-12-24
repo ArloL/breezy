@@ -8,7 +8,7 @@ set -uo pipefail
 # first what they do read of it, and this list
 spared() {
   case "$1" in
-  *.swift | *.m | *.h | .github/workflows/main.yaml | scripts/mac-changes.sh | scripts/mac-crash.sh | scripts/selftest.sh) return 1 ;;
+  *.swift | *.m | *.h | .github/workflows/main.yaml | scripts/mac-changes.sh | scripts/mac-crash.sh | scripts/retry.sh | scripts/selftest.sh) return 1 ;;
   scripts/frames/fields.json | scripts/reference-strokes/* | scripts/selftest/* | web/test/clip-fixture.html) return 1 ;;
   .claude/* | .github/* | docs/* | relay/* | scenarios/* | scripts/* | server/* | web/*) return 0 ;;
   AGENTS.md | LICENSE | PROMPT.md | README.md | TESTING.md) return 0 ;;
