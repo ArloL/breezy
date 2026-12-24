@@ -307,6 +307,18 @@ test("the first undo after a refused edit undoes the last step", () => {
   assert.deepEqual(a.model.board, board());
 });
 
+test("a lane deleted while its corner is held is let go without a throw, and one undo brings it back", () => {
+  const a = new App(board(), fakePorts), mouse = new Mouse(a);
+  mouse.down({ x: 283, y: 715, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 340, y: 760 });
+  perform(a, "delete", mouse);
+  mouse.move({ x: 360, y: 770 });
+  mouse.up({ x: 360, y: 770 });
+  assert.deepEqual([a.model.inGesture, a.model.board.lanes], [false, []]);
+  a.undo();
+  assert.deepEqual(a.model.board, board());
+});
+
 test("a lane dropped over a loose card takes it into its stack as it lands, and one undo takes both back", () => {
   const a = new App(
     {
