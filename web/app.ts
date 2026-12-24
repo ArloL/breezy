@@ -321,7 +321,7 @@ export class App {
   }
 
   zoomBy(f: number) {
-    this.zoomTo(this.view.cam.zoom * f);
+    this.zoomTo(this.view.camera.goal().zoom * f);
   }
 
   /** Asks the open board's space to hold `ids` for the gesture starting. */

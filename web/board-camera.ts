@@ -134,7 +134,9 @@ export class BoardCamera {
   /** Zooms keeping the world point under screen point `c` in place. */
   zoomAround(c: Point, zoom: number, animate = false) {
     const z = clampZoom(zoom);
-    const w = this.toWorld(c);
+    // animated, from where the camera is going: a second press would else lose what the first had still to do
+    const from = animate ? this.camera.goal() : this.cam;
+    const w = { x: (c.x - from.x) / from.zoom, y: (c.y - from.y) / from.zoom };
     this.wheel.end();
     this.zoom.end();
     const to = { x: c.x - w.x * z, y: c.y - w.y * z, zoom: z };
