@@ -258,23 +258,27 @@ export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(
 
 /** Where a new empty card with its top-left near (`x`, `y`) goes. By the last one `made` that is still there, while that
  * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
- * the first place clear of the rest; at the end of a lane. Else there if it joins a lane, as a card let go there does,
- * and the lane stacks it; else the nearest open spot, so that it covers no card. */
+ * the first place clear of the rest; at the end of a lane. Else at the end of the lane it would join there, as a card let
+ * go there does; else the nearest open spot, so that it covers no card. */
 export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) {
   const last = made.findLast((m) => card(b, m.id) ?? lane(b, m.id)), c = last && card(b, last.id);
   const r = c ? cardRect(c, heightOf(c.id)) : last && laneRect(lane(b, last.id)!);
   if (r && seen(r, view)) {
     const own = c ? b.lanes.find((l) => inLane(laneRect(l), r)) : lane(b, last!.id);
     if ([undefined, own?.id, last!.under].includes(laneUnder(b, view))) {
-      if (!c) return { x: column(own!, { ...r, w: CARD_W }), y: r.y + r.h - 2 * GRID };
+      if (!c) return laneEnd(own!, { ...r, w: CARD_W });
       // its top just after the last one's: the lane stacks it next
       return own ? { x: r.x, y: r.y + GRID } : clearFrom(b, { ...r, h: 2 * GRID }, "y", "h", heightOf);
     }
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
-  if (b.lanes.some((l) => inLane(laneRect(l), at))) return at;
+  const l = b.lanes.find((l) => inLane(laneRect(l), at));
+  if (l) return laneEnd(l, at);
   return openSpot(b, at.w, at.h, x, y, heightOf);
 }
+
+/** Where a card goes to stack last in the column of `l` under `r`. */
+const laneEnd = (l: Lane, r: Rect) => ({ x: column(l, r), y: l.y + l.h - 2 * GRID });
 
 /** Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still
  * there, tops level; else the nearest open spot. Where a pointer says where, `view` is what it sees, and the last lane
