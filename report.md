@@ -110,3 +110,5 @@ Shared cases (42) red with parts taken out, the same ones on web and Swift:
 
 ## How it was run
 Node 26.15.0, Swift 6.3.2 on Linux, full history, main a962c7df, branch ca572751. Everything was done in scratch copies inside the checkout; no branch but this report's was changed.
+
+5h and 7d by cclogged: start 46% and 90%, end 0% (its window was reset meanwhile) and 91%.
