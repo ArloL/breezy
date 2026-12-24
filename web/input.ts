@@ -278,9 +278,12 @@ export class Input {
       this.float(d.laneOrigin!, R.lane(app.model.board, d.id!), dx, dy);
     }
     if (d.action === "resize") {
-      app.model.update((b) => R.resizeLane(b, d.id!, d.size!.w + dx, d.size!.h + dy));
+      // stopped a grid short of another lane, where that is drawn, and floating no further
+      const also = app.lanesBeside(d.id!);
+      let to = undefined as { w: number; h: number } | undefined;
+      app.model.update((b) => (to = R.resizeLane(b, d.id!, d.size!.w + dx, d.size!.h + dy, also)));
       const l = R.lane(app.model.board, d.id!)!;
-      app.state.float = { w: Math.max(R.LANE_MIN, d.size!.w + dx) - l.w, h: Math.max(R.LANE_MIN, d.size!.h + dy) - l.h };
+      if (to) app.state.float = { w: to.w - l.w, h: to.h - l.h };
     }
     // others see what floats where it floats, which the model's change came too early to say
     if (["move", "lane", "resize"].includes(d.action)) app.space?.edited();

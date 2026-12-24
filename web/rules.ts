@@ -331,11 +331,37 @@ export function moveLane(b: Board, origin: Origin, carried: Origin[], dx: number
   }
 }
 
-export function resizeLane(b: Board, id: string, w: number, h: number) {
+/** The most lane `l` may measure along `size`, while it measures `other` the other way: to the grid line a grid short of
+ * the nearest of `taken` in its way, and no less than it measures now. */
+function laneRoom(l: Lane, size: "w" | "h", other: number, taken: Rect[]) {
+  const [at, across, span] = size === "w" ? (["x", "y", "h"] as const) : (["y", "x", "w"] as const);
+  let most = Infinity;
+  for (const t of taken)
+    if (t[across] < l[across] + other + GRID && t[across] + t[span] > l[across] - GRID && t[at] + t[size] > l[at] - GRID)
+      most = Math.min(most, Math.floor((t[at] - GRID - l[at]) / GRID) * GRID);
+  return Math.max(l[size], most);
+}
+
+/** Lane `id`, its corner dragged to `w` × `h`, takes that size on the grid, no less than the least, and stops a grid
+ * short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length it
+ * has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays the
+ * one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it always
+ * gets; lying on a lane, or nearer than a grid to it, it grows no further that way. Nothing else moves. `also` count
+ * as lanes: those others hold or make, where they are drawn. Gives the size to draw it at, off the grid under the
+ * pointer and no further than it may grow. */
+export function resizeLane(b: Board, id: string, w: number, h: number, also: Rect[] = []) {
   const l = lane(b, id);
   if (!l) return;
-  l.w = Math.max(LANE_MIN, snap(w));
-  l.h = Math.max(LANE_MIN, snap(h));
+  const taken = [...b.lanes.filter((m) => m !== l).map(laneRect), ...also];
+  const sw = Math.max(LANE_MIN, snap(w)), sh = Math.max(LANE_MIN, snap(h));
+  // again while it changes: shorter, it may widen past what stopped it
+  for (let was = ""; was !== `${l.w} ${l.h}`; ) {
+    was = `${l.w} ${l.h}`;
+    l.w = Math.min(sw, laneRoom(l, "w", l.h, taken));
+    l.h = Math.min(sh, laneRoom(l, "h", l.w, taken));
+  }
+  const dw = Math.min(Math.max(LANE_MIN, w), laneRoom(l, "w", l.h, taken));
+  return { w: dw, h: Math.min(Math.max(LANE_MIN, h), laneRoom(l, "h", dw, taken)) };
 }
 
 export function cardsInLane(b: Board, id: string, heightOf: HeightOf) {
