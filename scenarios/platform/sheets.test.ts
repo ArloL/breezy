@@ -43,7 +43,7 @@ for (const engine of ENGINES) {
     await stays(page, "Server");
   }));
 
-  test(`an invite whose name was refused stays on the list, and joins from there, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`an invite whose name was refused stays on the list, and Enter joins it, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const site = new URL("/", page.url()).href;
     await page.goto("about:blank");
     await page.goto(site + invite);
@@ -56,7 +56,9 @@ for (const engine of ENGINES) {
     await page.locator("#sheet input").fill("Me");
     await page.keyboard.press("Enter");
     await asks(page, /^Join “Home” on localhost\?$/);
-    await page.click('#sheet [data-sheet="ok"]');
+    await page.waitForTimeout(200);
+    assert.match((await title(page))!, /^Join/, "the name's Enter doesn't answer the next question");
+    await page.keyboard.press("Enter");
     await page.waitForSelector(".boards-group h2 >> text=Home", { timeout: 3000 });
     assert.equal(await title(page), null);
     assert.equal(await page.locator(".boards-list .join").count(), 0);
@@ -74,5 +76,24 @@ for (const engine of ENGINES) {
     await page.reload();
     await loaded(page);
     assert.equal(await page.locator(".boards-list .join").count(), 0);
+  }));
+
+  test(`Enter presses OK on a sheet without a field, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.evaluate(async () => {
+      const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+      void ask({ title: "Join?", ok: "Join" });
+    });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("sheet")!.hidden, undefined, { timeout: 1500 });
+  }));
+
+  test(`Enter doesn't delete, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.evaluate(async () => {
+      const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+      void ask({ title: "Delete?", ok: null, danger: "Delete" }).then((r) => (document.body.dataset.answer = JSON.stringify(r)));
+    });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    assert.equal(await title(page), "Delete?");
   }));
 }

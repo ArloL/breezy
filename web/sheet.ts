@@ -9,7 +9,8 @@ export interface Answer {
 /**
  * A small sheet over everything, as an iOS alert: a title, maybe a line of text and a field, and buttons. Resolves to
  * { value } for OK, { danger: true } for the red button, { choice: i } for the i-th of `choices`, or null for Cancel.
- * Passing `value` shows the field, which OK and Enter leave the sheet open on while it is empty. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
+ * Passing `value` shows the field, which OK and Enter leave the sheet open on while it is empty. Without one OK has the
+ * focus, so that Enter presses it; a red button never does. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
  * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
  */
 export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
@@ -40,10 +41,12 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
   }
   sheet.hidden = false;
   if (!field.hidden) field.focus();
+  else if (ok) okButton.focus();
   return new Promise((resolve) => {
     const done = (result: Answer | null) => {
       sheet.hidden = true;
       field.blur();
+      okButton.blur();
       form.onsubmit = dangerButton.onclick = cancelButton.onclick = sheet.onpointerdown = sheet.onclick = null;
       removeEventListener("keydown", key, true);
       resolve(result);
