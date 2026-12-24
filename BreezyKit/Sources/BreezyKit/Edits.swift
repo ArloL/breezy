@@ -46,9 +46,20 @@ extension Board {
   }
 
   /// `addCard`, then stacked, as if others' unfinished `by` were on this board; but in a lane below one it would push
-  /// down, as that stays where its writer sees it.
+  /// down, as that stays where its writer sees it. A lane reaches as far as theirs at its end do, which its height here
+  /// does not tell before they are done: a card made below that end beside or on them is the lane's too, not a loose one
+  /// drawn on them.
   @discardableResult
   public mutating func placeCard(x: Double, y: Double, heightOf: HeightOf, beside by: Beside) -> String {
+    var y = y
+    for l in lanes {
+      var end = l.y + l.h
+      // sorted from the top, so each may stand on the one before
+      for o in by.board.cards where o.x + o.w / 2 > l.x && o.x + o.w / 2 < l.x + l.w && o.y >= l.y && o.y <= end {
+        end = max(end, o.rect(height: by.heights[o.id]!).lineBelow)
+      }
+      if x > l.x && x < l.x + l.w && y >= l.y + l.h && y < end { y = l.y + l.h - 1 }
+    }
     let own = lanes.count
     lanes += by.board.lanes
     let id = addCard(x: x, y: y)

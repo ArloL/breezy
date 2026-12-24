@@ -11,6 +11,8 @@ private struct BothWrite: Decodable, CustomTestStringConvertible {
   var to: Double?
   var loose: Double?
   var apart: Bool?
+  /// Held to drawing no card on another at each rest, others' unfinished cards among them.
+  var clear: Bool?
   var testDescription: String { name }
 }
 
@@ -156,6 +158,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
     for o in all { o.binding.held() }
     // but under a drag, which floats over them
     for o in all where o.canvas.held.ids.isEmpty { clear(o.model.board, "after \(step)") }
+    if c.clear == true { for o in all { clear(o.canvas.drawn(), "drawn after \(step)") } }
     // at each rest all draw one order, of the cards all have (#694)
     if c.apart == true || all.contains(where: { !$0.canvas.held.ids.isEmpty }) || all.filter(\.model.inGesture).count > 1 { continue }
     let drawn = all.map { $0.canvas.drawn().cards }, common = drawn.dropFirst().reduce(Set(drawn[0].map(\.id))) { $0.intersection($1.map(\.id)) }
