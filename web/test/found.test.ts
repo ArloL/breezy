@@ -182,3 +182,42 @@ test("a hit far along a line of a tall card wider than the window is in view", (
   const { x } = view.toScreen({ x: 480 + 200, y: 0 });
   assert.ok(x >= 0 && x + 40 <= MINI.w, `the hit is at ${x} of ${MINI.w}`);
 });
+
+// F8: a card Find turned stayed turned when nothing matched any more.
+const turnable = () => {
+  const app = new App({ cards: ["a", "b"].map((id, i) => ({ id, x: 0, y: 200 * i, w: 240, text: `front ${id}`, notes: `back ${id}`, color: 1 })), lanes: [] }, fakePorts);
+  const find = (q: string) => {
+    const [m] = R.search(app.model.board, q);
+    if (m) app.reveal(m);
+    else app.unfind();
+    return app.state.turned;
+  };
+  return { app, find };
+};
+
+test("a card Find turned turns back when nothing matches", () => {
+  const { find } = turnable();
+  assert.equal(find("back a"), "a");
+  assert.equal(find("back b"), "b");
+  assert.equal(find("back bx"), null);
+});
+
+test("a card turned by hand is turned again when nothing matches, whatever Find turned meanwhile", () => {
+  for (const hit of ["back b", "front a"]) {
+    const { app, find } = turnable();
+    app.turn("a");
+    assert.equal(find("piano"), "a");
+    find(hit);
+    assert.equal(find("piano"), "a", hit);
+  }
+});
+
+test("a card turned by hand after Find's turn stays as it was put", () => {
+  const { app, find } = turnable();
+  find("back a");
+  app.turn("b");
+  assert.equal(find("piano"), "b");
+  find("back a");
+  app.turn(null);
+  assert.equal(find("piano"), null);
+});

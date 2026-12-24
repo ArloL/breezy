@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, ENGINES, ends, middleOf, still } from "./page.ts";
+import { demo, doubleClick, ENGINES, ends, middleOf, press, still } from "./page.ts";
 
 const open = demo();
 
@@ -322,3 +322,65 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`a se
   }
   assert.deepEqual(missed, []);
 }, { ...SIZES["an iPhone 13 mini"] }));
+
+// F8: with no match only a small grey 0 said so, the last match's card stayed turned, and the arrows looked usable.
+const MINI = { viewport: { width: 375, height: 664 }, hasTouch: true };
+
+/** Find's line saying nothing matches, and whether each arrow is off. */
+const none = (page: Page) => page.evaluate(() => [
+  document.querySelector("#find-none")?.textContent,
+  ...["prev", "next"].map((act) => document.querySelector<HTMLButtonElement>(`#find [data-act="${act}"]`)!.disabled),
+]);
+const nothing = (q: string) => [`No card or lane has “${q}”.`, true, true];
+
+for (const engine of ENGINES) test(`Find says in words when nothing matches, its arrows off, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  assert.equal(await page.getAttribute("#find-none", "role"), "status");
+  await page.click('[data-act="search"]');
+  await page.waitForFunction(() => document.querySelector("#find")!.getAnimations().length === 0);
+  assert.deepEqual(await none(page), ["", true, true], "nothing typed");
+  await page.keyboard.type("  piano ");
+  assert.deepEqual(await none(page), nothing("piano"));
+  const at = await page.evaluate(() => {
+    const line = document.querySelector("#find-none")!, r = line.getBoundingClientRect();
+    return { top: r.top, bar: document.querySelector("#find")!.getBoundingClientRect().bottom, opacity: getComputedStyle(line).opacity, over: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)!.closest("#find-none, #board")?.id };
+  });
+  assert.ok(at.top >= at.bar && at.opacity === "1" && at.over === "board", JSON.stringify(at));
+  // a press on an arrow that is off leaves the field its keyboard
+  const arrow = (await page.locator('#find [data-act="next"]').boundingBox())!;
+  await page.mouse.click(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2);
+  assert.equal(await page.evaluate(() => document.activeElement?.matches("#find input")), true, "the field lost the keyboard");
+
+  const long = `<b>${"piano".repeat(30)}</b>`;
+  await page.fill("#find input", long);
+  assert.deepEqual(await none(page), nothing(long));
+  const box = (await page.locator("#find-none").boundingBox())!;
+  assert.ok(box.x >= 12 && box.x + box.width <= 363 && box.height < 48, JSON.stringify(box));
+  assert.equal(await page.locator("#find-none b").count(), 0);
+
+  await page.fill("#find input", "goals");
+  assert.deepEqual(await none(page), ["", false, false], "a match");
+  await page.fill("#find input", "piano");
+  await page.click('[data-act="clear-find"]');
+  assert.deepEqual(await none(page), ["", true, true], "cleared");
+  await page.keyboard.type("piano");
+  await page.click('[data-act="close-find"]');
+  assert.equal(await page.textContent("#find-none"), "", "closed");
+  await press(page, "Meta+f");
+  assert.deepEqual(await none(page), nothing("piano"), "opened again on the same search");
+}, MINI));
+
+for (const engine of ENGINES) test(`the card Find turned turns back when nothing matches, and stays turned on Cancel with a match, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const turned = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.turned")].map((c) => c.dataset.id));
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("Lisbon");
+  await page.waitForSelector('.card.turned[data-id="c-offsite"]');
+  await page.keyboard.type("x");
+  await page.waitForFunction(() => !document.querySelector(".card.turned, .turning"));
+  await page.keyboard.press("Backspace");
+  await page.waitForSelector('.card.turned[data-id="c-offsite"]');
+  await still(page);
+  const where = () => page.evaluate(() => document.querySelector<HTMLElement>(".world")!.style.transform), from = await where();
+  await page.click('[data-act="close-find"]');
+  await page.waitForSelector("#find", { state: "hidden" });
+  assert.deepEqual([await turned(), await where()], [["c-offsite"], from]);
+}, MINI));
