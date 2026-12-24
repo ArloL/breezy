@@ -208,10 +208,12 @@ extension Board {
   /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
   /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
   /// always gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it.
-  /// Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw
-  /// it at, off the grid under the pointer and no further than it may grow.
+  /// Its cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that
+  /// they and those made or let go in it later stand in one column; at the width it began with they stand where they
+  /// stood. Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size
+  /// to draw it at, off the grid under the pointer and no further than it may grow.
   @discardableResult
-  public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = []) -> Vector? {
+  public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = [], carrying carried: Carried? = nil) -> Vector? {
     guard let i = laneIndex(id) else { return nil }
     let taken = lanes.indices.filter { $0 != i }.map { lanes[$0].rect } + also
     let least = Metrics.laneMin, sw = max(least, snap(w)), sh = max(least, snap(h))
@@ -221,6 +223,10 @@ extension Board {
       was = (lanes[i].w, lanes[i].h)
       lanes[i].w = min(sw, Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
       lanes[i].h = min(sh, Board.laneRoom(lanes[i].rect, wide: false, other: lanes[i].w, taken: taken))
+    }
+    for o in carried?.cards ?? [] {
+      guard let c = cardIndex(o.id) else { continue }
+      cards[c].x = lanes[i].w == carried!.w ? o.x : lanes[i].column(for: Rect(x: o.x, y: o.y, w: cards[c].w, h: 0))
     }
     let dw = min(max(least, w), Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
     return Vector(dx: dw, dy: min(max(least, h), Board.laneRoom(lanes[i].rect, wide: false, other: dw, taken: taken)))

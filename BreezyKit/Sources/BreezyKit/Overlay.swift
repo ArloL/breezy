@@ -61,10 +61,10 @@ extension Records {
 
 extension Board {
   /// How tall the cards are that others have in hand, by `measure` of each as it shows: those of this board they write
-  /// in, widen or move, and those they are making; none moved while a lane is, as those go with it.
+  /// in, widen or move, and those they are making; none moved while a lane is, or its corner, as those go with it.
   public func tall(_ overlay: [String: LiveFields], measure: (Card) -> Double) -> [String: Double] {
     var out: [String: Double] = [:]
-    let carried = lanes.contains { overlay[$0.id]?["pos"] != nil }
+    let carried = lanes.contains { overlay[$0.id]?["pos"] != nil || overlay[$0.id]?["size"] != nil }
     for (id, f) in overlay where f["gone"] == nil {
       let text = f["text"]?.string, w = f["w"]?.number.flatMap { $0.isFinite ? $0 : nil }, stored = card(id)
       guard stored != nil ? text != nil || w != nil || f["pos"] != nil && !carried : f["kind"]?.string == "card" else { continue }

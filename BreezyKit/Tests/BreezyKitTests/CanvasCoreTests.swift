@@ -394,9 +394,10 @@ import Testing
     c.heightOf = { $0 == "t" ? 168 : 48 }
     c.press(at: Point(x: w - 5, y: 715))
     c.dragged(to: to)
-    // while the pointer holds it, it is as small as it is made, and the cards stay
+    // while the pointer holds it, it is as small as it is made, and the cards stay; widened to two columns, the card it
+    // had goes along into the first
     #expect(c.board.lane("l")!.h == snap(to.y + 5))
-    #expect(c.board.cards == cards)
+    #expect(c.board.cards == (to.x > w ? [card("a", 30, 72), cards[1]] : cards))
     c.release()
     #expect(c.board.lane("l")!.h == h)
     #expect(c.board.card("c")!.y == y)
@@ -537,7 +538,8 @@ private func twoLanes() -> Board {
   #expect(c.floating == .resized(0, 3))
   c.release()
   #expect(sizes() == [[312, 792], [288, 720]])
-  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+  // its card went along, to the middle of what it is wide now
+  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [36, 72]])
   c.model.undoManager.undo()
   #expect(sizes() == [[288, 720], [288, 720]])
 }
@@ -555,7 +557,8 @@ private func twoLanes() -> Board {
   c.dragged(to: Point(x: 380, y: 600))
   c.release()
   #expect(sizes() == [[384, 600], [288, 720]])
-  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+  // its card, which stood left of its middle, went along into its column
+  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [72, 72]])
 }
 
 @MainActor @Test func aLanesCornerStopsAtALaneAnotherHoldsWhereThatIsDrawn() {

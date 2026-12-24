@@ -72,7 +72,11 @@ export function floated(items: LiveItems, board: Board, held: Set<string>, float
     if (!held.has(x.id) || !(x.id in items || float.x || float.y || float.w || float.h)) continue;
     const f = { ...out[x.id] };
     if (Number.isFinite(float.x)) f.pos = [x.x + float.x!, x.y + float.y!];
-    if (Number.isFinite(float.w)) f.size = [x.w + float.w!, (x as Lane).h + float.h!];
+    if (Number.isFinite(float.w)) {
+      // a lane's alone: the cards held with it as its corner is dragged are on the grid's columns
+      if (!("h" in x)) continue;
+      f.size = [x.w + float.w!, x.h + float.h!];
+    }
     out[x.id] = f;
   }
   return out;
@@ -89,10 +93,10 @@ const pair = (v: unknown): number[] | null => (Array.isArray(v) && v.length === 
 const colour = (v: number) => Math.trunc(Math.min(5, Math.max(1, v)));
 
 /** How tall the cards are that others have in hand, by `measure`: those of `board` they write in, widen or move, and those
- * they are making; none moved while a lane is, as those go with it. */
+ * they are making; none moved while a lane is, or its corner, as those go with it. */
 export function tallOf(board: Board, overlay: Map<string, Fields>, measure: (text: string, w: number) => number): Map<string, number> {
   const out = new Map<string, number>();
-  const carried = board.lanes.some((l) => overlay.get(l.id)?.pos);
+  const carried = board.lanes.some((l) => overlay.get(l.id)?.pos || overlay.get(l.id)?.size);
   for (const [id, f] of overlay) {
     const c = board.cards.find((c) => c.id === id), sized = typeof f.text === "string" || Number.isFinite(f.w);
     if (f.gone || !(c ? sized || (f.pos && !carried) : f.kind === "card")) continue;
