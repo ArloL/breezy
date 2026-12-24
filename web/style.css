@@ -265,12 +265,16 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 }
 /* Opaque: a menu inside a blurred bar cannot blur the board. */
 .menu { background: var(--sheet); }
+/* Above Find and the bars, and scrolling where the screen is lower than it. */
+.menu { box-sizing: border-box; z-index: 10; overflow-y: auto; overscroll-behavior: contain; }
+.menu > * { flex: none; }
+.add .menu, .colours .menu { max-height: calc(var(--screen-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 100px); }
 .menu button { display: flex; align-items: center; text-align: left; padding: 0 14px; border-radius: 16px; height: 48px; }
 .menu button.on::after {
   content: ""; margin-left: auto; width: 14px; height: 8px; translate: 0 -2px; rotate: -45deg;
   border: solid var(--accent); border-width: 0 0 2px 2px;
 }
-.menu.more { position: fixed; top: calc(env(safe-area-inset-top) + 66px); bottom: auto; left: auto; right: 12px; translate: none; transform-origin: 100% 0; }
+.menu.more { position: fixed; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); max-height: calc(var(--screen-height, 100%) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 74px); bottom: auto; left: auto; right: 12px; translate: none; transform-origin: 100% 0; }
 .menu.more button { font-variant-numeric: tabular-nums; }
 .selection { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; }
 .selection > button, .colours > button { min-width: 56px; height: 56px; }
@@ -317,7 +321,7 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .boards-group .status { margin: 0; color: var(--ink2); font-size: 13px; line-height: 18px; }
 .boards-group header .edit { width: 44px; height: 44px; color: var(--ink3); }
 .boards-list .new { flex: 1; height: 52px; padding: 0 16px; text-align: left; }
-.menu.space { position: fixed; bottom: auto; left: auto; translate: none; transform-origin: 100% 0; }
+.menu.space { position: fixed; max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); left: auto; translate: none; }
 #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.2); }
 .sheet-card { box-sizing: border-box; width: min(100%, 320px); padding: 20px 16px 12px; border-radius: 26px; background: var(--sheet); box-shadow: var(--lift); text-align: center; }
 .sheet-title { margin: 0; font-weight: 600; }

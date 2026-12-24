@@ -569,12 +569,22 @@ export class Library {
     }
   }
 
-  /** Puts the space menu under `button`, for `group`. */
+  /** Puts the space menu under `button`, for `group`; where the screen ends too soon, above it, or as near as it is whole. */
   pointMenu(button: HTMLElement, group: Group) {
     this.menuGroup = group;
     const r = button.getBoundingClientRect();
     const menu = document.querySelector<HTMLElement>(".menu.space")!;
-    menu.style.top = `${r.bottom + 6}px`;
+    const was = menu.hidden;
+    menu.hidden = false;
+    const h = menu.offsetHeight;
+    menu.hidden = was;
+    // the list's padding holds the safe areas
+    const pad = getComputedStyle(document.getElementById("boards")!);
+    const head = parseFloat(pad.paddingTop), foot = parseFloat(pad.paddingBottom) - 16;
+    const below = r.bottom + 6 + h <= innerHeight - foot;
+    menu.style.top = below ? `${r.bottom + 6}px` : "auto";
+    menu.style.bottom = below ? "auto" : `${Math.max(foot, Math.min(innerHeight - r.top + 6, innerHeight - head - h))}px`;
+    menu.style.transformOrigin = below ? "100% 0" : "100% 100%";
     menu.style.right = `${innerWidth - r.right}px`;
   }
 
