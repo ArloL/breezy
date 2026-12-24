@@ -152,7 +152,7 @@ npm test reds: 0
 replay	70	6	0	14	27	14	0	1 55.998001020
    ✖ 3x (ch1 fi1 we1) firefox-mac/A1-picker.json: The emoji picker inserts at the caret
    ✖ 3x (ch1 fi1 we1) firefox-mac/F1-away.json: The edit survives another app taking focus for a moment
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## found-back
 found	0	3	0	1	2	1	0	1 5.792362516
    ✖ 3x (ch1 fi1 we1) Enter in Find goes to the next hit and Shift+Enter back to the one before
@@ -253,7 +253,7 @@ keys	33	5	2	8	16	12	0	1 37.576545815
    ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after a cut
    ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after typing over it
 undo	37	0	0	13	17	17	0	0 47.928310617
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## keys-tab
 keys	15	23	2	10	27	10	0	1 49.541619448
    ✖ 2x (ch1 fi1) D3 the last line of a card and of notes stays a line of its own after ⌘⌫
@@ -278,7 +278,7 @@ npm test reds: 2
 ## killed-typed
 killed	0	3	0	1	5	2	0	1 8.508621014
    ✖ 3x (ch1 fi1 we1) F3 what was typed is there after the browser was killed
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## lane-name-reveal
 lane-name	9	6	0	14	18	14	0	1 47.879175676
    ✖ 3x (ch1 fi1 we1) at a Pixel's size a lane low on the screen is renamed above the keyboard
@@ -382,14 +382,14 @@ npm test reds: 0
 ## looks-icon
 looks	3	3	0	4	7	7	0	1 19.610999614
    ✖ 3x (ch1 fi1 we1) a faint icon is one even grey, where its strokes cross too
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## looks-motion
 looks	27	0	0	8	15	12	0	0 36.842534317
 npm test reds: 0
 ## looks-motion2
 looks	3	3	0	5	7	7	0	1 20.090708387
    ✖ 3x (ch1 fi1 we1) G6 nothing moves by itself where less motion is asked for
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## looks-name
 looks	24	3	0	8	14	12	0	1 36.545908888
    ✖ 3x (ch1 fi1 we1) G7 every control has a name a screen reader says
@@ -515,7 +515,7 @@ first-sync	12	12	0	12	18	14	0	1 44.733883443
 on-cards	28	8	0	20	31	20	0	1 72.551689067
    ✖ 2x (we2) a board filled where it opened empty opens there again, after the list and after a reload [pan]
    ✖ 6x (ch2 fi2 we2) a board opened empty stays where its person panned, or writes their first card [pan]
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## overlay-last
 native.e2e	41	2	8	19	13	22	0	1 57.753430911
    ✖ 2x (ch1 we1) the cards stay under the top bar in a touch pinch on a pan the browser had taken
@@ -541,7 +541,7 @@ npm test reds: 0
 scrolled	12	6	0	17	20	19	0	1 57.197764960
    ✖ 3x (ch1 fi1 we1) at a Pixel's size a page left scrolled with no keyboard up goes back to its start, and one scrolled under a keyboard stays until that goes
    ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a page left scrolled with no keyboard up goes back to its start, and one scrolled under a keyboard stays until that goes
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## silent-reload
 silent	0	3	0	0	0	0	101	1 102.183407119
    ✖ 1x (a 1) a page whose database does not open loads again once, and shows its boards, in a page whose database does not open loads again once, and shows its boa
@@ -582,7 +582,7 @@ npm test reds: 0
 ## undo-menu
 undo	34	3	0	10	14	15	0	1 40.122809243
    ✖ 3x (ch1 fi1 we1) D5 Edit ▸ Undo, which the browser asks the page about, goes by the same history
-npm test: see the first run in TABLE.md (this run was of the files alone)
+npm test: not in this run (see TABLE.md)
 ## undo-typing
 keys	38	0	2	13	22	14	0	0 50.603223571
 undo	6	31	0	11	17	12	0	1 42.481627221
@@ -655,3 +655,8 @@ hidden	6	0	0	2	5	3	0	0 12.077217787
 let-go	21	0	0	24	25	19	0	0 69.821515076
 new-lane	27	0	0	6	13	9	0	0 30.293228957
 npm test reds: 0
+## zoom-slow
+click	22	0	0	3	6	3	2	0 14.827019199
+native.e2e	43	0	8	18	11	19	0	0 51.218054843
+wheel	4	0	0	1	3	1	0	0 6.364854392
+npm test: not in this run (see TABLE.md)
