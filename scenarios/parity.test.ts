@@ -1,9 +1,9 @@
-// Drawn steps on both cores, each seed's board and steps from scenarios/parity/steps.ts; a run that parts them is shrunk
-// to the fewest steps that still do. PARITY_SEEDS=from:count draws others, as the nightly does.
+// Drawn steps on both cores, each seed's board and steps from scenarios/parity/steps.ts, and its lanes and drags of their
+// corners; a run that parts them is shrunk to the fewest steps that still do. PARITY_SEEDS=from:count draws others, as the nightly does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { differ } from "./parity/core.ts";
-import { draw, run, type Step } from "./parity/steps.ts";
+import { draw, drawCorners, run, type Step } from "./parity/steps.ts";
 
 const [from, count] = (process.env.PARITY_SEEDS ?? "1:20").split(":").map(Number) as [number, number];
 const STEPS = Number(process.env.PARITY_STEPS ?? 12);
@@ -28,9 +28,9 @@ test("a drag after a card's back panned the web's camera presses on screen, as t
   assert.equal(await differ(setUp, steps.map(run)), null);
 });
 
-for (let seed = from; seed < from + count; seed++) {
-  test(`the cores agree on drawn steps: seed ${seed}`, async () => {
-    const { setUp, steps } = draw(seed, STEPS);
+for (const [what, drawn] of [["steps", draw], ["corner drags", drawCorners]] as const) for (let seed = from; seed < from + count; seed++) {
+  test(`the cores agree on drawn ${what}: seed ${seed}`, async () => {
+    const { setUp, steps } = drawn(seed, STEPS);
     const d = await differ(setUp, steps.map(run));
     if (!d) return;
     const kept = await shrink(setUp, steps.slice(0, d.at + 1));

@@ -84,3 +84,22 @@ export function draw(seed: number, n: number) {
   };
   return { setUp, steps: Array.from({ length: n }, () => step(r)) };
 }
+
+/** A board of lanes, some lying on others, and `n` drags of their corners, with a lane moved or a step undone between:
+ * what a corner does beside other lanes, which `draw` seldom comes to. */
+export function drawCorners(seed: number, n: number) {
+  const r = new Rng(seed);
+  const lanes = Array.from({ length: 2 + r.int(3) }, () => ({ x: r.between(200, 1000), y: r.between(380, 395) }));
+  const setUp: Steps = async (d, made) => {
+    for (const l of lanes) made.push(await d.addLane(l.x, l.y));
+  };
+  const one = (): Step => {
+    const lane = r.int(4), fx = r.float(), fy = r.float();
+    switch (r.weighted({ corner: 8, header: 1, undo: 1 })) {
+      case "corner": return { do: "drag", from: { lane, part: "corner", fx, fy }, to: { x: r.between(0, DESKTOP.w), y: r.between(0, DESKTOP.h) } };
+      case "header": return { do: "drag", from: { lane, part: "header", fx, fy }, to: { x: r.between(0, DESKTOP.w), y: r.between(0, DESKTOP.h) } };
+      default: return { do: "key", key: "z", meta: true };
+    }
+  };
+  return { setUp, steps: Array.from({ length: n }, one) };
+}
