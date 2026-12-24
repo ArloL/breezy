@@ -1,1 +1,1 @@
-started
+code read, toolchain in, building
