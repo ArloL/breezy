@@ -410,6 +410,9 @@ export class App {
     this.model.begin();
     const back = this.state.turned === id;
     this.state.editing = { id, back, name };
+    // from where another's card above has it now: `stay` goes by what has changed since it last looked, and looks first
+    // when others' edits change, which may be their making that card
+    this.pushed = { id, by: this.pushedBy(id) };
     this.layouts = [R.layout(this.model.board)];
     this.flight.note("transition", "edit", { id, back });
     this.view.render();
@@ -453,11 +456,17 @@ export class App {
     this.stay(was);
   }
 
+  /** How far below its place card `id` is drawn, for what another is writing, making or moving above it. */
+  private pushedBy(id: string) {
+    const c = R.card(this.model.board, id), at = c && R.card(this.drawn(), id);
+    return at ? at.y - c!.y : 0;
+  }
+
   /** Others' live edits changed what is drawn, or a merge moved the card being edited from `was`: it stays where it is on
    * screen, as `follow` says, also as a card another is writing in above it grows and shrinks. */
   stay(from?: Card) {
-    const id = from?.id ?? this.state.editing?.id ?? "", c = R.card(this.model.board, id), at = c && R.card(this.drawn(), id);
-    const now = { id, by: at ? at.y - c!.y : 0 }, before = this.pushed.id === id ? this.pushed.by : now.by;
+    const id = from?.id ?? this.state.editing?.id ?? "", c = R.card(this.model.board, id);
+    const now = { id, by: this.pushedBy(id) }, before = this.pushed.id === id ? this.pushed.by : now.by;
     this.pushed = now;
     if (!c) return;
     const was = { ...(from ?? c), y: (from ?? c).y + before }, by = { x: c.x - was.x, y: c.y + now.by - was.y };
