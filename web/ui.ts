@@ -59,6 +59,8 @@ export class UI {
     }
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
+    // and on Find's own glass, where its field is still to be clicked
+    this.$("#find").addEventListener("mousedown", (e) => e.target === e.currentTarget && e.preventDefault());
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {
       this.$("#find .clear").hidden = !field.value;
@@ -280,6 +282,7 @@ export class UI {
     swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 });
     this.$("#find input").blur();
     this.matches = [];
+    this.sayNone("");
     this.app.state.found = null;
     this.app.view.invalidate();
   }
@@ -287,9 +290,18 @@ export class UI {
   find(q: string) {
     this.matches = R.search(this.app.model.board, q);
     this.index = -1;
+    const none = !this.matches.length;
     this.$("#find .count").textContent = q.trim() ? "0" : "";
+    this.sayNone(none ? q.trim() : "");
+    for (const act of ["prev", "next"]) this.$<HTMLButtonElement>(`#find [data-act="${act}"]`).disabled = none;
     if (this.matches.length) return this.step(1);
     this.app.unfind();
+  }
+
+  /** Says below the bar that nothing has `q`; "" says nothing. */
+  private sayNone(q: string) {
+    const typed = Object.assign(document.createElement("span"), { textContent: q });
+    this.$("#find-none").replaceChildren(...(q ? ["No card or lane has “", typed, "”."] : []));
   }
 
   step(d: number) {
