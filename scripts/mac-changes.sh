@@ -1,7 +1,9 @@
 #!/bin/bash
 # Says whether a change needs GitHub's Mac, for Main's changes job: scripts/mac-changes.sh EVENT prints false for a pull
-# request whose every changed file the Mac app neither builds nor reads, and true for all else: a run on main or on the
-# schedule, an empty diff, a diff that fails. scripts/mac-changes.sh --spared prints those of stdin's files that need none.
+# request whose every changed file the Mac app neither builds nor reads, and for a push to main where every file that
+# differs from the latest release's commit is such a one, so that no release goes out with the app as it was. True for
+# all else: the schedule, a run started again, a release that cannot be told or fetched, an empty diff, a diff that fails.
+# scripts/mac-changes.sh --spared prints those of stdin's files that need none.
 set -uo pipefail
 
 # What neither Swift, its tests, project.yml nor the Mac's scripts read, held to them by scripts/test/mac-changes.test.ts:
@@ -22,10 +24,31 @@ if [ "${1:-}" = --spared ]; then
   done
   exit 0
 fi
+
+# The commit of the release that is out, the one Sparkle's feed is read from, with its feed and its app: not the newest
+# tag, which a push gets whether or not its release follows, so a release that failed, was cancelled or was skipped is
+# made up for by the next push. Its tree is all that is compared, so the clone may be shallow
+released() {
+  local tag
+  tag=$(timeout 30 gh api "repos/${GITHUB_REPOSITORY:-}/releases/latest" | jq --raw-output --exit-status '
+    select(.draft == false and .prerelease == false and ([.assets[] | select(.state == "uploaded") | .name]
+      | index("appcast.xml") != null and any(endswith("-macos.zip")))) | .tag_name') || return 1
+  [[ "$tag" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || return 1
+  timeout 60 git fetch --quiet --no-tags --depth=1 origin "+refs/tags/${tag}:refs/released" || return 1
+  git rev-parse --verify --quiet 'refs/released^{commit}'
+}
+
 mac=true
-# a pull request is checked out as its merge into main, whose first parent is main: a name git quotes is on no list
-if [ "${1:-}" = pull_request ] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null \
-  && files=$(git diff --no-renames --name-only 'HEAD^1' HEAD) && [ -n "$files" ]; then
+base=
+# a pull request is checked out as its merge into main, whose first parent is main
+if [ "${1:-}" = pull_request ] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+  base='HEAD^1'
+# a run started again is a person asking for the release
+elif [ "${1:-}" = push ] && [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ]; then
+  base=$(released) || base=
+fi
+# a name git quotes is on no list
+if [ -n "$base" ] && files=$(git diff --no-renames --name-only "$base" HEAD) && [ -n "$files" ]; then
   mac=false
   while IFS= read -r f; do
     if ! spared "$f"; then
