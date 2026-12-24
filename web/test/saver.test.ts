@@ -15,7 +15,7 @@ test("what a task schedules is written once, as the task ends rather than on a t
   assert.equal(saves, 1);
 });
 
-test("what is scheduled during a write is written once that write is done", async () => {
+test("what is scheduled during a write is written at once, as the page may go before that write is done", async () => {
   const done: (() => void)[] = [];
   let saves = 0;
   const s = new Saver(() => {
@@ -26,10 +26,15 @@ test("what is scheduled during a write is written once that write is done", asyn
   await new Promise((r) => setTimeout(r, 0));
   s.schedule();
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(saves, 1);
-  done[0]();
-  await new Promise((r) => setTimeout(r, 0));
   assert.equal(saves, 2);
+  let written = false;
+  void s.flush().then(() => (written = true));
+  done[1]!();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(written, false, "the first is still under way");
+  done[0]!();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(written, true);
 });
 
 test("flush writes at once what is waiting", async () => {
