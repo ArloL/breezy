@@ -40,6 +40,13 @@ const built = (...created: string[]): Jobs => {
   return { total_count: jobs.length, jobs };
 };
 
+/** The waiting run of a push with the app as released: macos-build skipped, and `created` of the jobs that follow it with it. */
+const unbuilt = (...created: string[]): Jobs => {
+  const jobs = changed("macos-build", { status: "completed", conclusion: "skipped" }).jobs;
+  jobs.push(...created.map((name): Job => ({ name, status: "completed", conclusion: "skipped", runner_id: 0, labels: ["ubuntu-latest"] })));
+  return { total_count: jobs.length, jobs };
+};
+
 type Run = { id: number; status?: string; conclusion?: string; run_attempt?: number; run_number?: number; jobs?: Jobs };
 type World = { head?: string; compare?: string; fails?: string };
 
@@ -78,6 +85,7 @@ test("an older run whose every unfinished job waits for a Mac is ended", () => {
   // GitHub calls such a run in progress once any job of it has run
   assert.deepEqual(ends([{ id: 1, status: "in_progress" }]), [1]);
   assert.deepEqual(ends([{ id: 1, jobs: built("appcast", "release") }]), [1], "release done");
+  assert.deepEqual(ends([{ id: 1, jobs: unbuilt("appcast", "release") }]), [1], "no release to make, the app being as released");
   assert.deepEqual(ends([{ id: 1, jobs: changed("macos", { status: "completed", conclusion: "success", runner_id: 1 }) }]), [1], "the release's build waiting");
 });
 
@@ -90,6 +98,8 @@ test("a run with anything else unfinished, started, red or yet to be created is 
     ["a Linux job waiting", changed("web", { status: "queued", conclusion: null, runner_id: 0 })],
     ["an appcast not yet created", built()],
     ["a release not yet created", built("appcast")],
+    ["a skipped build's appcast not yet created", unbuilt()],
+    ["a skipped build's release not yet created", unbuilt("appcast")],
     ["a red job", changed("web", { conclusion: "failure" })],
     ["a deploy not yet created", without("deploy")],
     ["a relay not yet created", without("relay")],
