@@ -642,6 +642,76 @@ private func twoLanes() -> Board {
   #expect(c.board.cards.map { [$0.x, $0.y] } == [[24, 72], [312, 72]])
 }
 
+// #750, point 4: the corner stops where the lane's cards still fit. As web/test/lane-column.test.ts.
+@MainActor @Test func aLanesCornerDraggedToLessThanItsCardsStopsWhereTheyFitIsDrawnNoNarrowerAndStaysSoLetGo() {
+  let before = board([card("a", 24, 72), card("b", 24, 144), card("z", 1200, 72), card("n", 840, 72)], [lane("l", 0, 0, 288), lane("m", 816, 0, 288)])
+  let c = canvas(before)
+  func xs() -> [Double] { ["a", "b", "z", "n"].map { c.board.card($0)!.x } }
+  c.press(at: Point(x: 282, y: 714))
+  for x in [200.0, 30, -400] {
+    c.dragged(to: Point(x: x, y: 714))
+    #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && c.scene.lanes[0].w == 240 && xs() == [0, 0, 1200, 840], "dragged to \(x)")
+  }
+  c.release()
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && xs() == [0, 0, 1200, 840])
+  let resized = c.board
+  c.model.undoManager.undo()
+  #expect(c.board == before)
+  c.model.undoManager.redo()
+  #expect(c.board == resized)
+}
+
+@MainActor @Test func anEmptyLanesCornerIsDraggedAsSmallAsALaneMayBeALooseCardBesideIt() {
+  let c = canvas(board([card("z", 312, 72)], [lane("l", 0, 0, 288)]))
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 10, y: 10))
+  c.release()
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [96, 96] && c.board.cards.map(\.x) == [312])
+}
+
+@MainActor @Test func aLanesCornerDraggedToLessThanItsCardsStopsWhereTheCardAnotherHoldsEndsWhichStays() {
+  let c = canvas(board([card("a", 24, 72), card("b", 24, 144)], [lane("l", 0, 0, 288)]))
+  c.taken = { ["b"] }
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 30, y: 714))
+  #expect(c.board.lane("l")!.w == 264 && c.scene.lanes[0].w == 264 && c.board.cards.map(\.x) == [12, 24])
+  c.release()
+  #expect(c.board.lane("l")!.w == 264 && c.board.cards.map(\.x) == [12, 24])
+}
+
+@MainActor @Test func aCardAnotherAddsToAnEmptyLaneMadeNarrowerThanItMovesNothingAsItComesAndTheLaneTakesItInAtTheCornersNextMove() {
+  let c = canvas(board([], [lane("l", 0, 0, 288)]))
+  c.press(at: Point(x: 282, y: 714))
+  c.dragged(to: Point(x: 100, y: 714))
+  #expect(c.board.lane("l")!.w == 96)
+  // where the other, who sees the lane 96 wide, has it: about the lane's middle
+  var start = c.model.start!, now = c.board
+  start.cards = [card("t", -72, 72)]
+  now.cards = start.cards
+  c.model.goOn(from: start, now)
+  #expect(c.board.lane("l")!.w == 96 && c.board.cards.map(\.x) == [-72], "as it comes")
+  c.dragged(to: Point(x: 101, y: 714))
+  #expect(c.board.lane("l")!.w == 240 && c.board.cards.map(\.x) == [0], "at the next move")
+  c.release()
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && c.board.cards.map { [$0.x, $0.y] } == [[0, 72]])
+}
+
+@MainActor @Test func aLaneNarrowerThanItsCardsAlreadyMovesNothingAsItsCornerIsTakenIsMadeNoNarrowerAndWiderHasThemInItsColumn() {
+  let before = board([card("a", -24, 72), card("b", -24, 144)], [lane("l", 0, 0, 192)])
+  let c = canvas(before)
+  c.press(at: Point(x: 186, y: 714))
+  #expect(c.board == before, "taken")
+  c.dragged(to: Point(x: 188, y: 714))
+  #expect(c.board == before, "moved a little")
+  c.dragged(to: Point(x: 20, y: 714))
+  #expect(c.board == before && c.scene.lanes[0].w == 192, "no narrower")
+  c.dragged(to: Point(x: 282, y: 714))
+  c.release()
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [288, 720] && c.board.cards.map { [$0.x, $0.y] } == [[24, 72], [24, 144]])
+  c.model.undoManager.undo()
+  #expect(c.board == before)
+}
+
 @MainActor @Test func aLanesCornerDraggedDownAloneMovesNoneOfItsCards() {
   let c = canvas(board([card("a", 24, 72), card("b", 36, 144)], [lane("l", 0, 0, 288)]))
   c.press(at: Point(x: 282, y: 714))
