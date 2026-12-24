@@ -1,1 +1,1 @@
-read places near a lane's end; random runs go on
+own random runs: 4500 done, looking at the worse seeds
