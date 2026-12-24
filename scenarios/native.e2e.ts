@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, readFlight, serveStatic } from "./browser.ts";
 import { exitsAfter } from "./exit.ts";
+import { browsersOf } from "./platform/browsers.ts";
 import type { Cam } from "../web/types.ts";
 
 // apart from browsers.e2e.ts's, which another run may hold
@@ -171,7 +172,9 @@ async function zoomBy(page: Page, dy: number, times = 1) {
   await page.keyboard.up("Meta");
 }
 
-for (const [kind, type] of [["chromium", chromium], ["firefox", firefox], ["webkit", webkit]] as const) {
+const types = { chromium, firefox, webkit };
+for (const kind of browsersOf(process.argv[1]!)) {
+  const type = types[kind];
   describe(kind, () => {
     let page: Page;
     before(async () => {

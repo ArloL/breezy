@@ -8,6 +8,7 @@ import { chromium, firefox, webkit, type Browser } from "playwright-core";
 import { buildSite, serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
 import { inTime } from "./held.ts";
+import { browsersOf } from "./browsers.ts";
 import { replaySteps, setCaret } from "./replay.ts";
 import { rowOf, type Target } from "./rows.ts";
 import type { EditorState, Step, Trace } from "../../web/record.ts";
@@ -19,6 +20,7 @@ const traces: [string, Trace][] = readdirSync(dir, { recursive: true, encoding: 
   .filter((f) => f.endsWith(".json"))
   .map((f) => [f, JSON.parse(readFileSync(join(dir, f), "utf8"))]);
 const engines = { chromium, firefox, webkit };
+const played = browsersOf(process.argv[1]!);
 let site: ReturnType<typeof serveStatic>;
 const browsers = new Map<string, Browser>();
 
@@ -27,7 +29,7 @@ before(async () => {
   const out = join(root, "build", "web-replay");
   buildSite(out);
   site = serveStatic(out, PORT);
-  for (const [name, engine] of Object.entries(engines)) browsers.set(name, await engine.launch());
+  for (const name of played) browsers.set(name, await engines[name].launch());
 });
 after(async () => {
   for (const b of browsers.values()) await b.close();
@@ -36,7 +38,7 @@ after(async () => {
 
 for (const [file, trace] of traces) {
   const row = rowOf(trace.row, trace.variant);
-  for (const engine of Object.keys(engines)) {
+  for (const engine of played) {
     test(`${file} in ${engine}: ${row.title}`, { todo: row.open.includes(trace.target as Target) }, () => inTime(async () => {
       const page = await browsers.get(engine)!.newPage({ viewport: { width: 1200, height: 800 } });
       // a plant BREEZY_PLANT names, in the page as in Node (TESTING.md)

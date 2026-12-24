@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 // The browser tests Main's pages job plays on Linux, split over its runners: the platform rows and replays
 // (scenarios/platform/*.test.ts) and native panning (scenarios/native.e2e.ts).
-//   node scripts/pages-parts.ts 2/4    part 2 of 4, a file a line
+//   node scripts/pages-parts.ts 2/2    part 2 of 2, a file a line
 // Each file goes to the part with the least to do so far, longest first, by the seconds its tests took in CI's parts, three
-// files at once on 4 CPUs (run 51449566511, read off the jobs' logs); a file with no row counts as 30 s, so a new one runs
-// before anybody times it. Timed alone, on-cards and replay counted for half as much, and one part drew 690 s of 2090.
+// files at once on 4 CPUs (run 51449566511, read off the jobs' logs), where a file has since gone to fewer browsers
+// (scenarios/platform/browsers.ts) cut by their share of its seconds in a cloud container; a file with no row counts as 30 s,
+// so a new one runs before anybody times it. Timed alone, on-cards and replay counted for half as much, and one part drew
+// 690 s of 2090.
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const SECONDS: Record<string, number> = {
-  "agent": 1, "back-caret": 102, "back": 94, "click": 41, "done": 45, "drag": 25, "drop-sight": 24, "drop": 17,
-  "field-contract": 18, "first-sync": 110, "found": 174, "grid": 74, "grow": 43, "harness": 3, "hidden": 8, "keys": 41, "killed": 14, "lane-name": 64,
-  "left": 95, "let-go": 71, "link": 59, "long-card": 92, "looks": 89, "new-lane": 37, "notice": 10, "on-cards": 160, "paste": 44,
-  "pointer-name": 7, "replay": 158, "rows": 1, "scrolled": 90, "sight-reader": 1, "silent": 26, "swipe": 11, "taken": 14,
-  "text": 23, "undo": 66, "update": 10, "wheel": 8, "native.e2e": 118,
+  "agent": 1, "back-caret": 73, "back": 22, "click": 12, "done": 15, "drag": 18, "drop-sight": 12, "drop": 5,
+  "field-contract": 18, "first-sync": 30, "found": 49, "grid": 20, "grow": 11, "harness": 3, "keys": 41, "killed": 14, "lane-name": 25,
+  "left": 23, "link": 24, "long-card": 33, "looks": 17, "new-lane": 8, "notice": 2, "on-cards": 49, "paste": 44,
+  "pointer-name": 1, "replay": 40, "rows": 1, "scrolled": 30, "sight-reader": 1, "silent": 26, "swipe": 3, "taken": 4,
+  "text": 5, "undo": 18, "update": 10, "native.e2e": 92,
 };
 
 /** The files of the set, as paths from the repository's root. */

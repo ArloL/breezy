@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { broadcastArgs, imeListed } from "./harness.ts";
-import { inTime } from "./held.ts";
+import { inTime, recorded } from "./held.ts";
 import { chromium } from "playwright-core";
 import { still } from "./page.ts";
 
@@ -43,6 +43,21 @@ test("a case that never ends fails at its deadline, what the machine did meanwhi
   }
   rmSync(dir, { recursive: true });
 });
+
+test("a failing page case leaves its error and its page's flight recording for CI to upload", () => inTime(async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage(), error = new Error("the case's own");
+    await assert.rejects(inTime(() => recorded(page, () => Promise.reject(error))), /the case's own/);
+    const { folder } = error as Error & { folder?: string };
+    assert.match(folder!, /build\/scenarios\/[^/]+ harness$/);
+    assert.match(readFileSync(join(folder!, "error.txt"), "utf8"), /the case's own/);
+    assert.equal(readFileSync(join(folder!, "flight.json"), "utf8"), "null");
+    rmSync(folder!, { recursive: true });
+  } finally {
+    await browser.close();
+  }
+}, 30_000));
 
 test("a camera whose browser draws no frame has not stood still", () => inTime(async () => {
   const browser = await chromium.launch();
