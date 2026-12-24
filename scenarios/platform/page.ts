@@ -77,8 +77,10 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
 let asked = 0;
 const stands = (page: Page, timeout?: number) => page.waitForFunction((ask) => {
   // a native board's camera is its scroll, which its coast moves with the transform unchanged
-  const w = window as unknown as { cam?: string; since?: number; ask?: number; count?: number; frames?: number }, board = document.querySelector(".native");
-  const now = `${document.querySelector<HTMLElement>(".world")!.style.transform} ${board?.scrollLeft} ${board?.scrollTop}`;
+  const w = window as unknown as { shows?: () => string; cam?: string; since?: number; ask?: number; count?: number; frames?: number }, board = document.querySelector(".native");
+  // left on the window for the message of a `still` that gives up
+  const shows = w.shows = () => `${document.querySelector<HTMLElement>(".world")!.style.transform} ${board?.scrollLeft} ${board?.scrollTop}`;
+  const now = shows();
   if (now !== w.cam || ask !== w.ask) {
     if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];
     const count = w.count = (w.count ?? 0) + 1, frame = () => void (w.count === count && ++w.frames! < 2 && requestAnimationFrame(frame));
@@ -96,7 +98,8 @@ export async function still(page: Page, timeout?: number) {
     const seen = page.evaluate(() => new Promise<string>((done) => {
       let frames = 0, ticks = 0;
       const cameras = new Set<string>(), t0 = performance.now(), tick = setInterval(() => ticks++, 50);
-      const frame = () => { frames++; cameras.add(document.querySelector<HTMLElement>(".world")!.style.transform); requestAnimationFrame(frame); };
+      const shows = (window as unknown as { shows: () => string }).shows;
+      const frame = () => { frames++; cameras.add(document.querySelector(".world") ? shows() : "no .world"); requestAnimationFrame(frame); };
       requestAnimationFrame(frame);
       setTimeout(() => { clearInterval(tick); done(`${frames} frames and ${ticks} of 20 timers in ${Math.round(performance.now() - t0)} ms, ${document.visibilityState}, cameras: ${[...cameras].join(" | ")}`); }, 1000);
     })).catch((e: Error) => e.message);
@@ -224,8 +227,8 @@ export function demo(launch: LaunchOptions = {}) {
       await recorded(page, async () => {
         await loads(page, `http://localhost:${(site.address() as AddressInfo).port}/${query}`);
         await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
-        // 30 s: a WebKit's first page with no caches yet drew no frame for seconds, then as usual (docs/escapes.md)
-        await still(page, 30_000);
+        // 30 s in WebKit alone, whose first page with no caches yet drew no frame for seconds (docs/escapes.md)
+        await still(page, engine === "webkit" ? 30_000 : undefined);
         await body(page);
         if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
       });
