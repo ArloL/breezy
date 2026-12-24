@@ -1,5 +1,6 @@
-/** Writes what `save` saves as the task that last called `schedule` ends, or at once on `flush`; one write at a time,
- * what is scheduled during one written once it is done. A failed write is tried again on the next.
+/** Writes what `save` saves as the task that last called `schedule` ends, or at once on `flush`, also while a write is
+ * under way, as a page that goes would take what waited for it: `save` writes in the order called, as IndexedDB's
+ * transactions do. A failed write is tried again on the next.
  *
  * Not on a timer: Safari on iOS loses a write the page leaves before, and one issued from `pagehide` never lands. */
 export class Saver {
@@ -37,13 +38,14 @@ export class Saver {
   flush(): Promise<void> {
     if (!this.dirty || !this.enabled) return this.writing;
     this.dirty = false;
-    this.writing = this.writing.then(() => this.save()).then(() => {
+    const write = new Promise((done) => done(this.save())).then(() => {
       this.failed = false;
     }, (error) => {
       this.dirty = true;
       this.failed = true;
       this.onError(error);
     });
+    this.writing = Promise.all([this.writing, write]).then(() => {});
     return this.writing;
   }
 }
