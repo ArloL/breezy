@@ -433,7 +433,7 @@ jobs:
         # disk can be slow (docs/escapes.md)
         TMPDIR: /dev/shm
       run: node scripts/pages-parts.ts "$PART/$PARTS" | xargs node --test --test-force-exit
-    # a failing native case's flight recording
+    # a failing page case's error and flight recording
     - if: ${{ failure() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:

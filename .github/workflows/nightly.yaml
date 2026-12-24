@@ -100,13 +100,6 @@ jobs:
     - name: Count the cases
       if: ${{ always() }}
       run: node scripts/scenario-stats.ts build/scenarios | tee -a "$GITHUB_STEP_SUMMARY"
-    # passing too, as a failure is read against a pass
-    - if: ${{ always() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        if-no-files-found: ignore
-        name: scenarios-desktop
-        path: build/scenarios
     # every case on the hub's fakes, each run's recordings kept, for the summary to hold the fakes to the real devices
     - name: The hub's cases, recorded
       if: ${{ !cancelled() }}
@@ -141,6 +134,13 @@ jobs:
       if: ${{ !cancelled() }}
       timeout-minutes: 25
       run: node --test --test-force-exit scenarios/platform/*.test.ts scenarios/native.e2e.ts
+    # passing too, as a failure is read against a pass; after the page tests, which leave a red case's record there
+    - if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        if-no-files-found: ignore
+        name: scenarios-desktop
+        path: build/scenarios
     # what the machine did while a platform case never ended (#479)
     - if: ${{ failure() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
