@@ -138,7 +138,7 @@ function pushed(commits: (string[] | Record<string, string>)[], latest: unknown,
   mkdirSync(from);
   mkdirSync(bin);
   git(from, "init", "--quiet", "--initial-branch=main");
-  [{ "Breezy/App.swift": "released", "docs/a.md": "released" }, ...commits].forEach((commit, i) => {
+  [{ "Breezy/App.swift": "released", "docs/a.md": "released", ".github/workflows/main.yaml": main }, ...commits].forEach((commit, i) => {
     for (const [f, text] of Array.isArray(commit) ? commit.map((f) => [f, `${i}`]) : Object.entries(commit)) {
       mkdirSync(dirname(join(from, f!)), { recursive: true });
       writeFileSync(join(from, f!), text!);
@@ -188,6 +188,41 @@ test("a push to main needs the Mac for the app, BreezyKit, the project and a pac
   assert.equal(pushed([["docs/ä.md"]], out("v1")), "true", "a name git quotes");
 });
 
+/** The job `name` of Main, from its key to the next job's. */
+const job = (name: string, yaml = main) => new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)+`, "m").exec(yaml)?.[0] ?? "";
+/** Main with a line more at the end of its job `name`. */
+const edited = (name: string) => ({ ".github/workflows/main.yaml": main.replace(job(name), job(name) + "    # a line more\n") });
+/** The jobs `name` needs, and theirs. */
+const needed = (name: string): string[] => {
+  const needs = /^    needs:(?: ([\w-]+)\n|\n((?:    - [\w-]+\n)+))/m.exec(job(name));
+  const names = needs ? (needs[1] ? [needs[1]] : [...needs[2]!.matchAll(/- ([\w-]+)/g)].map((m) => m[1]!)) : [];
+  return [...new Set([name, ...names.flatMap(needed)])];
+};
+
+test("a push to main that changes Main needs the Mac where the change is above the jobs or in one the release comes of", () => {
+  const jobs = [...main.matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]!).slice(main.slice(0, main.indexOf("\njobs:\n")).match(/^  [\w-]+:\n/gm)?.length ?? 0);
+  const releasing = needed("release").sort();
+  assert.deepEqual(releasing, ["appcast", "changes", "macos-build", "release", "version"]);
+  // the script names them
+  assert.deepEqual(/keep = \(\$1 ~ \/\^\(([\w|-]+)\):\$\/\)/.exec(readFileSync(script, "utf8"))?.[1]?.split("|").sort(), releasing);
+  for (const name of jobs) {
+    assert.notEqual(edited(name)[".github/workflows/main.yaml"], main, name);
+    assert.equal(pushed([edited(name)], out("v1")), `${releasing.includes(name)}`, name);
+  }
+  assert.ok(jobs.length > releasing.length + 5);
+  assert.equal(pushed([edited("web"), ["docs/a.md"], edited("android")], out("v1")), "false", "over pushes");
+  assert.equal(pushed([edited("web"), ["docs/a.md"], edited("appcast")], out("v1")), "true", "over pushes");
+  const text = (yaml: string) => ({ ".github/workflows/main.yaml": yaml });
+  assert.equal(pushed([text(main.replace("  ARTIFACT: breezy\n", "  ARTIFACT: breezy2\n"))], out("v1")), "true", "above the jobs");
+  assert.equal(pushed([text(main.replace("\n  macos:\n", "\n  # of macos\n  macos:\n"))], out("v1")), "true", "a comment right after macos-build");
+  assert.equal(pushed([text(main + "  more:\n    runs-on: ubuntu-slim\n")], out("v1")), "false", "a job more");
+  assert.equal(pushed([text(main.replace(job("appcast"), ""))], out("v1")), "true", "a job less");
+  assert.equal(pushed([text("")], out("v1")), "true", "emptied");
+  assert.equal(pushed([text("jobs:\n")], out("v1")), "true", "no job left");
+  // and a pull request's change to it needs the Mac wherever it is
+  assert.equal(answer("pull_request", [".github/workflows/main.yaml"]), "true");
+});
+
 test("a push without the app makes up for a release with it that never came out", () => {
   // v2 changed the app and was tagged, and its release failed, was cancelled or was skipped: v1 is still the latest
   assert.equal(pushed([["Breezy/App.swift"], ["docs/a.md"]], out("v1")), "true");
@@ -221,9 +256,6 @@ test("a push to main needs the Mac wherever the release that is out cannot be to
   assert.equal(pushed(docs, out("v1"), { attempt: "" }), "true", "no attempt's number");
   assert.equal(pushed(docs, out("v1"), { event: "schedule" }), "true", "the schedule");
 });
-
-/** The job `name` of Main, from its key to the next job's. */
-const job = (name: string, yaml = main) => new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)+`, "m").exec(yaml)?.[0] ?? "";
 
 test("the changes job asks the script, on the merge commit and its parents, and may ask for the latest release", () => {
   const changes = job("changes");
