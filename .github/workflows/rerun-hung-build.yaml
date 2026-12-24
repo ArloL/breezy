@@ -1,0 +1,38 @@
+name: Rerun a hung Mac build
+
+# GitHub's Intel Mac stops answering now and then, and no limit inside the job ends that: only another Mac builds the
+# release. The job and those after it run once more (scripts/rerun-hung-build.sh)
+on:
+  # main's own workflow file and checkout, for a push to main alone: a pull request reaches neither
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [Main]
+    types: [completed]
+    branches: [main]
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -e -o pipefail {0}
+
+jobs:
+  rerun:
+    # once: a run's second attempt is left to read
+    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1 }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        sparse-checkout: scripts/rerun-hung-build.sh
+        sparse-checkout-cone-mode: false
+    - name: Run a lost macos-build again
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+        RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      run: scripts/rerun-hung-build.sh "$RUN_ID" "$RUN_SHA"
