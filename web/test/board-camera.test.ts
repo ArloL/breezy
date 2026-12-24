@@ -366,3 +366,15 @@ test("a zoom set by the app after a held pinch stays where it was set", () => {
   s.tick(8, 200);
   assert.equal(s.c.cam.zoom, 1.25);
 });
+
+test("an animated zoom asked for while one is under way goes on from where that was going", () => {
+  const s = setup({ x: 100, y: 50, zoom: 1 });
+  const w = s.c.toWorld(focus);
+  s.c.zoomAround(focus, 0.8, true);
+  s.tick(8, 5);
+  s.c.zoomAround(focus, s.c.camera.goal().zoom * 0.8, true);
+  s.tick(8, 400);
+  assert.ok(near(s.c.cam.zoom, 0.64, 1e-6), `${s.c.cam.zoom}`);
+  const at = s.c.toScreen(w);
+  assert.ok(Math.hypot(at.x - focus.x, at.y - focus.y) < 0.1, JSON.stringify(at));
+});
