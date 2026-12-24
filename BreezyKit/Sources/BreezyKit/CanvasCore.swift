@@ -631,10 +631,13 @@ extension Rect: Codable {
 }
 
 extension CanvasCore {
-  /// Where each item is drawn: what the pointer holds floats off the grid.
+  /// Where each item is drawn: what the pointer holds floats off the grid, and what others have in hand shows as they
+  /// have it, as tall as its text is there.
   public var scene: Scene {
-    let cards = board.cards.map { c in
+    let tall = board.tall(overlay(), measure: tallOf)
+    let cards = drawn().cards.map { c in
       var r = drawnRect(c)
+      if c.id != turned, let h = tall[c.id] { r.h = h }
       let isHeld = held.ids.contains(c.id)
       if isHeld {
         r.x += held.offset.dx
