@@ -20,7 +20,7 @@ const sparedOf = (files: string[]) => execFileSync(script, ["--spared"], { input
 const spared = sparedOf(tracked);
 
 /** What reads files for the Mac: Swift and Objective-C wherever they are, the project, the tools' pins and its scripts. */
-const reader = (f: string) => /\.(swift|m|h)$/.test(f) || ["project.yml", "mise.toml", "scripts/mac-crash.sh", "scripts/selftest.sh"].includes(f);
+const reader = (f: string) => /\.(swift|m|h)$/.test(f) || ["project.yml", "mise.toml", "scripts/mac-crash.sh", "scripts/retry.sh", "scripts/selftest.sh"].includes(f);
 
 /** The paths `text` of the file `name` names: a Swift string's parts between its interpolations, a script's words. */
 export function named(name: string, text: string): string[] {
@@ -63,7 +63,7 @@ test("no file a pull request may change without the Mac is one Swift, its tests,
   assert.deepEqual(spared.filter((f) => reader(f) || /^(Breezy|Reference)[^/]*\//.test(f)), []);
   // each file known to be read from outside the app's folders
   const known = ["scripts/frames/fields.json", "web/test/clip-fixture.html", "scripts/reference-strokes/flick-1.json", "scripts/selftest/gesture-marks.json",
-    "scripts/mac-crash.sh", "project.yml", "mise.toml", ".github/workflows/main.yaml", "scripts/mac-changes.sh", "BreezyKit/Package.swift", "Breezy/Info.plist"];
+    "scripts/mac-crash.sh", "scripts/retry.sh", "project.yml", "mise.toml", ".github/workflows/main.yaml", "scripts/mac-changes.sh", "BreezyKit/Package.swift", "Breezy/Info.plist"];
   assert.deepEqual(known.filter((f) => !tracked.includes(f)), []);
   assert.deepEqual(sparedOf(known), []);
   // a file of no known kind needs the Mac, and the web app's, the server's and the docs' need none
