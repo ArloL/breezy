@@ -1,5 +1,5 @@
 {
-  "about": "Undo and keeping a written card's place, beside another device's changes. Cards are [x, y]; the lane is 528 × 480 at 240, 48, so it stacks from 120 down, and a card starting below 456 is past its end.",
+  "about": "Undo and keeping a written card's place, beside another device's changes. Cards are [x, y]; the lane is 528 × 480 at 240, 48, so it stacks from 120 down, and a card starting below 456 is past its end. Under resize the lane is at 0, 0, 720 long and w wide: one column at 24 when 288 wide, at 48 when 336 and at 144 when 528, two at 18 and 294 when 552.",
   "lane": [240, 48, 528, 480],
   "undo": [
     { "name": "a move in its column, pushed on since: back where it was, as much further on", "after": [264, 240], "before": [264, 360], "pushed": 48, "want": [264, 408] },
@@ -8,6 +8,29 @@
     { "name": "a card right of the lane, moved since: stays", "after": [792, 240], "before": [264, 144], "pushed": 48, "want": [792, 288] },
     { "name": "a card given at y 96, above where the lane stacks, moved since: not put back", "after": [264, 96], "before": [264, 360], "pushed": 48, "want": [264, 144] },
     { "name": "a card given at y 480, too low to stack, moved since: not put back", "after": [264, 480], "before": [264, 144], "pushed": 24, "want": [264, 504] }
+  ],
+  "resize": [
+    {
+      "name": "an undo of a widening, a card let go on top since: each back in the narrow lane's column, as much further on",
+      "from": { "w": 336, "cards": { "a": [48, 72], "b": [48, 144], "c": [48, 216] } },
+      "to": { "w": 288, "cards": { "a": [24, 72], "b": [24, 144], "c": [24, 216] } },
+      "now": { "w": 336, "cards": { "L": [48, 72], "a": [48, 144], "b": [48, 216], "c": [48, 288] } },
+      "want": { "L": [48, 72], "a": [24, 144], "b": [24, 216], "c": [24, 288] }
+    },
+    {
+      "name": "a redo of a widening, or an undo of a narrowing, a card let go between since: those below it as much further on",
+      "from": { "w": 288, "cards": { "a": [24, 72], "b": [24, 144], "c": [24, 216] } },
+      "to": { "w": 336, "cards": { "a": [48, 72], "b": [48, 144], "c": [48, 216] } },
+      "now": { "w": 288, "cards": { "L": [24, 144], "a": [24, 72], "b": [24, 216], "c": [24, 288] } },
+      "want": { "L": [24, 144], "a": [48, 72], "b": [48, 216], "c": [48, 288] }
+    },
+    {
+      "name": "an undo of two columns narrowed to one, a card let go on top since: each back in its own column, below that card",
+      "from": { "w": 528, "cards": { "a": [144, 72], "b": [144, 144] } },
+      "to": { "w": 552, "cards": { "a": [18, 72], "b": [294, 72] } },
+      "now": { "w": 528, "cards": { "L": [144, 72], "a": [144, 144], "b": [144, 216] } },
+      "want": { "L": [144, 72], "a": [18, 144], "b": [294, 144] }
+    }
   ],
   "keep": [
     {
