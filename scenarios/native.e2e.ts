@@ -5,10 +5,12 @@
 import { before, beforeEach, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import { buildSite, readFlight, serveStatic } from "./browser.ts";
 import { exitsAfter } from "./exit.ts";
 import { browsersOf } from "./platform/browsers.ts";
+import { RECORDS } from "./record.ts";
 import type { Cam } from "../web/types.ts";
 
 // apart from browsers.e2e.ts's, which another run may hold
@@ -17,7 +19,6 @@ const MS = 60_000;
 const WINDOW = { width: 1200, height: 800 };
 
 const site = new URL("../build/web-native", import.meta.url).pathname;
-const out = new URL("../build/scenarios/", import.meta.url).pathname;
 buildSite(site);
 const web = serveStatic(site, PORT);
 const browsers: Browser[] = [];
@@ -192,7 +193,7 @@ for (const kind of browsersOf(process.argv[1]!)) {
       try {
         await f();
       } catch (e) {
-        const dir = `${out}native-${kind}-${t.name.replace(/\W+/g, "-").slice(0, 60)}/`;
+        const dir = join(RECORDS, `native-${kind}-${t.name.replace(/\W+/g, "-").slice(0, 60)}/`);
         mkdirSync(dir, { recursive: true });
         await page.evaluate(readFlight).then((r) => writeFileSync(`${dir}flight.json`, JSON.stringify(r)), () => {});
         throw e;
