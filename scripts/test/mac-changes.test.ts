@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,20 +86,32 @@ test("a path is found in a Swift string, whole, climbed to, put together at run 
   assert.deepEqual(read(files, { "project.yml": "    sources: [Breezy, web]\n" }), ["web/app.ts (project.yml)"]);
 });
 
+// The repositories' git, the script's too: no config of the machine's, and no fsync, which of these git's steps only a
+// clone's pack gets and which outlasted 10 s on CI (docs/escapes.md)
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "core.fsync", GIT_CONFIG_VALUE_0: "none", GIT_CONFIG_KEY_1: "maintenance.auto", GIT_CONFIG_VALUE_1: "false" });
+const git = (cwd: string, args: string[], input?: string) => execFileSync("git", args, { cwd, input, timeout: 30_000, stdio: "pipe" });
+
+type Commit = { files: [string, string][]; from?: number; merge?: number; branch?: string; tag?: string };
+/** A repository at `dir` of `commits`, numbered from 1, by one git process rather than three a commit. */
+function repository(dir: string, commits: Commit[]): void {
+  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+  git(dir, ["init", "--quiet", "--initial-branch=main", "--template="]);
+  git(dir, ["fast-import", "--quiet"], commits.map(({ files, from, merge, branch = "main", tag }, i) =>
+    `commit refs/heads/${branch}\nmark :${i + 1}\ncommitter t <t@example.invalid> ${i + 1} +0000\n${data(`${i}`)}`
+    + (from ? `from :${from}\n` : "") + (merge ? `merge :${merge}\n` : "")
+    + files.map(([f, text]) => `M 100644 inline ${f}\n${data(text)}`).join("")
+    + (tag ? `reset refs/tags/${tag}\nfrom :${i + 1}\n` : "")).join(""));
+}
+
 /** scripts/mac-changes.sh's answer for `event` on a pull request's merge that changes `changed`, or on what `at` makes. */
 function answer(event: string, changed: string[], at: "merge" | "branch" | "nothing" = "merge"): string {
   const dir = mkdtempSync(join(tmpdir(), "breezy-mac-changes-"));
-  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, timeout: 10_000, stdio: "pipe" });
   if (at !== "nothing") {
-    git("init", "--quiet", "--initial-branch=main");
-    git("commit", "--quiet", "--allow-empty", "--message", "base");
-    git("checkout", "--quiet", "-b", "pr");
-    for (const f of changed) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), "x"); }
-    git("add", "--all");
-    git("commit", "--quiet", "--allow-empty", "--message", "change");
-    if (at === "merge") { git("checkout", "--quiet", "main"); git("merge", "--quiet", "--no-ff", "--message", "merge", "pr"); }
+    const files = changed.map((f): [string, string] => [f, "x"]);
+    repository(dir, [{ files: [] }, ...(at === "branch" ? [{ files }] : [{ files, from: 1, branch: "pr" }, { files, from: 1, merge: 2 }])]);
   }
-  const r = spawnSync(script, [event], { cwd: dir, encoding: "utf8", timeout: 10_000, env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } });
+  const r = spawnSync(script, [event], { cwd: dir, encoding: "utf8", timeout: 30_000, env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim();
 }
@@ -126,6 +138,24 @@ const out = (tag: string, over: Partial<Release> = {}): Release => ({
 });
 type World = { event?: string; attempt?: string; origin?: boolean; depth?: number };
 
+const clones = new Map<string, string>();
+/** A clone of `depth` of main's history, made once for the cases that share it. */
+function cloned(commits: (string[] | Record<string, string>)[], depth: number): string {
+  const key = JSON.stringify([commits, depth]);
+  let clone = clones.get(key);
+  if (!clone) {
+    const dir = mkdtempSync(join(tmpdir(), "breezy-mac-changes-"));
+    const from = join(dir, "origin");
+    mkdirSync(from);
+    repository(from, [{ "Breezy/App.swift": "released", "docs/a.md": "released", ".github/workflows/main.yaml": main }, ...commits]
+      .map((commit, i) => ({ files: Array.isArray(commit) ? commit.map((f): [string, string] => [f, `${i}`]) : Object.entries(commit), tag: `v${i + 1}` })));
+    clone = join(dir, "clone");
+    git(dir, ["clone", "--quiet", "--no-tags", `--depth=${depth}`, `file://${from}`, clone]);
+    clones.set(key, clone);
+  }
+  return clone;
+}
+
 /**
  * scripts/mac-changes.sh's answer for a push to main, in a shallow clone as the changes job's: main is a first commit
  * tagged v1 and then `commits`, each the files it changes, or their contents, tagged v2 and on; `latest` is what gh
@@ -133,22 +163,11 @@ type World = { event?: string; attempt?: string; origin?: boolean; depth?: numbe
  */
 function pushed(commits: (string[] | Record<string, string>)[], latest: unknown, { event = "push", attempt = "1", origin = true, depth = 2 }: World = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "breezy-mac-changes-"));
-  const from = join(dir, "origin"), clone = join(dir, "clone"), bin = join(dir, "bin");
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, timeout: 10_000, stdio: "pipe" });
-  mkdirSync(from);
+  const clone = join(dir, "clone"), bin = join(dir, "bin");
+  // a copy, as the script fetches into it
+  cpSync(cloned(commits, depth), clone, { recursive: true });
   mkdirSync(bin);
-  git(from, "init", "--quiet", "--initial-branch=main");
-  [{ "Breezy/App.swift": "released", "docs/a.md": "released", ".github/workflows/main.yaml": main }, ...commits].forEach((commit, i) => {
-    for (const [f, text] of Array.isArray(commit) ? commit.map((f) => [f, `${i}`]) : Object.entries(commit)) {
-      mkdirSync(dirname(join(from, f!)), { recursive: true });
-      writeFileSync(join(from, f!), text!);
-    }
-    git(from, "add", "--all");
-    git(from, "commit", "--quiet", "--allow-empty", "--message", `${i}`);
-    git(from, "tag", `v${i + 1}`);
-  });
-  git(dir, "clone", "--quiet", "--no-tags", `--depth=${depth}`, `file://${from}`, clone);
-  if (!origin) git(clone, "remote", "set-url", "origin", `file://${from}-gone`);
+  if (!origin) git(clone, ["remote", "set-url", "origin", `file://${dir}/gone`]);
   writeFileSync(join(bin, "gh"), `#!/bin/bash
 [ "$*" = "api repos/o/r/releases/latest" ] || { echo "asked: $*" >&2; exit 2; }
 [ -f "${dir}/latest" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
@@ -156,7 +175,7 @@ cat "${dir}/latest"
 `);
   chmodSync(join(bin, "gh"), 0o755);
   if (latest !== null) writeFileSync(join(dir, "latest"), typeof latest === "string" ? latest : JSON.stringify(latest));
-  const r = spawnSync(script, [event], { cwd: clone, encoding: "utf8", timeout: 20_000,
+  const r = spawnSync(script, [event], { cwd: clone, encoding: "utf8", timeout: 30_000,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ATTEMPT: attempt, GIT_CEILING_DIRECTORIES: tmpdir() } });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim();
