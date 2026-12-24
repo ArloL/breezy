@@ -3,10 +3,36 @@ import { execFile } from "node:child_process";
 import { mkdirSync, openSync, closeSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
+import type { Page } from "playwright-core";
+import { readFlight } from "../device.ts";
 import { sampleRunner, timeline, type Line } from "../record.ts";
 
 const run = promisify(execFile);
 const root = new URL("../../build/held/", import.meta.url).pathname;
+const scenarios = new URL("../../build/scenarios/", import.meta.url).pathname;
+
+/** The folder a failure of this file's case keeps what it has in, in build/scenarios/, which CI uploads when red. */
+const folder = (of: Error & { folder?: string }) => of.folder ??= join(scenarios, `${new Date().toISOString().slice(0, 23).replace(/:/g, "-")} ${basename(process.argv[1]!).replace(/(\.test)?\.ts$/, "")}`);
+
+/** Writes `error` into its `folder`. */
+function note(error: Error) {
+  const dir = folder(error);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "error.txt"), `${error.stack}\n`);
+  return dir;
+}
+
+/** What `body` gives; where it fails, `page`'s flight recording is kept beside its error. */
+export async function recorded<T>(page: Page, body: () => Promise<T>): Promise<T> {
+  try {
+    return await body();
+  } catch (e) {
+    const dir = note(e as Error);
+    // a page that answers nothing keeps evaluate waiting without end
+    await Promise.race([page.evaluate(readFlight).then((r) => writeFileSync(join(dir, "flight.json"), JSON.stringify(r))), new Promise((r) => setTimeout(r, 5000).unref())]).catch(() => {});
+    throw e;
+  }
+}
 
 /** What draws a browser's pages on the Mac: WebKit's processes, the other browsers' and WindowServer. */
 const DRAWS = 'process CONTAINS "WebKit" OR process == "WindowServer" OR process CONTAINS[c] "firefox" OR process CONTAINS "plugin-container" OR process CONTAINS[c] "chrom"';
@@ -22,6 +48,9 @@ export async function inTime<T>(body: () => Promise<T>, ms = 60_000): Promise<T>
     // what it comes to now is nobody's
     running.catch(() => {});
     throw new Error(`still running after ${ms / 1000} s; what the machine did meanwhile is in ${await keep(since, lines)}`);
+  } catch (e) {
+    note(e as Error);
+    throw e;
   } finally {
     clearTimeout(timer);
     stop();

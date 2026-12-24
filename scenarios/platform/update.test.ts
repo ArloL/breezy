@@ -12,7 +12,7 @@ import { chromium, firefox, webkit } from "playwright-core";
 import { serveStatic } from "../browser.ts";
 import { endsWithin } from "../exit.ts";
 import { RELOAD_AFTER_MS } from "../../web/update.ts";
-import { inTime } from "./held.ts";
+import { inTime, recorded } from "./held.ts";
 import { doubleClick } from "./page.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "breezy-update-")), live = join(dir, "live");
@@ -40,59 +40,61 @@ for (const type of [chromium, firefox, webkit]) test(`1e a version deployed duri
     const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(15_000);
     page.on("console", (m) => m.type() === "warning" && said.push(m.text()));
-    /** What the service worker runs and has ready. */
-    const versions = () => page.evaluate(() => new Promise<{ current: string | null; next: string | null }>((done) => void navigator.serviceWorker.ready.then((reg) => {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = (e) => done(e.data);
-      reg.active!.postMessage({ type: "status" }, [channel.port2]);
-    })));
-    const reads = async (want: { current: string; next: string | null }) => {
-      for (let i = 0; ; i++, await page.waitForTimeout(100)) {
-        const got = await versions();
-        if (got.current === want.current && got.next === want.next) return;
-        if (i > 100) assert.deepEqual(got, want);
-      }
-    };
-    /** The page hidden or shown, which a headless one never is of itself, `after` ms later by its clock. */
-    const shown = (visible: boolean, after = 0) => page.evaluate(([visible, after]) => {
-      const now = Date.now;
-      Date.now = () => now() + (after as number);
-      Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, [visible, after]);
-    const running = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-act="version"]')!.dataset.version);
+    await recorded(page, async () => {
+      /** What the service worker runs and has ready. */
+      const versions = () => page.evaluate(() => new Promise<{ current: string | null; next: string | null }>((done) => void navigator.serviceWorker.ready.then((reg) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (e) => done(e.data);
+        reg.active!.postMessage({ type: "status" }, [channel.port2]);
+      })));
+      const reads = async (want: { current: string; next: string | null }) => {
+        for (let i = 0; ; i++, await page.waitForTimeout(100)) {
+          const got = await versions();
+          if (got.current === want.current && got.next === want.next) return;
+          if (i > 100) assert.deepEqual(got, want);
+        }
+      };
+      /** The page hidden or shown, which a headless one never is of itself, `after` ms later by its clock. */
+      const shown = (visible: boolean, after = 0) => page.evaluate(([visible, after]) => {
+        const now = Date.now;
+        Date.now = () => now() + (after as number);
+        Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, [visible, after]);
+      const running = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-act="version"]')!.dataset.version);
 
-    await page.goto(url);
-    // the boards first: storage silent for 5 s at a launch loads the page once more (web/silence.ts), as on CI's slow
-    // disk, and what is asked of the page then is lost with it
-    await page.waitForSelector(".boards-list .open");
-    await reads({ current: "one", next: null });
-    await page.click(".boards-list .open");
-    await page.waitForSelector(".cards .card");
-    const title = (await page.locator(".headline", { hasText: "Plan the offsite" }).boundingBox())!;
-    await doubleClick(page, { x: title.x + title.width / 2, y: title.y + title.height / 2 });
-    await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
-    await page.keyboard.type(" before");
+      await page.goto(url);
+      // the boards first: storage silent for 5 s at a launch loads the page once more (web/silence.ts), as on CI's slow
+      // disk, and what is asked of the page then is lost with it
+      await page.waitForSelector(".boards-list .open");
+      await reads({ current: "one", next: null });
+      await page.click(".boards-list .open");
+      await page.waitForSelector(".cards .card");
+      const title = (await page.locator(".headline", { hasText: "Plan the offsite" }).boundingBox())!;
+      await doubleClick(page, { x: title.x + title.width / 2, y: title.y + title.height / 2 });
+      await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+      await page.keyboard.type(" before");
 
-    deploy("two");
-    // shown again, as far as the page knows after hours: it asks for the new version
-    await shown(true);
-    await reads({ current: "one", next: "two" });
-    await shown(true);
-    await page.waitForTimeout(500);
-    await page.keyboard.type(" and after");
-    assert.equal(await running(), "one");
-    assert.match(await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!), /budget before and after$/);
+      deploy("two");
+      // shown again, as far as the page knows after hours: it asks for the new version
+      await shown(true);
+      await reads({ current: "one", next: "two" });
+      await shown(true);
+      await page.waitForTimeout(500);
+      await page.keyboard.type(" and after");
+      assert.equal(await running(), "one");
+      assert.match(await page.evaluate(() => document.querySelector(".card.editing .front")!.textContent!), /budget before and after$/);
 
-    // away in the middle of the edit, for longer than a version waits
-    await shown(false);
-    const reloaded = page.waitForEvent("load");
-    await shown(true, RELOAD_AFTER_MS);
-    await reloaded;
-    assert.equal(await running(), "two");
-    // on the board it was on
-    await page.waitForSelector(".cards .card");
-    assert.match(await page.evaluate(() => document.querySelector(".cards")!.textContent!), /budget before and after/);
+      // away in the middle of the edit, for longer than a version waits
+      await shown(false);
+      const reloaded = page.waitForEvent("load");
+      await shown(true, RELOAD_AFTER_MS);
+      await reloaded;
+      assert.equal(await running(), "two");
+      // on the board it was on
+      await page.waitForSelector(".cards .card");
+      assert.match(await page.evaluate(() => document.querySelector(".cards")!.textContent!), /budget before and after/);
+    });
   } catch (error) {
     // what the page warned of, which says why it loaded again
     console.log(`the page warned: ${said.join("; ") || "nothing"}`);
