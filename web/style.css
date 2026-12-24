@@ -205,8 +205,9 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 }
 #top > * { pointer-events: auto; }
 .pill { display: flex; padding: 2px; border-radius: 999px; }
+/* under the top bar, whose middle the others' initials take */
 #zoom-level {
-  position: fixed; left: 50%; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 14px); translate: -50% 0; pointer-events: none;
+  position: fixed; left: 50%; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;
   padding: 0 14px; height: 36px; line-height: 36px; border-radius: 999px;
   font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink);
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
