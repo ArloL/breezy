@@ -37,7 +37,8 @@ test("rebase brings back notes I took off", () => {
 type StepBack = {
   lane: [number, number, number, number];
   undo: { name: string; after: [number, number]; before: [number, number]; pushed: number; want: [number, number] }[];
-  keep: { name: string; was: Record<string, [number, number]>; now: Record<string, [number, number]>; open: string; want: number }[];
+  /** `live`: the tops of others' unfinished cards, as the live layer has them. */
+  keep: { name: string; was: Record<string, [number, number]>; now: Record<string, [number, number]>; live?: Record<string, number>; open: string; want: number }[];
 };
 
 /** RebaseTests.swift plays the same. */
@@ -51,6 +52,6 @@ for (const c of stepBackCases.undo) test(`an undo of ${c.name}`, () => {
 for (const c of stepBackCases.keep) test(c.name, () => {
   const of = (cards: Record<string, [number, number]>) => board(Object.entries(cards).map(([id, [x, y]]) => card(id, { x, y })), lanes);
   const b = of(c.now);
-  keepPlace(b, of(c.now), of(c.was), c.open);
+  keepPlace(b, of(c.now), of(c.was), c.open, false, new Map(Object.entries(c.live ?? {})));
   assert.equal(b.cards.find((x) => x.id === c.open)!.y, c.want);
 });

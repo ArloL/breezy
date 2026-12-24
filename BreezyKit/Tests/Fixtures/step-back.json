@@ -23,6 +23,22 @@
       "now": { "a": [240, 120], "b": [528, 264], "o": [384, 192] },
       "open": "o",
       "want": 265
+    },
+    {
+      "name": "the written card stays above another's unfinished card that its maker shows below it, though both are stored at one place",
+      "was": { "a": [264, 120], "o": [264, 192] },
+      "now": { "a": [264, 120], "n": [264, 192], "o": [264, 192] },
+      "live": { "n": 264 },
+      "open": "o",
+      "want": 121
+    },
+    {
+      "name": "the written card goes below another's unfinished card that its maker shows at its place",
+      "was": { "a": [264, 120], "o": [264, 192] },
+      "now": { "a": [264, 120], "n": [264, 192], "o": [264, 192] },
+      "live": { "n": 192 },
+      "open": "o",
+      "want": 193
     }
   ]
 }
