@@ -13,3 +13,6 @@ Measured on Linux in a container of 4 CPUs, Playwright 1.66's Chromium, Firefox 
 
 `zoom-slow`, the repository's own plant, has no patch here: it was run by `BREEZY_PLANT=zoom-slow`. A red named
 "every plant the matrix names is planted in the source" in `RESULTS.txt` comes of a patch's form, not of the plant.
+
+`proposal.ts` keeps link in Chromium alone; its case "a tap on a link opens it on a native board scrolled a moment ago"
+runs in Firefox alone and stays there (3 s).
