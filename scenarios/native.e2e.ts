@@ -110,13 +110,14 @@ function frames(n: number): Promise<void> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
 
-/** The camera once it has stood still for 200 ms. */
+/** The camera once it has stood still for 200 ms, no pinch scaling the content: `nativeCamera` reads the layout's zoom,
+ * which stays the pinch's first until it has sprung back, however long a stalled runner takes to draw that. */
 async function settled(page: Page): Promise<Cam> {
   let last = await page.evaluate(() => nativeCamera());
   for (const end = Date.now() + 5000; Date.now() < end;) {
     await sleep(200);
-    const now = await page.evaluate(() => nativeCamera());
-    if (Math.abs(now.x - last.x) < 0.01 && Math.abs(now.y - last.y) < 0.01 && now.zoom === last.zoom) return now;
+    const [now, pinching] = await page.evaluate(() => [nativeCamera(), document.getElementById("board")!.classList.contains("pinching")] as const);
+    if (!pinching && Math.abs(now.x - last.x) < 0.01 && Math.abs(now.y - last.y) < 0.01 && now.zoom === last.zoom) return now;
     last = now;
   }
   throw new Error("the camera did not stand still in 5 s");
@@ -389,6 +390,10 @@ for (const kind of browsersOf(process.argv[1]!)) {
         const stretched = nativeShown(mid).zoom;
         await new Promise((r) => setTimeout(r, 700));
         const held = nativeShown(mid).zoom;
+        // the spring back's frames come a second late, as on a stalled runner
+        const raf = requestAnimationFrame.bind(window), until = performance.now() + 1000;
+        const late = (f: FrameRequestCallback): number => raf((t) => (performance.now() < until ? void late(f) : f(t)));
+        window.requestAnimationFrame = late;
         nativeFingers("touchend", [], [[100, 420], [1100, 420]]);
         return { stretched, held };
       });
