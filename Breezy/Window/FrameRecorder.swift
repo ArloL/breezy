@@ -24,6 +24,8 @@ import BreezyKit
   private var magnify = 0.0, gesture = 0.0
   /// Whether fingers on the trackpad scroll the view, resting there too.
   var fingersScroll: Bool { [1, 2, 4].contains(wheel.phase) }
+  /// When the last scroll event came, by the system's uptime: momentum's too, which skip the scroll view's override.
+  private(set) var lastWheel = 0.0
   /// A row for a move no input made is due at the run loop's next turn.
   private var changeDue = false
   /// Where the last event was, in the window, while its gesture goes on.
@@ -71,6 +73,7 @@ import BreezyKit
     wheel.dy += e.scrollingDeltaY
     wheel.phase = Double(e.phase.rawValue)
     wheel.momentum = Double(e.momentumPhase.rawValue)
+    lastWheel = ProcessInfo.processInfo.systemUptime
     pointer = place(e)
     wake()
   }
