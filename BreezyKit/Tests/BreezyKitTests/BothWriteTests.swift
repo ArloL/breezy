@@ -58,9 +58,13 @@ private func heights(_ b: Board) -> HeightOf {
 
   var overlay: [String: LiveFields] { others().reduce(into: [:]) { $0.merge($1.live) { a, _ in a } } }
   var shown: Board { model.board.overlaid(overlay) }
-  private var live: [String: LiveFields] {
-    editing.map { Records.liveFields(from: model.gestureStartBoard!, to: model.board, ids: [$0], board: id) } ?? [:]
+  /// What it showed of a card stays over the others' boards until they pulled what it then pushed, as Live keeps it.
+  private var last: [String: LiveFields] = [:]
+  var live: [String: LiveFields] {
+    if let editing { last = Records.liveFields(from: model.gestureStartBoard!, to: model.board, ids: [editing], board: id) }
+    return last
   }
+  func pulled() { if editing == nil { last = [:] } }
 
   func stack(_ b: inout Board) { b.gravity(heights(b), beside: model.beside) }
 
@@ -139,6 +143,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
       }
     }
     for o in all { o.holds.formUnion(o.inHand) }
+    for o in all { _ = o.live }
     for o in all {
       o.binding.flush()
       if o.model.inGesture { continue }
@@ -154,6 +159,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
       }
     }
     // let go after the push, as in the app
+    for o in all { o.pulled() }
     for o in all { o.holds.formIntersection(o.inHand) }
     for o in all { o.binding.held() }
     // but under a drag, which floats over them

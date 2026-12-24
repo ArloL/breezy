@@ -244,6 +244,17 @@ public final class BoardBinding {
     // one made here is below what others were writing then
     var was = model.board
     was.cards += model.beside.board.cards.filter { was.card($0.id) == nil }
+    // and a card another is making stands where its maker has it, which is before a card at the same place, and in the
+    // lane it ends, which is no taller here before it is done
+    if !unsent {
+      let theirs = shown().cards.filter { $0.id != open && was.card($0.id) == nil }.sorted { $0.y < $1.y }
+      for t in theirs {
+        for i in was.lanes.indices where was.lanes[i].rect.takes(t.rect(height: 0), past: Metrics.grid) {
+          was.lanes[i].h = max(was.lanes[i].h, t.y + 3 * Metrics.grid)
+        }
+      }
+      was.cards.insert(contentsOf: theirs, at: 0)
+    }
     b.keepPlace(of: open, raw: now, was: was, unsent: unsent)
     restack?(&b)
   }
