@@ -179,7 +179,7 @@ public final class BoardBinding {
       began = theirs
       began.setText(open, "")
       restack?(&began)
-      keep(open, in: &began, raw: theirs)
+      keep(open, in: &began, raw: theirs, unsent: true)
     }
     let b = stored(open: open)
     // what is typed here pushes on is written once the gesture ends
@@ -225,13 +225,13 @@ public final class BoardBinding {
     for held in kept { keep(held, in: &b, raw: now) }
     // without `open`'s place, which is written when it differs
     seen = b
-    if let open { keep(open, in: &b, raw: now) }
+    if let open { keep(open, in: &b, raw: now, unsent: model.gestureStartBoard.map { $0.card(open) == nil } ?? false) }
     raw = now
     return b
   }
 
   /// Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`.
-  private func keep(_ open: String, in b: inout Board, raw now: Board) {
+  private func keep(_ open: String, in b: inout Board, raw now: Board, unsent: Bool = false) {
     guard let at = now.card(open) else { return }
     // where someone else put it, it stays
     if let old = raw.card(open), (old.x, old.y) != (at.x, at.y) { return }
@@ -244,7 +244,7 @@ public final class BoardBinding {
     // one made here is below what others were writing then
     var was = model.board
     was.cards += model.beside.board.cards.filter { was.card($0.id) == nil }
-    b.keepPlace(of: open, raw: now, was: was)
+    b.keepPlace(of: open, raw: now, was: was, unsent: unsent)
     restack?(&b)
   }
 }
