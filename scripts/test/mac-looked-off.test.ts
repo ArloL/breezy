@@ -9,7 +9,7 @@
 // build whose board is its cards and a view's margin, whatever the view showed, taken the same way.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { track } from "../frames/check.ts";
 import { answers, edgeLeaps, knobs, type Finding } from "../frames/rules.ts";
 import { column } from "../frames/track.ts";
@@ -19,7 +19,8 @@ const set = new URL("./fixtures/mac-looked-off/", import.meta.url).pathname;
 const dir = (p: string) => readdirSync(set).find((d) => d.startsWith(p))!;
 const broken = dir("main-"), build = dir("edge-");
 const strokes = readdirSync(`${set}${build}`).map((f) => f.replace(".json", "")).sort();
-const found = (who: string, rule: (t: FrameTrack) => Finding[]) => strokes.flatMap((s) => { try { const t = track(`${set}${who}/${s}.json`); return rule(t).map((f) => ({ s, t, f })); } catch { return []; } });
+// AppKit's replay holds no third stroke; any other file missing or unread, or a rule that throws, fails the test
+const found = (who: string, rule: (t: FrameTrack) => Finding[]) => strokes.filter((s) => who !== "reference-replay" || existsSync(`${set}${who}/${s}.json`)).flatMap((s) => { const t = track(`${set}${who}/${s}.json`); return rule(t).map((f) => ({ s, t, f })); });
 const said = (who: string, rule: (t: FrameTrack) => Finding[]) => found(who, rule).map(({ s, f }) => `${s}: ${f.say}`);
 setTimeout(() => { console.error("mac-looked-off ran past 60 s"); process.exit(1); }, 60_000).unref();
 
@@ -36,7 +37,8 @@ function midCoast(t: FrameTrack, f: Finding): boolean {
 
 test("every pinch zooms, also after a pan that ended at the board's edge", () => {
   // but three, one a stroke, each begun 40 to 100 ms after a flick's last event, mid-coast: plain AppKit's, named
-  // here singly, and none of them among main's seven, which all stood at the board's edge
+  // here singly. They are three of the owner's eight, two of them among main's seven, where the view stood at the
+  // board's edge by then and none was mid-coast: left for a fix of their own
   const dead = found(build, answers);
   assert.deepEqual(dead.map(({ s, t, f }) => `${s}, ${Math.round((f.from - (column(t, "t")[0] ?? 0)) / 1000)} s in`),
     ["edge-looked-flicks-1, 10 s in", "edge-looked-pinches-1, 5 s in", "edge-looked-quarter-1, 5 s in"]);
