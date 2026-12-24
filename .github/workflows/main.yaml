@@ -111,7 +111,9 @@ jobs:
       run: scripts/end-covered-runs.sh
   # whether the change needs one of GitHub's Macs (scripts/mac-changes.sh): a pull request waited for one for 77 % of its
   # 27 minutes to green from 2026-12-19 to 2026-12-23, and 70 % of the commits touched no Swift; and whether it needs the
-  # browser tests on Linux (scripts/pages-changes.sh), which read nothing of the Swift apps, the relay or the docs
+  # browser tests on Linux (scripts/pages-changes.sh), which read nothing of the Swift apps, the relay or the docs. A push
+  # to main needs the Mac that builds the release only where it differs from the latest release in what the app builds or
+  # reads: 5 of the 20 releases to 2026-12-24 differed in nothing of it, and each was an update to install
   changes:
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -129,6 +131,7 @@ jobs:
     - id: mac
       env:
         EVENT: ${{ github.event_name }}
+        GH_TOKEN: ${{ github.token }}
       run: echo "mac=$(scripts/mac-changes.sh "$EVENT")" >> "${GITHUB_OUTPUT}"
     - id: pages
       env:
@@ -136,12 +139,13 @@ jobs:
       run: echo "pages=$(scripts/pages-changes.sh "$EVENT")" >> "${GITHUB_OUTPUT}"
   # a pull request's Mac job, and on main what builds the release, both on Intel: arm64 Macs left finished pull requests
   # and fixes waiting on 2026-12-23, where Intel ones started within 6 min. The app's UI tests are too slow and fail there,
-  # so macos runs them on arm64. With no answer from the changes job, a pull request's runs; no release without a version
+  # so macos runs them on arm64. With no answer from the changes job, it runs; no release without a version. Skipped on
+  # main where the app is as the latest release has it, and appcast and release with it
   macos-build:
     needs:
     - changes
     - version
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' && needs.changes.outputs.mac != 'false' || github.event_name != 'pull_request' && needs.version.result == 'success') }}
+    if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' && (github.event_name == 'pull_request' || needs.version.result == 'success') }}
     runs-on: macos-26-intel
     # BreezyKit's tests took 108 s to 6 min there, a Debug build of the app 4 min, the release's 6 min
     timeout-minutes: 25
@@ -243,7 +247,8 @@ jobs:
         overwrite: true
     - name: Make sure build did not change anything
       run: git diff --exit-code
-  # the app's UI tests, on arm64: after the merge and beside the release, which does not wait for them
+  # the app's UI tests, on arm64: after the merge and beside the release, which does not wait for them; on every push,
+  # with a release or without
   macos:
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: macos-latest
@@ -847,11 +852,11 @@ jobs:
     timeout-minutes: 5
     steps:
     - run: echo "Use this job as the required status check of this workflow"
-    # the only skips that count, on a pull request: desktop's, macos's, and macos-build's and pages's where the changes job
-    # succeeded and said false of each
+    # the only skips that count: macos-build's where the changes job succeeded and said false of it, and on a pull request
+    # desktop's, macos's, and pages's where the changes job succeeded and said false of it
     - name: Check that all jobs were successful
       env:
         EVENT: ${{ github.event_name }}
         RESULTS: ${{ toJSON(needs) }}
       run: |
-        echo "$RESULTS" | jq --exit-status --arg event "$EVENT" '. as $n | (["android", "changes", "desktop", "macos", "macos-build", "pages", "sync", "web"] - keys == []) and (to_entries | all(.value.result == "success" or (.value.result == "skipped" and (if $event == "pull_request" then .key == "desktop" or .key == "macos" or ($n.changes.result == "success" and ((.key == "macos-build" and $n.changes.outputs.mac == "false") or (.key == "pages" and $n.changes.outputs.pages == "false"))) else false end))))' || exit 1
+        echo "$RESULTS" | jq --exit-status --arg event "$EVENT" '. as $n | (["android", "changes", "desktop", "macos", "macos-build", "pages", "sync", "web"] - keys == []) and (to_entries | all(.value.result == "success" or (.value.result == "skipped" and ($n.changes.result == "success" and .key == "macos-build" and $n.changes.outputs.mac == "false" or $event == "pull_request" and (.key == "desktop" or .key == "macos" or ($n.changes.result == "success" and .key == "pages" and $n.changes.outputs.pages == "false"))))))' || exit 1
