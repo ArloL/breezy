@@ -1,0 +1,13 @@
+diff --git a/web/native/surface.ts b/web/native/surface.ts
+index 5295ddd9..829f17a7 100644
+--- a/web/native/surface.ts
++++ b/web/native/surface.ts
+@@ -257,7 +257,7 @@ export class NativeSurface implements Surface {
+     const at = this.at();
+     this.scrolling = false;
+     this.flight.note("input", "native scroll end", { at: [r(at.x), r(at.y)] });
+-    if (!this.userScrolled || this.pinching || planted("native-no-settle")) return;
++    if (!this.userScrolled || this.pinching || planted("native-no-settle") || true) return;
+     this.userScrolled = false;
+     this.endedAt = performance.now();
+     this.settle();

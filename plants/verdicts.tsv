@@ -4,3 +4,8 @@ on-cards	open-fitted, open-touched, open-kept	here only (npm test green); every 
 first-sync	open-fitted, open-touched (open-arrived: wrong plant, the check is doubled by a listener)	here only; alike in 3 browsers × 2 pannings
 left	open-left, open-fitted, open-bar	here only; alike in 3 browsers × 2 pannings; not red under any plant: "shows no list before it", "nothing where it was left", invite's link, two tabs
 back-caret	back-caret-node, back-caret-newline	here only; node: 17 of 24 red in all three; newline: red in Fx and Wk only, Cr green. Front cases (6) red under neither
+native.e2e	overlay-last, still-pinch, native-no-settle, native-scroll-scale, native-no-spring, native-anchor (creeping-hold: unit's, green here by design)	here only: overlay-last, still-pinch, scroll-scale, no-spring (touch cases Cr+Wk, Fx has no touch); here and unit: no-settle, anchor. Fx red under 1 plant of 6 (wheel during glide). Never red: ⌘-scroll zoom, ⌃-wheel stretch, find's two glides, lift unheard, held still, 25 % covers, larger window
+replay	focus-away, ime-keys, cr-kept	focus-away: here only, 2 traces, alike in 3 browsers. ime-keys (d0b2795, what A2-enter/-escape stand for): green here, 5 unit tests red — the Firefox trace's keys read "Process", which no key rule sees. cr-kept: green (android/B2-paste)
+paste	cr-kept	here only, in Fx alone (4 cases): Firefox keeps a pasted carriage return
+long-card	long-card-caret, long-card-top	caret: here (34 of 46) and 8 unit tests; top: here only (6). Alike in 3 browsers × 2 pannings × 2 phones
+scrolled	scrolled-page, scrolled-box	here only. page: 6, alike. box: lane case on the iPhone's size in all three, 25-lines case in Wk alone

@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..fef21d1c 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -70,7 +70,7 @@ body {
+ /* clip: a box the browser cannot scroll. `hidden` it scrolled to a caret the camera had not yet followed, and left it so,
+    all that is drawn then off from where taps are taken */
+ #board {
+-  position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none;
++  position: absolute; inset: 0; overflow: hidden; touch-action: none;
+   background-color: var(--paper);
+ }
+ #board .grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; color: var(--dot); }

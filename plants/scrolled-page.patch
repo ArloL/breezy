@@ -1,0 +1,13 @@
+diff --git a/web/ui.ts b/web/ui.ts
+index f7d515a0..1a732eea 100644
+--- a/web/ui.ts
++++ b/web/ui.ts
+@@ -85,7 +85,7 @@ export class UI {
+       this.place();
+       this.app.revealEditing();
+     });
+-    for (const on of [window, visualViewport!]) for (const type of ["scroll", "resize"]) on.addEventListener(type, () => this.unscroll());
++    
+     // the caret moved by keys or a click, which the board keeps in sight as it does typing
+     document.addEventListener("selectionchange", () => this.app.revealEditing());
+     this.update();

@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..8945173a 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -290,7 +290,7 @@ export class DomField implements Field {
+     el.addEventListener("compositionstart", this.composing);
+     if (this.kind === "front") document.addEventListener("selectionchange", this.clamp);
+     // Focus that leaves the window, for the emoji picker, another app or a notification, comes back to the editor.
+-    el.onblur = () => (document.hasFocus() || planted("focus-away")) && on.done();
++    el.onblur = () => (document.hasFocus() || planted("focus-away") || true) && on.done();
+     this.hidden = () => document.hidden && on.done();
+     document.addEventListener("visibilitychange", this.hidden);
+     if (on.enter) {

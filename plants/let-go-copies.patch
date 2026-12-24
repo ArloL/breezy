@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..f5cefd50 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -685,7 +685,7 @@ export class App {
+     if (!clip) return [];
+     this.turn(null);
+     const ids = this.place("Duplicate", clip, this.view.toWorld(this.view.centre()));
+-    if (this.touching) this.copies = this.state.selection;
++    
+     return ids;
+   }
+ 

@@ -1,0 +1,13 @@
+diff --git a/web/native/touch-wiring.ts b/web/native/touch-wiring.ts
+index 0fdada86..f48127af 100644
+--- a/web/native/touch-wiring.ts
++++ b/web/native/touch-wiring.ts
+@@ -165,7 +165,7 @@ export function wireTouch(app: App, board: HTMLElement, surface: NativeSurface,
+       view.camera.flick(v);
+     }
+     // a pinch held still has ended already, and its finger left would pan nothing
+-    if ((pinch || (pinched && !planted("still-pinch"))) && e.touches.length === 1) {
++    if ((pinch || (pinched && !(planted("still-pinch") || true))) && e.touches.length === 1) {
+       end(e.type);
+       followLeft(e);
+     } else if (pinch && e.touches.length < 2) end(e.type);

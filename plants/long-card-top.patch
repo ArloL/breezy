@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..f90c2cf2 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -329,7 +329,7 @@ export class DomField implements Field {
+ 
+   offsetAt(p: Point) {
+     // on the page, where iOS may have scrolled the board up under its keyboard
+-    const y = p.y + (this.el.closest("#board")?.getBoundingClientRect().top ?? 0);
++    const y = p.y;
+     // an older Safari has only the range
+     const c = document.caretPositionFromPoint?.(p.x, y), r = c ? null : document.caretRangeFromPoint?.(p.x, y);
+     const at = c ? this.offset(c.offsetNode, c.offset) : r ? this.offset(r.startContainer, r.startOffset) : null;

@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..29984a6d 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -414,7 +414,7 @@ export class App {
+     this.view.editorOf(id, back)!.open(back ? (c.notes ?? "") : c.text, { input: (stepped) => this.edited(stepped), done: () => this.leaveEditing() });
+     // after the editor, so that what others are sent has its caret
+     this.hold([id]);
+-    this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
++    this.tapped = null;
+     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
+     if (this.touching && this.view.cam.zoom < 1) {
+       const about = this.view.toScreen({ x: c.x + c.w / 2, y: c.y });

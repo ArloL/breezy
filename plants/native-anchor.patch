@@ -1,0 +1,10 @@
+diff --git a/web/native/geometry.ts b/web/native/geometry.ts
+index 0471c0f9..dd5e51de 100644
+--- a/web/native/geometry.ts
++++ b/web/native/geometry.ts
+@@ -41,4 +41,4 @@ export function pinchTransform(anchor: Point, board: Rect, z0: number, z: number
+   return `translate(${px(mid.x - qx * s + scroll.x)}, ${px(mid.y - qy * s + scroll.y)}) scale(${s})`;
+ }
+ 
+-export const pinchCamera = (anchor: Point, z: number, mid: Point): Cam => ({ x: mid.x - anchor.x * z, y: mid.y - anchor.y * z, zoom: z });
++export const pinchCamera = (anchor: Point, z: number, mid: Point): Cam => ({ x: mid.x - anchor.x * z, y: mid.y - anchor.y * anchor.y / (anchor.y || 1), zoom: z });

@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..29e625cc 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -80,7 +80,7 @@ const isBlock = (n: Node | undefined) => n?.nodeName === "DIV" || n?.nodeName ==
+  * the newline it stands for.
+  */
+ function plain(n: Node): string {
+-  if (n instanceof Text) return n.data.replace(/\r\n?/g, "\n");
++  if (n instanceof Text) return n.data;
+   if (n.nodeName === "BR") return "\n";
+   let s = "";
+   n.childNodes.forEach((c, i, all) => {

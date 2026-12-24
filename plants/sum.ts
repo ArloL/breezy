@@ -12,7 +12,7 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".log")).sort()) {
     if (!m || /type: .suite./.test(lines.slice(i, i + 4).join("\n"))) continue;
     const name = m[2]!, d = /duration_ms: ([\d.]+)/.exec(lines.slice(i, i + 4).join("\n"));
     if (/# SKIP/.test(name)) { skip++; continue; }
-    m[1] === "ok" ? pass++ : (fail++, bad.push(name));
+    m[1] === "ok" ? pass++ : (fail++, bad.push(/ in (chromium|firefox|webkit)/i.test(name) ? name : `${name}, in ${top}`));
     const who = name + " " + top; const e = /chromium/i.test(who) ? "chromium" : /firefox/i.test(who) ? "firefox" : /webkit|safari/i.test(who) ? "webkit" : "other";
     s[e]! += d ? +d[1]! / 1000 : 0;
   }

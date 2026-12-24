@@ -1,0 +1,13 @@
+diff --git a/web/surface.ts b/web/surface.ts
+index effe4aec..e5337ce6 100644
+--- a/web/surface.ts
++++ b/web/surface.ts
+@@ -42,7 +42,7 @@ export class CameraSurface implements Surface {
+   }
+ 
+   drawGrid({ x, y, zoom }: Cam, b: Rect) {
+-    if (planted("css-grid")) {
++    if (planted("css-grid") || true) {
+       const t = GRID * zoom;
+       this.grid.canvas.style.visibility = "hidden";
+       Object.assign(this.world.parentElement!.style, {
