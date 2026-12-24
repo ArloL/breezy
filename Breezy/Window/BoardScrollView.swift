@@ -113,7 +113,23 @@ final class BoardScrollView: NSScrollView {
   override func magnify(with event: NSEvent) {
     stopSpring()
     stopPan()
+    endCoast(for: event)
     super.magnify(with: event)
+  }
+
+  /// AppKit starts no magnify while its scroll is live, and it coasts on by its own law after the fingers of a pinch
+  /// have ended momentum: the pinch did nothing and the board ran on under it (2612.0.270). So a pinch that finds a
+  /// scroll live with no fingers scrolling ends it as two fingers at rest do, by the pair of scroll events the system
+  /// sends for them: AppKit ends the scroll at once and takes the pinch from this event on.
+  private func endCoast(for pinch: NSEvent) {
+    guard scrolling, !magnifying, frames?.fingersScroll != true, pinch.phase.isDisjoint(with: [.ended, .cancelled]) else { return }
+    for phase in [CGScrollPhase.mayBegin, .cancelled] {
+      guard let rest = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0) else { return }
+      rest.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+      rest.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+      if let at = pinch.cgEvent?.location { rest.location = at }
+      if let e = NSEvent(cgEvent: rest) { super.scrollWheel(with: e) }
+    }
   }
 
   /// A two-finger double tap zooms as AppKit's own, from 100 % to 150 % and from any other zoom to 100 %, but about the
