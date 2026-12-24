@@ -20,7 +20,7 @@ import type { Board, Cam, Card, HeightOf, Lane, Point, Rect } from "./types.ts";
 export { MIN_ZOOM, MAX_ZOOM, clampZoom } from "./camera.ts";
 
 const SHEET = '<div class="sheet"><div class="front"></div><div class="back"><div class="heading"></div><div class="notes"></div></div><div class="ear"></div></div>';
-const PLACEHOLDER = "Double-tap to write on the back";
+const placeholder = () => `Double-${matchMedia("(pointer: fine)").matches ? "click" : "tap"} to write on the back`;
 // A wheel stream has no end to wait for: this long without an event ends it.
 export { WHEEL_REST } from "./board-camera.ts";
 // Layout moves settle like UIKit's default spring; a lift pops slightly, as a drag lift on iOS does.
@@ -173,7 +173,7 @@ export class View {
 
   backHeight(c: Card, w: number) {
     const title = c.text.split("\n")[0];
-    const notes = c.notes || PLACEHOLDER;
+    const notes = c.notes || placeholder();
     return this.cached(`b|${w}|${title}|${notes}`, () => {
       this.mBack.style.width = `${w}px`;
       const head = this.mBack.querySelector<HTMLElement>(".heading")!;
@@ -532,7 +532,7 @@ export class View {
     }
     heading.textContent = c.text.split("\n")[0];
     if (!editing || !editing.back) {
-      notes.textContent = c.notes || PLACEHOLDER;
+      notes.textContent = c.notes || placeholder();
       notes.classList.toggle("placeholder", !c.notes);
       drawLinks(notes as HTMLElement);
     }

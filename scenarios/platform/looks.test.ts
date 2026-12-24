@@ -221,3 +221,11 @@ for (const engine of ENGINES) test(`each sheet's field asks for the keyboard tha
     "Server: off, url", "Rename Space: words, text", "Join Space: off, url",
   ]);
 }));
+
+test("a card's blank back says how a desk writes on it, and how a phone does", async () => {
+  const says = (options: object) => new Promise<string[]>((done, failed) => open("chromium", "?demo", async (page) => {
+    done(await page.evaluate(() => [...new Set([...document.querySelectorAll(".cards .notes.placeholder")].map((e) => e.textContent!))]));
+  }, options).catch(failed));
+  assert.deepEqual(await says({}), ["Double-click to write on the back"]);
+  assert.deepEqual(await says({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } }), ["Double-tap to write on the back"]);
+});
