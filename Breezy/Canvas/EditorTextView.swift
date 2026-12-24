@@ -23,6 +23,19 @@ final class EditorTextView: NSTextView {
     frame = f
   }
 
+  /// The line the caret, or the selection's end, is on, in the view's coordinates.
+  var caretLine: NSRect {
+    guard let lm = layoutManager, let container = textContainer else { return .zero }
+    lm.ensureLayout(for: container)
+    let at = NSMaxRange(selectedRange()), length = (string as NSString).length
+    // an empty last line has no glyph of its own
+    var line = lm.extraLineFragmentRect
+    if at < length || line.isEmpty {
+      line = lm.lineFragmentRect(forGlyphAt: lm.glyphIndexForCharacter(at: max(0, min(at, length - 1))), effectiveRange: nil)
+    }
+    return line.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+  }
+
   /// Pasted or dropped lines end in \n: Swift takes \r\n for one character that is not it, so a title would run on.
   override func readSelection(from pb: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
     // AppKit still asks for a string by its old name

@@ -99,12 +99,12 @@ extension CanvasView {
     revealEditing()
   }
 
-  /// Scrolls the card being edited into sight, 16 pt in from the edges, then its caret: of a card taller than the view,
-  /// only the caret's line.
+  /// Scrolls the card being edited into sight, 16 pt in from the edges: of a card taller than the view, only the
+  /// caret's line.
   func revealEditing() {
     guard let e = editing, let c = shown.card(e.id) else { return }
-    let v = visibleRect
-    var r = doc(drawnRect(c)).insetBy(dx: -16, dy: -16)
+    let v = visibleRect, card = drawnRect(c)
+    var r = doc(card).insetBy(dx: -16, dy: -16)
     let tall = r.height > v.height
     let box = { (r: NSRect) in Rect(x: r.minX, y: r.minY, w: r.width, h: r.height).box }
     let decided = "\(tall) \(e.id) \(e.back) \(v.size)"
@@ -112,10 +112,10 @@ extension CanvasView {
       revealed = decided
       core.flight.note(.decision, "reveal", ["path": .string(tall ? "caret" : "card"), "why": .string(tall ? "too tall" : "fits"), "visible": box(v), "card": box(r)])
     }
-    if tall { (r.origin.y, r.size.height) = (v.minY, v.height) }
+    let line = convert(e.view.caretLine, from: e.view)
+    r = doc(card.writingRect(caret: Rect(x: line.minX, y: line.minY, w: line.width, h: line.height), height: v.height))
     r.size.width = min(r.width, v.width)
     scrollToVisible(r)
-    e.view.scrollRangeToVisible(e.view.selectedRange())
   }
 
   /// Typing undoes within the session; the session itself is one step on the board's history.
