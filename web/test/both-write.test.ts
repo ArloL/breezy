@@ -42,14 +42,17 @@ function device(store: Store, id: string, others: () => ReturnType<typeof device
   // as Collab does at a gesture's end
   model.onChange = () => (shown(), binding.changed(), model.inGesture || binding.flush());
   const editing = () => app.state.editing?.id ?? null;
-  const live = (): [string, Fields][] => (editing() ? Object.entries(liveFields(model.start!, model.board, new Set([editing()!]), id)) : []);
+  // what it showed of a card stays over the others' boards until they pulled what it then pushed, as Live keeps it
+  let last: [string, Fields][] = [];
+  const live = () => (editing() ? (last = Object.entries(liveFields(model.start!, model.board, new Set([editing()!]), id))) : last);
+  const pulled = () => void (editing() || (last = []));
   Object.assign(binding, { editing, blocked: (b: Board) => app.blocked(b), under: app.follow.bind(app), taken: () => new Set(others().flatMap((o) => [...o.holds])) });
   // as the Library wires them
   app.overlay = () => new Map(others().flatMap((o) => o.live()));
   binding.shown = () => overlaid(model.board, app.overlay());
   /** What the others see it hold, and what it has in hand now. */
   const holds = new Set<string>(), inHand = () => [...(editing() ? [editing()!] : []), ...app.state.held];
-  return { store, app, mouse: new Mouse(app), model, binding, editing, live, holds, inHand, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
+  return { store, app, mouse: new Mouse(app), model, binding, editing, live, pulled, holds, inHand, type: (s: string) => s && (app.view as FakeView).focused!.type(lines(s)) };
 }
 
 /** Where a press on card `id` is, and where it goes for the card's top to come to `y`. */
@@ -98,6 +101,7 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
         });
       }
       for (const o of Object.values(all)) for (const x of o.inHand()) o.holds.add(x);
+      for (const o of Object.values(all)) o.live();
       for (const o of Object.values(all)) {
         o.binding.flush();
         if (o.model.inGesture) continue;
@@ -107,6 +111,7 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
         for (const x of Object.values(all)) if (x !== o) x.store.merge(sent), x.binding.pull();
       }
       // let go after the push, as in the app
+      for (const o of Object.values(all)) o.pulled();
       for (const o of Object.values(all)) [...o.holds].filter((x) => !o.inHand().includes(x)).forEach((x) => o.holds.delete(x));
       for (const o of Object.values(all)) o.binding.held();
       // but under a drag, which floats over them
