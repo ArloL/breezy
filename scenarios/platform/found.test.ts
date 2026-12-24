@@ -384,3 +384,55 @@ for (const engine of ENGINES) test(`the card Find turned turns back when nothing
   await page.waitForSelector("#find", { state: "hidden" });
   assert.deepEqual([await turned(), await where()], [["c-offsite"], from]);
 }, MINI));
+
+for (const engine of ENGINES) test(`Find's count, line and arrows follow the board while the view stays, in ${engine}`, () => open(engine, "?demo&pan=camera", async (page) => {
+  const bar = () => page.evaluate(() => ({
+    count: document.querySelector("#find .count")!.textContent,
+    none: Boolean(document.querySelector("#find-none")!.textContent),
+    off: document.querySelector<HTMLButtonElement>('#find [data-act="next"]')!.disabled,
+  }));
+  const view = () => page.evaluate(() => ({ world: document.querySelector<HTMLElement>(".world")!.style.transform, turned: [...document.querySelectorAll<HTMLElement>(".card.turned")].map((e) => e.dataset.id) }));
+  const found = () => page.evaluate(() => document.querySelector<HTMLElement>(".card.found")?.dataset.id);
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("zebra");
+  assert.deepEqual(await bar(), { count: "0", none: true, off: true });
+  await still(page);
+  const before = await view();
+  await doubleClick(page, { x: 900, y: 650 });
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await page.keyboard.type("zebra");
+  const id = await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!);
+  await ends(page, id);
+  assert.deepEqual(await bar(), { count: "1", none: false, off: false }, "a card added");
+  await press(page, "Meta+z");
+  assert.deepEqual(await bar(), { count: "0", none: true, off: true }, "its adding undone");
+  await press(page, "Meta+Shift+z");
+  assert.deepEqual(await bar(), { count: "1", none: false, off: false }, "and redone");
+  assert.deepEqual(await view(), before);
+
+  // on three cards of the sample, and no other
+  await page.fill("#find input", "be");
+  await page.click('#find [data-act="next"]');
+  assert.equal((await bar()).count, "2/3");
+  await still(page);
+  const shown = (await found())!;
+  const box = (await page.locator(`[data-id="${shown}"]`).boundingBox())!;
+  await page.mouse.click(box.x + 20, box.y + 10);
+  await still(page);
+  const then = await view();
+  await press(page, "Backspace");
+  await page.waitForSelector(`[data-id="${shown}"]`, { state: "detached" });
+  await still(page);
+  assert.equal((await bar()).count, "2", "the match on show deleted");
+  assert.equal(await found(), undefined);
+  assert.deepEqual(await view(), then);
+  await page.click('#find [data-act="next"]');
+  assert.equal((await bar()).count, "2/2", "on to the one after it");
+  await still(page);
+  const next = await found();
+  assert.equal(next, "c-rams");
+  await press(page, "Meta+z");
+  await page.waitForSelector(`[data-id="${shown}"]`);
+  assert.equal((await bar()).count, "3/3", "the match on show stays it, the deleted one before it");
+  assert.equal(await found(), next);
+}));

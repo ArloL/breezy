@@ -40,6 +40,8 @@ export class UI {
   app: App;
   matches: Match[];
   index: number;
+  /** With no match on show, how many come before the place the next step goes from. */
+  after = 0;
   $: <E extends HTMLElement = HTMLElement>(sel: string) => E;
   menus: Menus;
   zoom: number | undefined;
@@ -289,12 +291,40 @@ export class UI {
   find(q: string) {
     this.matches = R.search(this.app.model.board, q);
     this.index = -1;
-    const none = !this.matches.length;
-    this.$("#find .count").textContent = q.trim() ? "0" : "";
-    this.sayNone(none ? q.trim() : "");
-    for (const act of ["prev", "next"]) this.$<HTMLButtonElement>(`#find [data-act="${act}"]`).disabled = none;
+    this.after = 0;
+    this.say(q);
     if (this.matches.length) return this.step(1);
     this.app.unfind();
+  }
+
+  /** The board changed: the matches follow it, while neither the view goes nor a card turns. The match on show stays
+   * the current one while it matches. */
+  refind() {
+    const bar = this.$("#find"), { model, state, view } = this.app;
+    // not at each step of a drag: its end is a change too
+    if (bar.hidden || bar.dataset.leaving || (model.inGesture && !state.editing && !state.renaming)) return;
+    const q = this.$<HTMLInputElement>("#find input").value;
+    const was = this.matches, shown = was[this.index], at = shown ? this.index : this.after;
+    this.matches = R.search(model.board, q);
+    const where = (m: Match) => this.matches.findIndex((n) => n.id === m.id && n.side === m.side);
+    this.index = shown ? where(shown) : -1;
+    if (this.index < 0) {
+      this.after = 0;
+      for (let i = at - 1; i >= 0 && !this.after; i--) this.after = where(was[i]!) + 1;
+      if (shown) {
+        state.found = null;
+        view.invalidate();
+      }
+    }
+    this.say(q);
+  }
+
+  /** The count, the line that nothing has `q`, and the arrows. */
+  private say(q: string) {
+    const n = this.matches.length;
+    this.$("#find .count").textContent = !q.trim() ? "" : this.index < 0 ? `${n}` : `${this.index + 1}/${n}`;
+    this.sayNone(n ? "" : q.trim());
+    for (const act of ["prev", "next"]) this.$<HTMLButtonElement>(`#find [data-act="${act}"]`).disabled = !n;
   }
 
   /** Says below the bar that nothing has `q`; "" says nothing. */
@@ -306,7 +336,8 @@ export class UI {
   step(d: number) {
     const n = this.matches.length;
     if (!n) return;
-    this.index = (this.index + d + n) % n;
+    const from = this.index >= 0 ? this.index : d > 0 ? this.after - 1 : this.after;
+    this.index = (from + d + n) % n;
     this.$("#find .count").textContent = `${this.index + 1}/${n}`;
     this.app.reveal(this.matches[this.index]);
   }
