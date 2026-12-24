@@ -184,3 +184,40 @@ for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as con
   const sheet = await placeholder(page, "#sheet input", [".sheet-card", "#sheet input"]);
   assert.ok(sheet >= 4.5, `a sheet's placeholder is at ${sheet.toFixed(2)}`);
 }, { colorScheme }));
+
+for (const engine of ENGINES) test(`each sheet's field asks for the keyboard that fits what it takes, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await listed(page);
+  const seen: string[] = [];
+  /** Notes the sheet open, then fills it in with `value`, or leaves it. */
+  const sheet = async (value?: string) => {
+    await page.locator("#sheet:not([hidden])").waitFor();
+    seen.push(await page.evaluate(() => {
+      const field = document.querySelector<HTMLInputElement>("#sheet input")!;
+      return `${document.querySelector(".sheet-title")!.textContent}: ${field.getAttribute("autocapitalize")}, ${field.getAttribute("inputmode")}`;
+    }));
+    if (value === undefined) return page.click('[data-sheet="cancel"]');
+    await page.fill("#sheet input", value);
+    await page.click('[data-sheet="ok"]');
+  };
+  const more = async (act: string) => {
+    await page.click('#boards [data-act="more"]');
+    await page.click(`.menu.more [data-act="${act}"]`);
+  };
+  await page.click(".boards-list .new");
+  await sheet();
+  await page.click(".boards-list .edit");
+  await sheet();
+  await more("new-space");
+  await sheet("Ada");
+  await sheet("Home");
+  await sheet("http://localhost:1/sync.php");
+  await page.click('[aria-label="Home options"]');
+  await page.click('[data-act="rename-space"]');
+  await sheet();
+  await more("join");
+  await sheet();
+  assert.deepEqual(seen, [
+    "New Board: words, text", "Rename Board: words, text", "Your Name: words, text", "New Space: words, text",
+    "Server: off, url", "Rename Space: words, text", "Join Space: off, url",
+  ]);
+}));

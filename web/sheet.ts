@@ -12,11 +12,13 @@ export interface Answer {
  * Passing `value` shows the field. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
  * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
  */
-export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
+export function ask({ title, message = "", value, placeholder = "", takes, ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
   title: string;
   message?: string;
   value?: string;
   placeholder?: string;
+  /** What the field takes, for a phone's keyboard to fit. */
+  takes?: "name" | "address";
   ok?: string | null;
   danger?: string | null;
   cancel?: string | null;
@@ -34,6 +36,9 @@ export function ask({ title, message = "", value, placeholder = "", ok = "OK", d
   field.hidden = value === undefined;
   field.value = value ?? "";
   field.placeholder = placeholder;
+  field.setAttribute("autocapitalize", takes === "name" ? "words" : "off");
+  field.setAttribute("inputmode", takes === "address" ? "url" : "text");
+  field.setAttribute("autocorrect", takes === "address" ? "off" : "on");
   for (const [b, label] of [[okButton, ok], [dangerButton, danger], [cancelButton, cancel]] as const) {
     b.textContent = label ?? "";
     b.hidden = !label;
