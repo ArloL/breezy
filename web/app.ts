@@ -827,6 +827,13 @@ export class App {
     this.view.invalidate();
   }
 
+  /** Find closed: what is turned now stays. */
+  endFind() {
+    this.state.found = null;
+    this.beforeFind = undefined;
+    this.view.invalidate();
+  }
+
   /** Pans the least needed to show the line match `m` starts in, of a card `c` too tall to show whole; false if it is not. */
   private revealLine(c: Card, m: Match) {
     const r = this.view.rectOf(c), a = this.view.area(), goal = this.view.camera.goal(), to = goal.zoom;
