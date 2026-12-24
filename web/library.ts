@@ -555,7 +555,7 @@ export class Library {
   }
 
   async askName() {
-    const r = await ask({ title: "Your Name", message: "Others in your spaces see it beside your cursor.", value: this.spaces.me.name, placeholder: "Name", takes: "name", ok: "OK" });
+    const r = await ask({ title: "Your Name", message: "Others in your spaces see it beside your cursor.", value: this.spaces.me.name, placeholder: "Name", takes: "person", ok: "OK" });
     const name = r?.value?.trim();
     if (name) await this.spaces.setName(name);
     return !!this.spaces.me.name;
@@ -583,7 +583,7 @@ export class Library {
   }
 
   async newBoard(group: Group) {
-    const r = await ask({ title: "New Board", value: "", placeholder: "Name", takes: "name", ok: "Create" });
+    const r = await ask({ title: "New Board", value: "", placeholder: "Name", takes: "title", ok: "Create" });
     const title = r?.value?.trim();
     if (title && this.spaces.groups().includes(group)) this.open(group.store.createBoard(title));
   }
@@ -593,7 +593,7 @@ export class Library {
     const title = group?.store.title(id);
     if (title == null || !group) return;
     const others = this.spaces.groups().filter((g) => g !== group);
-    const r = await ask({ title: "Rename Board", value: title, takes: "name", ok: "Rename", danger: "Delete Board", choices: others.length ? ["Move to…"] : [] });
+    const r = await ask({ title: "Rename Board", value: title, takes: "title", ok: "Rename", danger: "Delete Board", choices: others.length ? ["Move to…"] : [] });
     if (r?.choice === 0) return this.move(id, group, others);
     if (r?.value?.trim() && r.value.trim() !== title) return group.store.renameBoard(id, r.value.trim());
     if (!r?.danger) return;
@@ -626,7 +626,7 @@ export class Library {
 
   async newSpace() {
     if (!this.spaces.me.name && !(await this.askName())) return;
-    const named = await ask({ title: "New Space", message: "Its boards are shared with whoever you send its invite.", value: "", placeholder: "Name", takes: "name", ok: "Next" });
+    const named = await ask({ title: "New Space", message: "Its boards are shared with whoever you send its invite.", value: "", placeholder: "Name", takes: "title", ok: "Next" });
     const name = named?.value?.trim();
     if (!name) return;
     const r = await ask({
@@ -668,7 +668,7 @@ export class Library {
 
   async renameSpace(g = this.menuGroup) {
     if (!g?.space) return;
-    const r = await ask({ title: "Rename Space", message: "The new name shows on every device in the space.", value: g.name, takes: "name", ok: "Rename" });
+    const r = await ask({ title: "Rename Space", message: "The new name shows on every device in the space.", value: g.name, takes: "title", ok: "Rename" });
     const name = r?.value?.trim();
     if (name && name !== g.name) g.store.rename(name);
   }
