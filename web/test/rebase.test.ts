@@ -34,9 +34,12 @@ test("rebase brings back notes I took off", () => {
   assert.equal("notes" in r.cards[0], false);
 });
 
+type Resized = { w: number; cards: Record<string, [number, number]> };
 type StepBack = {
   lane: [number, number, number, number];
   undo: { name: string; after: [number, number]; before: [number, number]; pushed: number; want: [number, number] }[];
+  /** A step that changed the lane's width, `w`, and its cards' places with it. */
+  resize: { name: string; from: Resized; to: Resized; now: Resized; want: Record<string, [number, number]> }[];
   /** `live`: the tops of others' unfinished cards, as the live layer has them. */
   keep: { name: string; was: Record<string, [number, number]>; now: Record<string, [number, number]>; live?: Record<string, number>; open: string; want: number }[];
 };
@@ -48,6 +51,12 @@ for (const c of stepBackCases.undo) test(`an undo of ${c.name}`, () => {
   const at = ([x, y]: [number, number]) => board([card("a", { x, y })], lanes);
   const [a] = stepBack(at(c.after), at(c.before), at([c.after[0], c.after[1] + c.pushed])).cards;
   assert.deepEqual([a!.x, a!.y], c.want);
+});
+for (const c of stepBackCases.resize) test(c.name, () => {
+  const of = ({ w, cards }: Resized) => board(Object.entries(cards).map(([id, [x, y]]) => card(id, { x, y })), [{ id: "l", x: 0, y: 0, w, h: 720, title: "L" }]);
+  const b = stepBack(of(c.from), of(c.to), of(c.now));
+  assert.deepEqual(Object.fromEntries(b.cards.map((x) => [x.id, [x.x, x.y]])), c.want);
+  assert.equal(b.lanes[0]!.w, c.to.w);
 });
 for (const c of stepBackCases.keep) test(c.name, () => {
   const of = (cards: Record<string, [number, number]>) => board(Object.entries(cards).map(([id, [x, y]]) => card(id, { x, y })), lanes);
