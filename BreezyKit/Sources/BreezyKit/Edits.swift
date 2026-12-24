@@ -207,7 +207,7 @@ extension Board {
   /// short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length
   /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
   /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
-  /// always gets, but no narrower than its cards fit, on the grid, as the lane's column has them: `carried.fit`; narrower
+  /// always gets, but no narrower than `carried.fit`, on the grid: a grid wider than its widest card; narrower
   /// than that as the drag began, no narrower than it began, so that it is not changed by a touch and can go back there.
   /// Its length stops for no card: let go, it grows to its stack. Lying on a lane, it grows no further; nearer than a
   /// grid to one but not on it, no further toward it. Its cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that
@@ -243,11 +243,11 @@ extension Board {
 
   /// What a drag of lane `id`'s corner, `w` wide as it began, carries: the cards the lane has on this board, the one the
   /// drag began on with others' changes since, but those of `taken`, which another holds or writes in and which stay
-  /// where that one sees them. All fit in a lane as wide as the widest that goes along, which its column centres, and
-  /// reaching to the end of each that stays.
+  /// where that one sees them. It fits them a grid wider than the widest, so that its border shows on both sides of one
+  /// its column centres, and reaching to the end of each that stays.
   public func carry(_ id: String, w: Double, heightOf: HeightOf, taken: Set<String> = []) -> Carried {
     let all = cardsInLane(id, heightOf: heightOf), cards = all.filter { !taken.contains($0.id) }, x = lane(id)?.x ?? 0
-    let fit = all.map { taken.contains($0.id) ? $0.x + $0.w - x : $0.w }.max() ?? 0
+    let fit = all.map { max($0.w + Metrics.grid, taken.contains($0.id) ? $0.x + $0.w - x : 0) }.max() ?? 0
     return Carried(w: w, cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) }, fit: max(0, fit))
   }
 
