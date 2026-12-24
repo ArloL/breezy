@@ -681,7 +681,17 @@ jobs:
         day=$(( $(date -u +%s) / 86400 ))
         first=$(( 101 + day % 10000 * 1000 ))
         echo "::notice::rules seeds $first-$(( first + 999 ))"
-        RULES_SEEDS="$first:1000" node --test scenarios/rules.test.ts
+        RULES_PAIR=web RULES_SEEDS="$first:1000" node --test scenarios/rules.test.ts
+    # the same steps with the Mac's core beside the phone, and on two Macs, past Main's first seeds
+    - name: Rules with the Swift core
+      if: ${{ !cancelled() }}
+      timeout-minutes: 30
+      run: |
+        day=$(( $(date -u +%s) / 86400 ))
+        first=$(( 101 + day % 10000 * 500 ))
+        echo "::notice::rules seeds $first-$(( first + 499 )), mixed and swift"
+        RULES_PAIR=mixed RULES_SEEDS="$first:500" node --test scenarios/rules.test.ts
+        RULES_PAIR=swift RULES_SEEDS="$first:500" node --test scenarios/rules.test.ts
     - if: ${{ failure() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
