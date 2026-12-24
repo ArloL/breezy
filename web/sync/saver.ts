@@ -10,8 +10,11 @@ export class Saver {
   /** A flush is due when the current task ends. */
   queued: boolean;
   writing: Promise<void>;
-  /** Whether the last save failed. */
+  /** Whether the newest write to have settled failed. */
   failed: boolean;
+  issued: number;
+  /** The newest write to have settled. */
+  settled: number;
   /** After a save fails. */
   onError: (error: unknown) => void;
 
@@ -22,6 +25,8 @@ export class Saver {
     this.queued = false;
     this.writing = Promise.resolve();
     this.failed = false;
+    this.issued = 0;
+    this.settled = 0;
     this.onError = () => {};
   }
 
@@ -38,11 +43,15 @@ export class Saver {
   flush(): Promise<void> {
     if (!this.dirty || !this.enabled) return this.writing;
     this.dirty = false;
-    const write = new Promise((done) => done(this.save())).then(() => {
-      this.failed = false;
-    }, (error) => {
+    const n = ++this.issued;
+    const settle = (failed: boolean) => {
+      if (n < this.settled) return;
+      this.settled = n;
+      this.failed = failed;
+    };
+    const write = new Promise((done) => done(this.save())).then(() => settle(false), (error) => {
       this.dirty = true;
-      this.failed = true;
+      settle(true);
       this.onError(error);
     });
     this.writing = Promise.all([this.writing, write]).then(() => {});
