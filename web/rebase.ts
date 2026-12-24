@@ -94,8 +94,10 @@ export function stepBack(from: Board, to: Board, now: Board): Board {
     });
     if (!kept) return;
     const m = mine.cards.find((x) => x.id === c.id), l = m && stackedIn(to, m);
-    // where the step has it in the same column, as far on as it was pushed
-    if (l?.id === a.l.id && m!.x - l.x === a.c.x - a.l.x) m!.y += b.c.y - a.c.y;
+    // where the step has it in the same column, as far on as it was pushed; a lane of another width has other columns,
+    // and it in one of them: no higher there than it stands, as two columns were stacked into one around what pushed it
+    if (l?.id === a.l.id && l.w !== a.l.w) m!.y = Math.max(m!.y + b.c.y - a.c.y, b.c.y);
+    else if (l?.id === a.l.id && m!.x - l.x === a.c.x - a.l.x) m!.y += b.c.y - a.c.y;
     base.cards[i].y = b.c.y;
   });
   return rebase(base, mine, now);
