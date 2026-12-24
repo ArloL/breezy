@@ -451,3 +451,61 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     assert.deepEqual([b.lanes.slice(1), loose], others);
   });
 }
+
+type LaneResize = { name: string; lanes: [x: number, y: number, w: number, h: number][]; also?: [x: number, y: number, w: number, h: number][]; to: [w: number, h: number][]; want: [w: number, h: number]; drawn?: [w: number, h: number] };
+/** The first lane's corner dragged to each size of `to` in turn, `also` where others' lanes are drawn; `drawn` is the
+ * size it shows at the last, off the grid. EditsTests.swift plays the same. */
+for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/lane-resize.json", import.meta.url), "utf8")) as LaneResize[]) {
+  test(`a lane resized ${c.name}`, () => {
+    const b = board([], c.lanes.map((l, i) => lane(`${i}`, ...l)));
+    const others = structuredClone(b.lanes.slice(1));
+    let drawn = { w: NaN, h: NaN };
+    for (const [w, h] of c.to) drawn = R.resizeLane(b, "0", w, h, (c.also ?? []).map(([x, y, w, h]) => ({ x, y, w, h })))!;
+    const l = b.lanes[0]!;
+    assert.deepEqual([l.x, l.y, l.w, l.h], [c.lanes[0]![0], c.lanes[0]![1], ...c.want]);
+    if (c.drawn) assert.deepEqual([drawn.w, drawn.h], c.drawn);
+    assert.deepEqual(b.lanes.slice(1), others);
+  });
+}
+
+/** Lanes that lane `i` lies on or nearer than a grid to. */
+const near = (b: Board, i: number) => b.lanes.filter((m, j) => j !== i && R.intersects(m, { x: b.lanes[i]!.x - 24, y: b.lanes[i]!.y - 24, w: b.lanes[i]!.w + 48, h: b.lanes[i]!.h + 48 })).map((m) => m.id);
+
+test("random corner drags bring a lane near no lane it was clear of, move nothing, and go as far as the pointer or a lane", () => {
+  let seed = 7;
+  const int = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  for (let round = 0; round < 400; round++) {
+    const b = board([], Array.from({ length: 2 + int(4) }, (_, i) => lane(`${i}`, 24 * int(50), 24 * int(50), 96 + 24 * int(20), 96 + 24 * int(20))));
+    for (let step = 0; step < 12; step++) {
+      const i = int(b.lanes.length), l = b.lanes[i]!, before = structuredClone(b), was = near(b, i);
+      const w = int(1400), h = int(1400);
+      const drawn = R.resizeLane(b, l.id, w, h)!;
+      const say = `round ${round} step ${step}: ${JSON.stringify(before.lanes)} lane ${i} to ${w}×${h}`;
+      const sw = Math.max(96, R.snap(w)), sh = Math.max(96, R.snap(h));
+      assert.deepEqual(b.lanes.map((m, j) => (j === i ? { ...m, w: 0, h: 0 } : m)), before.lanes.map((m, j) => (j === i ? { ...m, w: 0, h: 0 } : m)), say);
+      assert.ok(near(b, i).every((id) => was.includes(id)), `${say}: near ${near(b, i)}, was ${was}`);
+      // towards the pointer and never past it, on either axis
+      const o = before.lanes[i]!;
+      assert.ok(Math.min(o.w, sw) <= l.w && l.w <= Math.max(o.w, sw) && Math.min(o.h, sh) <= l.h && l.h <= Math.max(o.h, sh), say);
+      assert.ok(l.w % 24 === 0 && l.h % 24 === 0 && l.w >= 96 && l.h >= 96, say);
+      // smaller is always as before; short of the pointer only where one grid more would come near a lane, or it is near one already
+      if (sw <= o.w) assert.equal(l.w, sw, say);
+      if (sh <= o.h) assert.equal(l.h, sh, say);
+      for (const [size, want] of [["w", sw], ["h", sh]] as const) {
+        if (l[size] >= want) continue;
+        const more = structuredClone(b);
+        more.lanes[i]![size] += 24;
+        assert.ok(near(more, i).length > 0, `${say}: ${size} stopped at ${l[size]} with nothing in its way`);
+      }
+      // drawn no larger than asked, no smaller than it is where the pointer is past it, and near nothing new
+      assert.ok(drawn.w <= Math.max(96, w) && drawn.h <= Math.max(96, h) && Math.abs(drawn.w - l.w) < 24 && Math.abs(drawn.h - l.h) < 24, `${say}: drawn ${drawn.w}×${drawn.h}`);
+      const shown = structuredClone(b);
+      Object.assign(shown.lanes[i]!, drawn);
+      assert.ok(near(shown, i).every((id) => was.includes(id)), `${say}: drawn ${drawn.w}×${drawn.h}`);
+      // and at rest: asked the same again, it stays
+      const again = structuredClone(b);
+      R.resizeLane(again, l.id, w, h);
+      assert.deepEqual(again, b, say);
+    }
+  }
+});

@@ -8,7 +8,7 @@ import { command, perform } from "../keys.ts";
 import { fakePorts, type FakeView } from "./fakes.ts";
 import { Binding } from "../binding.ts";
 import { boardRecord, cardRecord, laneRecord } from "../sync/records.ts";
-import { overlaid } from "../sync/overlay.ts";
+import { floated, overlaid } from "../sync/overlay.ts";
 import { Store } from "../sync/store.ts";
 import type { SyncRecord } from "../sync/records.ts";
 import type { Board, Point } from "../types.ts";
@@ -608,18 +608,60 @@ test("a lane dragged straight down onto another moves clear of it", () => {
   assert.deepEqual([places(a).l, places(a).m], [[-312, 600], [0, 960]]);
 });
 
-test("a lane made larger over another by its corner stays", () => {
+const sizes = (a: App) => (a.view as FakeView).scene().lanes.map((l) => [l.w, l.h]);
+
+test("a lane widened by its corner stops a grid short of the lane beside it, drawn there while held and after, as one step", () => {
   const b = twoLanes();
   b.lanes[1]!.x = 336;
   b.cards.pop();
   const a = new App(b, fakePorts);
   const mouse = new Mouse(a);
   mouse.down({ x: 283, y: 715, shiftKey: false, altKey: false }, 0);
-  mouse.move({ x: 334, y: 718 });
+  mouse.move({ x: 300, y: 730 });
   assert.equal(a.input.drag?.action, "resize");
-  mouse.up({ x: 430, y: 718 });
-  assert.equal(a.model.board.lanes[0]!.w, 432);
+  assert.deepEqual(sizes(a)[0], [305, 735], "free, it is drawn under the pointer");
+  mouse.move({ x: 318, y: 730 });
+  assert.deepEqual([a.model.board.lanes[0]!.w, sizes(a)[0]], [312, [312, 735]], "just past the stop");
+  mouse.move({ x: 430, y: 790 });
+  assert.deepEqual([a.model.board.lanes[0]!.w, a.model.board.lanes[0]!.h], [312, 792]);
+  assert.deepEqual(sizes(a)[0], [312, 795], "stopped beside, it still lengthens with the pointer");
+  // what another is sent: the size it is drawn at
+  assert.deepEqual(floated({}, a.model.board, a.state.held, a.state.float).l?.size, [312, 795]);
+  mouse.up({ x: 430, y: 790 });
+  assert.deepEqual(sizes(a), [[312, 792], [288, 720]]);
   assert.deepEqual(places(a), { l: [0, 0], m: [336, 0], a: [24, 72] });
+  a.undo();
+  assert.deepEqual(sizes(a), [[288, 720], [288, 720]]);
+});
+
+test("a lane that lies on another is not changed by a touch of its corner, and can be made smaller", () => {
+  const b = twoLanes();
+  Object.assign(b.lanes[0]!, { w: 432 });
+  b.lanes[1]!.x = 336;
+  b.cards.pop();
+  const a = new App(b, fakePorts);
+  const mouse = new Mouse(a);
+  mouse.down({ x: 427, y: 715, shiftKey: false, altKey: false }, 0);
+  mouse.up({ x: 427, y: 715 });
+  assert.deepEqual([sizes(a), places(a)], [[[432, 720], [288, 720]], { l: [0, 0], m: [336, 0], a: [24, 72] }]);
+  mouse.down({ x: 427, y: 715, shiftKey: false, altKey: false }, 5000);
+  mouse.move({ x: 470, y: 715 });
+  assert.deepEqual(sizes(a)[0], [432, 720], "it grows no further over the other");
+  mouse.move({ x: 380, y: 600 });
+  mouse.up({ x: 380, y: 600 });
+  assert.deepEqual([sizes(a), places(a)], [[[384, 600], [288, 720]], { l: [0, 0], m: [336, 0], a: [24, 72] }]);
+});
+
+test("a lane's corner stops at a lane another holds where that is drawn", () => {
+  const b = twoLanes();
+  b.cards.pop();
+  const a = new App(b, fakePorts);
+  a.view.shown = () => ({ ...a.model.board, lanes: a.model.board.lanes.map((l) => (l.id === "m" ? { ...l, x: 336 } : l)) });
+  const mouse = new Mouse(a);
+  mouse.down({ x: 283, y: 715, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 430, y: 715 });
+  mouse.up({ x: 430, y: 715 });
+  assert.equal(a.model.board.lanes[0]!.w, 312);
 });
 
 test("a lane let go on a lane another moved only down moves clear of where that is drawn", () => {
