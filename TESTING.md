@@ -59,6 +59,8 @@ Drawn from the fixes in Breezy's history; `docs/escapes.md` lists them by class.
 
 The owner's 41 reference strokes are judged by the rules over frames (`scripts/frames/`) against AppKit's replay of each, at four levels, each held to the one above it. The cheaper levels are trusted only while they match real input for the same stroke in the same panning mode: their zoom within 0.12, or the stroke's repeat spread where that is wider (3 of the 41), and their rest within a point or two (`web/test/feel-levels.test.ts`, and level 3's calibration in `scenarios/strokes.e2e.ts`). The captures are of one build, so the web core in Node finds a change to the replay or to the web's zoom and pan paths since then, not a browser's own change, which only a new capture shows.
 
+Those strokes begin at 100 % with no edge near. Three more are stretches of the owner's That Looked Off on 2612.0.270, zoomed out to 25 to 45 % over a small board (`scripts/reference-strokes/looked-off`, `scripts/test/mac-looked-off.test.ts`): a pinch after a pan must zoom (`answers`), a flick let go must not leap to the board's edge (`edgeLeaps`), and the knobs must travel (`knobs`). AppKit's own replay fails the first two over a document near its view's size, so the reference is no measure for them; the captures are of one build, taken again on the Mac when the board's edge or the scroll view changes.
+
 | Level | What runs | When | Holds to |
 |---|---|---|---|
 | Frozen tracks | `scripts/test/mac-pinch.test.ts` and `scripts/test/web-pinch.test.ts`, over recorded fixtures | every push | — |
