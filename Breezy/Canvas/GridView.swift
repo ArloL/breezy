@@ -17,12 +17,25 @@ final class GridView: NSView {
   /// What the rows' bitmap was drawn for.
   private var drawn: (step: CGFloat, width: Int, scale: CGFloat, ink: CGColor)?
   private var row: CGImage?
+  // MEASURING ONLY (wide-slow): the grid of before #724, a replicator of a dot across in one of rows down, kept hidden
+  // and sized to the zoom on every step as that grid was below 40 %. BREEZY_REP=once sizes it on the first step only,
+  // =shown shows it, =small holds it to 100 instances.
+  private let oldRows = CAReplicatorLayer(), oldColumns = CAReplicatorLayer(), oldDot = CALayer()
+  private let rep = ProcessInfo.processInfo.environment["BREEZY_REP"] ?? ""
+  private var repSized = false
 
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
     paper.masksToBounds = true
     paper.addSublayer(dots)
+    if planted("hidden-replicator") {
+      oldDot.cornerRadius = diameter / 2
+      oldDot.backgroundColor = CGColor(gray: 0.5, alpha: 1)
+      oldColumns.addSublayer(oldDot)
+      oldRows.addSublayer(oldColumns)
+      paper.addSublayer(oldRows)
+    }
     layer!.addSublayer(paper)
   }
 
@@ -60,6 +73,20 @@ final class GridView: NSView {
     paper.frame = shown.isEmpty ? .zero : shown
     (self.origin, self.zoom) = (origin, zoom)
     place()
+    if planted("hidden-replicator"), !(rep == "once" && repSized) {
+      repSized = true
+      oldRows.isHidden = rep != "shown"
+      let t = CGFloat(Metrics.grid) * zoom
+      let fx = origin.x.truncatingRemainder(dividingBy: t), fy = origin.y.truncatingRemainder(dividingBy: t)
+      let frame = NSRect(x: fx - 2 * t, y: fy - 2 * t, width: bounds.width + 4 * t, height: bounds.height + 4 * t)
+      oldRows.frame = frame.offsetBy(dx: -paper.frame.minX, dy: -paper.frame.minY)
+      oldRows.instanceCount = rep == "small" ? 10 : Int((frame.height / t).rounded(.up))
+      oldRows.instanceTransform = CATransform3DMakeTranslation(0, t, 0)
+      oldColumns.frame = NSRect(x: 0, y: 0, width: frame.width, height: t)
+      oldColumns.instanceCount = rep == "small" ? 10 : Int((frame.width / t).rounded(.up))
+      oldColumns.instanceTransform = CATransform3DMakeTranslation(t, 0, 0)
+      oldDot.frame = NSRect(x: t / 2 - diameter / 2, y: t / 2 - diameter / 2, width: diameter, height: diameter)
+    }
     CATransaction.commit()
   }
 
