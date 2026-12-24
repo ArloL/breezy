@@ -1,4 +1,4 @@
-// The app's demo board in headless Chromium, Firefox and WebKit, for the rows of docs/platform-expectations.md that a
+// The app's demo board in headless Chromium, Firefox and WebKit (in fewer on a pull request: browsers.ts), for the rows of docs/platform-expectations.md that a
 // browser's own keys, mouse and clipboard answer. They are Playwright's, as the browser takes them: no operating
 // system's keyboard, input method, picker or menu is in them.
 import { after, before } from "node:test";
@@ -11,14 +11,16 @@ import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, ty
 import { buildSite, serveStatic } from "../browser.ts";
 import { chordOf } from "../chord.ts";
 import { endsWithin } from "../exit.ts";
-import { inTime } from "./held.ts";
+import { inTime, recorded } from "./held.ts";
+import { browsersOf, type Engine } from "./browsers.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 import { onMac } from "../../web/keys.ts";
 import type { EditorState } from "../../web/record.ts";
 
 const types = { chromium, firefox, webkit };
-export type Engine = keyof typeof types;
-export const ENGINES = Object.keys(types) as Engine[];
+export type { Engine };
+/** The browsers this test file plays in. */
+export const ENGINES = browsersOf(process.argv[1]!);
 
 /** The sample board's first card, which ?demo=edit has open, its caret at the end. */
 export const CARD = "c-offsite";
@@ -201,11 +203,13 @@ export function demo(launch: LaunchOptions = {}) {
       page.setDefaultTimeout(10_000);
       page.on("pageerror", (e) => thrown.push(e.message));
       if (process.env.BREEZY_PLANT) await page.addInitScript((p) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
-      await loads(page, `http://localhost:${(site.address() as AddressInfo).port}/${query}`);
-      await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
-      await still(page);
-      await body(page);
-      if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
+      await recorded(page, async () => {
+        await loads(page, `http://localhost:${(site.address() as AddressInfo).port}/${query}`);
+        await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
+        await still(page);
+        await body(page);
+        if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
+      });
     } finally {
       await context.close();
     }

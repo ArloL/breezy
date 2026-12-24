@@ -121,7 +121,7 @@ for (const engine of ENGINES) {
   }));
 }
 
-for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera", "native"]) test(`a tap on a link opens it, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
+for (const engine of ENGINES.filter((e) => e !== "firefox")) for (const pan of ["camera", "native"]) test(`a tap on a link opens it, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
   const opened = await linked(page), at = await middleOf(page, "second-line");
   await page.touchscreen.tap(at.x, at.y);
   assert.deepEqual(await opened(1), [{ url: LINK, opener: false, referrer: "" }]);

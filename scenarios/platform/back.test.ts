@@ -168,7 +168,7 @@ each("an app that starts on the board last open has the list behind it once anyt
 });
 
 // Playwright's Firefox is no phone
-for (const engine of ["chromium", "webkit"] as const) for (const pan of ["camera", "native"]) test(`a tap on a phone puts the list behind the board the app started on, panning by ${pan}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+for (const engine of ENGINES.filter((e) => e !== "firefox")) for (const pan of ["camera", "native"]) test(`a tap on a phone puts the list behind the board the app started on, panning by ${pan}, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const site = new URL(`/?pan=${pan}`, page.url()).href;
   await page.goto(site);
   await loaded(page);

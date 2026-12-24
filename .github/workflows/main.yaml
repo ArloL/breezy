@@ -349,10 +349,11 @@ jobs:
         path: _site
     - name: Make sure build did not change anything
       run: git diff --exit-code
-  # The platform rows and trace replays (scenarios/platform) and native panning in Chromium, Firefox and WebKit, on Linux
+  # The platform rows and trace replays (scenarios/platform) and native panning in Chromium, Firefox and WebKit, fewer for
+  # the files scenarios/platform/browsers.ts lists, on Linux
   # and before the merge (decided 2026-12-23): on a Mac, after it, they took 15 of its minutes and were red 32 times from
-  # 2026-12-19 to 2026-12-23, at least 19 of them for a wrong test and 2 for a fault of the app. In four parts of about
-  # as long (scripts/pages-parts.ts): 3 to 6 minutes of tests each on 4 CPUs in run 51449566511, whose times then weighed them. The cases are written in a Mac's keys and
+  # 2026-12-19 to 2026-12-23, at least 19 of them for a wrong test and 2 for a fault of the app. In two parts of about
+  # as long (scripts/pages-parts.ts): under 4 minutes of tests each expected on 4 CPUs. The cases are written in a Mac's keys and
   # press Linux's own here (scenarios/chord.ts); those only macOS can play (page.ts's needsMac) are skipped here and
   # run in the desktop job, and all of them on a Mac each night
   pages:
@@ -368,10 +369,12 @@ jobs:
       # each part's reds, not the first's alone
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
     env:
       MISE_ENV: linux
-      PARTS: 4
+      PARTS: 2
+      # scenarios/platform/browsers.ts
+      BREEZY_FEWER_BROWSERS: 1
       # no Linux build
       MISE_DISABLE_TOOLS: xcodegen
     steps:

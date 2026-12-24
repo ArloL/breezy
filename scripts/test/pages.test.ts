@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { files, parts } from "../pages-parts.ts";
+import { browsersOf, FEWER } from "../../scenarios/platform/browsers.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const script = join(root, "scripts/pages-changes.sh");
@@ -117,4 +118,14 @@ test("the desktop job plays on its Mac the cases only macOS can play, from each 
   const night = job("desktop", nightly);
   assert.match(night, /^    runs-on: macos-/m);
   assert.match(night, /^      timeout-minutes: \d+\n      run: node --test --test-force-exit scenarios\/platform\/\*\.test\.ts scenarios\/native\.e2e\.ts$/m);
+});
+
+test("the pages job plays some files in fewer browsers, each a file there is; a new file, and every file elsewhere, plays in all three", () => {
+  assert.match(job("pages"), /^      BREEZY_FEWER_BROWSERS: 1$/m);
+  for (const [name, yaml] of [["desktop", main], ["desktop", nightly]] as const) assert.doesNotMatch(job(name, yaml), /BREEZY_FEWER_BROWSERS/);
+  const names = files().map((f) => f.replace(/^.*\//, "").replace(/(\.test)?\.ts$/, ""));
+  assert.deepEqual(Object.keys(FEWER).filter((n) => !names.includes(n)), []);
+  assert.deepEqual(browsersOf("scenarios/platform/new.test.ts", true), ["chromium", "firefox", "webkit"]);
+  assert.deepEqual(browsersOf("scenarios/native.e2e.ts", true), ["chromium", "webkit"]);
+  assert.deepEqual(browsersOf("scenarios/native.e2e.ts", false), ["chromium", "firefox", "webkit"]);
 });
