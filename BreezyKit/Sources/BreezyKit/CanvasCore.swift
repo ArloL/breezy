@@ -251,6 +251,8 @@ public struct Hit: Sendable {
     let hit = seen.card.flatMap(board.card), handle = seen.lane.flatMap(board.lane)
     if let id = hit?.id ?? handle?.id, taken().contains(id) {
       if clickCount > 1 { refuse(id, at: ProcessInfo.processInfo.systemUptime) }
+      // or ⌫ and the colour keys would go on to what was selected before
+      if !shift { selection = [] }
       return
     }
     if let t = turned, hit?.id != t { turn(nil) }

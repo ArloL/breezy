@@ -730,3 +730,17 @@ private func twoLanes() -> Board {
   c.release()
   #expect(["a", "b"].map { c.board.card($0)!.x } == [48, 24])
 }
+
+@MainActor @Test func aClickOnWhatAnotherHoldsSelectsNothing() {
+  let c = canvas(board([card("a", 0, 0), card("b", 300, 0)], [lane("l", 960, 0, 288)]))
+  c.taken = { ["a", "l"] }
+  for p in [Point(x: 10, y: 10), Point(x: 1000, y: 10)] {
+    c.selection = ["b"]
+    c.press(at: p, shift: true)
+    #expect(c.selection == ["b"], "a shift-click adds and drops, so it leaves the rest")
+    c.press(at: p)
+    #expect(c.selection.isEmpty)
+    c.key(code: 51, chars: "\u{7f}")
+    #expect(c.board.card("b") != nil)
+  }
+}
