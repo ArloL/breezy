@@ -368,7 +368,15 @@ export const land = (b: Board, ids: ReadonlySet<string>, room: Room) => settle(b
 export function gravity(b: Board, heightOf: HeightOf, by?: Beside, base: Layout | null = null) {
   const has = new Set([...b.cards, ...b.lanes].map((x) => x.id));
   const theirs = <T extends { id: string }>(xs: T[] = []) => xs.filter((x) => !has.has(x.id)).map((x) => ({ ...x }));
-  settle({ cards: [...b.cards, ...theirs(by?.cards)], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length, base });
+  const places = () => JSON.stringify([b.cards.map((c) => [c.x, c.y]), b.lanes.map((l) => l.h)]);
+  // a card pushed down past one of theirs comes after it the next time, so again until all stay: a card stacked at one
+  // step is not moved by the next, which changed nothing of it
+  for (let n = b.cards.length; n >= 0; n--) {
+    const was = places(), others = theirs(by?.cards);
+    settle({ cards: [...b.cards, ...others], lanes: [...b.lanes, ...theirs(by?.lanes)] }, (id) => (has.has(id) ? undefined : by?.heights.get(id)) ?? heightOf(id), { own: b.cards.length, base });
+    if (!others.length || (!base && places() === was)) break;
+    base = null;
+  }
 }
 
 /** Makes room in `b`, for the screen alone, for the cards others have in hand, `tall` their heights as typed: what

@@ -204,3 +204,18 @@ test("a change the stacking takes back is no step", () => {
   assert.equal(m.board.cards[0].y, 72);
   assert.equal(m.undos.length, 1);
 });
+
+test("an undo back to the board as it was is stacked around what another has not finished since", () => {
+  const m = new Model({ cards: [{ id: "a", x: 24, y: 600, w: 240, text: "t", color: 1 }], lanes: [] });
+  m.restack = (b) => R.gravity(b, () => 48, m.beside);
+  // a card made in a lane another is naming and left empty: the lane takes the loose card, on this screen as on theirs
+  m.begin();
+  m.beside = { cards: [], lanes: [{ id: "theirs", x: 0, y: 0, w: 288, h: 720, title: "" }], heights: new Map() };
+  m.update((b) => m.restack(b));
+  m.end("New Card");
+  assert.equal(m.board.cards[0].y, 72);
+  m.undo();
+  const again = structuredClone(m.board);
+  m.restack(again);
+  assert.deepEqual(m.board, again, "stacked once more, nothing moves");
+});
