@@ -99,8 +99,8 @@ public struct Hit: Sendable {
   public var onFloat: () -> Void = {}
   /// Cards landed where a drag dropped them.
   public var onLand: () -> Void = {}
-  /// A lane's drag was let go: the lane's id, and where it was let go, before it moved clear of any other.
-  public var onLaneDrop: (String, Point) -> Void = { _, _ in }
+  /// Cards, or a lane, were let go: where each was under the pointer, before it took its place.
+  public var onDrop: ([Origin]) -> Void = { _ in }
 
   public var selection: Set<String> = [] {
     didSet {
@@ -389,6 +389,7 @@ public struct Hit: Sendable {
     flight.note(.input, "release")
     drag = nil
     marquee = nil
+    let off = held.offset
     // what was held springs from the pointer to its place on the grid
     raised = []
     held = Grip()
@@ -396,14 +397,17 @@ public struct Hit: Sendable {
     case .cards:
       if d.moved, let room = roomNow(d) {
         let ids = Set(d.origins.map(\.id)), start = model.start, at = landing(ids)
+        let was = board.cards.filter { ids.contains($0.id) }.map { Origin(id: $0.id, x: $0.x + off.dx, y: $0.y + off.dy) }
         model.update {
           if let at, let start { $0.landDrawn(ids, on: at.0, tall: at.1, start: start, heightOf: heightOf) } else { $0.land(ids, room: room) }
         }
         onLand()
-      } else if let id = d.id {
-        selection = [id]
+        model.end("Move")
+        onDrop(was)
+      } else {
+        if let id = d.id { selection = [id] }
+        model.end("Move")
       }
-      model.end("Move")
       if !d.moved, let link = d.link {
         flight.note(.input, "link")
         openLink(link)
@@ -417,7 +421,7 @@ public struct Hit: Sendable {
       }
       // a loose card the lane came over now belongs to it: the step's end stacks it
       model.end("Move Lane")
-      if let at { onLaneDrop(at.id, Point(x: at.x, y: at.y)) }
+      if let at { onDrop([Origin(id: at.id, x: at.x, y: at.y)]) }
     case .resize:
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
@@ -433,6 +437,22 @@ public struct Hit: Sendable {
       model.end("Resize Lane")
     case .marquee: break
     }
+  }
+
+  /// How far the view goes after cards, or a lane, let go at `was`, as the web app's `followDrop`, in screen points:
+  /// `area` is what it shows of the board at `zoom`, there.
+  public func followDropShift(_ was: [Origin], in area: Rect, zoom z: Double) -> Vector {
+    let b = shown()
+    var rest: [Rect] = [], held: [Rect] = [], lane = false
+    for w in was {
+      let l = b.lane(w.id)
+      guard let r = l?.rect ?? b.card(w.id).map(drawnRect) else { continue }
+      lane = lane || l != nil
+      rest.append(Rect(x: r.x * z, y: r.y * z, w: r.w * z, h: r.h * z))
+      held.append(Rect(x: w.x * z, y: w.y * z, w: r.w * z, h: r.h * z))
+    }
+    guard let r = Rect.around(rest), let h = Rect.around(held) else { return Vector() }
+    return r.followDropShift(from: h, in: area, step: Metrics.grid * z, whole: lane)
   }
 
   /// The pointer moved to `p` without a press, or left the board with nil.

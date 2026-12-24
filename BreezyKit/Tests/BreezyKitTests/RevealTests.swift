@@ -61,7 +61,8 @@ import Testing
   (name: "larger than the window, its top left is shown", r: Rect(x: -1200, y: -100, w: 1100, h: 900), held: Point(x: 0, y: -100), s: Vector(dx: 1216, dy: 116)),
 ])
 func theViewFollowsALaneADropSentOutOfSight(c: (name: String, r: Rect, held: Point, s: Vector)) {
-  #expect(c.r.followDropShift(from: c.held, in: Rect(x: 0, y: 0, w: 1000, h: 600), step: 24) == c.s, "\(c.name)")
+  let held = Rect(x: c.held.x, y: c.held.y, w: c.r.w, h: c.r.h)
+  #expect(c.r.followDropShift(from: held, in: Rect(x: 0, y: 0, w: 1000, h: 600), step: 24, whole: true) == c.s, "\(c.name)")
 }
 
 @Test func ofACardTooTallToShowTheLineBeingWrittenKeepsItsMargin() {
