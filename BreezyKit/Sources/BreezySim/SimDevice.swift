@@ -225,15 +225,15 @@ import Foundation
       guard !model.inGesture, let lid = items(model.board.lanes.map(\.id), try o.int("n"), 1).first, !taken.contains(lid),
             let l = model.board.lane(lid) else { break }
       // a resize with the cards the lane has, as the app's drag of its corner takes them along
-      let cards = name == "resize" ? model.board.cardsInLane(lid, heightOf: heights(model.board)).filter { !taken.contains($0.id) }.map { Origin(id: $0.id, x: $0.x, y: $0.y) } : []
+      let carried = name == "resize" ? model.board.carry(lid, w: l.w, heightOf: heights(model.board), taken: taken) : Carried(w: l.w, cards: [])
       model.begin()
-      open.session.hold(Set([lid] + cards.map(\.id)))
+      open.session.hold(Set([lid] + carried.cards.map(\.id)))
       if name == "laneTitle" {
         let title = try o.string("text")
         model.update { $0.setLaneTitle(lid, title) }
       } else {
         let (dw, dh) = (try o.number("dw"), try o.number("dh"))
-        model.update { $0.resizeLane(lid, w: l.w + dw, h: l.h + dh, carrying: Carried(w: l.w, cards: cards)) }
+        model.update { $0.resizeLane(lid, w: l.w + dw, h: l.h + dh, carrying: carried) }
       }
       model.end(name == "laneTitle" ? "Rename Lane" : "Resize Lane")
     case "press":

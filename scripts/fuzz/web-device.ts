@@ -388,10 +388,10 @@ class WebDevice {
         if (!lid || m.inGesture || this.taken().has(lid)) return null;
         const l = R.lane(m.board, lid)!;
         // with the cards it has, as the app's drag of its corner takes them along
-        const taken = this.taken(), cards = R.cardsInLane(m.board, lid, (id) => heightOf(R.card(m.board, id)?.text)).filter((c) => !taken.has(c.id)).map(({ id, x, y }) => ({ id, x, y }));
+        const carried = R.carry(m.board, lid, l.w, (id) => heightOf(R.card(m.board, id)?.text), this.taken());
         m.begin();
-        this.open!.session.hold(new Set([lid, ...cards.map((c) => c.id)]));
-        m.update((b) => R.resizeLane(b, lid, l.w + o.dw, l.h + o.dh, [], { w: l.w, cards }));
+        this.open!.session.hold(new Set([lid, ...carried.cards.map((c) => c.id)]));
+        m.update((b) => R.resizeLane(b, lid, l.w + o.dw, l.h + o.dh, [], carried));
         m.end("Resize Lane");
         return null;
       }
