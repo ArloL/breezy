@@ -24,10 +24,15 @@ test("an input method is waited for until Android lists it, and no longer than t
 
 test("a case that never ends fails at its deadline, what the machine did meanwhile kept", async () => {
   assert.equal(await inTime(async () => 3, 1000), 3);
-  await assert.rejects(inTime(() => Promise.reject(new Error("the case's own")), 1000), /the case's own/);
+  // the failures made here leave no record to upload
+  const unrecorded = (e: Error & { folder?: string }) => rmSync(e.folder!, { recursive: true });
+  const own = new Error("the case's own");
+  await assert.rejects(inTime(() => Promise.reject(own), 1000), /the case's own/);
+  unrecorded(own);
   let dir = "";
   const began = Math.floor(Date.now() / 1000) * 1000;
   await assert.rejects(inTime(() => new Promise(() => {}), 2500), (e: Error) => {
+    unrecorded(e);
     dir = /^still running after 2\.5 s; what the machine did meanwhile is in (.*)$/.exec(e.message)?.[1] ?? "";
     return dir !== "";
   });
