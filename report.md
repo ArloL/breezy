@@ -6,7 +6,7 @@ Verdict: done in both cores by one rule, tests green; not run on a Mac, in a bro
 - Ragged boards: a lane is straight after its next drag across; lengthened alone it stays as it is. A card can jump up to half the lane's surplus width then.
 - Loose cards grown over, half outside: another cause (gravity takes them in at their place, never columned); left. Such a card joins the column at that lane's next drag across.
 - Open: a card another holds or writes in stays, so it is out of column afterwards (question 1); 3 older tests per core changed (they held "the card stays"); escapes row names commit 4e1e5d00, to become the PR's number; main is 1 commits ahead of the branch's base.
-- Branch `claude/ragged-column-acbluw` (the session may push nowhere else; it is the asked `ragged-column`), head e0741949.
+- Branch `ragged-column`, head e0741949; the same head is on `claude/ragged-column-acbluw`, the session's own branch.
 
 ## What was seen
 - Probe on main, hub, web → web: `lane 336x960: old 24, old 24, made 48, dropped 48`, the other device the same; at 312: 36; at 240: 0. A reload could not be played there ("web devices cannot launch again"); the places are in the store, which a reload reads (test below).
