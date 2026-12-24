@@ -1,7 +1,8 @@
 #!/bin/bash
 # Says whether a change needs GitHub's Mac, for Main's changes job: scripts/mac-changes.sh EVENT prints false for a pull
 # request whose every changed file the Mac app neither builds nor reads, and for a push to main where every file that
-# differs from the latest release's commit is such a one, so that no release goes out with the app as it was. True for
+# differs from the latest release's commit is such a one, or is Main changed only in jobs no release comes of, so that
+# no release goes out with the app as it was. True for
 # all else: the schedule, a run started again, a release that cannot be told or fetched, an empty diff, a diff that fails.
 # scripts/mac-changes.sh --spared prints those of stdin's files that need none.
 set -uo pipefail
@@ -38,6 +39,18 @@ released() {
   git rev-parse --verify --quiet 'refs/released^{commit}'
 }
 
+# Main's text the release comes of, at the commit $1: all above its jobs, and the release job, each job it needs and
+# theirs, as scripts/test/mac-changes.test.ts holds them; a comment above the job after one of them counts as its own
+releasing() {
+  git show "${1}:.github/workflows/main.yaml" \
+    | awk '/^jobs:/ { jobs = 1; next } !jobs { print; next } /^  [A-Za-z0-9_-]+:/ { keep = ($1 ~ /^(changes|version|macos-build|appcast|release):$/) } keep'
+}
+# whether the release that is out came of Main's text as it is now: only then a push's change to Main needs no Mac
+released_alike() {
+  local was now
+  was=$(releasing "$1") && now=$(releasing HEAD) && [ -n "$now" ] && [ "$was" = "$now" ]
+}
+
 mac=true
 base=
 # a pull request is checked out as its merge into main, whose first parent is main
@@ -51,6 +64,7 @@ fi
 if [ -n "$base" ] && files=$(git diff --no-renames --name-only "$base" HEAD) && [ -n "$files" ]; then
   mac=false
   while IFS= read -r f; do
+    if [ "$f" = .github/workflows/main.yaml ] && [ "$1" = push ] && released_alike "$base"; then continue; fi
     if ! spared "$f"; then
       echo "needs the Mac: $f" >&2
       mac=true
