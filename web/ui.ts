@@ -59,7 +59,6 @@ export class UI {
     }
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
-    // and on Find's own glass, where its field is still to be clicked
     this.$("#find").addEventListener("mousedown", (e) => e.target === e.currentTarget && e.preventDefault());
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {
@@ -205,6 +204,7 @@ export class UI {
     const vv = visualViewport!;
     this.$("#keys").style.top = `${vv.offsetTop + vv.height - KEYS_H}px`;
     document.body.style.setProperty("--screen-top", `${vv.offsetTop}px`);
+    document.body.style.setProperty("--screen-height", `${vv.height}px`);
     Object.assign(this.$("#sheet").style, { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: "auto" });
   }
 

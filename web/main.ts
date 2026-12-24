@@ -236,6 +236,8 @@ const doubleTap = new DoubleTap((at) => app.view.zoomAround(at, doubleTapZoom(ap
 document.documentElement.addEventListener("wheel", (e) => {
   if (document.body.dataset.screen !== "board") return;
   if (doubleTap.take(e)) return e.preventDefault();
+  // a menu taller than a low screen scrolls
+  if (!e.ctrlKey && (e.target as Element).closest?.(".menu")) return;
   // A native board scrolls itself, and Breezy keeps the zoom. A wheel during the app's own move, as find's glide, stops
   // it and scrolls the board itself: the glide's last write, reaching the browser after it had begun the wheel's scroll,
   // cancelled that scroll. At once: Chromium at times never began a smooth scroll asked for right after that write.
