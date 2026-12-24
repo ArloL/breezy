@@ -217,8 +217,8 @@ for (const engine of ENGINES) test(`each sheet's field asks for the keyboard tha
   await more("join");
   await sheet();
   assert.deepEqual(seen, [
-    "New Board: words, text", "Rename Board: words, text", "Your Name: words, text", "New Space: words, text",
-    "Server: off, url", "Rename Space: words, text", "Join Space: off, url",
+    "New Board: sentences, text", "Rename Board: sentences, text", "Your Name: words, text", "New Space: sentences, text",
+    "Server: off, url", "Rename Space: sentences, text", "Join Space: off, url",
   ]);
 }));
 
