@@ -34,6 +34,15 @@ test("a card selected while the hit shows stays selected when the hit is shown a
   assert.deepEqual(app.selectedCards().map((c) => c.id), ["a"]);
 });
 
+test("a card turned by hand does not turn again for a search after Find closed", () => {
+  const app = new App({ cards: board().cards.map((c) => ({ ...c, notes: "" })), lanes: [] }, fakePorts);
+  app.turn("a");
+  app.reveal({ id: "b", side: "front" } as never);
+  app.endFind();
+  app.unfind();
+  assert.equal(app.state.turned, null);
+});
+
 // Of a lane too big for the window the middle was shown, its name far above (#622).
 const WINDOWS = { "a wide window": { ...DESKTOP, w: 1600, h: 1000, top: 114, bottom: 926 }, "an iPhone 13 mini": { ...MINI, top: 114 } };
 for (const [where, screen] of Object.entries(WINDOWS)) {

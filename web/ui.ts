@@ -289,8 +289,7 @@ export class UI {
     this.$("#find input").blur();
     this.matches = [];
     this.sayNone("");
-    this.app.state.found = null;
-    this.app.view.invalidate();
+    this.app.endFind();
   }
 
   find(q: string) {
