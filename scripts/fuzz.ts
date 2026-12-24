@@ -2,7 +2,7 @@
 // Convergence fuzzing: web and Swift devices edit one board against sync.php, the relay and direct channels over
 // simulated networks, then must end the same. See docs/superpowers/specs/2026-10-10-breezy-convergence-fuzzing-design.md.
 //   node scripts/fuzz.ts [--seeds 1-50] [--steps 300] [--web 2] [--swift 2] [--profile mixed] [--no-restore] [--no-faults]
-//                         [--fault-mean MS] [--plant NAME] [--shrink] [--replay build/fuzz/FILE.json] [--verbose]
+//                         [--fault-mean MS] [--resize WEIGHT] [--plant NAME] [--shrink] [--replay build/fuzz/FILE.json] [--verbose]
 // A failure is written to build/fuzz/; --shrink also writes the smallest trace that still fails the same way, and
 // --replay runs a written trace again.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ const { values: a } = parseArgs({
     seeds: { type: "string", default: "1-10" }, steps: { type: "string", default: "300" }, web: { type: "string", default: "2" },
     swift: { type: "string", default: "2" }, profile: { type: "string", default: "mixed" }, "no-restore": { type: "boolean" },
     "no-faults": { type: "boolean" }, plant: { type: "string" }, verbose: { type: "boolean" }, shrink: { type: "boolean" },
-    replay: { type: "string" }, "fault-mean": { type: "string" },
+    replay: { type: "string" }, "fault-mean": { type: "string" }, resize: { type: "string" },
   },
 });
 
@@ -33,7 +33,9 @@ const seeds = a.seeds.split(",").flatMap((r) => {
 });
 const opts = {
   steps: Number(a.steps), web: Number(a.web), swift: Number(a.swift), profile: a.profile, restore: !a["no-restore"], faults: !a["no-faults"],
-  plant: a.plant ?? null, faultMean: a["fault-mean"] ? Number(a["fault-mean"]) : undefined, log: a.verbose ? (...x: unknown[]) => console.error(...x) : () => {},
+  plant: a.plant ?? null, faultMean: a["fault-mean"] ? Number(a["fault-mean"]) : undefined,
+  // how often a lane's corner is dragged, 1.5 of some 85 as it is
+  resize: a.resize ? Number(a.resize) : undefined, log: a.verbose ? (...x: unknown[]) => console.error(...x) : () => {},
 };
 
 let failed = 0;

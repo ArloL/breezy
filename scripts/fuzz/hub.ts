@@ -262,6 +262,8 @@ export interface HubOptions {
   log?: (...a: unknown[]) => void;
   replay?: Entry[];
   faultMean?: number;
+  /** The weight of a drag of a lane's corner among the operations, in place of `OPS`'s. */
+  resize?: number;
   faultWeights?: Partial<Record<Fault, number>>;
   probes?: number;
 }
@@ -833,7 +835,7 @@ export class Hub {
   async randomOp(d: Device) {
     const r = this.rngOps;
     if (!d.opened) return this.openBoard(d);
-    const kind = r.weighted(OPS);
+    const kind = r.weighted(this.opts.resize === undefined ? OPS : { ...OPS, resize: this.opts.resize });
     const n = r.int(1000);
     switch (kind) {
       case "addCard":
