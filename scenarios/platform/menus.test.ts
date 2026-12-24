@@ -109,10 +109,14 @@ for (const engine of ENGINES) {
     const row = page.locator(".boards-list .open", { hasText: "Sample" });
     // the list moved to have the board's row under the button
     await page.locator(".boards-groups").evaluate((list, by) => void (list.style.translate = `0 ${by}px`), at.y - (await middle(row)).y);
-    await page.mouse.dblclick(at.x, at.y);
+    if (counted) await page.mouse.dblclick(at.x, at.y);
+    else {
+      await page.mouse.click(at.x, at.y);
+      await page.mouse.click(at.x, at.y);
+    }
     await page.locator("#sheet").waitFor({ state: "hidden" });
     assert.equal(await screen(page), "boards");
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(600);
     await page.mouse.click(at.x, at.y);
     await page.waitForFunction(() => document.body.dataset.screen === "board");
   }));
