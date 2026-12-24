@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
 import { readFlight, type Frame } from "../device.ts";
 import type { Point } from "../../web/types.ts";
-import { demo, ENGINES } from "./page.ts";
+import { demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const ID = "c-hiring", LANE = "l-todo";
@@ -23,22 +23,14 @@ const drawn = (page: Page, id: string) => page.evaluate(([id, lane]) => {
   };
 }, [id, LANE]);
 
-/** Once the board and its cards have stood still for 100 ms, as a card let go springs to its place. Not enough after a
- * swipe on a native board, whose coast a busy page may see stand for longer. */
-const still = (page: Page) => page.waitForFunction(() => {
-  const w = window as unknown as { was?: string; since?: number };
-  const now = [...document.querySelectorAll<HTMLElement>(".world, .cards > [data-id]")].map((e) => e.style.transform).join() + document.querySelector(".world")!.getBoundingClientRect().y;
-  if (now !== w.was) [w.was, w.since] = [now, performance.now()];
-  return performance.now() - w.since! >= 100;
-});
-
 const drag = (finger: BrowserDevice, { x, y }: Point, dy: number, hold = 16) => finger.gesture([
   [0, "down", [[0, { x, y }]]],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((i): Frame => [i === 1 ? hold : 16, "move", [[0, { x, y: y + dy * i / 8 }]]]),
   [16, "up", [[0, { x, y: y + dy }]]],
 ]);
 
-/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board. A short one: a native board
+/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board: `still` alone may see a native
+ * board's coast stand on a busy page, so its end is awaited too. A short one: a native board
  * coasts by the page's pace, and after 120 points the card at times lay under the top bar, which took the next touch. */
 async function scrolls(page: Page, finger: BrowserDevice, id: string, seen = true) {
   await still(page);
