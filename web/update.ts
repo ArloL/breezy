@@ -56,6 +56,8 @@ export function startUpdates(app: App) {
     button.dataset.next = v && v !== running ? v : "";
   };
   let hiddenAt = 0;
+  /** Whether something is being typed, which a reload would drop. */
+  const typing = () => !!(app.state.editing || app.state.renaming || document.querySelector("#sheet:not([hidden]), #find:not([hidden])"));
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden) {
       hiddenAt = Date.now();
@@ -64,7 +66,7 @@ export function startUpdates(app: App) {
     const hiddenFor = Date.now() - hiddenAt;
     const due = shouldReload({ running, latest: latest(await ask("status", 2000)), hiddenFor, editing: false });
     // a reload that loses text is worse than none this time: the next return tries again
-    if (due && await saved(app) && !app.state.editing && !app.state.renaming) {
+    if (due && await saved(app) && !typing()) {
       location.reload();
       return;
     }
