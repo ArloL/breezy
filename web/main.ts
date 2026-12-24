@@ -7,7 +7,7 @@ import { startUpdates } from "./update.ts";
 import { Mouse } from "./mouse.ts";
 import { DoubleTap, doubleTapZoom, wheelAction, wheelOnCamera } from "./wheel.ts";
 import { command, keyName, onMac, perform } from "./keys.ts";
-import { clipHTML, clipText, readClip } from "./clip.ts";
+import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
 import { Library } from "./library.ts";
 import { ownBoards } from "./owner.ts";
@@ -283,10 +283,11 @@ document.addEventListener("copy", (e) => boardKeys(e) && put(e, app.copySelectio
 document.addEventListener("cut", (e) => boardKeys(e) && put(e, app.cutSelection()));
 document.addEventListener("paste", (e) => {
   if (!boardKeys(e)) return;
-  const clip = readClip(e.clipboardData!.getData("text/html"));
-  if (!clip) return app.flight.note("decision", "paste source", { from: "none" });
+  const p = pasted(e.clipboardData!.getData("text/html"), e.clipboardData!.getData("text/plain"));
+  if (!p) return app.flight.note("decision", "paste source", { from: "none" });
   e.preventDefault();
-  app.paste(clip);
+  if (typeof p === "string") app.pasteText(p);
+  else app.paste(p);
 });
 // A file or a link dropped on the page: Firefox and Safari open it in the board's place, Chrome in a tab. An editor and a
 // field take dropped text.

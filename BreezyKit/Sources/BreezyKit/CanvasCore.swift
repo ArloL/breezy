@@ -540,6 +540,13 @@ public struct Hit: Sendable {
     selection = Set(ids)
   }
 
+  /// One card of `text`, copied in another app, where a card pasted from another board goes: in the clear space nearest
+  /// `centre`, in no lane.
+  public func paste(text: String, board id: String, centre: Point) {
+    let k = Card(id: "", x: 0, y: 0, text: text)
+    paste(Clip(board: id + " ", cards: [ClipCard(id: "", x: 0, y: 0, w: k.w, h: tallOf(k), text: text, color: k.color)]), board: id, centre: centre)
+  }
+
   public func setColor(_ color: Int) {
     let ids = selection
     model.perform("Colour") { $0.setColor(ids, color) }

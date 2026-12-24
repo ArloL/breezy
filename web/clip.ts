@@ -40,6 +40,10 @@ function readCard(v: unknown): ClipCard | null {
   };
 }
 
+/** What a clipboard holding `html` and `text` puts on the board: Breezy's cards; else the text, for one card, its lines
+ * ending in \n and the blanks at its end left off, as a card's edit leaves them; null for no text or only blanks. */
+export const pasted = (html: string, text: string): Clip | string | null => readClip(html) ?? (text.replace(/\r\n?/g, "\n").trimEnd() || null);
+
 /**
  * The clip in the first `data-breezy` attribute of `html`, wherever the browser put it. Scanned
  * rather than parsed, as the Mac does and as Node, which tests this, has no DOMParser.

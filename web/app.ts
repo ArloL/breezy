@@ -688,6 +688,13 @@ export class App {
     this.place("Paste", clip, centre);
   }
 
+  /** One card of `text`, copied in another program, where a card pasted from another board goes: in the clear space
+   * nearest `centre`, in no lane. */
+  pasteText(text: string, centre?: Point) {
+    const k = { id: "", x: 0, y: 0, w: R.CARD_W, h: this.view.frontHeight(text, R.CARD_W), text, color: 1 };
+    this.paste({ v: 1, board: `${this.library?.id ?? ""} `, cards: [k] }, centre);
+  }
+
   /** Copies of the selected cards where a paste on their board puts them, without the clipboard; their ids. They
    * stay selected, so that the bar stays under the finger for another tap. */
   duplicateSelection(): string[] {
