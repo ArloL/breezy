@@ -86,6 +86,24 @@ public struct Clip: Codable, Equatable, Sendable {
   }
 }
 
+/// What a pasteboard holding `html` and `text` puts on the board: Breezy's cards; else the text, for one card, its lines
+/// ending in \n and the blanks at its end left off, as a card's edit leaves them; nil for no text or only blanks. The web
+/// app's `pasted`.
+public enum Pasted: Equatable, Sendable {
+  case cards(Clip)
+  case text(String)
+
+  public init?(html: String?, text: String?) {
+    if let clip = html.flatMap({ Clip(html: $0) }) {
+      self = .cards(clip)
+      return
+    }
+    let t = (text ?? "").replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").trimmingTrailingWhitespace()
+    guard !t.isEmpty else { return nil }
+    self = .text(t)
+  }
+}
+
 extension Double {
   fileprivate func clamped(_ lo: Double, _ hi: Double) -> Double { Swift.min(hi, Swift.max(lo, self)) }
 }
