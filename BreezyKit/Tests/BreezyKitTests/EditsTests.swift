@@ -159,20 +159,24 @@ private struct LanesClear: Decodable {
 }
 
 private struct LaneResize: Decodable {
-  var name: String, lanes: [[Double]], also: [[Double]]?, to: [[Double]], want: [Double], drawn: [Double]?
+  var name: String, lanes: [[Double]], also: [[Double]]?, cards: [[Double]]?, loose: [[Double]]?, to: [[Double]], want: [Double], cardsWant: [[Double]]?, drawn: [Double]?
+  enum CodingKeys: String, CodingKey { case name, lanes, also, cards, loose, to, want, cardsWant = "cards want", drawn }
 }
 
 /// The first lane's corner dragged to each size of `to` in turn, `also` where others' lanes are drawn; `drawn` is the
-/// size it shows at the last, off the grid. rules.test.ts plays the same.
-@Test func aLaneResizedStopsAGridShortOfTheNextLane() throws {
+/// size it shows at the last, off the grid. `cards` were in it when the drag began and go along, `loose` ones were not.
+/// rules.test.ts plays the same.
+@Test func aLaneResizedStopsAGridShortOfTheNextLaneAndTakesItsCardsAlong() throws {
   for c in try JSONDecoder().decode([LaneResize].self, from: fixture("lane-resize.json")) {
-    var b = board([], c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
-    let before = b
+    let cards = (c.cards ?? []).enumerated().map { card("c\($0)", $1[0], $1[1]) }, loose = (c.loose ?? []).enumerated().map { card("f\($0)", $1[0], $1[1]) }
+    var b = board(cards + loose, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
+    let before = b, carried = Carried(w: c.lanes[0][2], cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
     var drawn: Vector?
-    for to in c.to { drawn = b.resizeLane("0", w: to[0], h: to[1], also: (c.also ?? []).map { Rect(x: $0[0], y: $0[1], w: $0[2], h: $0[3]) }) }
+    for to in c.to { drawn = b.resizeLane("0", w: to[0], h: to[1], also: (c.also ?? []).map { Rect(x: $0[0], y: $0[1], w: $0[2], h: $0[3]) }, carrying: carried) }
     #expect(b.lanes[0] == lane("0", c.lanes[0][0], c.lanes[0][1], c.want[0], c.want[1]), "\(c.name)")
     if let want = c.drawn { #expect(drawn.map { [$0.dx, $0.dy] } == want, "\(c.name)") }
-    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()), "\(c.name)")
+    #expect(b.cards.prefix(cards.count).map { [$0.x, $0.y] } == c.cardsWant ?? c.cards ?? [], "\(c.name)")
+    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()) && Array(b.cards.dropFirst(cards.count)) == loose, "\(c.name)")
   }
 }
 
