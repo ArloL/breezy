@@ -1,1 +1,1 @@
-own cases run, reading them
+generated cases through both cores; random runs in the background
