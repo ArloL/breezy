@@ -33,7 +33,7 @@ for (const dw of [48, 24, -24, -48, 264]) {
     assert.deepEqual([...app.state.held].sort(), ["a", "b", "l"], "held, for the other to see them go");
     mouse.up({ x: CORNER.x + dw, y: CORNER.y + 48 });
     assert.deepEqual(xs("a", "b", "z", "n"), [want, want, 1200, 840]);
-    assert.deepEqual(R.lane(model.board, "l")!.w, 288 + dw);
+    assert.deepEqual(R.lane(model.board, "l")!.w, Math.max(264, 288 + dw));
 
     const resized = structuredClone(model.board);
     model.undo();
@@ -134,21 +134,21 @@ test("what a reload and the other person read has the cards where the corner's d
   assert.deepEqual(back.cards.map((c) => [c.id, c.x, c.y]), [["a", 24, 72], ["b", 24, 144]]);
 });
 
-// #750, point 4: the corner stops where the lane's cards still fit. BreezyKit's CanvasCoreTests play the same drags.
+// #750, point 4: the corner stops a step of the grid wider than the lane's widest card. BreezyKit's CanvasCoreTests play the same drags.
 const at = (x: number, y = CORNER.y) => ({ x, y, shiftKey: false, altKey: false });
 const size = (app: App, id = "l") => [R.lane(app.model.board, id)!.w, R.lane(app.model.board, id)!.h];
 
-test("a lane's corner dragged to less than its cards stops where they fit, is drawn no narrower, and stays so let go; ⌘Z and ⇧⌘Z as ever", (t) => {
+test("a lane's corner dragged to less than its cards stops a grid wider than them, is drawn no narrower, and stays so let go; ⌘Z and ⇧⌘Z as ever", (t) => {
   const { app, mouse, xs, was } = open(), { model } = app;
   // ends the drag where a check fails, or its scrolling at the edge would keep the file open
   t.after(() => mouse.cancel());
   mouse.down(at(CORNER.x), 0);
   for (const x of [200, 30, -400]) {
     mouse.move({ x, y: CORNER.y });
-    assert.deepEqual([size(app), app.state.float, xs("a", "b", "z", "n")], [[240, 720], { w: 0, h: 0 }, [0, 0, 1200, 840]], `dragged to ${x}`);
+    assert.deepEqual([size(app), app.state.float, xs("a", "b", "z", "n")], [[264, 720], { w: 0, h: 0 }, [12, 12, 1200, 840]], `dragged to ${x}`);
   }
   mouse.up({ x: -400, y: CORNER.y });
-  assert.deepEqual([size(app), xs("a", "b", "z", "n")], [[240, 720], [0, 0, 1200, 840]]);
+  assert.deepEqual([size(app), xs("a", "b", "z", "n")], [[264, 720], [12, 12, 1200, 840]]);
   const resized = structuredClone(model.board);
   model.undo();
   assert.deepEqual(model.board, was, "one step back");
@@ -192,9 +192,9 @@ test("a card another adds to an empty lane made narrower than it, its corner sti
   model.goOn({ ...structuredClone(model.start!), cards: [theirs] }, { ...structuredClone(model.board), cards: [structuredClone(theirs)] });
   assert.deepEqual([size(app), model.board.cards.map((c) => c.x)], [[96, 720], [-72]], "as it comes");
   mouse.move({ x: 101, y: CORNER.y });
-  assert.deepEqual([size(app), model.board.cards.map((c) => c.x)], [[240, 720], [0]], "at the next move");
+  assert.deepEqual([size(app), model.board.cards.map((c) => c.x)], [[264, 720], [12]], "at the next move");
   mouse.up({ x: 101, y: CORNER.y });
-  assert.deepEqual([size(app), model.board.cards.map((c) => [c.x, c.y])], [[240, 720], [[0, 72]]]);
+  assert.deepEqual([size(app), model.board.cards.map((c) => [c.x, c.y])], [[264, 720], [[12, 72]]]);
 });
 
 test("a lane narrower than its cards already: nothing moves as its corner is taken, it is made no narrower, and wider it has them in its column", (t) => {

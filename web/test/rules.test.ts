@@ -547,11 +547,11 @@ test("random corner drags leave a lane's cards in the columns a card let go ther
       const ids = new Set(carried.cards.map((c) => c.id));
       assert.deepEqual(b.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), before.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), say);
       assert.deepEqual(b.lanes[1], before.lanes[1], say);
-      // with cards it is no narrower than one, or than it was, however narrow it was dragged, and made wider or narrower
-      // none of them sticks out of it, unless they did (#750)
-      if (carried.cards.length) assert.ok(l.w >= Math.min(240, before.lanes[0]!.w), say);
-      if (l.w !== before.lanes[0]!.w && l.w >= 240)
-        for (const o of carried.cards) assert.ok(R.card(b, o.id)!.x >= l.x && R.card(b, o.id)!.x + 240 <= l.x + l.w, `${say}: ${o.id} sticks out`);
+      // with cards it is no narrower than a grid wider than one, or than it was, however narrow it was dragged, and made
+      // wider or narrower it shows its border on both sides of each, unless it is still too narrow
+      if (carried.cards.length) assert.ok(l.w >= Math.min(264, before.lanes[0]!.w), say);
+      if (l.w !== before.lanes[0]!.w && l.w >= 264)
+        for (const o of carried.cards) assert.ok(R.card(b, o.id)!.x >= l.x + 12 && R.card(b, o.id)!.x + 240 <= l.x + l.w - 12, `${say}: ${o.id} covers a border`);
       // as it is let go
       for (let was = 0; l.h > was; ) {
         was = l.h;
