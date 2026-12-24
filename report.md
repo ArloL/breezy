@@ -1,1 +1,1 @@
-own random runs: 4500 done, looking at the worse seeds
+found a two-person regression in keepPlace's end rule; confirming on both cores
