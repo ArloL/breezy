@@ -128,14 +128,14 @@ import Testing
 }
 
 struct NewLane: Decodable {
-  var name: String, lanes: [[Double]], cards: [[Double]]?, after: [Int]?, near: [Double]?, want: [Double]
+  var name: String, lanes: [[Double]], cards: [[Double]]?, after: [Int]?, near: [Double]?, pointed: Bool?, want: [Double]
 }
 
-/// Made near `near`, else the top left of a view 1000 × 800, after the lanes of those numbers, the last made last; rules.test.ts plays the same.
-@Test func aNewLaneGoesRightOfTheLastOneMadeWhileThatShows() throws {
+/// Made near `near`, else at the origin, `pointed` there by one seeing a view 1000 × 800, after the lanes of those numbers, the last made last; rules.test.ts plays the same.
+@Test func aNewLaneGoesRightOfTheLastOneMade() throws {
   for c in try JSONDecoder().decode([NewLane].self, from: fixture("new-lane.json")) {
     let b = board((c.cards ?? []).enumerated().map { card("c\($0)", $1[0], $1[1]) }, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
-    let s = b.laneSpot(near: c.near?[0] ?? 0, c.near?[1] ?? 0, after: (c.after ?? []).map(String.init), in: Rect(x: 0, y: 0, w: 1000, h: 800), heightOf: h48)
+    let s = b.laneSpot(near: c.near?[0] ?? 0, c.near?[1] ?? 0, after: (c.after ?? []).map(String.init), in: c.pointed == true ? Rect(x: 0, y: 0, w: 1000, h: 800) : nil, heightOf: h48)
     #expect([s.x, s.y] == c.want, "\(c.name)")
   }
 }

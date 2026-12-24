@@ -147,14 +147,17 @@ test("on a phone, whose view goes to each new lane, they stand from left to righ
   assert.deepEqual(places(a), WEEK);
 });
 
-test("with the last lane made undone, out of view or on another board, a new one goes where it is asked for", () => {
+test("with the last lane made undone or on another board, a new one goes where it is asked for; out of view, right of it unless a pointer says where (#668)", () => {
   const { a, view } = app();
   const at = { x: 700, y: 400 }, first = named(a, "Mon", () => a.newLane(at)), was = [first.x, first.y];
   a.undo();
   assert.deepEqual([named(a, "Mon", () => a.newLane(at))].map((l) => [l.x, l.y]), [was]);
   view.setCamera({ x: 5000, y: 0, zoom: 1 });
-  const p = view.toWorld(view.centre()), l = named(a, "Tue", () => a.newLane());
-  assert.deepEqual([l.x, l.y], [R.snap(p.x - R.LANE_W / 2), R.snap(p.y - R.LANE_H / 2)]);
+  const l = named(a, "Tue", () => a.newLane());
+  assert.deepEqual([l.x, l.y], [was[0]! + R.LANE_W + R.GRID, was[1]]);
+  view.setCamera({ x: -5000, y: 0, zoom: 1 });
+  const p = view.toWorld(view.centre()), q = named(a, "Thu", () => a.newLane(p));
+  assert.deepEqual([q.x, q.y], [R.snap(p.x - R.LANE_W / 2), R.snap(p.y - R.LANE_H / 2)]);
   const b = structuredClone(a.model.board);
   a.load({ cards: [], lanes: [] });
   a.load(b);
