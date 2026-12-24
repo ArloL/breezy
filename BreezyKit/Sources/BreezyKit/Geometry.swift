@@ -78,6 +78,14 @@ public struct Rect: Equatable, Sendable {
     return unseen.revealShift(in: area, pad: 0) == Vector() ? Vector() : revealShift(in: area)
   }
 
+  /// What a view `height` tall shows of the card being written, here: all of it with 16 around, or of one too tall for
+  /// that, its caret's line `line` with 16 above and below.
+  public func writingRect(caret line: Rect, height: Double) -> Rect {
+    var r = Rect(x: x - 16, y: y - 16, w: w + 32, h: h + 32)
+    if r.h > height { (r.y, r.h) = (line.y - 16, line.h + 32) }
+    return r
+  }
+
   /// How far the view goes with the card one writes in, here before, as others' changes put it at `now`, so that it
   /// stays where it is on the screen: all the way, as the web app's camera (`App.stay`), but not while its person moves
   /// the view, nor for a card of which nothing shows in `view`.

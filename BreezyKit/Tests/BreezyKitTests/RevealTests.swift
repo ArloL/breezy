@@ -63,3 +63,14 @@ import Testing
 func theViewFollowsALaneADropSentOutOfSight(c: (name: String, r: Rect, held: Point, s: Vector)) {
   #expect(c.r.followDropShift(from: c.held, in: Rect(x: 0, y: 0, w: 1000, h: 600), step: 24) == c.s, "\(c.name)")
 }
+
+@Test func ofACardTooTallToShowTheLineBeingWrittenKeepsItsMargin() {
+  let card = Rect(x: 0, y: 0, w: 240, h: 1200), last = Rect(x: 12, y: 1176, w: 1, h: 20)
+  // the view ends on the line's lower edge
+  let view = Rect(x: -100, y: 596, w: 800, h: 600)
+  let shown = card.writingRect(caret: last, height: view.h)
+  #expect(shown == Rect(x: -16, y: 1160, w: 272, h: 52))
+  #expect(shown.revealShift(in: view, pad: 0) == Vector(dx: 0, dy: -16))
+  // one that fits shows whole
+  #expect(card.writingRect(caret: last, height: 1232) == Rect(x: -16, y: -16, w: 272, h: 1232))
+}
