@@ -1,1 +1,1 @@
-shown on localhost, 2 Chromiums: desk card glides 72 pt in ~0.5 s when + lands a card above; reading the flight for the cause
+cause seen: the first live change since an edit began is not followed (App.stay starts from the push it finds); failing test pushed on written-slides; fixing
