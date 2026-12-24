@@ -29,6 +29,8 @@ interface BothWrite {
   loose?: number;
   /** Not held to drawing one order at each rest. */
   apart?: boolean;
+  /** Held to drawing no card on another at each rest, others' unfinished cards among them. */
+  clear?: boolean;
 }
 
 const lines = (s: string) => s.replaceAll("/", "\n");
@@ -109,6 +111,7 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
       for (const o of Object.values(all)) o.binding.held();
       // but under a drag, which floats over them
       for (const [n, o] of Object.entries(all)) o.app.state.held.size || clear(o.model.board, `${n} after "${step}"`);
+      if (c.clear) for (const [n, o] of Object.entries(all)) clear(o.app.view.shown(), `${n} draws after "${step}"`);
       // at each rest all draw one order (#694)
       if (c.apart || Object.values(all).some((o) => o.app.state.held.size) || Object.values(all).filter((o) => o.model.inGesture).length > 1) continue;
       // of the cards all have: one made and done at once in a step is not sent before its end
