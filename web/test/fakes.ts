@@ -437,6 +437,7 @@ export class FakeUI implements UIPort {
   findStep() {}
   closeFind() {}
   find() {}
+  refind() {}
   act() {}
 }
 

@@ -127,6 +127,7 @@ export class App {
     this.model.onChange = () => {
       this.view.invalidate();
       this.ui.update();
+      this.ui.refind();
     };
   }
 
