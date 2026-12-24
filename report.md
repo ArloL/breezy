@@ -1,1 +1,1 @@
-cause seen: the first live change since an edit began is not followed (App.stay starts from the push it finds); failing test pushed on written-slides; fixing
+fix written, node tests green; measuring 10 trials before/after in 2 Chromiums (race: hold and new card in one frame)
