@@ -191,6 +191,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
   color: var(--ink); border-radius: 999px; transition: background-color 0.15s, opacity 0.15s;
 }
 .pill button:disabled { color: var(--ink3); pointer-events: none; }
+#find > button:disabled { pointer-events: none; }
 /* As Liquid Glass: the capsule grows and brightens while pressed, and the pressed icon dims. */
 .pill, .selection, #find, .plus { transition: background-color 0.2s var(--ease); }
 .pill.pressed, .selection.pressed, #find.pressed { background: var(--glass-pressed); }
@@ -232,6 +233,15 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 #find .clear svg { width: 20px; height: 20px; fill: var(--ink3); stroke: var(--paper); stroke-width: 2; }
 #keys { transition: top 0.25s cubic-bezier(0.25, 0.1, 0.25, 1); }
 #find .count { color: var(--ink3); font-size: 15px; font-variant-numeric: tabular-nums; padding: 0 4px; }
+#find-none {
+  position: fixed; left: 12px; right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px);
+  width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; box-sizing: border-box; display: flex; padding: 6px 14px;
+  white-space: nowrap; pointer-events: none; border-radius: 999px;
+  background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
+}
+#find-none:empty { opacity: 0; }
+#find-none span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 
 #bottom {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
@@ -284,7 +294,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
   .card, .lane, .sheet, button, .menu, .pill, .selection, #find, .plus, #keys { transition: none !important; }
 }
 /* neither, until the boards are read and say which */
-body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #keys) { display: none !important; }
+body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #find-none, #keys) { display: none !important; }
 /* The bar itself stays: each time it appears, iOS colours the strip behind a Home Screen app's clock from the top of the
    page, be it a card, and keeps that (#655). */
 body:not([data-screen="board"]) #top > * { visibility: hidden; }
