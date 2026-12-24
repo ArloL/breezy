@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..1de41ba0 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -183,7 +183,7 @@ export class DomField implements Field {
+       setTimeout(() => (this.asked = false));
+       return;
+     }
+-    if (!ev.isComposing) this.replacing(ev.inputType === "insertReplacementText" ? ev.getTargetRanges()[0] : undefined);
++    if (!ev.isComposing) this.replacing(undefined);
+     if (!ev.isComposing || this.above === null) this.above = beforeLastLine(this.el, ev.getTargetRanges()[0]);
+   };
+   /** Keeps where `range`, by default what is selected, begins. */

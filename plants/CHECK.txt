@@ -1,0 +1,121 @@
+here: 1546 s of tests -> 609 s; cases 778 -> about 336
+CI's seconds (scripts/pages-parts.ts): 2088 -> 796
+parts of 4 now, s of tests each: 522 522 522 522
+parts of 4 then: 199 199 199 199
+parts of 3 then: 266 265 265
+parts of 2 then: 398 398
+plants' reds the proposal's browsers would miss: 0
+kinds of case red under no plant: 113, 391 s here
+agent	0 s	the agent runs a function in an iPhone's page and hands back its value
+agent	0 s	a function that throws rejects with its error
+agent	0 s	goto loads another page, which the agent follows
+agent	0 s	a page served to a desktop browser gets no agent
+agent	0 s	a job that times out after it was sent leaves the job after it alone
+agent	0 s	the service worker's own fetch of a page gets no agent, so its hash holds
+back-caret	22 s	lines typed on a card's front stay in sight above the keyboard
+back-caret	10 s	lines pasted into a card's front leave the caret in sight above the keyboard
+back	7 s	Back goes from a board to the list and from there leaves, and Forward returns to the board at its place
+back	7 s	the app's button to the list, other boards and reloads leave no trail
+back	4 s	a board loaded again goes back to the list with nothing pressed
+back	4 s	the list's button and a board picked in the same moment leave no trail
+back	5 s	the panning switched, which loads the page again, leaves no trail
+back	2 s	a tap on a phone puts the list behind the board the app started on, panning by camera
+back	2 s	a tap on a phone puts the list behind the board the app started on, panning by native
+back	4 s	what is being typed when Back is pressed is kept
+back	4 s	Back with a menu or Find open goes to the list, and neither is open after
+back	7 s	a board deleted while it is open, and Forward to it, give the list with no trail
+back	4 s	an invite link asks over the page that has Breezy open, and leaves no trail
+click	2 s	D6 in a card being edited a double-click selects the word and a triple-click the line
+click	2 s	a tap on another card selects it while the page is scrolled up under an edit
+click	2 s	E9 over a card, a lane and the board a double tap finds nothing smaller than the window to zoom to, panning camera
+click	2 s	E9 over a card, a lane and the board a double tap finds nothing smaller than the window to zoom to, panning native
+click	2 s	a double-click whose presses came too far apart is made again
+drag	3 s	B6 a word dragged out of a card onto the board stays in it
+drop-sight	8 s	on a phone, a card let go in a lane where it rests in sight leaves the board where it is, panning camera
+drop-sight	2 s	on a phone, a card let go in a lane where it rests in sight leaves the board where it is, panning native
+field-contract	2 s	field: the caret moved to an offset is there, and what is typed goes there
+field-contract	1 s	field: another field taking the keyboard tells done
+field-contract	1 s	field: a closed field tells nothing more
+grid	28 s	a new board opened from the list has its dots over the whole window, and stays put at a small scroll, panning by native
+harness	0 s	a broadcast quotes each extra for the device's shell
+harness	0 s	an input method is waited for until Android lists it, and no longer than the deadline
+harness	3 s	a case that never ends fails at its deadline, what the machine did meanwhile kept
+harness	1 s	a camera whose browser draws no frame has not stood still
+harness	1 s	a native board still scrolling has not stood still
+keys	2 s	D9 the browser's own shortcuts are left to it, on the board and in an editor
+keys	3 s	after a refused edit a text field takes its spaces and ⌘Z
+keys	5 s	⌫ after a refused edit stays on the page
+keys	1 s	D10 the board's keys are the board's in a Firefox that finds as one types
+left	5 s	a board with nothing where it was left opens as at first, panning by camera
+left	5 s	a board with nothing where it was left opens as at first, panning by native
+left	8 s	a start on a board shows no list before it, panning by camera
+left	8 s	a start on a board shows no list before it, panning by native
+left	8 s	an invite's link shows the list and its question, and a board gone the list
+left	10 s	two tabs each come back to their own board
+link	5 s	a double-click beside a link edits the card's text as it was, a click in it setting the caret
+link	7 s	a tap on a link opens it while the page is scrolled up under Search's keyboard
+link	3 s	a tap on a link opens it on a native board scrolled a moment ago
+long-card	5 s	a double tap on a card that fits above the keyboard puts the caret at its end, on a Pixel
+long-card	4 s	a double tap on a card that fits above the keyboard puts the caret at its end, on an iPhone 13 mini
+long-card	4 s	a mouse's double-click on a card too tall puts the caret at its end
+looks	4 s	G6 light: cards and the board take its colours, their text clear of them
+looks	2 s	G4 at 80 % a card holds its text and every control is on screen
+looks	4 s	G4 at 125 % a card holds its text and every control is on screen
+looks	2 s	G4 at 200 % a card holds its text and every control is on screen
+looks	4 s	G4 at 300 % a card holds its text and every control is on screen
+native.e2e	2 s	⌘-scroll zooms around the pointer, and the board stays put under it
+native.e2e	12 s	a ⌃-wheel pinch past 200 % stretches the native board, and springs back to 200 % around the pointer
+native.e2e	6 s	find glides to a match
+native.e2e	8 s	find glides to an outermost card at 25 %, every frame where the camera asked
+native.e2e	2 s	a touch whose lift went unheard leaves its pan out of the next touch's pinch
+native.e2e	3 s	a touch pinch held still past 200 % holds its stretch until the fingers lift
+native.e2e	3 s	zoomed out to 25 %, the board still covers the window
+native.e2e	3 s	a larger window leaves the camera where it was, the board still past the window
+notice	1 s	a sheet with a question to answer is not closed by Escape
+paste	6 s	B1 a formatted page copied pastes into a card as its words alone
+paste	3 s	B4 lines a keyboard puts into a card's title, as from its clipboard, stay lines
+paste	3 s	B4 lines a keyboard puts into a card's body, as from its clipboard, stay lines
+paste	4 s	B3 an image copied pastes nothing into a card, and the edit goes on
+paste	4 s	B3 an image on a page copied pastes nothing into a card, and the edit goes on
+replay	4 s	android/A1-commit.json: A keyboard's emoji goes in at the caret
+replay	4 s	android/A10-swipe.json: Swiped words go in with the keyboard's spaces
+replay	2 s	android/A12-suggestion.json: A suggestion picked replaces the word
+replay	4 s	android/A2-compose.json: Text a keyboard composes goes in once committed, and the edit goes on
+replay	4 s	android/A2-title.json: Text composed at the end of a card's title goes into the title
+replay	4 s	android/A3-korean.json: Korean syllables go in as composed
+replay	4 s	android/A7-autocorrect.json: An autocorrected word replaces what was typed
+replay	2 s	android/B1-paste.json: Rich text from another app pastes as plain text
+replay	3 s	android/B2-paste.json: Lines copied with carriage returns paste as lines
+replay	3 s	android/B3-picture.json: A copied picture, and a keyboard's own, put nothing in, and the edit goes on
+replay	3 s	android/B4-chip.json: Lines Gboard offers from its clipboard replace a word selected, as lines
+replay	2 s	android/B4-clipboard.json: Lines a keyboard puts in by itself go in as lines
+replay	2 s	android/B4-menu.json: Paste in the menu a long press brings replaces the word pressed
+replay	2 s	android/C1-delete.json: Backspace deletes a whole emoji
+replay	4 s	android/D1-hardware.json: A hardware keyboard's keys move by word, line and document
+replay	4 s	android/D11-keys.json: A keyboard's keys without names only edit the text
+replay	3 s	android/D3-hardware.json: A hardware keyboard's keys delete a word, a character ahead and a word ahead
+replay	3 s	android/D6-hold.json: A long press selects the word under it, and typing replaces it
+replay	2 s	android/D7-select.json: The keyboard moves the caret, and typing goes there
+replay	3 s	android/F2-rotate.json: Turning the phone keeps the edit, and typing goes on
+replay	4 s	firefox-mac/A2-enter.json: Enter confirms an input method's text and the edit goes on
+replay	4 s	firefox-mac/A2-escape.json: Esc cancels an input method's text and the edit goes on
+replay	3 s	firefox-mac/F1-tab.json: Another tab ends the edit, keeping its text
+replay	0 s	replay puts an input where the browser's range says, not where the text's diff guesses
+rows	0 s	inserted: the string at the caret, the caret after it, still editing
+rows	0 s	every row is named once, with a check
+rows	0 s	the emoji picker's row takes any one emoji at the caret
+rows	0 s	Enter while composing Japanese commits what the input method made, at the caret
+rows	0 s	Esc while composing cancels the composition and nothing else
+rows	0 s	a tab switch ends the edit, keeping its text
+rows	0 s	a suggestion picked replaces the word before the caret
+rows	0 s	a selection set by the keyboard puts what it types there
+rows	0 s	deleting an emoji with a skin tone deletes all of it
+rows	0 s	every Android row has native steps
+rows	0 s	a row can start with the caret at the end of the card's title
+scrolled	9 s	at a Pixel's size a lane wider than the screen, renamed at its left to a long name, leaves the board's box and the page unscrolled
+sight-reader	0 s	a caret after a card's last text, between the editor's children, reads where the text ends
+sight-reader	0 s	a caret on an empty line reads on that line
+sight-reader	0 s	a caret in an empty editor, as on the back of a card just turned, reads where its text would start
+text	5 s	C1 an emoji of several code points is one character to ← and Backspace
+text	4 s	C7 titles are bolder than the text below in Japanese, Chinese and Korean
+undo	2 s	D5 once the edit has ended ⌘Z takes it all back, and an edit undone to nothing is no step

@@ -1,0 +1,657 @@
+## back-activation
+back	34	3	0	13	20	16	0	1 50.899471971
+   ✖ 3x (ch1 fi1 we1) an app that starts on the board last open has the list behind it once anything is pressed
+npm test reds: 0
+## back-caret-newline
+back-caret	12	12	0	32	29	26	0	1 87.955716568
+   ✖ 2x (fi1 we1) lines typed on a card's back stay in sight above the keyboard
+   ✖ 2x (fi1 we1) lines pasted into a card's back leave the caret in sight above the keyboard
+   ✖ 2x (fi1 we1) notes kept as a text a line stay in sight above the keyboard as they are written
+   ✖ 2x (fi1 we1) notes kept as a text a line, its newline first stay in sight above the keyboard as they are written
+   ✖ 2x (fi1 we1) notes kept as a <br> between texts stay in sight above the keyboard as they are written
+   ✖ 2x (fi1 we1) notes kept as a block a line stay in sight above the keyboard as they are written
+npm test reds: 0
+## back-caret-node
+back-caret	7	17	0	23	26	22	0	1 72.292279166
+   ✖ 3x (ch1 fi1 we1) lines typed on a card's back stay in sight above the keyboard
+   ✖ 3x (ch1 fi1 we1) lines pasted into a card's back leave the caret in sight above the keyboard
+   ✖ 3x (ch1 fi1 we1) notes kept as a text a line, its newline first stay in sight above the keyboard as they are written
+   ✖ 3x (ch1 fi1 we1) notes kept as a <br> between texts stay in sight above the keyboard as they are written
+   ✖ 3x (ch1 fi1 we1) notes kept as a block a line stay in sight above the keyboard as they are written
+   ✖ 2x (fi1 we1) notes kept as a text a line stay in sight above the keyboard as they are written
+npm test reds: 0
+## back-replace
+back	34	3	0	22	31	27	0	1 82.082007586
+   ✖ 3x (ch1 fi1 we1) Forward returns to the board made while another was open again
+npm test reds: 0
+## click-headline
+click	22	0	0	4	15	7	2	0 29.909389723
+drag	13	0	0	5	10	6	0	0 23.343269567
+grow	6	0	0	8	9	8	0	0 28.142107774
+new-lane	27	0	0	7	16	10	0	0 35.765926763
+npm test reds: 0
+## click-menu
+click	19	3	0	4	13	6	2	1 27.416862471
+   ✖ 3x (ch1 fi1 we1) E6 a right-click gets the browser's menu in a card being edited, and none on the board
+drag	13	0	0	5	9	6	0	0 22.275029057
+grow	6	0	0	8	12	10	0	0 32.238070272
+npm test reds: 0
+## cr-kept
+paste	23	4	0	6	19	10	0	1 37.332343641
+   ✖ 1x (fi1) B2 lines pasted into a card's title with carriage returns keep to lines without them
+   ✖ 1x (fi1) B2 lines pasted into a card's body with carriage returns keep to lines without them
+   ✖ 1x (fi1) B2 and B4 lines pasted and put into the notes keep to lines
+   ✖ 1x (fi1) B2 and B4 lines pasted and put into a lane's title go on its one line
+replay	76	0	0	18	35	18	0	0 73.040539047
+npm test reds: 0
+## creeping-hold
+native.e2e	43	0	8	19	13	22	0	0 58.255285000
+npm test reds: 1
+✖ stopsBrowserPan
+## css-grid
+grid	6	3	0	15	19	20	0	1 55.633990862
+   ✖ 3x (ch1 fi1 we1) a zoom changes no background of the board, and draws its dots
+npm test reds: 0
+## done-leave
+done	3	18	0	11	12	9	0	1 34.355194480
+   ✖ 6x (ch2 fi2 we2) on a phone, a swipe on the card just written scrolls the board after Done, and Undo takes the words back [pan]
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on the card scrolls the board after its edit ended by the keyboard put away
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on the card scrolls the board after its edit ended by the app in the background
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on the card scrolls the board after its edit ended by the keyboard put away after Undo
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on the card scrolls the board after its edit ended by Search
+drop-sight	8	0	0	12	7	5	0	0 25.683346678
+let-go	21	0	0	23	23	18	0	0 66.270046140
+npm test reds: 5
+✖ Turn while editing goes on editing the other side, the card selected, and Undo after it takes both sides back
+✖ Undo in an edit nothing was typed in leaves it open and takes back no earlier step, and its end leaves a swipe to the board
+✖ Undo takes back what was typed and leaves the card open, and once it has ended a swipe on the card scrolls the board
+✖ a page hidden in mid-edit ends a finger's edit as the keyboard put away does: a swipe on the card scrolls the board
+✖ a swipe on the card just written scrolls the board once the keyboard was put away
+## done-mouse
+done	0	3	0	1	2	1	0	1 5.867801239
+   ✖ 3x (ch1 fi1 we1) with a mouse, Done leaves the card selected, as Esc does
+npm test reds: 2
+✖ a mouse's card stays selected for the keys however its edit ends
+✖ a page hidden in mid-edit ends a finger's edit as the keyboard put away does: a swipe on the card scrolls the board
+## drag-file
+click	22	0	0	4	13	6	2	0 27.169977103
+drag	9	4	0	5	9	5	0	1 22.251147556
+   ✖ 3x (ch1 fi1 we1) B6 a file or a link dropped on the board, or a file on an editor, is not the browser's to open
+   ✖ 1x (ch1) B6 a file dropped on the board opens no tab
+grow	6	0	0	8	11	10	0	0 31.353803360
+npm test reds: 0
+## drag-words
+click	22	0	0	4	14	7	2	0 29.496069141
+drag	9	4	0	5	10	6	0	1 23.500596624
+   ✖ 2x (ch1 fi1) B6 "dates" dragged from a card's body into its title moves there
+   ✖ 2x (ch1 fi1) B6 "Venue" dragged from a card's body into its title moves there
+grow	6	0	0	8	9	8	0	0 27.877222987
+new-lane	27	0	0	7	16	10	0	0 35.815232601
+npm test reds: 0
+## drop-above
+drop-sight	8	0	0	12	7	4	0	0 25.787847952
+drop	0	4	0	4	4	3	0	1 13.821988732
+   ✖ 3x (ch1 fi1 we1) a card let go by the mouse stays over the others until it rests
+   ✖ 1x (ch1) a card let go by a finger stays over the others until it rests
+hidden	6	0	0	2	5	3	0	0 12.371649699
+notice	7	0	0	1	4	1	1	0 10.079655379
+taken	0	3	0	1	3	1	0	1 8.238237576
+   ✖ 3x (ch1 fi1 we1) a card the other person drags over others is drawn over them, and stays so let go until it rests
+npm test reds: 0
+## drop-sight-reveal
+drop-sight	4	4	0	11	6	4	0	1 22.313170346
+   ✖ 4x (ch2 fi1 we1) on a phone, a card let go in a lane whose cards are above the screen comes to rest in sight [pan]
+npm test reds: 9
+✖ a card let go in a lane whose stack ends above the screen: the view glides to it
+✖ a card taller than the screen that rests out of sight shows from its top
+✖ a card that flies out of sight up a lane partly past the screen's edge: the view goes up, not across
+✖ a card that rests partly in sight glides whole into sight, no further
+✖ a card that rests under the bottom bar comes above it
+✖ a finger on the board stops the glide where it is
+✖ a mouse's drop is followed as a finger's
+✖ several let go at once all come into sight
+✖ the view follows a drop to where it is drawn, below a card another is making
+## field-caret
+click	16	6	0	5	12	5	2	1 26.668763039
+   ✖ 3x (ch1 fi1 we1) D6 a double-click on offsite in a card opens the card with its caret at the end
+   ✖ 3x (ch1 fi1 we1) D6 a double-click on dates in a card opens the card with its caret at the end
+field-contract	12	12	0	2	6	3	0	1 14.406912612
+   ✖ 1x (ch1) chromium's field: opening shows the text, with the caret at its end's field: opening shows the text, with the caret at its end
+   ✖ 1x (ch1) chromium's field: each key typed tells input, and the text holds it's field: each key typed tells input, and the text holds it
+   ✖ 1x (ch1) chromium's field: Return in a front starts a line's field: Return in a front starts a line
+   ✖ 1x (ch1) chromium's field: undo and redo go through the typing since it opened, each telling input, and tell nothing with none left's field: undo and redo go t
+   ✖ 1x (fi1) firefox's field: opening shows the text, with the caret at its end's field: opening shows the text, with the caret at its end
+   ✖ 1x (fi1) firefox's field: each key typed tells input, and the text holds it's field: each key typed tells input, and the text holds it
+   ✖ 1x (fi1) firefox's field: Return in a front starts a line's field: Return in a front starts a line
+   ✖ 1x (fi1) firefox's field: undo and redo go through the typing since it opened, each telling input, and tell nothing with none left's field: undo and redo go th
+   ✖ 1x (we1) webkit's field: opening shows the text, with the caret at its end's field: opening shows the text, with the caret at its end
+   ✖ 1x (we1) webkit's field: each key typed tells input, and the text holds it's field: each key typed tells input, and the text holds it
+   ✖ 1x (we1) webkit's field: Return in a front starts a line's field: Return in a front starts a line
+   ✖ 1x (we1) webkit's field: undo and redo go through the typing since it opened, each telling input, and tell nothing with none left's field: undo and redo go thr
+keys	16	22	2	11	23	12	0	1 48.060286043
+   ✖ 3x (ch1 fi1 we1) D1 ⌥, ⌘ and their ⇧ move and select by word, line and document
+   ✖ 2x (ch1 fi1) D3 ⌥⌫, ⌘⌫, ⌥⌦ and ⌦ delete a word, a line's start, a word and a character ahead
+   ✖ 2x (ch1 fi1) D3 the last line of a card and of notes stays a line of its own after ⌘⌫
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after ⌫ over its selection
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after ⌦ over its selection
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after a cut
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after typing over it
+   ✖ 3x (ch1 fi1 we1) D13 the empty last lines of a card and of notes are there after Tab and back
+new-lane	27	0	0	8	16	10	0	0 37.142839949
+npm test reds: 0
+## field-enter
+click	22	0	0	4	12	6	2	0 27.963824435
+field-contract	21	3	0	2	7	4	0	1 15.448903128
+   ✖ 1x (ch1) chromium's field: Return in a field that Return ends tells enter, and adds no line's field: Return in a field that Return ends tells enter, and adds n
+   ✖ 1x (fi1) firefox's field: Return in a field that Return ends tells enter, and adds no line's field: Return in a field that Return ends tells enter, and adds no
+   ✖ 1x (we1) webkit's field: Return in a field that Return ends tells enter, and adds no line's field: Return in a field that Return ends tells enter, and adds no 
+keys	38	0	2	15	27	12	0	0 56.363700795
+new-lane	27	0	0	8	17	11	0	0 38.623180751
+npm test reds: 0
+## focus-away
+replay	70	6	0	14	27	14	0	1 55.998001020
+   ✖ 3x (ch1 fi1 we1) firefox-mac/A1-picker.json: The emoji picker inserts at the caret
+   ✖ 3x (ch1 fi1 we1) firefox-mac/F1-away.json: The edit survives another app taking focus for a moment
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## found-back
+found	0	3	0	1	2	1	0	1 5.792362516
+   ✖ 3x (ch1 fi1 we1) Enter in Find goes to the next hit and Shift+Enter back to the one before
+npm test reds: 0
+## found-front
+found	37	3	0	33	39	38	0	1 111.499280908
+   ✖ 3x (ch1 fi1 we1) a search hit under a loose card is drawn over it, and over no one else's screen
+npm test reds: 0
+## found-lane
+found	0	6	0	1	3	2	0	1 7.164077645
+   ✖ 3x (ch1 fi1 we1) a search for a long lane's name shows it under Find's bar, also as the bar comes in on the last search, on a wide window
+   ✖ 3x (ch1 fi1 we1) a search for a long lane's name shows it under Find's bar, also as the bar comes in on the last search, on an iPhone 13 mini's size
+npm test reds: 2
+✖ a search hit on a lane longer or wider than the window shows its name, on a wide window
+✖ a search hit on a lane longer or wider than the window shows its name, on an iPhone 13 mini
+## found-line
+found	24	16	0	33	38	36	0	1 109.132241770
+   ✖ 1x (ch1) a search shows its hit wherever it is in a card longer than the window, on its front and its back, on a wide window [pan]
+   ✖ 6x (ch2 fi2 we2) a search shows its hit wherever it is in a card longer than the window, on its front and its back, on an iPhone 13 mini [pan]
+   ✖ 3x (ch1 fi1 we1) a search shows a hit at a line's start and at a wrap, on either side of a long card at any zoom, and pans no more than it must
+   ✖ 6x (ch2 fi2 we2) a search shows its hit in a long card while the page is scrolled up under its keyboard [pan]
+npm test reds: 17
+✖ a board coasting stops for a hit in view already, which it carried on out of view
+✖ a card turned for a hit on its other side moves the board the least from what showed
+✖ a hit at a line's start is shown there, not at the end of the line before, where a browser may put a caret
+✖ a hit far along a line of a tall card wider than the window is in view
+✖ a hit is found where it is once someone else has changed the text before it
+✖ a search hit anywhere on the back of a card taller than the window is in view, on a wide window
+✖ a search hit anywhere on the back of a card taller than the window is in view, on an iPhone 13 mini
+✖ a search hit anywhere on the back of a card taller than the window is in view, on an iPhone 13 mini with its keyboard up
+✖ a search hit anywhere on the front of a card taller than the window is in view, on a wide window
+✖ a search hit anywhere on the front of a card taller than the window is in view, on an iPhone 13 mini
+✖ a search hit anywhere on the front of a card taller than the window is in view, on an iPhone 13 mini with its keyboard up
+✖ the board stays for a hit in view already on the back of a tall card, and goes no further than it must, on a wide window
+✖ the board stays for a hit in view already on the back of a tall card, and goes no further than it must, on an iPhone 13 mini
+✖ the board stays for a hit in view already on the back of a tall card, and goes no further than it must, on an iPhone 13 mini with its keyboard up
+✖ the board stays for a hit in view already on the front of a tall card, and goes no further than it must, on a wide window
+✖ the board stays for a hit in view already on the front of a tall card, and goes no further than it must, on an iPhone 13 mini
+✖ the board stays for a hit in view already on the front of a tall card, and goes no further than it must, on an iPhone 13 mini with its keyboard up
+## found-over
+found	3	3	0	1	4	2	0	1 8.589617169
+   ✖ 3x (ch1 fi1 we1) a card dragged over the hit, earlier in the board's order, is drawn over it, and a click there takes it
+npm test reds: 0
+## found-press
+found	9	9	0	7	12	9	0	1 29.964089186
+   ✖ 3x (ch1 fi1 we1) a click on the hit under a covering card selects the hit, and beside it the covering card
+   ✖ 3x (ch1 fi1 we1) a double click on the hit under a covering card edits the hit
+   ✖ 3x (ch1 fi1 we1) a drag from the hit under a covering card moves the hit
+npm test reds: 2
+✖ a press where a card the other holds lies over a later card finds the held one; once let go, the later card
+✖ a press where the hit lies under a later card finds the hit; once the hit is gone, the card
+## found-turn
+found	13	3	0	24	25	25	0	1 75.059314074
+   ✖ 3x (ch1 fi1 we1) a search shows a hit at a line's start and at a wrap, on either side of a long card at any zoom, and pans no more than it must
+npm test reds: 0
+## grid-sized
+grid	6	3	0	19	21	23	0	1 65.105746693
+   ✖ 3x (ch1 fi1 we1) a new board opened from the list has its dots over the whole window, and stays put at a small scroll [pan]
+npm test reds: 0
+## grow-clip
+click	22	0	0	4	14	7	2	0 29.145324152
+drag	13	0	0	5	10	6	0	0 23.513586306
+grow	5	1	0	8	12	10	0	1 33.004918965
+   ✖ 1x (ch1) text put in a back that is still turning leaves its caret in view
+npm test reds: 0
+## grow-ease
+click	22	0	0	4	14	7	2	0 28.478016512
+drag	13	0	0	5	12	6	0	0 25.126443094
+grow	3	3	0	6	9	9	0	1 26.514892944
+   ✖ 3x (ch1 fi1 we1) a card's text stays inside it as it grows
+npm test reds: 0
+## hidden-end
+drop-sight	8	0	0	13	7	4	0	0 27.552253358
+drop	4	0	0	4	4	3	0	0 13.449910885
+hidden	0	6	0	2	5	3	0	1 12.424791761
+   ✖ 3x (ch1 fi1 we1) a card written by finger is deselected once its page is hidden, as after Done (\#610)
+   ✖ 3x (ch1 fi1 we1) a lane named on a phone is deselected once its page is hidden, so that + is back, not the bin (\#624)
+notice	7	0	0	1	5	2	1	0 10.794062781
+taken	3	0	0	2	5	2	0	0 11.857255979
+npm test reds: 2
+✖ a lane named on a phone is deselected after its page hidden, new or old, so that + is back, not the bin (#624)
+✖ a page hidden in mid-edit ends a finger's edit as the keyboard put away does: a swipe on the card scrolls the board
+## ime-keys
+keys	38	0	2	18	32	16	0	0 68.144279375
+paste	27	0	0	8	24	13	0	0 47.278468208
+replay	76	0	0	19	40	20	0	0 83.102369140
+npm test reds: 5
+✖ Esc ends a lane's rename as it ends a card's edit
+✖ a key an input method takes is composing, also Safari's Enter after compositionend
+✖ a notice closes on Esc and on Enter, as its OK does; a sheet that is no notice keeps its Esc
+✖ an Esc that ends an input method's composition is the input method's
+✖ keys an input method is composing with are left to it
+## keys-last-line
+keys	33	5	2	8	16	12	0	1 37.576545815
+   ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after ⌘⌫
+   ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after ⌫ over its selection
+   ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after ⌦ over its selection
+   ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after a cut
+   ✖ 1x (fi1) D3 the last line of a card and of notes stays a line of its own after typing over it
+undo	37	0	0	13	17	17	0	0 47.928310617
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## keys-tab
+keys	15	23	2	10	27	10	0	1 49.541619448
+   ✖ 2x (ch1 fi1) D3 the last line of a card and of notes stays a line of its own after ⌘⌫
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after ⌫ over its selection
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after ⌦ over its selection
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after a cut
+   ✖ 3x (ch1 fi1 we1) D3 the last line of a card and of notes stays a line of its own after typing over it
+   ✖ 3x (ch1 fi1 we1) D3 ⌫ and ⌦ take one empty last line of a card and of notes at a time
+   ✖ 3x (ch1 fi1 we1) D13 Tab turns a card being edited over and back, and types no tab
+   ✖ 3x (ch1 fi1 we1) D13 the empty last lines of a card and of notes are there after Tab and back
+paste	24	3	0	7	22	9	0	1 39.788239507
+   ✖ 3x (ch1 fi1 we1) B2 and B4 lines pasted and put into the notes keep to lines
+text	13	3	0	5	12	9	0	1 28.370970937
+   ✖ 3x (ch1 fi1 we1) C5 a zero-width space typed into the notes stays in them
+npm test reds: 1
+✖ typing into a card types, except the keys that end or turn it
+## killed-late
+killed	3	0	0	2	6	2	0	0 11.872233203
+npm test reds: 2
+✖ a lane's drag is written 300 ms after it pauses, not while it moves
+✖ web/test/typing-undo.test.ts
+## killed-typed
+killed	0	3	0	1	5	2	0	1 8.508621014
+   ✖ 3x (ch1 fi1 we1) F3 what was typed is there after the browser was killed
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## lane-name-reveal
+lane-name	9	6	0	14	18	14	0	1 47.879175676
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a lane low on the screen is renamed above the keyboard
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a lane low on the screen is renamed above the keyboard
+new-lane	27	0	0	6	12	8	0	0 27.686649320
+npm test reds: 1
+✖ an old lane low on a phone's screen is renamed above the keyboard; with a mouse the board stays (#580)
+## lane-name-scroll
+lane-name	6	9	0	6	12	7	0	1 27.137605577
+   ✖ 3x (ch1 fi1 we1) a lane's long name shows from its beginning once it is renamed, ended by Enter
+   ✖ 3x (ch1 fi1 we1) a lane's long name shows from its beginning once it is renamed, ended by a click elsewhere
+   ✖ 3x (ch1 fi1 we1) a lane's long name shows from its beginning once it is renamed, ended by the page hidden
+new-lane	27	0	0	6	13	8	0	0 29.637748433
+npm test reds: 0
+## let-go-copies
+let-go	18	3	0	21	22	18	0	1 62.269413431
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on a card just duplicated scrolls the board
+npm test reds: 4
+✖ a copy a hold strayed on still scrolls the board under a swipe
+✖ a swipe on a card just duplicated, or on its copy, scrolls the board, the copy staying selected, and moving it takes a hold
+✖ a swipe on any of several copies scrolls the board, and one hold moves them all
+✖ duplicate again and again makes one more copy each time, a swipe between them or not
+## let-go-deselect
+let-go	6	15	0	14	13	11	0	1 39.309252957
+   ✖ 3x (ch1 fi1 we1) on a phone, a swipe on a card just duplicated scrolls the board
+   ✖ 3x (ch1 fi1 we1) on a phone, Duplicate tapped two and three times quickly makes a copy each time, a card under the button
+   ✖ 3x (ch1 fi1 we1) on a phone, Duplicate tapped two and three times slowly makes a copy each time, a card under the button
+   ✖ 3x (ch1 fi1 we1) on a phone, Duplicate tapped two and three times quickly makes a copy each time, no card under the button
+   ✖ 3x (ch1 fi1 we1) on a phone, Duplicate tapped two and three times slowly makes a copy each time, no card under the button
+npm test reds: 7
+✖ a copy a hold strayed on still scrolls the board under a swipe
+✖ a copy tapped, or selected with another card, moves under the next swipe
+✖ a swipe on a card just duplicated, or on its copy, scrolls the board, the copy staying selected, and moving it takes a hold
+✖ a swipe on any of several copies scrolls the board, and one hold moves them all
+✖ duplicate again and again makes one more copy each time, a swipe between them or not
+✖ duplicate puts a lane card's copy right below it, selected, as one undo step named Duplicate
+✖ duplicate twice stacks the second copy under the first
+## let-go-drop
+done	21	0	0	13	13	10	0	0 39.108282007
+drop-sight	8	0	0	11	6	5	0	0 25.062651921
+let-go	15	6	0	29	21	16	0	1 68.573224360
+   ✖ 6x (ch2 fi2 we2) on a phone, a swipe on a card just dropped scrolls the board, and a hold moves it again [pan]
+npm test reds: 6
+✖ a card let go in a lane whose stack ends above the screen: the view glides to it
+✖ a swipe on a card a second finger's touch dropped scrolls the board
+✖ a swipe on a card just dropped scrolls the board, and moving it again takes a hold
+✖ a swipe on a card just duplicated, or on its copy, scrolls the board, the copy staying selected, and moving it takes a hold
+✖ a swipe on any of several cards just dropped scrolls the board
+✖ the bar acts on a card just dropped only once it is tapped
+## link-bold
+click	22	0	0	3	11	6	2	0 23.975623720
+link	19	3	0	14	16	13	0	1 45.382481187
+   ✖ 3x (ch1 fi1 we1) a link takes no more room than its text, and another's caret stands where it would without
+npm test reds: 0
+## link-flick
+click	22	0	0	3	11	6	2	0 23.798968264
+link	20	2	0	13	15	13	0	1 43.015997941
+   ✖ 1x (ch1) a tap that stops a native board's flick opens nothing, and the next one the link under it, the page told of the tap first
+   ✖ 1x (ch1) a tap that stops a native board's flick opens nothing, and the next one the link under it, the page told of the flick's end first
+npm test reds: 1
+✖ a pan, a hold, a held drag and a pinch on a link open nothing, nor does a tap that stops the board
+## link-noopener
+click	22	0	0	4	12	6	2	0 25.461042420
+link	12	10	0	15	17	12	0	1 46.903101313
+   ✖ 6x (ch2 fi2 we2) a click on a link opens it in a tab that knows nothing of the board, and a drag moves the card [pan]
+   ✖ 4x (ch2 we2) a tap on a link opens it [pan]
+npm test reds: 1
+✖ only http and https open, in a tab that knows nothing of this one
+## long-card-caret
+link	22	0	0	17	20	18	0	0 57.633745651
+long-card	12	34	0	19	34	22	0	1 77.385174819
+   ✖ 6x (ch2 fi2 we2) a double tap near the top of a card of 40 lines leaves the caret and the board there, on a Pixel [pan]
+   ✖ 5x (ch1 fi2 we2) a double tap near the top of a card of 18 lines leaves the caret and the board there, on a Pixel [pan]
+   ✖ 3x (ch1 fi1 we1) a double tap far down a card of 40 lines leaves the line under the finger, on a Pixel
+   ✖ 6x (ch2 fi2 we2) a double tap near the top of a card of 40 lines leaves the caret and the board there, on an iPhone 13 mini [pan]
+   ✖ 5x (ch1 fi2 we2) a double tap near the top of a card of 18 lines leaves the caret and the board there, on an iPhone 13 mini [pan]
+   ✖ 3x (ch1 fi1 we1) a double tap far down a card of 40 lines leaves the line under the finger, on an iPhone 13 mini
+   ✖ 3x (ch1 fi1 we1) a double tap near the top of a card's long notes leaves the caret and the line there
+   ✖ 3x (ch1 fi1 we1) a double tap on a tall card puts the caret in the line tapped while the page is scrolled up under a keyboard
+scrolled	18	0	0	24	27	20	0	0 74.089117573
+npm test reds: 8
+✖ a card that fits until the keyboard is up gets its caret where one tapped then, on a Pixel
+✖ a card that fits until the keyboard is up gets its caret where one tapped then, on an iPhone 13 mini
+✖ a double tap at 75 % zooms a card too tall about the line tapped, on a Pixel
+✖ a double tap at 75 % zooms a card too tall about the line tapped, on an iPhone 13 mini
+✖ a double tap on a line in sight of a card too tall puts the caret there and leaves the board, on a Pixel
+✖ a double tap on a line in sight of a card too tall puts the caret there and leaves the board, on an iPhone 13 mini
+✖ a double tap on a line the keyboard covers moves the board until that line stands above it, on a Pixel
+✖ a double tap on a line the keyboard covers moves the board until that line stands above it, on an iPhone 13 mini
+## long-card-top
+link	22	0	0	16	19	17	0	0 54.133797615
+long-card	40	6	0	18	32	22	0	1 74.827901943
+   ✖ 3x (ch1 fi1 we1) a point is counted from the board's top, which iOS scrolls up under its keyboard
+   ✖ 3x (ch1 fi1 we1) a double tap on a tall card puts the caret in the line tapped while the page is scrolled up under a keyboard
+scrolled	18	0	0	24	26	20	0	0 72.781577880
+npm test reds: 0
+## looks-dark
+looks	24	3	0	8	15	12	0	1 36.230087742
+   ✖ 3x (ch1 fi1 we1) G6 dark: cards and the board take its colours, their text clear of them
+npm test reds: 0
+## looks-icon
+looks	3	3	0	4	7	7	0	1 19.610999614
+   ✖ 3x (ch1 fi1 we1) a faint icon is one even grey, where its strokes cross too
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## looks-motion
+looks	27	0	0	8	15	12	0	0 36.842534317
+npm test reds: 0
+## looks-motion2
+looks	3	3	0	5	7	7	0	1 20.090708387
+   ✖ 3x (ch1 fi1 we1) G6 nothing moves by itself where less motion is asked for
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## looks-name
+looks	24	3	0	8	14	12	0	1 36.545908888
+   ✖ 3x (ch1 fi1 we1) G7 every control has a name a screen reader says
+npm test reds: 0
+## native-anchor
+native.e2e	39	4	8	19	13	21	0	1 56.894058405
+   ✖ 2x (ch1 we1) a touch pinch past 200 % stretches, and springs back around the fingers once one lifts
+   ✖ 2x (ch1 we1) a touch pinch begun in the spring back takes the stretch up where it stands
+npm test reds: 1
+✖ pinchTransform and pinchCamera put the anchor under mid
+## native-no-settle
+native.e2e	41	2	8	22	13	24	0	1 62.687138408
+   ✖ 2x (ch1 we1) a pan's end lets the board go of what a zoom out showed past it, where the camera is
+npm test reds: 2
+✖ a finger that came down while the browser scrolled the board stopped it, though the page hears of the scroll's end first
+✖ every plant the matrix names is planted in the source
+## native-no-spring
+native.e2e	37	6	8	19	13	21	0	1 57.282673442
+   ✖ 2x (ch1 we1) a touch pinch past 200 % stretches, and springs back around the fingers once one lifts
+   ✖ 2x (ch1 we1) a finger that comes as the zoom springs back pans the board under it, and its flick coasts
+   ✖ 2x (ch1 we1) a touch pinch begun in the spring back takes the stretch up where it stands
+npm test reds: 0
+## native-scroll-scale
+native.e2e	36	7	8	19	14	22	0	1 58.525915563
+   ✖ 2x (ch1 we1) a wheel pans the native board
+   ✖ 2x (ch1 we1) a wheel pans the board while a card is edited
+   ✖ 3x (ch1 fi1 we1) a wheel during find's glide wins, and the glide stops where the wheel found it
+npm test reds: 0
+## new-lane-named
+click	22	0	0	4	14	6	2	0 28.897835161
+drag	13	0	0	5	10	6	0	0 22.437859072
+grow	6	0	0	8	9	8	0	0 27.780538377
+new-lane	15	12	0	7	15	10	0	1 34.543302001
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a tap where + was, after a lane is named and ended by Enter, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a tap where + was, after a lane is named and ended by a blur, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a tap where + was, after a lane is named and ended by Enter, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a tap where + was, after a lane is named and ended by a blur, opens + and deletes nothing
+npm test reds: 3
+✖ a lane named on a phone is deselected after Return, new or old, so that + is back, not the bin (#624)
+✖ a lane named on a phone is deselected after a blur, as iOS's own ✓, new or old, so that + is back, not the bin (#624)
+✖ a lane named on a phone is deselected after its page hidden, new or old, so that + is back, not the bin (#624)
+## new-lane-rename
+click	22	0	0	4	13	7	2	0 29.495877462
+drag	13	0	0	5	10	6	0	0 23.526218869
+grow	6	0	0	8	9	8	0	0 27.320061732
+new-lane	0	27	0	7	15	9	0	1 33.709324178
+   ✖ 3x (ch1 fi1 we1) a lane made by L on the board is named by what is typed at once, until Enter
+   ✖ 3x (ch1 fi1 we1) a lane made by + → Lane is named by what is typed at once, until Escape
+   ✖ 3x (ch1 fi1 we1) a lane made by L on the board is named by what is typed at once, until a click elsewhere
+   ✖ 3x (ch1 fi1 we1) on a phone, the tap on Lane gives the name's field the focus, its caret in sight
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a tap where + was, after a lane is named and ended by Enter, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a tap where + was, after a lane is named and ended by a blur, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a tap where + was, after a lane is named and ended by Enter, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a tap where + was, after a lane is named and ended by a blur, opens + and deletes nothing
+   ✖ 3x (ch1 fi1 we1) with a mouse, a lane named stays selected
+npm test reds: 16
+✖ a lane made after the last card takes the next ones, in the order made, wherever the view is on it
+✖ a lane made beside the one in the middle takes the cards until another comes under the middle, and not once one is back
+✖ a lane made while another names one goes right of the last made and clear of theirs, and takes the cards though theirs is in the middle, until one pans
+✖ a lane named on a phone is deselected after Return, new or old, so that + is back, not the bin (#624)
+✖ a lane named on a phone is deselected after a blur, as iOS's own ✓, new or old, so that + is back, not the bin (#624)
+✖ a lane named on a phone is deselected after its page hidden, new or old, so that + is back, not the bin (#624)
+✖ a lane named with a mouse and a keyboard stays selected after Return
+✖ a lane's name takes back its typing, then ⌘Z ends the rename, and takes a new lane away
+✖ a new lane left without a name is a Lane, in one step too
+✖ a rename is a step of its own, which leaves the lane
+✖ lanes made one after another stand from left to right, tops level, by + and by L wherever the pointer is (#630)
+✖ on a phone whose board is full, the new lane's name is in sight above the keyboard
+✖ on a phone, whose view goes to each new lane, they stand from left to right too
+✖ what is typed at once names the new lane, and one undo takes both back, one redo brings both
+✖ with the last lane made undone, out of view or on another board, a new one goes where it is asked for
+✖ with the last lane undone or deleted, a new one goes right of the one before it (#630)
+## notice-only-ok
+drop-sight	8	0	0	12	7	4	0	0 25.776124522
+drop	4	0	0	4	4	3	0	0 12.727350447
+hidden	6	0	0	2	5	2	0	0 11.568899627
+notice	1	6	0	4	6	4	1	1 17.123637976
+   ✖ 3x (ch1 fi1 we1) Enter closes each notice with OK and nothing else
+   ✖ 3x (ch1 fi1 we1) Escape closes each notice with OK and nothing else
+taken	3	0	0	2	4	2	0	0 11.088291550
+npm test reds: 0
+## open-arrived
+first-sync	24	0	0	18	29	22	0	0 71.705872467
+left	37	0	0	24	41	30	0	0 96.939256102
+on-cards	36	0	0	26	44	31	0	0 103.523421025
+npm test reds: 0
+## open-bar
+left	9	6	0	8	16	11	0	1 36.311928532
+   ✖ 6x (ch2 fi2 we2) the top bar is there from the first frame, empty but on a board [pan]
+npm test reds: 0
+## open-fitted
+first-sync	12	12	0	17	28	21	0	1 68.114985370
+   ✖ 6x (ch2 fi2 we2) cards that come with the first sync are shown, once [pan]
+   ✖ 6x (ch2 fi2 we2) a board whose cards all turn out to have moved away goes to them [pan]
+left	31	6	0	19	35	25	0	1 82.185035996
+   ✖ 6x (ch2 fi2 we2) a board opens where it was left, after the list and after a reload, and the list if that was open [pan]
+on-cards	12	24	0	19	35	25	0	1 81.371787022
+   ✖ 6x (ch2 fi2 we2) a board first opened, or with nothing where it was left, shows its cards wherever they are, with no server too [pan]
+   ✖ 6x (ch2 fi2 we2) a board opened empty and left before its cards came opens on all of them [pan]
+   ✖ 6x (ch2 fi2 we2) the first things of the other on a board opened empty are gone to, once [pan]
+   ✖ 6x (ch2 fi2 we2) a board opened empty, left and opened again still goes to the first things, and keeps that place [pan]
+npm test reds: 0
+## open-kept
+first-sync	24	0	0	20	32	23	0	0 78.286131600
+left	37	0	0	25	46	30	0	0 103.919114100
+on-cards	30	6	0	26	44	28	0	1 100.553832847
+   ✖ 6x (ch2 fi2 we2) a board filled where it opened empty opens there again, after the list and after a reload [pan]
+npm test reds: 0
+## open-left
+first-sync	18	6	0	37	48	40	0	1 126.819979712
+   ✖ 6x (ch2 fi2 we2) deleting the cards in view, a slow first sync moves nothing [pan]
+left	24	13	0	20	36	26	0	1 84.471657653
+   ✖ 6x (ch2 fi2 we2) a board opens where it was left, after the list and after a reload, and the list if that was open [pan]
+   ✖ 6x (ch2 fi2 we2) in a window of another size, what was in the middle is in the middle [pan]
+   ✖ 1x (ch1) a board left with a phone's keyboard up opens at the same place without it
+on-cards	30	6	0	23	39	28	0	1 92.165838470
+   ✖ 6x (ch2 fi2 we2) a board filled where it opened empty opens there again, after the list and after a reload [pan]
+npm test reds: 0
+## open-touched
+first-sync	12	12	0	12	18	14	0	1 44.733883443
+   ✖ 6x (ch2 fi2 we2) cards that come with the first sync move no view its person has touched [pan]
+   ✖ 6x (ch2 fi2 we2) deleting the cards in view, a slow first sync moves nothing [pan]
+on-cards	28	8	0	20	31	20	0	1 72.551689067
+   ✖ 2x (we2) a board filled where it opened empty opens there again, after the list and after a reload [pan]
+   ✖ 6x (ch2 fi2 we2) a board opened empty stays where its person panned, or writes their first card [pan]
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## overlay-last
+native.e2e	41	2	8	19	13	22	0	1 57.753430911
+   ✖ 2x (ch1 we1) the cards stay under the top bar in a touch pinch on a pan the browser had taken
+npm test reds: 1
+✖ every plant the matrix names is planted in the source
+## pointer-name
+pointer-name	0	3	0	0	2	1	0	1 5.269146526
+   ✖ 3x (ch1 fi1 we1) the name at another's pointer covers no text of the card they write in, and stays at a pointer alone
+npm test reds: 0
+## replay-range
+paste	27	0	0	5	13	9	0	0 29.489256330
+replay	76	0	0	15	29	15	0	0 61.420151403
+npm test reds: 0
+## scrolled-box
+back-caret	24	0	0	33	42	36	0	0 113.585579247
+lane-name	15	0	0	16	21	18	0	0 58.388681593
+scrolled	13	5	0	23	27	21	0	1 73.073801685
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a lane wider than the screen, renamed at its left to a long name, leaves the board's box and the page unscrolled
+   ✖ 1x (we1) at a Pixel's size 25 lines typed into a new card leave the board's box unscrolled, and a tap just under a card's top selects it
+   ✖ 1x (we1) at an iPhone 13 mini's size 25 lines typed into a new card leave the board's box unscrolled, and a tap just under a card's top selects it
+npm test reds: 0
+## scrolled-page
+scrolled	12	6	0	17	20	19	0	1 57.197764960
+   ✖ 3x (ch1 fi1 we1) at a Pixel's size a page left scrolled with no keyboard up goes back to its start, and one scrolled under a keyboard stays until that goes
+   ✖ 3x (ch1 fi1 we1) at an iPhone 13 mini's size a page left scrolled with no keyboard up goes back to its start, and one scrolled under a keyboard stays until that goes
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## silent-reload
+silent	0	3	0	0	0	0	101	1 102.183407119
+   ✖ 1x (a 1) a page whose database does not open loads again once, and shows its boards, in a page whose database does not open loads again once, and shows its boa
+   ✖ 1x (a 1) a page whose database does not open loads again once, and then says so, in a page whose database does not open loads again once, and then says so
+   ✖ 1x (a 1) a wait asking the page as it loads again asks the page that came (\#503), in a wait asking the page as it loads again asks the page that came (\#503)
+npm test reds: 0
+## still-pinch
+native.e2e	41	2	8	19	13	22	0	1 57.682970633
+   ✖ 2x (ch1 we1) the finger left from a touch pinch held still pans the board
+npm test reds: 1
+✖ every plant the matrix names is planted in the source
+## swipe-auto
+swipe	0	3	0	0	2	1	0	1 5.076803638
+   ✖ 3x (ch1 fi1 we1) E7 a native board keeps a trackpad's push past its edge, and stretches
+npm test reds: 0
+## taken-up
+drop-sight	8	0	0	13	7	4	0	0 26.270506262
+drop	4	0	0	4	4	3	0	0 12.929862547
+hidden	6	0	0	2	5	3	0	0 11.953661839
+notice	7	0	0	1	4	1	1	0 9.455941882
+taken	0	3	0	1	3	1	0	1 7.738850612
+   ✖ 3x (ch1 fi1 we1) a card the other person drags over others is drawn over them, and stays so let go until it rests
+npm test reds: 0
+## text-rtl
+text	13	3	0	4	7	5	0	1 16.504332990
+   ✖ 3x (ch1 fi1 we1) C4 each line of a card, and a lane's title, goes the way its first letter reads
+npm test reds: 0
+## text-zwsp
+text	9	7	0	4	6	4	0	1 16.111888294
+   ✖ 3x (ch1 fi1 we1) C5 zero-width characters typed into a card stay in it
+   ✖ 3x (ch1 fi1 we1) C5 a zero-width space typed into the notes stays in them
+   ✖ 1x (ch1) C5 a title composed in an empty card keeps none of the zero-width space it was composed before
+npm test reds: 0
+## undo-asked
+keys	38	0	2	13	24	14	0	0 53.511617223
+undo	37	0	0	20	22	23	0	0 67.139883759
+npm test reds: 0
+## undo-menu
+undo	34	3	0	10	14	15	0	1 40.122809243
+   ✖ 3x (ch1 fi1 we1) D5 Edit ▸ Undo, which the browser asks the page about, goes by the same history
+npm test: see the first run in TABLE.md (this run was of the files alone)
+## undo-typing
+keys	38	0	2	13	22	14	0	0 50.603223571
+undo	6	31	0	11	17	12	0	1 42.481627221
+   ✖ 3x (ch1 fi1 we1) D5 ⌘Z and ⇧⌘Z go through a card's typing stretch by stretch
+   ✖ 3x (ch1 fi1 we1) D5 ⌘Z and ⇧⌘Z go through the notes's typing stretch by stretch
+   ✖ 3x (ch1 fi1 we1) D5 the undo buttons do as the keys while a card is open, and leave it open
+   ✖ 3x (ch1 fi1 we1) D5 a lane's name undoes its typing first, then ⌘Z ends the rename
+   ✖ 2x (ch1 we1) D5 a phone's taps on the undo buttons keep the card open, one too many also
+   ✖ 1x (ch1) D5 composed words are typing, in an empty card too
+   ✖ 1x (ch1) D5 composed words are typing, in an empty back too
+   ✖ 1x (ch1) D5 the undo button while a phone's keyboard composes a word takes it back, and typing goes on
+   ✖ 3x (ch1 fi1 we1) D5 Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y do so where the browser says it is not on a Mac
+   ✖ 3x (ch1 fi1 we1) D5 a correction is taken back by itself
+   ✖ 1x (ch1) D5 a word being composed after ⌘Z stays when a click elsewhere ends the edit
+   ✖ 1x (ch1) D5 a word being composed after ⌘Z stays when a lost focus ends the edit
+   ✖ 3x (ch1 fi1 we1) \#640 typing that made a lane grow over a loose card, taken back, puts all as it was, and leaves no step, by keys at a desktop's size
+   ✖ 3x (ch1 fi1 we1) \#640 typing that made a lane grow over a loose card, taken back, puts all as it was, and leaves no step, by touch at 390 × 780
+npm test reds: 16
+✖ #640 an edit whose text ends as it began leaves no step, by whichever way: ⌫, or a new card left empty; one of the notes alone leaves the lane as it was
+✖ #640 ⌘Z goes back to the layout before that stretch, even where the text had been longer still, and ⇧⌘Z to the one after
+✖ #640 ⌘Z while another writes a new card in the lane leaves theirs, the cards and the lane as if nothing had been typed, whenever theirs is done
+✖ Tab turns the card with a history of its own for each side, as on the Mac, in one step
+✖ Undo in an edit nothing was typed in leaves it open and takes back no earlier step, and its end leaves a swipe to the board
+✖ Undo takes back what was typed and leaves the card open, and once it has ended a swipe on the card scrolls the board
+✖ a lane's name takes back its typing, then ⌘Z ends the rename, and takes a new lane away
+✖ a new card at the lane's end, its typing taken back, and left empty
+✖ a new card undone to nothing stays open, and goes without a step once left
+✖ another makes the lane higher after the typing was taken back, which is then brought back
+✖ another makes the lane higher as a new card above another is typed in, and that is taken back
+✖ another makes the lane higher as a new card is typed in, and that is taken back
+✖ another makes the lane higher between two stretches, both taken back
+✖ in a card ⌘Z takes back typing, then nothing, and an edit undone to nothing leaves no step, even one that moved others
+✖ typing begun anew after some was taken back
+✖ typing in three stretches, taken back one by one and brought back
+## update-edit
+update	0	3	0	1	4	2	0	1 8.660689392
+   ✖ 3x (ch1 fi1 we1) 1e a version deployed during an edit waits for the app to have been away
+npm test reds: 1
+✖ an edit begun while the reload waits keeps the page
+## wheel-shift
+wheel	3	1	0	1	3	1	0	1 7.117756894
+   ✖ 1x (Fi1) E2 a ⇧-wheel pans sideways as it is off the Mac
+npm test reds: 1
+✖ a ⇧-wheel pans sideways: Firefox off the Mac leaves its delta upright, a Mac's trackpad means it so
+## wheel-turned
+native.e2e	40	3	8	19	13	21	0	1 55.720086816
+   ✖ 3x (ch1 fi1 we1) a wheel during find's glide wins, and the glide stops where the wheel found it
+wheel	1	3	0	1	4	1	0	1 7.420021467
+   ✖ 3x (ch1 fi1 we1) E2 a wheel pans up and down, a sideways one sideways
+npm test reds: 8
+✖ a replay that comes to rest elsewhere fails calibration, though its zoom matches
+✖ a wheel counting lines pans 16 pt a line
+✖ a ⇧-wheel pans sideways: Firefox off the Mac leaves its delta upright, a Mac's trackpad means it so
+✖ each level calibrates against its own mode's capture: level 2's zoom stays within 0.12, or a stroke's repeat spread, of camera mode's, and comes to rest where it did
+✖ edges-e0d4139-camera: each stroke replayed in Node, every rule against AppKit's replay
+✖ one event a frame reproduces the capture's camera
+✖ pans-7546b2d-camera: each stroke replayed in Node, every rule against AppKit's replay
+✖ scrolling pans against the delta
+## wire-hidden
+done	21	0	0	13	13	9	0	0 38.115805461
+hidden	6	0	0	2	5	3	0	0 12.542168053
+lane-name	15	0	0	14	18	15	0	0 50.043558956
+npm test reds: 0
+## wire-touching
+click	22	0	0	3	7	5	2	0 18.182476060
+done	18	3	0	14	15	11	0	1 42.310367776
+   ✖ 3x (ch1 fi1 we1) with a mouse, Done leaves the card selected, as Esc does
+drop-sight	8	0	0	11	6	4	0	0 23.047910372
+hidden	6	0	0	2	5	3	0	0 12.077217787
+let-go	21	0	0	24	25	19	0	0 69.821515076
+new-lane	27	0	0	6	13	9	0	0 30.293228957
+npm test reds: 0

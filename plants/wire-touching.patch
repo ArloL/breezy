@@ -1,0 +1,13 @@
+diff --git a/web/main.ts b/web/main.ts
+index 3001dffc..1ea56aa9 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -168,7 +168,7 @@ if (pan === "native") for (const type of ["touchstart", "touchmove", "touchend",
+   if ((e.target as Element).closest?.("#board, .native-overlay")) app.frames.fingers((e as TouchEvent).touches);
+ }, { capture: true, passive: true });
+ // before the bars' buttons act on it too
+-addEventListener("pointerdown", (e) => { app.touching = touch(e); }, { capture: true, passive: true });
++
+ board.addEventListener("pointerdown", (e) => {
+   boardClick = e.pointerType === "mouse" && !editor(e);
+   if (editor(e)) return;
