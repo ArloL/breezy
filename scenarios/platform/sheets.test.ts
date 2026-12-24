@@ -19,6 +19,17 @@ async function stays(page: Page, want: string) {
     assert.equal(await title(page), want);
   }
 }
+const hidden = (page: Page) => page.evaluate(() => document.getElementById("sheet")!.hidden);
+/** A button that asks `sheet`, and keeps the answer. */
+const asker = (page: Page, sheet: object) => page.evaluate((sheet) => {
+  const b = document.body.appendChild(document.createElement("button"));
+  b.id = "asker";
+  b.style.cssText = "position: fixed; z-index: 1; left: 0; top: 0";
+  b.onclick = async () => {
+    const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+    document.body.dataset.answer = JSON.stringify(await ask(sheet as Parameters<typeof ask>[0]));
+  };
+}, sheet);
 const invite = `#join=${Buffer.from(JSON.stringify({ name: "Home", secret: "A".repeat(43), server: "https://localhost:9/sync.php", space: "A".repeat(22) })).toString("base64url")}`;
 
 for (const engine of ENGINES) {
@@ -41,6 +52,7 @@ for (const engine of ENGINES) {
     await page.keyboard.press("Enter");
     await asks(page, "Server");
     await stays(page, "Server");
+    assert.equal(await page.textContent("#sheet .sheet-message"), "Type your server’s address.");
   }));
 
   test(`an invite whose name was refused stays on the list, and Enter joins it, in ${engine}`, () => open(engine, "?demo", async (page) => {
@@ -61,6 +73,34 @@ for (const engine of ENGINES) {
     await page.keyboard.press("Enter");
     await page.waitForSelector(".boards-group h2 >> text=Home", { timeout: 3000 });
     assert.equal(await title(page), null);
+    assert.equal(await page.locator(".boards-list .join").count(), 0);
+    await page.click('.boards-top [data-act="more"]');
+    await page.click('[data-act="new-space"]');
+    await page.locator("#sheet input").fill("Mine");
+    await page.keyboard.press("Enter");
+    await asks(page, "Server");
+    assert.equal(await page.inputValue("#sheet input"), "https://localhost:9/sync.php");
+  }));
+
+  test(`only Cancel or Esc refuses an invite: not a double click on its row, nor a click beside, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const site = new URL("/", page.url()).href;
+    await page.goto("about:blank");
+    await page.goto(site + invite);
+    await asks(page, "Your Name");
+    await page.locator("#sheet input").fill("Me");
+    await page.keyboard.press("Enter");
+    await asks(page, /^Join/);
+    await page.reload();
+    await loaded(page);
+    const row = (await page.locator(".boards-list .join").boundingBox())!;
+    await page.mouse.click(row.x + 20, row.y + row.height / 2);
+    await asks(page, /^Join/);
+    await page.mouse.click(row.x + 20, row.y + row.height / 2);
+    await page.waitForTimeout(600);
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(100);
+    assert.match((await title(page))!, /^Join/);
+    await page.click('#sheet [data-sheet="cancel"]');
     assert.equal(await page.locator(".boards-list .join").count(), 0);
   }));
 
@@ -85,6 +125,41 @@ for (const engine of ENGINES) {
     });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.getElementById("sheet")!.hidden, undefined, { timeout: 1500 });
+  }));
+
+  test(`a held Enter doesn't answer the sheet it opened, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await asker(page, { title: "Move?", ok: "Move" });
+    await page.focus("#asker");
+    await page.keyboard.down("Enter");
+    await asks(page, "Move\\?");
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(100);
+    await page.keyboard.up("Enter");
+    assert.equal(await hidden(page), false);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("sheet")!.hidden, undefined, { timeout: 1500 });
+  }));
+
+  test(`Delete Board chosen by keys takes no second Enter, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(new URL("/", page.url()).href);
+    await loaded(page);
+    await page.click(".boards-list li .edit");
+    await page.focus('#sheet [data-sheet="danger"]');
+    await page.keyboard.press("Enter");
+    await asks(page, /^Delete/);
+    assert.match((await page.textContent("#sheet .sheet-message"))!, /can’t be undone/);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(100);
+    assert.match((await title(page))!, /^Delete/);
+  }));
+
+  test(`a report without a space says so, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(new URL("/", page.url()).href);
+    await loaded(page);
+    await page.click('.boards-top [data-act="more"]');
+    await page.click('[data-act="report"]');
+    await asks(page, "Not Sent");
+    assert.match((await page.textContent("#sheet .sheet-message"))!, /aren’t in a space/);
   }));
 
   test(`Enter doesn't delete, in ${engine}`, () => open(engine, "?demo", async (page) => {

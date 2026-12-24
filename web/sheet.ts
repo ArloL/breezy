@@ -1,4 +1,5 @@
 import { composingKey } from "./ime.ts";
+import { DOUBLE_MS } from "./mouse.ts";
 
 export interface Answer {
   value?: string;
@@ -6,14 +7,43 @@ export interface Answer {
   choice?: number;
 }
 
+/** How far a double tap's second may land from its first. */
+const TAP_SLOP = 40;
+/** How often a sheet has come or gone. */
+let changes = 0;
+
+/**
+ * A press that follows at once, on the same spot, one from before a sheet came or went was meant for what was there
+ * then: its click goes no further. By time too, as Android often counts a double tap's second as a first.
+ */
+export function keepPressesFromSheets() {
+  type Press = { t: number; x: number; y: number; changes: number };
+  let last: Press | null = null, before: Press | null = null;
+  addEventListener("pointerdown", (e) => {
+    before = last;
+    last = { t: e.timeStamp, x: e.clientX, y: e.clientY, changes };
+  }, true);
+  addEventListener("click", (e) => {
+    // a key's click says 0
+    if (!e.detail || !before || !last || before.changes === last.changes) return;
+    if (Math.hypot(last.x - before.x, last.y - before.y) > TAP_SLOP || (e.detail < 2 && last.t - before.t > DOUBLE_MS)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // so that a third tap is as much one
+    last.changes = before.changes;
+  }, true);
+}
+
 /**
  * A small sheet over everything, as an iOS alert: a title, maybe a line of text and a field, and buttons. Resolves to
  * { value } for OK, { danger: true } for the red button, { choice: i } for the i-th of `choices`, or null for Cancel.
  * Passing `value` shows the field, which OK and Enter leave the sheet open on while it is empty. Without one OK has the
- * focus, so that Enter presses it; a red button never does. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
+ * focus, so that Enter presses it; a red button never does. Esc is Cancel, when it has one, and so is a click beside the
+ * sheet unless `beside` is false. A key still held from opening it does nothing. `needed` is said when OK or Enter finds
+ * the field empty. A `notice` has only
  * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
  */
-export function ask({ title, message = "", value, placeholder = "", takes, ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
+export function ask({ title, message = "", value, placeholder = "", takes, ok = "OK", danger = null, cancel = "Cancel", choices = [], beside = true, needed, notice = onlyOk({ ok, danger, cancel, choices }) }: {
   title: string;
   message?: string;
   value?: string;
@@ -24,6 +54,8 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
   danger?: string | null;
   cancel?: string | null;
   choices?: string[];
+  beside?: boolean;
+  needed?: string;
   notice?: boolean;
 }): Promise<Answer | null> {
   const sheet = document.getElementById("sheet")!;
@@ -45,11 +77,15 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     b.hidden = !label;
   }
   sheet.hidden = false;
+  changes++;
   if (!field.hidden) field.focus();
   else if (ok) okButton.focus();
+  // as the red button pressed by keys, which this sheet relabels
+  else (document.activeElement as HTMLElement | null)?.blur();
   return new Promise((resolve) => {
     const done = (result: Answer | null) => {
       sheet.hidden = true;
+      changes++;
       field.blur();
       okButton.blur();
       form.onsubmit = dangerButton.onclick = cancelButton.onclick = sheet.onpointerdown = sheet.onclick = null;
@@ -58,12 +94,14 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     };
     // before the board's keys, which would take Esc for themselves
     const key = (e: KeyboardEvent) => {
+      // the Enter that opened it, still held
+      if (e.key === "Enter" && e.repeat) return e.preventDefault(), e.stopPropagation();
       if (!closes(e, { notice, canCancel: cancel !== null })) return;
       e.preventDefault();
       e.stopPropagation();
       done(notice ? { value: field.value } : null);
     };
-    if (cancel !== null || notice) addEventListener("keydown", key, true);
+    addEventListener("keydown", key, true);
     // pressed and let go beside the card: a drag that began in the field and ends outside is not a cancel
     let downBeside = false;
     // in blocks, as an on- handler that returns false cancels its event: here the click Enter sends to the submit button
@@ -71,7 +109,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
       downBeside = e.target === sheet;
     };
     sheet.onclick = (e) => {
-      if (downBeside && e.target === sheet && cancel !== null) done(null);
+      if (downBeside && e.target === sheet && cancel !== null && beside) done(null);
     };
     const list = sheet.querySelector<HTMLElement>(".sheet-choices")!;
     list.replaceChildren(...choices.map((label, i) => {
@@ -84,7 +122,13 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     list.hidden = !choices.length;
     form.onsubmit = (e) => {
       e.preventDefault();
-      if (!field.hidden && !notice && !field.value.trim()) return;
+      if (!field.hidden && !notice && !field.value.trim()) {
+        if (needed) {
+          text.textContent = needed;
+          text.hidden = false;
+        }
+        return;
+      }
       done({ value: field.value });
     };
     dangerButton.onclick = () => done({ danger: true });

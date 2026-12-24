@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { CARD, demo, ENGINES, ends, middleOf, press } from "./page.ts";
+import { DOUBLE_MS } from "../../web/mouse.ts";
 
 const open = demo();
 
@@ -198,6 +199,8 @@ for (const engine of ENGINES) test(`each sheet's field asks for the keyboard tha
     if (value === undefined) return page.click('[data-sheet="cancel"]');
     await page.fill("#sheet input", value);
     await page.click('[data-sheet="ok"]');
+    // the next sheet's OK is on the same spot, where a press this soon is eaten
+    await page.waitForTimeout(DOUBLE_MS + 100);
   };
   const more = async (act: string) => {
     await page.click('#boards [data-act="more"]');
