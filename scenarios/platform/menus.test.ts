@@ -91,7 +91,17 @@ for (const engine of ENGINES) {
     await page.waitForFunction(() => document.body.dataset.screen === "board");
   }, { hasTouch: touch }));
 
-  for (const button of ["cancel", "ok"]) test(`a double click on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`Esc closes a menu on the list, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await start(page, "camera");
+    await toList(page);
+    await page.click('#boards [data-act="more"]');
+    await page.locator(".menu.more").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".menu.more").waitFor({ state: "hidden", timeout: 3000 });
+  }));
+
+  // Android often calls a double tap's second click a first
+  for (const button of ["cancel", "ok"]) for (const counted of [true, false]) test(`a double ${counted ? "click" : "tap, uncounted,"} on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await start(page, "camera");
     await toList(page);
     await page.click(".boards-list li .edit");
