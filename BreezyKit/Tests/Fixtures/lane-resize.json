@@ -21,5 +21,13 @@
   { "name": "lying on another can be made smaller", "lanes": [[0, 0, 432, 720], [336, 0, 288, 720]], "to": [[380, 600]], "want": [384, 600], "drawn": [380, 600] },
   { "name": "lying on another grows no further, either way", "lanes": [[0, 0, 432, 720], [336, 0, 288, 720]], "to": [[480, 800]], "want": [432, 720], "drawn": [432, 720] },
   { "name": "made clear of the lane it lay on, stops a grid short of it from then on", "lanes": [[0, 0, 432, 720], [336, 0, 288, 720]], "to": [[288, 720], [480, 720]], "want": [312, 720], "drawn": [312, 720] },
-  { "name": "nearer than a grid to another, though not on it, grows no further", "lanes": [[0, 0, 288, 720], [300, 0, 288, 720]], "to": [[340, 720]], "want": [288, 720], "drawn": [288, 720] }
+  { "name": "nearer than a grid to another, though not on it, grows no further", "lanes": [[0, 0, 288, 720], [300, 0, 288, 720]], "to": [[340, 720]], "want": [288, 720], "drawn": [288, 720] },
+  { "name": "widened with a lane flush right of it grows no further toward that", "lanes": [[480, 720, 288, 720], [768, 720, 288, 720]], "to": [[528, 720]], "want": [288, 720], "drawn": [288, 720] },
+  { "name": "lengthened with a lane flush right of it is not stopped by that", "lanes": [[480, 720, 288, 720], [768, 720, 288, 720]], "to": [[288, 960]], "want": [288, 960], "drawn": [288, 960] },
+  { "name": "widened with a lane flush left of it is not stopped by that", "lanes": [[480, 720, 288, 720], [192, 720, 288, 720]], "to": [[528, 720]], "want": [528, 720], "drawn": [528, 720] },
+  { "name": "lengthened with a lane flush left of it is not stopped by that", "lanes": [[480, 720, 288, 720], [192, 720, 288, 720]], "to": [[288, 960]], "want": [288, 960], "drawn": [288, 960] },
+  { "name": "widened with a lane flush above it is not stopped by that", "lanes": [[480, 720, 288, 720], [480, 0, 288, 720]], "to": [[528, 720]], "want": [528, 720], "drawn": [528, 720] },
+  { "name": "lengthened with a lane flush above it is not stopped by that", "lanes": [[480, 720, 288, 720], [480, 0, 288, 720]], "to": [[288, 960]], "want": [288, 960], "drawn": [288, 960] },
+  { "name": "widened with a lane flush below it is not stopped by that", "lanes": [[480, 720, 288, 720], [480, 1440, 288, 720]], "to": [[528, 720]], "want": [528, 720], "drawn": [528, 720] },
+  { "name": "lengthened with a lane flush below it grows no further toward that", "lanes": [[480, 720, 288, 720], [480, 1440, 288, 720]], "to": [[288, 960]], "want": [288, 720], "drawn": [288, 720] }
 ]

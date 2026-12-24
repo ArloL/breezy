@@ -194,7 +194,9 @@ extension Board {
     var most = Double.infinity
     for t in taken {
       let (at, size, across, span, lAt, lAcross) = wide ? (t.x, t.w, t.y, t.h, l.x, l.y) : (t.y, t.h, t.x, t.w, l.y, l.x)
-      if across < lAcross + other + g && across + span > lAcross - g && at + size > lAt - g {
+      // one nearer than a grid already, though not on it, is in the way only straight ahead
+      let m = t.intersects(Rect(x: l.x - g, y: l.y - g, w: l.w + 2 * g, h: l.h + 2 * g)) && !t.intersects(l) ? 0 : g
+      if across < lAcross + other + m && across + span > lAcross - m && at + size > lAt - m {
         most = min(most, ((at - g - lAt) / g).rounded(.down) * g)
       }
     }
@@ -205,8 +207,8 @@ extension Board {
   /// short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length
   /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
   /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
-  /// always gets; lying on a lane, or nearer than a grid to it, it grows no further that way. Nothing else moves. `also`
-  /// count as lanes: those others hold or make, where they are drawn. Gives the size to draw it at, off the grid under
+  /// always gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it.
+  /// Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw it at, off the grid under
   /// the pointer and no further than it may grow.
   @discardableResult
   public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = []) -> Vector? {
