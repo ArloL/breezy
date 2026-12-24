@@ -520,14 +520,49 @@ private func twoLanes() -> Board {
   #expect(told.count == 1)
 }
 
-/// As "a lane made larger over another by its corner stays" in input.test.ts.
-@MainActor @Test func aLaneMadeLargerOverAnotherByItsCornerStays() {
+/// As input.test.ts has it for the web.
+@MainActor @Test func aLaneWidenedByItsCornerStopsAGridShortOfTheLaneBesideItAsOneStep() {
   let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 336, 0, 288)]))
-  c.press(at: Point(x: 286, y: 718))
+  let sizes = { c.scene.lanes.map { [$0.w, $0.h] } }
+  c.press(at: Point(x: 283, y: 715))
+  c.dragged(to: Point(x: 300, y: 730))
   #expect(c.drag?.kind == .resize)
-  c.dragged(to: Point(x: 334, y: 718))
-  c.dragged(to: Point(x: 430, y: 718))
+  #expect(sizes()[0] == [305, 735], "free, it is drawn under the pointer")
+  c.dragged(to: Point(x: 318, y: 730))
+  #expect(c.board.lane("l")!.w == 312 && sizes()[0] == [312, 735], "just past the stop")
+  c.dragged(to: Point(x: 430, y: 790))
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [312, 792])
+  #expect(sizes()[0] == [312, 795], "stopped beside, it still lengthens with the pointer")
+  // what another is sent: the size it is drawn at
+  #expect(c.floating == .resized(0, 3))
   c.release()
-  #expect(c.board.lane("l")!.w == 432)
+  #expect(sizes() == [[312, 792], [288, 720]])
   #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+  c.model.undoManager.undo()
+  #expect(sizes() == [[288, 720], [288, 720]])
+}
+
+@MainActor @Test func aLaneThatLiesOnAnotherIsNotChangedByATouchOfItsCornerAndCanBeMadeSmaller() {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 432), lane("m", 336, 0, 288)]))
+  let sizes = { c.scene.lanes.map { [$0.w, $0.h] } }
+  c.press(at: Point(x: 427, y: 715))
+  c.release()
+  #expect(sizes() == [[432, 720], [288, 720]])
+  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+  c.press(at: Point(x: 427, y: 715))
+  c.dragged(to: Point(x: 470, y: 715))
+  #expect(sizes()[0] == [432, 720], "it grows no further over the other")
+  c.dragged(to: Point(x: 380, y: 600))
+  c.release()
+  #expect(sizes() == [[384, 600], [288, 720]])
+  #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
+}
+
+@MainActor @Test func aLanesCornerStopsAtALaneAnotherHoldsWhereThatIsDrawn() {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 600, 0, 288)]))
+  c.shown = { board([card("a", 24, 72)], [lane("l", 0, 0, 288), lane("m", 336, 0, 288)]) }
+  c.press(at: Point(x: 283, y: 715))
+  c.dragged(to: Point(x: 430, y: 715))
+  c.release()
+  #expect(c.board.lane("l")!.w == 312)
 }

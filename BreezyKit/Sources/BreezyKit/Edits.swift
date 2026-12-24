@@ -187,10 +187,41 @@ extension Board {
     }
   }
 
-  public mutating func resizeLane(_ id: String, w: Double, h: Double) {
-    guard let i = laneIndex(id) else { return }
-    lanes[i].w = max(Metrics.laneMin, snap(w))
-    lanes[i].h = max(Metrics.laneMin, snap(h))
+  /// The most `l` may measure across (`wide`) or down, while it measures `other` the other way: to the grid line a grid
+  /// short of the nearest of `taken` in its way, and no less than it measures now.
+  static func laneRoom(_ l: Rect, wide: Bool, other: Double, taken: [Rect]) -> Double {
+    let g = Metrics.grid
+    var most = Double.infinity
+    for t in taken {
+      let (at, size, across, span, lAt, lAcross) = wide ? (t.x, t.w, t.y, t.h, l.x, l.y) : (t.y, t.h, t.x, t.w, l.y, l.x)
+      if across < lAcross + other + g && across + span > lAcross - g && at + size > lAt - g {
+        most = min(most, ((at - g - lAt) / g).rounded(.down) * g)
+      }
+    }
+    return max(wide ? l.w : l.h, most)
+  }
+
+  /// Lane `id`, its corner dragged to `w` × `h`, takes that size on the grid, no less than the least, and stops a grid
+  /// short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length
+  /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
+  /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
+  /// always gets; lying on a lane, or nearer than a grid to it, it grows no further that way. Nothing else moves. `also`
+  /// count as lanes: those others hold or make, where they are drawn. Gives the size to draw it at, off the grid under
+  /// the pointer and no further than it may grow.
+  @discardableResult
+  public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = []) -> Vector? {
+    guard let i = laneIndex(id) else { return nil }
+    let taken = lanes.indices.filter { $0 != i }.map { lanes[$0].rect } + also
+    let least = Metrics.laneMin, sw = max(least, snap(w)), sh = max(least, snap(h))
+    // again while it changes: shorter, it may widen past what stopped it
+    var was = (-1.0, -1.0)
+    while was != (lanes[i].w, lanes[i].h) {
+      was = (lanes[i].w, lanes[i].h)
+      lanes[i].w = min(sw, Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
+      lanes[i].h = min(sh, Board.laneRoom(lanes[i].rect, wide: false, other: lanes[i].w, taken: taken))
+    }
+    let dw = min(max(least, w), Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
+    return Vector(dx: dw, dy: min(max(least, h), Board.laneRoom(lanes[i].rect, wide: false, other: dw, taken: taken)))
   }
 
   public func cardsInLane(_ id: String, heightOf: HeightOf) -> [Card] {

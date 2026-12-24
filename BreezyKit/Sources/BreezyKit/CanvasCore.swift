@@ -359,10 +359,11 @@ public struct Hit: Sendable {
       }
     case .resize:
       guard let id = d.id else { break }
+      // stopped a grid short of another lane, where that is drawn, and floating no further
+      let also = lanesBeside(id)
       model.update {
-        $0.resizeLane(id, w: d.size.dx + dx, h: d.size.dy + dy)
-        if let l = $0.lane(id) {
-          held.growth = Vector(dx: max(Metrics.laneMin, d.size.dx + dx) - l.w, dy: max(Metrics.laneMin, d.size.dy + dy) - l.h)
+        if let to = $0.resizeLane(id, w: d.size.dx + dx, h: d.size.dy + dy, also: also), let l = $0.lane(id) {
+          held.growth = Vector(dx: to.dx - l.w, dy: to.dy - l.h)
         }
       }
     case .marquee: break
