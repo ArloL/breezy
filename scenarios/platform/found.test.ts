@@ -370,12 +370,12 @@ for (const engine of ENGINES) test(`Find says in words when nothing matches, its
 }, MINI));
 
 for (const engine of ENGINES) test(`the card Find turned turns back when nothing matches, and stays turned on Cancel with a match, in ${engine}`, () => open(engine, "?demo", async (page) => {
-  const turned = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.turned")].map((c) => c.dataset.id));
+  const turned = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.turned[data-id]")].map((c) => c.dataset.id));
   await page.click('[data-act="search"]');
   await page.keyboard.type("Lisbon");
   await page.waitForSelector('.card.turned[data-id="c-offsite"]');
   await page.keyboard.type("x");
-  await page.waitForFunction(() => !document.querySelector(".card.turned, .turning"));
+  await page.waitForFunction(() => !document.querySelector(".card.turned[data-id], .turning"));
   await page.keyboard.press("Backspace");
   await page.waitForSelector('.card.turned[data-id="c-offsite"]');
   await still(page);
