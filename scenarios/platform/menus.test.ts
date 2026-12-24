@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
-import { ENGINES } from "./page.ts";
+import { ENGINES, press } from "./page.ts";
 import { keeping, open, site, start, toList } from "./left.ts";
 
 /** Whether all of `menu` is in the window, and each of its buttons is what a press on it hits, once scrolled to. */
@@ -26,7 +26,7 @@ const middle = async (at: Locator) => {
 
 for (const engine of ENGINES) {
   test(`with Find open the More menu lies over its bar, in ${engine}`, () => open(engine, "?demo", async (page) => {
-    await page.keyboard.press("ControlOrMeta+f");
+    await press(page, "Meta+f");
     await page.locator("#find").waitFor();
     await page.click('#top [data-act="more"]');
     assert.deepEqual(await reachable(page.locator(".menu.more")), WHOLE);
