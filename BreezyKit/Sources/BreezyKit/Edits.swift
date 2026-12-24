@@ -207,8 +207,10 @@ extension Board {
   /// short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length
   /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
   /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
-  /// always gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it.
-  /// Its cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that
+  /// always gets, but no narrower than its cards fit, on the grid, as the lane's column has them: `carried.fit`; narrower
+  /// than that as the drag began, no narrower than it began, so that it is not changed by a touch and can go back there.
+  /// Its length stops for no card: let go, it grows to its stack. Lying on a lane, it grows no further; nearer than a
+  /// grid to one but not on it, no further toward it. Its cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that
   /// they and those made or let go in it later stand in one column; at the width it began with they stand where they
   /// stood. Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size
   /// to draw it at, off the grid under the pointer and no further than it may grow.
@@ -216,7 +218,9 @@ extension Board {
   public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = [], carrying carried: Carried? = nil) -> Vector? {
     guard let i = laneIndex(id) else { return nil }
     let taken = lanes.indices.filter { $0 != i }.map { lanes[$0].rect } + also
-    let least = Metrics.laneMin, sw = max(least, snap(w)), sh = max(least, snap(h))
+    let least = Metrics.laneMin, g = Metrics.grid
+    let fits = max(least, min(carried?.w ?? 0, ((carried?.fit ?? 0) / g).rounded(.up) * g))
+    let sw = max(fits, snap(w)), sh = max(least, snap(h))
     // again while it changes: shorter, it may widen past what stopped it
     var was = (-1.0, -1.0)
     while was != (lanes[i].w, lanes[i].h) {
@@ -228,7 +232,7 @@ extension Board {
       guard let c = cardIndex(o.id) else { continue }
       cards[c].x = lanes[i].w == carried!.w ? o.x : lanes[i].column(for: Rect(x: o.x, y: o.y, w: cards[c].w, h: 0))
     }
-    let dw = min(max(least, w), Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
+    let dw = min(max(fits, w), Board.laneRoom(lanes[i].rect, wide: true, other: lanes[i].h, taken: taken))
     return Vector(dx: dw, dy: min(max(least, h), Board.laneRoom(lanes[i].rect, wide: false, other: dw, taken: taken)))
   }
 
@@ -239,10 +243,12 @@ extension Board {
 
   /// What a drag of lane `id`'s corner, `w` wide as it began, carries: the cards the lane has on this board, the one the
   /// drag began on with others' changes since, but those of `taken`, which another holds or writes in and which stay
-  /// where that one sees them.
+  /// where that one sees them. All fit in a lane as wide as the widest that goes along, which its column centres, and
+  /// reaching to the end of each that stays.
   public func carry(_ id: String, w: Double, heightOf: HeightOf, taken: Set<String> = []) -> Carried {
-    let cards = cardsInLane(id, heightOf: heightOf).filter { !taken.contains($0.id) }
-    return Carried(w: w, cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+    let all = cardsInLane(id, heightOf: heightOf), cards = all.filter { !taken.contains($0.id) }, x = lane(id)?.x ?? 0
+    let fit = all.map { taken.contains($0.id) ? $0.x + $0.w - x : $0.w }.max() ?? 0
+    return Carried(w: w, cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) }, fit: max(0, fit))
   }
 
   public func cardsInRect(_ r: Rect, heightOf: HeightOf) -> [Card] {
