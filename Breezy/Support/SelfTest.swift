@@ -1691,9 +1691,8 @@ extension SelfTest {
         shot("pulled-" + way.replacingOccurrences(of: " ", with: "-"))
         scroll(.ended, 0)
         d.later(1.5) {
-          // zoomed out, AppKit's own bounce stops up to 10 px short of the edge (a stock NSScrollView: 4 px at 50 % on
-          // 1x, 4 px at 25 % on 2x) and the rest takes in what shows: the board may grow at the pulled edge, to the
-          // view's whole point, which a spring zoom's step may have left a pixel further
+          // the board stays as it was: zoomed out, AppKit's own bounce stops up to 10 px short of the edge, where the
+          // scroll view puts the view on it
           let b = c.bounds, s = c.showing, px = 1 / (d.window.backingScaleFactor * sv.magnification), short = 12 * px
           let gap = down ? before.minY - b.minY : before.minX - b.minX
           let leftShort = (0...short).contains(gap) && abs((down ? s.minY : s.minX) - (down ? b.minY : b.minX)) <= px + 1
@@ -2218,7 +2217,7 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// Zoomed out until the board takes in all it shows, with scrollers that take room as this Mac's do, the view comes
+  /// Zoomed out to where the board once took in all it showed, with scrollers that take room as this Mac's do, the view comes
   /// to rest: replayed pinches left it resizing with its scrollers every 125 ms for good, its board sized each time
   /// for the view's other size.
   @MainActor fileprivate static func boundedRests(_ d: Driver) {

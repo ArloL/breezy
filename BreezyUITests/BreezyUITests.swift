@@ -206,8 +206,8 @@ final class BreezyUITests: XCTestCase {
   }
 
   /// The app's own check of the board's edge, which reads what its views hold: the scroll view's document is the board,
-  /// 1,194 pt round the cards and lanes and what showed at rest; its edge shows only while a trackpad pulls past it;
-  /// grown at the left and top, by a card or a zoom, and shrunk back, nothing on screen moves.
+  /// the cards and lanes and a margin of the view's longer side at the least zoom; its edge shows only while a trackpad
+  /// pulls past it; grown at the left and top by a card, and shrunk back, nothing on screen moves.
   func testTheBoardIsBoundedAndHoldsStillAsItGrows() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"""
@@ -295,7 +295,7 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS pointer-name")
   }
 
-  /// The knobs measure the board its cards make, not the document, so dragging one and clicking a track scroll over that
+  /// The knobs are AppKit's own over the board, so dragging one and clicking a track scroll over that
   /// board: the knob dragged to the right end shows the board's right edge, and a click in the track left of it pages back.
   func testTheScrollersScrollTheBoard() {
     open(#"""
