@@ -7,7 +7,7 @@ import { column } from "./track.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
 export interface Finding {
-  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "edgeLeaps" | "knobs";
+  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "coasts" | "edgeLeaps" | "knobs";
   /** The first and last frame's `t`, in ms. */
   from: number;
   to: number;
@@ -405,6 +405,23 @@ export function answers(t: FrameTrack, min = 0.1): Finding[] {
     if (asked > min && Math.max(...zs) - Math.min(...zs) < 1e-4)
       out.push({ rule: "answers", from: ts[i], to: ts[last], say: `a pinch asked for ${asked.toFixed(2)} of zoom and the zoom stayed at ${z[i].toFixed(4)}, the view ${Math.max(0, pastBoard(t)[i]).toFixed(1)} pt past the board` });
     i = last;
+  }
+  return out;
+}
+
+/** Once a pinch has begun, the board no longer coasts under it: from `grace` ms after its first event to its last, the
+ * camera moves only in frames whose zoom moves, by no more than `tol` view pt in all. A pinch AppKit did not take, begun
+ * on its coast, left the board running on under the fingers, 7 to 47 pt (2612.0.270). */
+export function coasts(t: FrameTrack, { grace = 50, tol = 1 } = {}): Finding[] {
+  const [ts, z, x, y, g] = ["t", "zoom", "camX", "camY", "gesture"].map((f) => column(t, f).map(num));
+  const out: Finding[] = [];
+  for (let i = 0; i < ts.length; i++) {
+    if (g[i] !== 1) continue;
+    let j = i, ran = 0;
+    while (j + 1 < ts.length && g[j] !== 3 && g[j + 1] !== 0) j++;
+    for (let k = i + 1; k <= j; k++) if (ts[k] - ts[i] > grace && Math.abs(z[k] - z[k - 1]) < 1e-6) ran += Math.hypot(x[k] - x[k - 1], y[k] - y[k - 1]) * z[k];
+    if (ran > tol) out.push({ rule: "coasts", from: ts[i], to: ts[j], say: `the board ran on ${ran.toFixed(1)} pt under a pinch, from ${grace} ms after it began` });
+    i = j;
   }
   return out;
 }
