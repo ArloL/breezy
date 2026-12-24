@@ -142,7 +142,7 @@ export class UI {
       case "colour": this.closeMenu(); return app.colour(Number(b!.dataset.colour));
       case "turn": {
         const [c] = app.selectedCards();
-        return c && app.turn(app.state.turned === c.id ? null : c.id);
+        return c && app.flip(app.state.turned === c.id ? null : c.id);
       }
       case "duplicate": return void (app.duplicateSelection().length && haptic());
       case "delete": return app.removeSelection();
