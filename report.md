@@ -1,1 +1,1 @@
-parity on both cores green (240 seed runs); running type check and all web unit tests (bounded 5 min)
+unit tests green but known env reds; running fuzz seeds 1-10 and the hub's cases (bounded 6 min)
