@@ -5,15 +5,14 @@ Verdict: done as asked, in both cores by one rule; a lane's corner stops 24 pt s
 - Old boards: a lane on another, or nearer than 24 pt, is unchanged by a touch, always gets smaller, grows no further either way; once made clear it stops at the gap.
 - Drawn size (the float others are sent) is limited too: what shows while held is what is there after; undo one step, grid, least size, other lanes and cards as before.
 - Tests: 23 shared cases and 4800 random resizes with one checksum on both cores; 240 parity seed runs agree; a planted wrong gap turns 6 of 20 new seeds red.
-- Open: 3 questions below (lengthening beside a too-near lane; no row in docs/escapes.md; code is on the session's branch, not `lane-stop`).
+- Open: 3 questions below (lengthening beside a too-near lane; growing back within one drag; no row in docs/escapes.md).
 - Not checked: the real Mac app, a finger, any browser or device; only the cores, on Linux.
-- Branch `claude/lane-corner-stop-resize-2w631e`, head e8656b15cee0d0c0b57c38c94a374882fec376f7, 5 commits on 60d1f0c, no pull request.
+- Branch `lane-stop` (the same head on `claude/lane-corner-stop-resize-2w631e`, the session's own), head e8656b15cee0d0c0b57c38c94a374882fec376f7, 5 commits on 60d1f0c, no pull request.
 
 ## Questions for the owner
 1. A lane nearer than 24 pt to a lane beside it (old board) cannot be lengthened either, though nothing is below it, until it is narrowed clear. Simplest rule that never adds overlap. The other choice, "lanes it is already near do not count", would let it grow onto them. Keep?
 2. Such a lane, made smaller in a drag, does not grow back in the same drag (undo does). Keep, or allow back to the size the drag began with?
 3. No row added to `docs/escapes.md`: this is a decided change, not an escape; row #719's "what is left: a lane made larger over another by its corner" is now closed by it. Add a row or amend that one?
-4. Branch: the session may push only to its own branch, so the code is there and not on `lane-stop`.
 
 ## The rule, exactly
 `resizeLane` (`web/rules.ts`, `BreezyKit/Sources/BreezyKit/Edits.swift`), with `laneRoom` beside `clearLane`:
