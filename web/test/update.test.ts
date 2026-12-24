@@ -28,8 +28,9 @@ async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean 
   const button = { dataset: { version: "1" } };
   const g = globalThis as Record<string, unknown>;
   const was = { document: g.document, location: g.location, navigator: Object.getOwnPropertyDescriptor(g, "navigator") };
+  const shown = new Set<string>();
   g.document = {
-    querySelector: () => button,
+    querySelector: (q: string) => q.includes(":not([hidden])") ? [...shown].find((id) => q.includes(`${id}:not`)) ?? null : button,
     addEventListener: (type: string, f: () => unknown) => (listeners[type] = f),
     get hidden() { return hidden; },
   };
@@ -58,7 +59,7 @@ async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean 
     g.location = was.location;
     if (was.navigator) Object.defineProperty(g, "navigator", was.navigator);
   };
-  return { state, reloads: () => reloads, end };
+  return { state, shown, reloads: () => reloads, end };
 }
 
 test("a save held back holds the reload back", async () => {
@@ -85,6 +86,16 @@ test("an edit begun while the reload waits keeps the page", async () => {
   const c = await comeBack(() => new Promise<void>((r) => (land = r)));
   await new Promise((r) => setImmediate(r));
   c.state.editing = {};
+  land();
+  await c.end();
+  assert.equal(c.reloads(), 0);
+});
+
+for (const [what, id] of [["a sheet", "#sheet"], ["Find", "#find"]] as const) test(`${what} open keeps the page`, async () => {
+  let land!: () => void;
+  const c = await comeBack(() => new Promise<void>((r) => (land = r)));
+  c.shown.add(id);
+  await new Promise((r) => setImmediate(r));
   land();
   await c.end();
   assert.equal(c.reloads(), 0);
