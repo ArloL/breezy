@@ -2,7 +2,8 @@
 // TESTING.md says where every file plays in all three.
 //
 // Adding a page test? Write nothing here: it plays in all three. A row only takes browsers away, and only once bugs
-// planted in web/ show that the ones taken away catch nothing the ones kept miss (the branch claude/page-plants-kmkw4q).
+// planted in web/ show that the ones taken away catch none of them that the ones kept miss (the branch
+// claude/page-plants-kmkw4q). Planted bugs are not every bug: TESTING.md says what waits for the night.
 // A case that names its one browser, `open("firefox", ...)`, plays there whatever its file's row says.
 import { basename } from "node:path";
 
