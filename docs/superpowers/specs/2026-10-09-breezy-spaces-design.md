@@ -26,7 +26,7 @@ Groups are listed On this device first, then spaces by name, then id. On this de
 | **Leave Space…** | asks "Leave “Name”? Its boards are removed from this device. Others in the space keep them."; closes its boards and deletes its store. The server is untouched; the link joins again |
 | **Move to** a group | copies the board, its lanes and cards into the target group with new ids (order keys kept), waits for the target to be saved, then deletes the board from the source group. Asks first when the source is a space: "It is removed from “Name” on every device." An open board reopens from its new group, without undo history |
 | **New Board** | in the group it is made from |
-| **Delete Board** | as now; the message names the space: "It is deleted on every device in “Name”." |
+| **Delete Board** | as now; the message names the space: "It is deleted on every device in “Name”. This can’t be undone." |
 
 - The first launch of the web app makes the sample board in On this device, unless it was opened from an invite link.
 - A space answering 401 stays listed with "Not in this space any more"; Leave removes it.
