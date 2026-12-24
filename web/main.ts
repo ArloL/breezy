@@ -12,7 +12,7 @@ import type { Clip } from "./types.ts";
 import { Library } from "./library.ts";
 import { ownBoards } from "./owner.ts";
 import { loadState, saveState } from "./sync/idb.ts";
-import { ask } from "./sheet.ts";
+import { ask, putAway } from "./sheet.ts";
 import { View, WHEEL_REST } from "./view.ts";
 import { WheelFrames } from "./frames.ts";
 import { UI } from "./ui.ts";
@@ -359,10 +359,9 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
-  const sheet = document.getElementById("sheet")!;
   let waited = false, opened: Promise<Library>;
   const owned = () => {
-    if (waited) sheet.hidden = true;
+    if (waited) putAway();
     waited = false;
   };
   await ownBoards({
