@@ -1065,7 +1065,7 @@ export const cases: Case[] = [
       assert.deepEqual({ w: seen.w, h: seen.h }, { w: l.w + 96, h: l.h - 96 });
     },
   },
-  // by even and odd steps of the grid, wider and narrower (#744)
+  // by even and odd steps of the grid, wider and narrower
   ...[48, 24, -24, -48].map((dw): Case => ({
     name: `a lane's corner dragged ${dw} pt across takes its cards along on the other device too, held and let go, a card let go there joins them, and ⌘Z puts all back`,
     input: "mouse",
