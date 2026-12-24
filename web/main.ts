@@ -259,7 +259,10 @@ document.documentElement.addEventListener("wheel", (e) => {
 
 const mac = onMac(navigator.userAgent);
 addEventListener("keydown", (e) => {
-  if (document.body.dataset.screen !== "board") return;
+  if (document.body.dataset.screen !== "board") {
+    if (e.key === "Escape" && app.ui.menuOpen()) app.ui.closeMenu();
+    return;
+  }
   const s = app.state;
   app.keyed(e.timeStamp);
   const typing = (e.target as Element).closest?.("input, textarea") ? "field" : app.typing;
