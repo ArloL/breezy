@@ -550,7 +550,7 @@ private func twoLanes() -> Board {
 @MainActor @Test func aLanesDropTellsWhereItWasLetGo() {
   let c = canvas(twoLanes())
   var told: [String] = []
-  c.onLaneDrop = { told.append("\($0) \($1.x),\($1.y)") }
+  c.onDrop = { told += $0.map { "\($0.id) \($0.x),\($0.y)" } }
   drop(c, at: Point(x: 652, y: 10))
   #expect(told == ["l 552.0,0.0"], "where it was held, not where it moved clear to")
   c.model.undoManager.undo()
@@ -731,20 +731,6 @@ private func twoLanes() -> Board {
   #expect(["a", "b"].map { c.board.card($0)!.x } == [48, 24])
 }
 
-@MainActor @Test func aClickOnWhatAnotherHoldsSelectsNothing() {
-  let c = canvas(board([card("a", 0, 0), card("b", 300, 0)], [lane("l", 960, 0, 288)]))
-  c.taken = { ["a", "l"] }
-  for p in [Point(x: 10, y: 10), Point(x: 1000, y: 10)] {
-    c.selection = ["b"]
-    c.press(at: p, shift: true)
-    #expect(c.selection == ["b"], "a shift-click adds and drops, so it leaves the rest")
-    c.press(at: p)
-    #expect(c.selection.isEmpty)
-    c.key(code: 51, chars: "\u{7f}")
-    #expect(c.board.card("b") != nil)
-  }
-}
-
 @MainActor @Test func escDuringADragPutsBackWhatItMoved() {
   let c = canvas(board([card("a", 0, 0), card("b", 600, 0)], [lane("l", 960, 0, 288)]))
   let was = c.board
@@ -767,4 +753,36 @@ private func twoLanes() -> Board {
   c.press(at: Point(x: 10, y: 10))
   c.key(code: 53, chars: "\u{1b}")
   #expect(c.drag != nil && c.selection.isEmpty)
+}
+
+@MainActor @Test func aClickOnWhatAnotherHoldsSelectsNothing() {
+  let c = canvas(board([card("a", 0, 0), card("b", 300, 0)], [lane("l", 960, 0, 288)]))
+  c.taken = { ["a", "l"] }
+  for p in [Point(x: 10, y: 10), Point(x: 1000, y: 10)] {
+    c.selection = ["b"]
+    c.press(at: p, shift: true)
+    #expect(c.selection == ["b"], "a shift-click adds and drops, so it leaves the rest")
+    c.press(at: p)
+    #expect(c.selection.isEmpty)
+    c.key(code: 51, chars: "\u{7f}")
+    #expect(c.board.card("b") != nil)
+  }
+}
+
+@MainActor @Test func theViewFollowsACardThatRestsOutOfSightAfterADrop() {
+  let c = canvas(board([card("a", 24, 72), card("d", 600, 600)], [lane("l", 0, 0, 288)]))
+  // the lane's top and its stack's end lie above the window
+  let area = Rect(x: -100, y: 400, w: 1000, h: 600)
+  var went: [Vector] = []
+  c.onDrop = { went.append(c.followDropShift($0, in: area, zoom: 1)) }
+  c.press(at: Point(x: 620, y: 618))
+  c.dragged(to: Point(x: 50, y: 600))
+  c.release()
+  #expect(c.board.card("d").map { ($0.x, $0.y) }! == (24, 144))
+  #expect(went == [Vector(dx: 0, dy: 272)], "up to 16 above it")
+  // one that rests where it was let go moves nothing
+  c.press(at: Point(x: 50, y: 160))
+  c.dragged(to: Point(x: 650, y: 700))
+  c.release()
+  #expect(went.last == Vector())
 }

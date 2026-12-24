@@ -141,15 +141,13 @@ extension CanvasView {
 }
 
 extension CanvasView {
-  /// Glides the view after lane `id`, let go at `held`, where the drop sent it out of sight.
-  func followDrop(_ id: String, from held: Point) {
-    guard let l = board.lane(id), let scroll = enclosingScrollView as? BoardScrollView else { return }
+  /// Glides the view after cards, or a lane, let go at `was`, where the drop sent them out of sight.
+  func followDrop(_ was: [Origin]) {
+    guard let scroll = enclosingScrollView as? BoardScrollView else { return }
     // in screen points, as the pad is; the find bar covers the insets
     let v = visibleRect, z = Double(zoom), i = scroll.contentView.contentInsets
     let area = Rect(x: v.minX * z + i.left, y: v.minY * z + i.top, w: v.width * z - i.left - i.right, h: v.height * z - i.top - i.bottom)
-    let r = doc(l.rect)
-    let s = Rect(x: r.minX * z, y: r.minY * z, w: r.width * z, h: r.height * z)
-      .followDropShift(from: Point(x: held.x * z, y: held.y * z), in: area, step: Metrics.grid * z)
+    let s = core.followDropShift(was, in: area, zoom: z)
     guard s != Vector() else { return }
     core.flight.note(.decision, "reveal", ["path": .string("drop"), "pan": .array([.number(s.dx.rounded()), .number(s.dy.rounded())])])
     scroll.springScroll(to: NSPoint(x: v.minX - s.dx / z, y: v.minY - s.dy / z))
