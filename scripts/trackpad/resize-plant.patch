@@ -1,0 +1,18 @@
+diff --git a/Breezy/Support/Replay.swift b/Breezy/Support/Replay.swift
+index 2299ad84..fac61180 100644
+--- a/Breezy/Support/Replay.swift
++++ b/Breezy/Support/Replay.swift
+@@ -62,6 +62,13 @@ import BreezyKit
+     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+       start(s, wc)
+       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
++        // PLANT (scripts/trackpad): the window resized, or turned to full screen, that long into the stroke
++        if let at = s.context?["resizeAt"].flatMap(Double.init), let to = s.context?["resizeTo"] {
++          DispatchQueue.main.asyncAfter(deadline: .now() + at / 1000) {
++            let wh = to.split(separator: "x").compactMap { Double($0) }
++            if wh.count == 2 { wc.window?.setContentSize(NSSize(width: wh[0], height: wh[1])) } else { wc.window?.toggleFullScreen(nil) }
++          }
++        }
+         play(s, wc) { n in
+           print("handed \(n) of \(s.raw.count)")
+           rested(wc.canvas.core.flight, within: 10) { rested in
