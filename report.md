@@ -1,1 +1,1 @@
-rule in both cores pushed (cards go along with the corner); two-person and random tests next
+both cores carry cards; unit, shared, hub pairs and parity seeds green; fuzz with two people running
