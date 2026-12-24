@@ -157,3 +157,73 @@ private struct LanesClear: Decodable {
     #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()) && Array(b.cards.dropFirst(cards.count)) == loose, "\(c.name)")
   }
 }
+
+private struct LaneResize: Decodable {
+  var name: String, lanes: [[Double]], also: [[Double]]?, to: [[Double]], want: [Double], drawn: [Double]?
+}
+
+/// The first lane's corner dragged to each size of `to` in turn, `also` where others' lanes are drawn; `drawn` is the
+/// size it shows at the last, off the grid. rules.test.ts plays the same.
+@Test func aLaneResizedStopsAGridShortOfTheNextLane() throws {
+  for c in try JSONDecoder().decode([LaneResize].self, from: fixture("lane-resize.json")) {
+    var b = board([], c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
+    let before = b
+    var drawn: Vector?
+    for to in c.to { drawn = b.resizeLane("0", w: to[0], h: to[1], also: (c.also ?? []).map { Rect(x: $0[0], y: $0[1], w: $0[2], h: $0[3]) }) }
+    #expect(b.lanes[0] == lane("0", c.lanes[0][0], c.lanes[0][1], c.want[0], c.want[1]), "\(c.name)")
+    if let want = c.drawn { #expect(drawn.map { [$0.dx, $0.dy] } == want, "\(c.name)") }
+    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()), "\(c.name)")
+  }
+}
+
+/// As rules.test.ts's, by the same draws: random corner drags bring a lane near no lane it was clear of, move nothing,
+/// and go as far as the pointer or a lane.
+@Test func randomCornerDragsBringALaneNearNoLaneItWasClearOf() {
+  var seed = 7
+  func int(_ n: Int) -> Int {
+    seed = (seed * 48271) % 2_147_483_647
+    return seed % n
+  }
+  func near(_ b: Board, _ i: Int) -> [String] {
+    let l = b.lanes[i]
+    return b.lanes.indices.filter { $0 != i && b.lanes[$0].rect.intersects(Rect(x: l.x - 24, y: l.y - 24, w: l.w + 48, h: l.h + 48)) }.map { b.lanes[$0].id }
+  }
+  var sum = 0.0
+  for round in 0..<400 {
+    let n = 2 + int(4)
+    var b = board([], (0..<n).map { i in
+      let x = 24.0 * Double(int(50)), y = 24.0 * Double(int(50)), w = 96 + 24.0 * Double(int(20)), h = 96 + 24.0 * Double(int(20))
+      return lane("\(i)", x, y, w, h)
+    })
+    for step in 0..<12 {
+      let i = int(b.lanes.count), before = b, was = near(b, i)
+      let w = Double(int(1400)), h = Double(int(1400))
+      let drawn = b.resizeLane(b.lanes[i].id, w: w, h: h)!
+      let l = b.lanes[i], o = before.lanes[i], sw = max(96, snap(w)), sh = max(96, snap(h))
+      let say: Comment = "round \(round) step \(step): lane \(i) of \(before.lanes.map(\.rect)) to \(w)×\(h)"
+      var same = b
+      (same.lanes[i].w, same.lanes[i].h) = (o.w, o.h)
+      #expect(same == before, say)
+      #expect(near(b, i).allSatisfy(was.contains), say)
+      #expect(min(o.w, sw) <= l.w && l.w <= max(o.w, sw) && min(o.h, sh) <= l.h && l.h <= max(o.h, sh), say)
+      #expect(l.w.truncatingRemainder(dividingBy: 24) == 0 && l.h.truncatingRemainder(dividingBy: 24) == 0 && l.w >= 96 && l.h >= 96, say)
+      if sw <= o.w { #expect(l.w == sw, say) }
+      if sh <= o.h { #expect(l.h == sh, say) }
+      for wide in [true, false] where (wide ? l.w : l.h) < (wide ? sw : sh) {
+        var more = b
+        if wide { more.lanes[i].w += 24 } else { more.lanes[i].h += 24 }
+        #expect(!near(more, i).isEmpty, say)
+      }
+      #expect(drawn.dx <= max(96, w) && drawn.dy <= max(96, h) && abs(drawn.dx - l.w) < 24 && abs(drawn.dy - l.h) < 24, say)
+      var shown = b
+      (shown.lanes[i].w, shown.lanes[i].h) = (drawn.dx, drawn.dy)
+      #expect(near(shown, i).allSatisfy(was.contains), say)
+      var again = b
+      again.resizeLane(l.id, w: w, h: h)
+      #expect(again == b, say)
+      sum += l.w + 2 * l.h + 3 * drawn.dx + 5 * drawn.dy
+    }
+  }
+  // what rules.test.ts's same draws sum to on the web core
+  #expect(sum == 26_969_243)
+}

@@ -471,9 +471,11 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
 /** Lanes that lane `i` lies on or nearer than a grid to. */
 const near = (b: Board, i: number) => b.lanes.filter((m, j) => j !== i && R.intersects(m, { x: b.lanes[i]!.x - 24, y: b.lanes[i]!.y - 24, w: b.lanes[i]!.w + 48, h: b.lanes[i]!.h + 48 })).map((m) => m.id);
 
+/** EditsTests.swift draws the same, by the same generator. */
 test("random corner drags bring a lane near no lane it was clear of, move nothing, and go as far as the pointer or a lane", () => {
   let seed = 7;
-  const int = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  let sum = 0;
   for (let round = 0; round < 400; round++) {
     const b = board([], Array.from({ length: 2 + int(4) }, (_, i) => lane(`${i}`, 24 * int(50), 24 * int(50), 96 + 24 * int(20), 96 + 24 * int(20))));
     for (let step = 0; step < 12; step++) {
@@ -506,6 +508,9 @@ test("random corner drags bring a lane near no lane it was clear of, move nothin
       const again = structuredClone(b);
       R.resizeLane(again, l.id, w, h);
       assert.deepEqual(again, b, say);
+      sum += l.w + 2 * l.h + 3 * drawn.w + 5 * drawn.h;
     }
   }
+  // what EditsTests.swift's same draws sum to on the Swift core
+  assert.equal(sum, 26969243);
 });
