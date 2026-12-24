@@ -531,3 +531,14 @@ private func twoLanes() -> Board {
   #expect(c.board.lane("l")!.w == 432)
   #expect(places(c) == ["l": [0, 0], "m": [336, 0], "a": [24, 72]])
 }
+
+@MainActor @Test func theSceneShowsWhatAnotherWritesAsItIsDrawn() {
+  let c = canvas(board([card("a", 24, 72), card("b", 24, 144)], [lane("l", 0, 0, 288)]))
+  c.overlay = { ["a": ["text": .string("a\n2\n3")]] }
+  c.tallOf = { _ in 120 }
+  let s = c.scene, a = s.cards.first { $0.id == "a" }!, b = s.cards.first { $0.id == "b" }!
+  #expect(a.text == "a\n2\n3" && a.h == 120)
+  // what stands below goes with it on the screen, though not in the model
+  #expect(b.y == 216 && c.board.card("b")!.y == 144)
+  #expect(s.lanes.map(\.h) == c.drawn().lanes.map(\.h))
+}
