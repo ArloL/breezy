@@ -319,6 +319,19 @@ test("a lane deleted while its corner is held is let go without a throw, and one
   assert.deepEqual(a.model.board, board());
 });
 
+test("a lane renamed just as another device's deletion of it comes in leaves no rename half done", () => {
+  const store = new Store(), id = "board", at = (i: string, x: number) => ({ id: i, x, y: 0, w: 288, h: 720, title: i });
+  store.merge([[id, boardRecord("B")], ...[at("l", 0), at("m", 480)].map((l) => [l.id, laneRecord(l, id)])]
+    .map(([id, record]) => ({ id: id as string, version: 1, record: record as SyncRecord })));
+  const a = new App(store.board(id), fakePorts), binding = new Binding(store, a.model, id, () => {});
+  a.model.onChange = () => binding.changed();
+  a.beginRename("l");
+  store.merge([{ id: "m", version: 2, record: { format: 1, kind: "lane", deleted: true } }]);
+  binding.pull();
+  a.beginRename("m");
+  assert.deepEqual([a.state.renaming, a.model.inGesture, a.model.board.lanes.map((l) => l.id)], [null, false, ["l"]]);
+});
+
 test("a lane dropped over a loose card takes it into its stack as it lands, and one undo takes both back", () => {
   const a = new App(
     {

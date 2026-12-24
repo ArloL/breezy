@@ -558,10 +558,12 @@ export class App {
   }
 
   beginRename(id: string) {
-    const l = R.lane(this.model.board, id);
-    if (!l) return;
+    if (!R.lane(this.model.board, id)) return;
     if (this.state.taken.has(id)) return this.refuse(id);
     this.endEditing();
+    // the edit's end lets in what waited for it, this lane's deletion too
+    const l = R.lane(this.model.board, id);
+    if (!l) return;
     this.model.begin();
     this.hold([id]);
     this.state.renaming = id;
