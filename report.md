@@ -1,1 +1,1 @@
-found a two-person regression in keepPlace's end rule; confirming on both cores
+regression confirmed on both cores and on the hub, stored for both; now what each commit is needed for
