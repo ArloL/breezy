@@ -635,7 +635,8 @@ extension CanvasCore {
   /// have it, as tall as its text is there.
   public var scene: Scene {
     let tall = board.tall(overlay(), measure: tallOf)
-    let cards = drawn().cards.map { c in
+    let drawn = drawn()
+    let cards = drawn.cards.map { c in
       var r = drawnRect(c)
       if c.id != turned, let h = tall[c.id] { r.h = h }
       let isHeld = held.ids.contains(c.id)
@@ -646,7 +647,7 @@ extension CanvasCore {
       return Scene.Item(id: c.id, x: r.x, y: r.y, w: r.w, h: r.h, selected: selection.contains(c.id), held: isHeld,
                         raised: raised.contains(c.id), color: c.color, text: c.text)
     }
-    let lanes = board.lanes.map { l in
+    let lanes = drawn.lanes.map { l in
       let isHeld = held.ids.contains(l.id)
       let (o, g) = isHeld ? (held.offset, held.growth) : (.zero, .zero)
       return Scene.Item(id: l.id, x: l.x + o.dx, y: l.y + o.dy, w: l.w + g.dx, h: l.h + g.dy, selected: selection.contains(l.id),
