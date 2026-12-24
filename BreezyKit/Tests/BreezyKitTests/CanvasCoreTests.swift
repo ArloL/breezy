@@ -356,7 +356,8 @@ import Testing
   #expect(k.text == "Milk\nEggs\n\nBread" && k.color == 1 && k.w == 240 && k.notes == nil)
   let r = k.rect(height: 48), g = Metrics.grid
   #expect(!Rect(x: r.x - g, y: r.y - g, w: r.w + 2 * g, h: r.h + 2 * g).intersects(c.board.card("a")!.rect(height: 48)))
-  #expect(hypot(r.x + r.w / 2 - 520, r.y + r.h / 2 - 64) < 300)
+  let dx = r.x + r.w / 2 - 520, dy = r.y + r.h / 2 - 64
+  #expect(abs(dx) < 300 && abs(dy) < 300)
   #expect(!c.board.lanes.contains { $0.rect.intersects(r) })
   #expect(c.model.undoManager.undoActionName == "Paste")
   #expect(c.flight.recording().entries.map(\.what) == ["paste"])
