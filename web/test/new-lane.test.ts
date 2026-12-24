@@ -16,6 +16,13 @@ const app = (board: Board = { cards: [], lanes: [] }) => {
   return { a, view: a.view as FakeView, names: () => a.model.board.lanes.map((l) => l.title) };
 };
 
+async function still(view: FakeView) {
+  for (let t = 0; !view.still(); t += 20) {
+    assert.ok(t < 3000, "never stood still");
+    await sleep(20);
+  }
+}
+
 test("what is typed at once names the new lane, and one undo takes both back, one redo brings both", () => {
   const { a, view, names } = app();
   a.newLane();
@@ -57,7 +64,7 @@ test("on a phone whose board is full, the new lane's name is in sight above the 
   const { a, view } = app(sampleBoard());
   view.screen = PHONE;
   a.newLane();
-  await sleep(PHONE.keyboardMs + 1000);
+  await still(view);
   const l = a.model.board.lanes.at(-1)!, at = view.toScreen(l), z = view.cam.zoom, r = view.area();
   assert.ok(view.keyboard);
   assert.ok(at.x >= r.left && at.x + l.w * z <= r.right && at.y >= r.top && at.y + 48 * z <= r.bottom, JSON.stringify({ at, r }));
@@ -96,7 +103,7 @@ test("an old lane low on a phone's screen is renamed above the keyboard; with a 
     view.setCamera({ x: -200, y: screen.bottom - (touching ? 60 : 24), zoom: 1.75 });
     const was = view.toScreen(l);
     a.beginRename(l.id);
-    await sleep(screen.keyboardMs + 1000);
+    await still(view);
     const { x, y } = view.toScreen(l), r = view.area();
     assert.equal(x, was.x);
     assert.equal(view.keyboard, touching);

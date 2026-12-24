@@ -68,7 +68,10 @@ test("on a phone, the demo board's centre over a lane: the card is in sight and 
     (a.view as FakeView).screen = { ...PHONE, w: 393, h: 727, top: 0, bottom: 727 };
     const before = a.view.cam.x;
     a.newCard(a.view.toWorld(a.view.centre()), open ? "open" : "centre");
-    await sleep(500);
+    for (let t = 0; !(a.view as FakeView).still(); t += 20) {
+      assert.ok(t < 3000, "never stood still");
+      await sleep(20);
+    }
     const id = a.model.board.cards.at(-1)!.id, w = a.view.rectOf(R.card(a.model.board, id)!), z = a.view.cam.zoom, ar = a.view.area();
     const tl = a.view.toScreen(w);
     return { moved: Math.abs(a.view.cam.x - before), sight: tl.x >= ar.left && tl.x + w.w * z <= ar.right && tl.y >= ar.top && tl.y + w.h * z <= ar.bottom };
