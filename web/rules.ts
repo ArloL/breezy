@@ -139,6 +139,12 @@ export interface Origin {
   y: number;
 }
 
+/** The cards a lane had when a drag of its corner began, where they stood, and how wide it was. */
+export interface Carried {
+  w: number;
+  cards: Origin[];
+}
+
 /** Where everything not held stood when a drag began. */
 export interface Layout {
   cardY: Map<string, number>;
@@ -349,10 +355,12 @@ function laneRoom(l: Lane, size: "w" | "h", other: number, taken: Rect[]) {
  * short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length it
  * has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays the
  * one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it always
- * gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it. Nothing
- * else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw it at,
- * off the grid under the pointer and no further than it may grow. */
-export function resizeLane(b: Board, id: string, w: number, h: number, also: Rect[] = []) {
+ * gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it. Its
+ * cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that they
+ * and those made or let go in it later stand in one column; at the width it began with they stand where they stood.
+ * Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw
+ * it at, off the grid under the pointer and no further than it may grow. */
+export function resizeLane(b: Board, id: string, w: number, h: number, also: Rect[] = [], carried?: Carried) {
   const l = lane(b, id);
   if (!l) return;
   const taken = [...b.lanes.filter((m) => m !== l).map(laneRect), ...also];
@@ -362,6 +370,10 @@ export function resizeLane(b: Board, id: string, w: number, h: number, also: Rec
     was = `${l.w} ${l.h}`;
     l.w = Math.min(sw, laneRoom(l, "w", l.h, taken));
     l.h = Math.min(sh, laneRoom(l, "h", l.w, taken));
+  }
+  for (const o of carried?.cards ?? []) {
+    const c = card(b, o.id);
+    if (c) c.x = l.w === carried!.w ? o.x : column(l, { x: o.x, y: o.y, w: c.w, h: 0 });
   }
   const dw = Math.min(Math.max(LANE_MIN, w), laneRoom(l, "w", l.h, taken));
   return { w: dw, h: Math.min(Math.max(LANE_MIN, h), laneRoom(l, "h", dw, taken)) };

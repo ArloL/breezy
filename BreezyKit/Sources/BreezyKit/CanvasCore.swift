@@ -283,9 +283,11 @@ public struct Hit: Sendable {
     if let l = handle {
       if seen.corner {
         selection = [l.id]
+        // with its cards, which go along as it widens: others see them go, and take none meanwhile
+        let carried = carried(l.id, w: l.w, on: board).cards
         model.begin()
-        hold([l.id])
-        drag = Drag(kind: .resize, id: l.id, start: p, size: Vector(dx: l.w, dy: l.h))
+        hold(Set([l.id] + carried.map(\.id)))
+        drag = Drag(kind: .resize, id: l.id, start: p, origins: carried, size: Vector(dx: l.w, dy: l.h))
         return
       }
       if shift {
@@ -322,7 +324,7 @@ public struct Hit: Sendable {
         raised = Set(d.origins.map(\.id))
         held.ids = raised
       case .lane: held.ids = Set([d.id!] + d.origins.map(\.id))
-      case .resize: held.ids = [d.id!]
+      case .resize: held.ids = Set([d.id!] + d.origins.map(\.id))
       case .marquee: break
       }
     }
@@ -360,9 +362,9 @@ public struct Hit: Sendable {
     case .resize:
       guard let id = d.id else { break }
       // stopped a grid short of another lane, where that is drawn, and floating no further
-      let also = lanesBeside(id)
+      let also = lanesBeside(id), carried = carried(id, w: d.size.dx, on: model.start ?? board)
       model.update {
-        if let to = $0.resizeLane(id, w: d.size.dx + dx, h: d.size.dy + dy, also: also), let l = $0.lane(id) {
+        if let to = $0.resizeLane(id, w: d.size.dx + dx, h: d.size.dy + dy, also: also, carrying: carried), let l = $0.lane(id) {
           held.growth = Vector(dx: to.dx - l.w, dy: to.dy - l.h)
         }
       }
@@ -372,6 +374,13 @@ public struct Hit: Sendable {
   }
 
   /// Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet.
+  /// The cards lane `id`, `w` wide as the drag of its corner began, had on `start`, the board that drag began on, others'
+  /// changes since included: all but those another holds or writes in, which stay where that one sees them.
+  func carried(_ id: String, w: Double, on start: Board) -> Carried {
+    let theirs = taken()
+    return Carried(w: w, cards: start.cardsInLane(id, heightOf: heightOf).filter { !theirs.contains($0.id) }.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+  }
+
   func lanesBeside(_ id: String) -> [Rect] { shown().lanes.filter { $0.id != id }.map(\.rect) }
 
   public func release() {

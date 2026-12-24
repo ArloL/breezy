@@ -8,6 +8,7 @@ import type { Limits } from "./camera.ts";
 import type { DragAction, Hit } from "./policy.ts";
 import type { Origin, Room } from "./rules.ts";
 import type { App } from "./app.ts";
+import type { Board } from "./types.ts";
 import type { Cam, Point } from "./types.ts";
 
 // a one-finger zoom doubles or halves for every this many points the finger moves
@@ -244,9 +245,10 @@ export class Input {
       app.select([h.id!]);
       const l = R.lane(b, h.id!)!;
       d.size = { w: l.w, h: l.h };
-      s.held = new Set([h.id!]);
+      // with its cards, which go along as it widens: others see them go, and take none meanwhile
+      s.held = new Set([h.id!, ...this.carried(d, b).cards.map((c) => c.id)]);
       app.model.begin();
-      app.hold([h.id!]);
+      app.hold(s.held);
     } else if (action === "marquee") {
       d.base = base;
       app.select(base);
@@ -281,7 +283,8 @@ export class Input {
       // stopped a grid short of another lane, where that is drawn, and floating no further
       const also = app.lanesBeside(d.id!);
       let to = undefined as { w: number; h: number } | undefined;
-      app.model.update((b) => (to = R.resizeLane(b, d.id!, d.size!.w + dx, d.size!.h + dy, also)));
+      const carried = this.carried(d, app.model.start!);
+      app.model.update((b) => (to = R.resizeLane(b, d.id!, d.size!.w + dx, d.size!.h + dy, also, carried)));
       const l = R.lane(app.model.board, d.id!)!;
       if (to) app.state.float = { w: to.w - l.w, h: to.h - l.h };
     }
@@ -293,6 +296,14 @@ export class Input {
       app.select([...d.base!, ...app.cardsIn(r).map((c) => c.id)]);
     }
     this.edgeScroll(p);
+  }
+
+  /** The cards the lane of corner drag `d` had on `start`, the board its drag began on, others' changes since included:
+   * all but those another holds or writes in, which stay where that one sees them. */
+  private carried(d: Drag, start: Board): R.Carried {
+    const { app } = this;
+    const cards = R.cardsInLane(start, d.id!, app.heightOf).filter((c) => !app.state.taken.has(c.id));
+    return { w: d.size!.w, cards: cards.map(({ id, x, y }) => ({ id, x, y })) };
   }
 
   /** The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it. */

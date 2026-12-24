@@ -428,9 +428,10 @@ test("a lane let go shorter than its stack, or widened over a loose card, is set
     mouse.down({ x: w - 5, y: 715, shiftKey: false, altKey: false }, 0);
     mouse.move({ x: w - 5, y: 600 });
     mouse.move(to);
-    // while the pointer holds it, it is as small as it is made, and the cards stay
+    // while the pointer holds it, it is as small as it is made, and the cards stay; widened to two columns, the card it
+    // had goes along into the first
     assert.equal(lane().h, R.snap(to.y + 5), what);
-    assert.deepEqual(a.model.board.cards, before.cards, what);
+    assert.deepEqual(a.model.board.cards, what === "wider" ? [{ ...before.cards[0]!, x: 30 }, before.cards[1]] : before.cards, what);
     mouse.up(to);
     assert.deepEqual([lane().w, lane().h], [R.snap(to.x + 5), h], what);
     assert.equal(a.model.board.cards.at(-1)!.y, c ?? before.cards.at(-1)!.y, what);
@@ -629,7 +630,8 @@ test("a lane widened by its corner stops a grid short of the lane beside it, dra
   assert.deepEqual(floated({}, a.model.board, a.state.held, a.state.float).l?.size, [312, 795]);
   mouse.up({ x: 430, y: 790 });
   assert.deepEqual(sizes(a), [[312, 792], [288, 720]]);
-  assert.deepEqual(places(a), { l: [0, 0], m: [336, 0], a: [24, 72] });
+  // its card went along, to the middle of what it is wide now
+  assert.deepEqual(places(a), { l: [0, 0], m: [336, 0], a: [36, 72] });
   a.undo();
   assert.deepEqual(sizes(a), [[288, 720], [288, 720]]);
 });
@@ -649,7 +651,8 @@ test("a lane that lies on another is not changed by a touch of its corner, and c
   assert.deepEqual(sizes(a)[0], [432, 720], "it grows no further over the other");
   mouse.move({ x: 380, y: 600 });
   mouse.up({ x: 380, y: 600 });
-  assert.deepEqual([sizes(a), places(a)], [[[384, 600], [288, 720]], { l: [0, 0], m: [336, 0], a: [24, 72] }]);
+  // its card, which stood left of its middle, went along into its column
+  assert.deepEqual([sizes(a), places(a)], [[[384, 600], [288, 720]], { l: [0, 0], m: [336, 0], a: [72, 72] }]);
 });
 
 test("a lane's corner stops at a lane another holds where that is drawn", () => {
