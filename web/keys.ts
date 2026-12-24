@@ -24,7 +24,9 @@ export interface KeyApp {
   zoomBy(f: number): void;
   zoomTo(z: number): void;
   switchSide(): void;
-  turn(id: string | null): void;
+  flip(id: string | null): void;
+  turnedAt(at: Point | null): void;
+  scrolledFrom(at: Point | null): string | null;
   select(ids: string[]): void;
   removeSelection(): void;
   newLane(p?: Point): void;
@@ -122,11 +124,12 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
     case "switch-side": return app.switchSide();
     case "turn": {
       const sel = app.selectedCards();
-      const id = mouse.hoveredCard() ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
-      return app.turn(id === s.turned ? null : id);
+      const id = app.scrolledFrom(mouse.pointer) ?? mouse.hoveredCard() ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
+      app.flip(id === s.turned ? null : id);
+      return app.turnedAt(mouse.pointer);
     }
     // a menu's Esc closes only the menu
-    case "escape": return ui.menuOpen() ? ui.closeMenu() : s.turned ? app.turn(null) : app.select([]);
+    case "escape": return ui.menuOpen() ? ui.closeMenu() : s.turned ? app.flip(null) : app.select([]);
     case "delete": return s.selection.size && app.removeSelection();
     case "new-lane": return app.newLane(mouse.pointer ? app.view.toWorld(mouse.pointer) : undefined);
     default:

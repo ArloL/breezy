@@ -69,6 +69,8 @@ export class App {
   readonly flight = new Flight();
   /** The last seconds of frames, in the flight's recording. */
   readonly frames: FrameRecorder;
+  /** The camera before and after a turn scrolled to show a back, and where the pointer then was. */
+  private peek: { id: string; from: Cam; to: Cam; at: Point | null } | null = null;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
   /** What was turned before Find turned over another, until something else turns a card. */
@@ -180,16 +182,47 @@ export class App {
     const next = id && R.card(this.model.board, id) ? id : null;
     if (next === s.turned) return;
     this.beforeFind = undefined;
+    this.peek = null;
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
     // with room around it, as a back is turned to be read
     const r = show && next && this.view.rectOf(this.placed(next)!), a = this.view.area();
-    const pan = r && this.view.reveal(r, "top", 48);
+    const from = { ...this.view.camera.goal() }, pan = r && this.view.reveal(r, "top", 48);
     if (r && pan) {
+      this.peek = { id: next!, from, to: { ...this.view.camera.goal() }, at: null };
       const why = r.w * this.view.cam.zoom + 32 > a.right - a.left || r.h * this.view.cam.zoom + 32 > a.bottom - a.top ? "too big" : "fits";
       this.flight.note("decision", "reveal", { path: "back", why, pan: [Math.round(pan.x), Math.round(pan.y)] });
     }
     this.ui.update();
+  }
+
+  /** `turn` as asked for by Space, Esc, the corner or the bar. Turning back, the board returns to where the turn scrolled
+   * it from, if nothing has moved it since; else it shows the front, if the back is still in view. */
+  flip(id: string | null) {
+    if (id) return this.turn(id);
+    const c = this.state.turned ? this.placed(this.state.turned) : undefined;
+    if (!c) return this.turn(null);
+    const peek = this.peeked(), seen = R.intersects(this.view.rectOf(c), seenFrom(this.view.camera.goal(), this.view.area()));
+    this.turn(null);
+    if (peek) this.view.setCamera(peek.from, true);
+    else if (seen) this.view.reveal(this.view.rectOf(c));
+  }
+
+  /** Space turned a card at pointer `at`. */
+  turnedAt(at: Point | null) {
+    if (this.peek) this.peek.at = at;
+  }
+
+  /** The turn's scroll, while the board is still where it left it. */
+  private peeked() {
+    const p = this.peek, c = this.view.camera.goal();
+    return p && p.id === this.state.turned && Math.abs(c.x - p.to.x) < 1 && Math.abs(c.y - p.to.y) < 1 && c.zoom === p.to.zoom ? p : null;
+  }
+
+  /** The card Space turned, if that scrolled the board away from under the pointer, resting at `at` still. */
+  scrolledFrom(at: Point | null) {
+    const p = this.peeked();
+    return p?.at && at && Math.hypot(at.x - p.at.x, at.y - p.at.y) < 4 ? p.id : null;
   }
 
   /** Where the lanes but `id` are drawn: those others hold or make too, which the board has elsewhere or not yet. */
