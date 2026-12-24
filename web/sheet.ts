@@ -19,7 +19,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
   value?: string;
   placeholder?: string;
   /** What the field takes, for a phone's keyboard to fit. */
-  takes?: "name" | "address";
+  takes?: "person" | "title" | "address";
   ok?: string | null;
   danger?: string | null;
   cancel?: string | null;
@@ -37,7 +37,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
   field.hidden = value === undefined;
   field.value = value ?? "";
   field.placeholder = placeholder;
-  field.setAttribute("autocapitalize", takes === "name" ? "words" : "off");
+  field.setAttribute("autocapitalize", takes === "person" ? "words" : takes === "title" ? "sentences" : "off");
   field.setAttribute("inputmode", takes === "address" ? "url" : "text");
   field.setAttribute("autocorrect", takes === "address" ? "off" : "on");
   for (const [b, label] of [[okButton, ok], [dangerButton, danger], [cancelButton, cancel]] as const) {
