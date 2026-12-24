@@ -155,8 +155,11 @@ jobs:
     - name: Generate project
       run: xcodegen generate
     # Sparkle, cloned and downloaded from GitHub, which this Mac loses now and then: tried here, so that the builds'
-    # own failures are not tried again
+    # own failures are not tried again. An ended clone stays half done in SwiftPM's repositories and fails every later
+    # try, so both places of them are emptied before one
     - name: Fetch the packages
+      env:
+        RETRY_CLEAN: rm -rf "${HOME:?}/Library/Caches/org.swift.swiftpm/repositories" build/SourcePackages/repositories
       run: |
         scripts/retry.sh 3 180 30 xcodebuild -resolvePackageDependencies \
           -project Breezy.xcodeproj -scheme Breezy -derivedDataPath build
