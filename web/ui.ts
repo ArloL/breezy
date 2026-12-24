@@ -289,8 +289,7 @@ export class UI {
     this.index = -1;
     this.$("#find .count").textContent = q.trim() ? "0" : "";
     if (this.matches.length) return this.step(1);
-    this.app.state.found = null;
-    this.app.view.invalidate();
+    this.app.unfind();
   }
 
   step(d: number) {
