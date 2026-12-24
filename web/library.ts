@@ -566,19 +566,24 @@ export class Library {
   /** Asks for this device's name; true once it has one. */
   /** Sends what the app recorded, for whoever debugs what its owner saw go wrong, and says whether it went. */
   async reportProblem() {
-    const sent = await this.reporter.report("asked");
-    await ask(sent
-      ? { title: "Sent", message: "Tell Claude what looked wrong.", cancel: null, notice: true }
-      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null, notice: true });
+    await this.reported(await this.reporter.report("asked"), "wrong");
   }
 
   /** That Looked Off: sends the recording with its last seconds of frames as what looked off, every time it is asked. */
   async lookedOff() {
     const sent = await this.reporter.report("off");
-    await ask(sent
-      ? { title: "Sent", message: "Tell Claude what looked off.", cancel: null, notice: true }
-      : { title: "Not Sent", message: "Breezy couldn’t reach the server of a shared space. Try again once it can.", cancel: null, notice: true });
+    await this.reported(sent, "off");
     return sent;
+  }
+
+  /** Says whether a report went, and if not why. */
+  async reported(sent: boolean, looked: "wrong" | "off") {
+    const unsent = this.spaces.spaces.some((g) => g.store.state.server)
+      ? "Breezy couldn’t reach the server of a shared space. Try again once it can."
+      : "Reports go through a shared space’s server, and you aren’t in a space.";
+    await ask(sent
+      ? { title: "Sent", message: `Say what looked ${looked} to the person who runs this space.`, cancel: null, notice: true }
+      : { title: "Not Sent", message: unsent, cancel: null, notice: true });
   }
 
   async askName() {
@@ -636,7 +641,7 @@ export class Library {
     if (!r?.danger) return;
     const sure = await ask({
       title: `Delete “${title}”?`,
-      message: group.space ? `It is deleted on every device in “${group.name}”.` : "This can’t be undone.",
+      message: group.space ? `It is deleted on every device in “${group.name}”. This can’t be undone.` : "This can’t be undone.",
       ok: null, danger: "Delete",
     });
     if (sure?.danger) group.store.deleteBoard(id);
@@ -732,7 +737,7 @@ export class Library {
     if (!invite) return;
     const link = inviteLink(invite);
     try {
-      await navigator.share({ url: link });
+      await navigator.share({ title: "Breezy invite", text: `Anyone with this link can read and change every board in “${g!.name}”.`, url: link });
       return;
     } catch (error) {
       if ((error as Error | undefined)?.name === "AbortError") return;
