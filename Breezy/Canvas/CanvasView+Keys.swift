@@ -20,7 +20,9 @@ extension CanvasView {
       let m = convert(window!.mouseLocationOutsideOfEventStream, from: nil)
       return addLane(at: m, pointed: visibleRect.contains(m))
     }
+    let dragging = drag != nil
     if !core.key(code: event.keyCode, chars: chars) { super.keyDown(with: event) }
+    if dragging, drag == nil { dragCancelled() }
   }
 
   @objc func delete(_ sender: Any?) { deleteSelection() }

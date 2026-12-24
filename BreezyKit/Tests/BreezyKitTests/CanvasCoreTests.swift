@@ -744,3 +744,27 @@ private func twoLanes() -> Board {
     #expect(c.board.card("b") != nil)
   }
 }
+
+@MainActor @Test func escDuringADragPutsBackWhatItMoved() {
+  let c = canvas(board([card("a", 0, 0), card("b", 600, 0)], [lane("l", 960, 0, 288)]))
+  let was = c.board
+  for p in [Point(x: 10, y: 10), Point(x: 1000, y: 10), Point(x: 1243, y: 715)] {
+    c.press(at: p)
+    c.dragged(to: Point(x: p.x + 96, y: p.y + 96))
+    #expect(c.board != was)
+    c.key(code: 53, chars: "\u{1b}")
+    #expect(c.drag == nil && c.held == Grip() && c.raised.isEmpty && c.board == was)
+    c.release()
+    #expect(c.board == was && !c.model.undoManager.canUndo)
+  }
+  // a box goes back to what was selected before it
+  c.selection = ["b"]
+  c.press(at: Point(x: 0, y: 200), shift: true)
+  c.dragged(to: Point(x: 310, y: 10))
+  c.key(code: 53, chars: "\u{1b}")
+  #expect(c.drag == nil && c.marquee == nil && c.selection == ["b"])
+  // a press that has not moved is no drag yet: Esc deselects, as ever
+  c.press(at: Point(x: 10, y: 10))
+  c.key(code: 53, chars: "\u{1b}")
+  #expect(c.drag != nil && c.selection.isEmpty)
+}

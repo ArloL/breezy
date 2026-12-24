@@ -483,7 +483,7 @@ public struct Hit: Sendable {
   @discardableResult public func key(code: UInt16, chars: String) -> Bool {
     switch (code, chars) {
     case (49, _): turnCard()
-    case (53, _): if turned != nil { turn(nil) } else { selection = [] }
+    case (53, _): if let d = drag, d.moved { cancel() } else if turned != nil { turn(nil) } else { selection = [] }
     case (51, _), (117, _): deleteSelection()
     case (_, "1"), (_, "2"), (_, "3"), (_, "4"), (_, "5"): setColor(Int(chars)!)
     default: return false
@@ -569,7 +569,7 @@ public struct Hit: Sendable {
     marquee = nil
     raised = []
     held = Grip()
-    if d.kind != .marquee { model.cancel() }
+    if d.kind == .marquee { selection = d.base } else { model.cancel() }
   }
 }
 
