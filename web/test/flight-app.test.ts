@@ -220,6 +220,47 @@ test("paste turns a turned card back and reveals the copies", () => {
   assert.ok(r.y > 2000 && y >= area.top && y + r.h * cam.zoom <= area.bottom, `the copy at ${r.y} shows at ${y}, the view ${area.top}–${area.bottom}`);
 });
 
+test("text pasted makes one card of it in the clear space nearest the middle of the view, selected, as one undo step named Paste", () => {
+  const app = board(1);
+  const undos = app.model.undos.length;
+  // the middle on card c0, at 400, 40
+  app.pasteText("Milk\nEggs\n\nBread", { x: 520, y: 64 });
+  assert.equal(app.model.board.cards.length, 2);
+  const [id] = app.state.selection, c = R.card(app.model.board, id!)!;
+  assert.equal(app.state.selection.size, 1);
+  assert.deepEqual([c.text, c.color, c.w, c.notes], ["Milk\nEggs\n\nBread", 1, 240, undefined]);
+  const r = app.view.rectOf(c), o = app.view.rectOf(R.card(app.model.board, "c0")!);
+  assert.ok(!R.intersects({ x: r.x - 24, y: r.y - 24, w: r.w + 48, h: r.h + 48 }, o), `the card at ${r.x}, ${r.y} is a grid clear of c0`);
+  assert.ok(Math.hypot(r.x + r.w / 2 - 520, r.y + r.h / 2 - 64) < 300, `the card at ${r.x}, ${r.y} is near the middle`);
+  assert.ok(!app.model.board.lanes.some((l) => R.intersects(l, r)), "the card is in no lane");
+  assert.equal(app.model.undos.length, undos + 1);
+  assert.equal(app.model.undos.at(-1)!.name, "Paste");
+  assert.deepEqual(of(app, "transition").map((e) => [e[2], e[3]]).at(-1), ["paste", { ids: 1 }]);
+  app.model.undo();
+  assert.deepEqual(app.model.board.cards.map((k) => k.id), ["c0"]);
+  app.model.redo();
+  assert.deepEqual(app.model.board.cards.map((k) => [k.id, k.text]), [["c0", "card 0"], [id, "Milk\nEggs\n\nBread"]]);
+});
+
+test("text pasted on an empty board stands with its middle at the middle of the view", () => {
+  const app = new App({ cards: [], lanes: [] }, fakePorts);
+  app.pasteText("Milk", { x: 600, y: 408 });
+  const c = app.model.board.cards[0], r = app.view.rectOf(c);
+  assert.deepEqual([r.x + r.w / 2, Math.abs(r.y + r.h / 2 - 408) <= 12], [600, true]);
+});
+
+test("text pasted during a drag does nothing; during an edit it ends it and turns a turned card back", () => {
+  const app = board(1);
+  app.model.begin();
+  app.pasteText("Milk");
+  assert.equal(app.model.board.cards.length, 1);
+  app.model.end("Move");
+  app.turn("c0");
+  app.beginEdit("c0");
+  app.pasteText("Milk");
+  assert.deepEqual([app.state.editing, app.state.turned, app.model.board.cards.length], [null, null, 2]);
+});
+
 /** A card `c0` standing in lane `l`. */
 const inLane = () => new App({ cards: [{ id: "c0", x: 24, y: 72, w: 240, text: "card", color: 1 }], lanes: [{ id: "l", x: 0, y: 0, w: 360, h: 200, title: "lane" }] }, fakePorts);
 

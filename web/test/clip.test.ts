@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { clipHTML, clipText, readClip } from "../clip.ts";
+import { clipHTML, clipText, pasted, readClip } from "../clip.ts";
 import type { Clip } from "../types.ts";
 
 const clip: Clip = {
@@ -64,3 +64,13 @@ test("readClip mends a card's colour, size and notes of the wrong type", () => {
   assert.equal(one({ h: "x" }).h, 48);
   assert.equal(one({ notes: 5 }).notes, undefined);
 });
+
+type Pasted = { name: string; html?: string; text?: string; cards?: string[]; want?: string };
+/** What a clipboard's HTML and text make on the board: Breezy's cards, one card's text, or nothing; ClipTests.swift plays the same. */
+for (const c of JSON.parse(fs.readFileSync(new URL("../../BreezyKit/Tests/Fixtures/pasted.json", import.meta.url), "utf8")) as Pasted[]) {
+  test(`pasted on the board, ${c.name}`, () => {
+    const p = pasted(c.html ?? "", c.text ?? "");
+    if (c.cards) assert.deepEqual(typeof p === "object" && p?.cards.map((k) => k.text), c.cards);
+    else assert.equal(p, c.want ?? null);
+  });
+}

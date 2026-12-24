@@ -1,0 +1,17 @@
+[
+  { "name": "a line of text: the text", "text": "Milk", "want": "Milk" },
+  { "name": "lines: all of them, in one text", "text": "Milk\nEggs\n\nBread", "want": "Milk\nEggs\n\nBread" },
+  { "name": "lines that end in a carriage return and a newline: in newlines", "text": "a\r\nb\r\n\r\nc", "want": "a\nb\n\nc" },
+  { "name": "lines that end in a carriage return alone: in newlines", "text": "a\rb\r\rc", "want": "a\nb\n\nc" },
+  { "name": "a link: its address", "text": "https://example.org/a?b=c#d", "want": "https://example.org/a?b=c#d" },
+  { "name": "blanks after the text: left off, as a card's edit leaves them off", "text": "  a \r\n\t b \r\n \n", "want": "  a \n\t b" },
+  { "name": "only blanks: nothing", "text": " \t\r\n \n" },
+  { "name": "an empty text: nothing", "text": "" },
+  { "name": "no text and no HTML: nothing" },
+  { "name": "Breezy's cards alone: the cards", "html": "<div data-breezy=\"{&quot;v&quot;:1,&quot;board&quot;:&quot;B&quot;,&quot;cards&quot;:[{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;w&quot;:240,&quot;h&quot;:48,&quot;text&quot;:&quot;One&quot;,&quot;color&quot;:1},{&quot;id&quot;:&quot;b&quot;,&quot;x&quot;:0,&quot;y&quot;:96,&quot;w&quot;:240,&quot;h&quot;:48,&quot;text&quot;:&quot;Two&quot;,&quot;color&quot;:2}]}\">One<br><br>Two</div>", "cards": ["One", "Two"] },
+  { "name": "Breezy's cards with their text beside them: the cards", "html": "<meta charset=\"utf-8\"><div data-breezy=\"{&quot;v&quot;:1,&quot;board&quot;:&quot;B&quot;,&quot;cards&quot;:[{&quot;id&quot;:&quot;a&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;w&quot;:240,&quot;h&quot;:48,&quot;text&quot;:&quot;One&quot;,&quot;color&quot;:1},{&quot;id&quot;:&quot;b&quot;,&quot;x&quot;:0,&quot;y&quot;:96,&quot;w&quot;:240,&quot;h&quot;:48,&quot;text&quot;:&quot;Two&quot;,&quot;color&quot;:2}]}\">One<br><br>Two</div>", "text": "One\n\nTwo", "cards": ["One", "Two"] },
+  { "name": "another program's HTML with its text beside it: the text", "html": "<meta charset=\"utf-8\"><p>Milk <b>and</b> eggs</p>", "text": "Milk and eggs", "want": "Milk and eggs" },
+  { "name": "another program's HTML alone: nothing", "html": "<p>Milk <b>and</b> eggs</p>" },
+  { "name": "another program's HTML beside blanks: nothing", "html": "<p><img src=\"a.png\"></p>", "text": " \n" },
+  { "name": "HTML that says it is Breezy's and is no clip, with text beside it: the text", "html": "<div data-breezy=\"{&quot;v&quot;:2}\">x</div>", "text": "x", "want": "x" }
+]
