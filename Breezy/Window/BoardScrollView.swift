@@ -120,9 +120,15 @@ final class BoardScrollView: NSScrollView {
   /// AppKit starts no magnify while its scroll is live, and it coasts on by its own law after the fingers of a pinch
   /// have ended momentum: the pinch did nothing and the board ran on under it (2612.0.270). So a pinch that finds a
   /// scroll live with no fingers scrolling ends it as two fingers at rest do, by the pair of scroll events the system
-  /// sends for them: AppKit ends the scroll at once and takes the pinch from this event on.
+  /// sends for them: AppKit ends the scroll at once and takes the pinch from this event on. A view its bounce left
+  /// past the board's edge is put on the edge first, or the pair ends nothing: `settleLater` may not have come yet.
   private func endCoast(for pinch: NSEvent) {
     guard scrolling, !magnifying, frames?.fingersScroll != true, pinch.phase.isDisjoint(with: [.ended, .cancelled]) else { return }
+    let clip = contentView, edge = clip.constrainBoundsRect(clip.bounds).origin
+    if edge != clip.bounds.origin {
+      clip.scroll(to: edge)
+      reflectScrolledClipView(clip)
+    }
     for phase in [CGScrollPhase.mayBegin, .cancelled] {
       guard let rest = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0) else { return }
       rest.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
