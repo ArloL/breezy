@@ -32,3 +32,10 @@ test("a press where the hit lies under a later card finds the hit; once the hit 
   p = at();
   assert.equal(app.input.hit(p, false).id, "over");
 });
+
+test("a press where the card being written has grown over a later one finds it (#742)", () => {
+  const app = new App(board(), fakePorts);
+  app.beginEdit("hit");
+  app.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  assert.equal(app.input.hit({ x: 10, y: 10 }, false).id, "hit");
+});

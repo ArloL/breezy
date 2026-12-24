@@ -72,10 +72,10 @@ export class Input {
     this.stoppedCoast = false;
   }
 
-  /** The cards drawn over the others whatever their order, the topmost last: the search's hit, an edit beside it, what is lifted or moving. */
+  /** The cards drawn over the others whatever their order, the topmost last: the search's hit, the card being edited, what is lifted or moving. */
   front() {
     const { view, state } = this.app;
-    return [state.found, state.found && state.editing?.id, ...view.raised()].filter((id): id is string => !!id);
+    return [state.found, state.editing?.id, ...view.raised()].filter((id): id is string => !!id);
   }
 
   /** What one sees at screen point `p`: during an edit, others' changes show before the board has them. */
@@ -145,7 +145,7 @@ export class Input {
     const app = this.app;
     app.endEditing();
     app.select([id]);
-    app.turn(app.state.turned === id ? null : id);
+    app.flip(app.state.turned === id ? null : id);
   }
 
   hold(p: Point) {
