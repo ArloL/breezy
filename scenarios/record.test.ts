@@ -1,6 +1,10 @@
 // A device's recording, read into a case's timeline on the wall clock beside the harness's own lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { busiest, flightLines, hottest, logcatLines, makeAgain, tools } from "./record.ts";
 
 test("a recording's entries become timeline lines on the wall clock", () => {
@@ -124,4 +128,26 @@ test("a tool that does not answer leaves out only itself, and Linux has no Xcode
   }, "linux");
   assert.deepEqual(out, {});
   assert.deepEqual(asked, ["df"]);
+});
+
+// a plant's records stay out of the runs' own, which CI uploads (scripts/plants.ts)
+test("a failing platform case keeps its record where SCENARIO_RECORDS says", () => {
+  const dir = mkdtempSync(join(tmpdir(), "records-"));
+  try {
+    const held = new URL("platform/held.ts", import.meta.url).href;
+    execFileSync(process.execPath, ["--input-type=module", "-e",
+      `import { recorded } from ${JSON.stringify(held)}; await recorded({ evaluate: async () => null }, async () => { throw new Error("planted"); }).catch(() => {});`, "planted.test.ts"],
+      { env: { ...process.env, SCENARIO_RECORDS: dir }, timeout: 30_000 });
+    assert.equal(readdirSync(dir).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("only record.ts names the records' folder", () => {
+  const here = new URL(".", import.meta.url).pathname;
+  const naming = readdirSync(here, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".ts") && f !== "record.ts" && f !== "record.test.ts")
+    .filter((f) => /build\/scenarios\/?["'`]|["']build["'],\s*["']scenarios["']/.test(readFileSync(join(here, f), "utf8")));
+  assert.deepEqual(naming, []);
 });
