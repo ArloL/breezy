@@ -73,7 +73,7 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
  * read 527 pt under the screen (run 51385946884). Opening an edit at the sample's 75 % zooms to 100 %, at once here, as
  * the pages ask for less motion, which took the spring's second off each test. */
 let asked = 0;
-export const still = (page: Page) => page.waitForFunction((ask) => {
+const stands = (page: Page, timeout?: number) => page.waitForFunction((ask) => {
   // a native board's camera is its scroll, which its coast moves with the transform unchanged
   const w = window as unknown as { cam?: string; since?: number; ask?: number; count?: number; frames?: number }, board = document.querySelector(".native");
   const now = `${document.querySelector<HTMLElement>(".world")!.style.transform} ${board?.scrollLeft} ${board?.scrollTop}`;
@@ -84,7 +84,25 @@ export const still = (page: Page) => page.waitForFunction((ask) => {
     requestAnimationFrame(frame);
   }
   return w.frames! >= 2 && performance.now() - w.since! >= 100;
-}, ++asked);
+}, ++asked, { timeout });
+
+export async function still(page: Page, timeout?: number) {
+  try {
+    await stands(page, timeout);
+  } catch (e) {
+    // a second of what the page does now: frames drawn, the cameras they showed, timers run
+    const seen = page.evaluate(() => new Promise<string>((done) => {
+      let frames = 0, ticks = 0;
+      const cameras = new Set<string>(), t0 = performance.now(), tick = setInterval(() => ticks++, 50);
+      const frame = () => { frames++; cameras.add(document.querySelector<HTMLElement>(".world")!.style.transform); requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+      setTimeout(() => { clearInterval(tick); done(`${frames} frames and ${ticks} of 20 timers in ${Math.round(performance.now() - t0)} ms, ${document.visibilityState}, cameras: ${[...cameras].join(" | ")}`); }, 1000);
+    })).catch((e: Error) => e.message);
+    const late = new Promise<string>((r) => setTimeout(r, 5000, "no answer in 5 s").unref());
+    // a new error, as the old one's stack holds its message as it was
+    throw new Error(`${(e as Error).message}\nthe camera did not stand: ${await Promise.race([seen, late])}`);
+  }
+}
 
 /** Double-clicks at `at`. Presses the page gets more than the app's DOUBLE_MS apart, as a loaded runner's first in Firefox
  * may come, are two clicks, and are made again; `press` makes them. */
@@ -203,7 +221,8 @@ export function demo(launch: LaunchOptions = {}) {
       if (process.env.BREEZY_PLANT) await page.addInitScript((p) => void (globalThis.__breezyPlant = p), process.env.BREEZY_PLANT);
       await loads(page, `http://localhost:${(site.address() as AddressInfo).port}/${query}`);
       await page.waitForFunction((edit) => edit ? (document.activeElement as HTMLElement | null)?.isContentEditable : document.querySelector(".card"), query.includes("demo=edit"));
-      await still(page);
+      // 30 s: a WebKit's first page with no caches yet drew no frame for seconds, then as usual (docs/escapes.md)
+      await still(page, 30_000);
       await body(page);
       if (thrown.length) throw new Error(`the page threw ${thrown.join("; ")}`);
     } finally {
