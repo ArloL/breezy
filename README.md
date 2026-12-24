@@ -31,7 +31,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | Delete | ⌫ |
 | Copy | ⌘C, ⌘X and ⌘V copy, cut and paste cards; a copy goes below its original in a lane, else in the nearest clear space; cards cut go back where they stood while that is free; text or a link copied in another app pastes as one card, in the clear space nearest the middle of the view; Duplicate in the selection bar does both in one tap, without the clipboard |
 | New lane | `L`, or New Lane in the toolbar; it goes right of the last one made that is still there while that is seen, else in the nearest space clear of cards and lanes, by the pointer for `L`; its name is ready to type |
-| Lane | drag the header to move it with its cards, the corner to resize, as far as a grid short of the next lane that way and no narrower than its cards fit, its cards going along in their column, double-click the header to rename |
+| Lane | drag the header to move it with its cards, the corner to resize, as far as a grid short of the next lane that way and no narrower than one grid step wider than its widest card, its cards going along in their column, double-click the header to rename |
 | Find | ⌘F searches fronts, backs and lane titles |
 | Undo / redo | ⌘Z / ⇧⌘Z |
 
