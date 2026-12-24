@@ -96,3 +96,18 @@ for (const engine of ENGINES) {
     }
   }));
 }
+
+for (const engine of ENGINES) test(`on a phone, a tap on + right after Done is the +'s, not the card's under it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const finger = new BrowserDevice(engine, page);
+  const rest = (await page.locator('[data-act="add"]').boundingBox())!;
+  await write(page, doubleTap(finger), async () => {
+    await page.tap(DONE);
+    // where the + rests, asked in the frames as the bar comes back: its middle and near each edge
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const missed = await page.evaluate(({ x, y, width: w, height: h }) => Object.entries({ middle: [w / 2, h / 2], top: [w / 2, 3], bottom: [w / 2, h - 3], left: [3, h / 2], right: [w - 3, h / 2] })
+      .filter(([, [dx, dy]]) => !document.elementFromPoint(x + dx!, y + dy!)?.closest('[data-act="add"]')).map(([where]) => where), rest);
+    assert.deepEqual(missed, []);
+    await page.touchscreen.tap(rest.x + rest.width / 2, rest.y + rest.height / 2);
+  });
+  assert.ok(await page.locator(".add .menu").isVisible(), "the tap opened no menu");
+}, { ...PHONE, reducedMotion: "no-preference" }));

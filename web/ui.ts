@@ -14,8 +14,8 @@ const BAR = { type: "spring", visualDuration: 0.35, bounce: 0.15 };
 const REST: Record<string, string | number> = { x: 0, y: 0, scale: 1, opacity: 1, filter: "blur(0px)" };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Shows or hides `el` the way iOS bars come and go: springing in from `from`, and out again before hiding. */
-function swap(el: HTMLElement, show: boolean, from: Record<string, string | number>) {
+/** Shows or hides `el` the way iOS bars come and go: springing in from `enter`, and out to `from` before hiding. */
+function swap(el: HTMLElement, show: boolean, from: Record<string, string | number>, enter = from) {
   if (show === !el.hidden && !el.dataset.leaving) return;
   if (reduced()) {
     el.hidden = !show;
@@ -24,7 +24,7 @@ function swap(el: HTMLElement, show: boolean, from: Record<string, string | numb
   if (show) {
     delete el.dataset.leaving;
     el.hidden = false;
-    animate(el, Object.fromEntries(Object.entries(from).map(([k, v]) => [k, [v, REST[k]]])), BAR);
+    animate(el, Object.fromEntries(Object.entries(enter).map(([k, v]) => [k, [v, REST[k]]])), BAR);
   } else {
     el.dataset.leaving = "1";
     animate(el, from, { ...BAR, visualDuration: 0.25, bounce: 0 }).then(() => {
@@ -44,6 +44,8 @@ export class UI {
   after = 0;
   $: <E extends HTMLElement = HTMLElement>(sel: string) => E;
   menus: Menus;
+  /** Set while the bottom bar is shown again, until the change that did it is through. */
+  returning = false;
   zoom: number | undefined;
   zoomTimer: ReturnType<typeof setTimeout> | undefined;
   pan: PanMode = "camera";
@@ -169,16 +171,24 @@ export class UI {
     const typing = !!(s.editing || s.renaming);
     this.$<HTMLButtonElement>('[data-act="undo"]').disabled = !app.can("undo");
     this.$<HTMLButtonElement>('[data-act="redo"]').disabled = !app.can("redo");
-    swap(this.$("#bottom"), !typing, { y: 120, opacity: 0 });
+    const bottom = this.$("#bottom");
+    if (!typing && (bottom.hidden || bottom.dataset.leaving)) {
+      this.returning = true;
+      queueMicrotask(() => (this.returning = false));
+    }
+    // it comes back in place: a button still sliding left a quick tap to the card under it (#741)
+    swap(bottom, !typing, { y: 120, opacity: 0 }, { y: 0, opacity: 0 });
     const selecting = cards.length + lanes.length > 0;
     // The + and the selection bar morph into one another, as iOS 26's glass does.
     const morph = { scale: 0.6, opacity: 0, filter: "blur(6px)" };
+    // but not in a bar coming back, whose buttons take a finger where they rest
+    const enter = (el: HTMLElement) => this.returning ? void (el.hidden = false) : swap(el, true, morph);
     if (selecting) {
       this.$("#bottom .add").hidden = true;
-      swap(this.$("#bottom .selection"), true, morph);
+      enter(this.$("#bottom .selection"));
     } else {
       this.$("#bottom .selection").hidden = true;
-      swap(this.$("#bottom .add"), true, morph);
+      enter(this.$("#bottom .add"));
     }
     this.$(".colours").hidden = !cards.length;
     if (cards.length) this.$(".colours .swatch i").className = `c${cards[0].color}`;
