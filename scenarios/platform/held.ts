@@ -5,14 +5,13 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
 import { readFlight } from "../device.ts";
-import { sampleRunner, timeline, type Line } from "../record.ts";
+import { RECORDS, sampleRunner, timeline, type Line } from "../record.ts";
 
 const run = promisify(execFile);
 const root = new URL("../../build/held/", import.meta.url).pathname;
-const scenarios = new URL("../../build/scenarios/", import.meta.url).pathname;
 
 /** The folder a failure of this file's case keeps what it has in, in build/scenarios/, which CI uploads when red. */
-const folder = (of: Error & { folder?: string }) => of.folder ??= join(scenarios, `${new Date().toISOString().slice(0, 23).replace(/:/g, "-")} ${basename(process.argv[1]!).replace(/(\.test)?\.ts$/, "")}`);
+const folder = (of: Error & { folder?: string }) => of.folder ??= join(RECORDS, `${new Date().toISOString().slice(0, 23).replace(/:/g, "-")} ${basename(process.argv[1]!).replace(/(\.test)?\.ts$/, "")}`);
 
 /** Writes `error` into its `folder`. */
 function note(error: Error) {
