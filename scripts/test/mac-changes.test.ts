@@ -219,6 +219,12 @@ test("a push to main that changes Main needs the Mac where the change is above t
   assert.equal(pushed([text(main.replace(job("appcast"), ""))], out("v1")), "true", "a job less");
   assert.equal(pushed([text("")], out("v1")), "true", "emptied");
   assert.equal(pushed([text("jobs:\n")], out("v1")), "true", "no job left");
+  // each script the jobs that build, sign and publish the release run makes one, the feed's too, which no pull request
+  // needs a Mac for
+  const run = [...new Set(["macos-build", "appcast", "release"].flatMap((name) => [...job(name).matchAll(/\bscripts\/[\w.\/-]+/g)].map((m) => m[0])))].sort();
+  assert.deepEqual(run, ["scripts/appcast.ts", "scripts/retry.sh"]);
+  for (const f of run) assert.equal(pushed([[f]], out("v1")), "true", f);
+  assert.equal(answer("pull_request", ["scripts/appcast.ts"]), "false");
   // and a pull request's change to it needs the Mac wherever it is
   assert.equal(answer("pull_request", [".github/workflows/main.yaml"]), "true");
 });
