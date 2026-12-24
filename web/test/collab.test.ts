@@ -20,6 +20,8 @@ import type { Edit } from "../sync/records.ts";
 import type { Board, Card } from "../types.ts";
 import type { Group } from "../sync/spaces.ts";
 import { App } from "../app.ts";
+import { Mouse } from "../mouse.ts";
+import { perform } from "../keys.ts";
 import { fakePorts } from "./fakes.ts";
 
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) as unknown as number;
@@ -605,4 +607,22 @@ test("a card just opened is held with its caret, so that others have it before a
   app.hold = () => void (sent = app.caret());
   app.beginEdit("a");
   assert.deepEqual(sent, { id: "a", back: false, at: 1 });
+});
+
+test("a drag cancelled by Esc lets go of its card on the other device too", async () => {
+  const d = await setup();
+  const a = new App(d.store.board(d.b1), fakePorts);
+  const binding = new Binding(d.store, a.model, d.b1, () => {}), session = d.collab.open(d.b1, a.model, binding);
+  a.space = session;
+  a.model.onChange = () => (binding.changed(), session.edited());
+  const p = a.view.toScreen({ x: 100, y: 10 }), mouse = new Mouse(a);
+  mouse.down({ ...p, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: p.x + 96, y: p.y + 96 });
+  await d.settle();
+  assert.deepEqual([...d.other.taken()], [C1]);
+  assert.ok(d.other.overlay(d.b1).has(C1));
+  perform(a, "escape", mouse);
+  await d.settle();
+  await d.settle();
+  assert.deepEqual([d.other.taken().size, d.other.overlay(d.b1).size, xOf(d.store, d.b1, C1)], [0, 0, 0]);
 });
