@@ -443,6 +443,8 @@ export function knobs(t: FrameTrack): Finding[] {
     const due = (i: number) => Math.abs(c[i] - c[i - 1]) / room(i);
     const stuck = ts.map((_, i) => steady(i) && room(i) > 1 && due(i) > 0.002 && Math.abs(at[i] - at[i - 1]) < due(i) / 2);
     out.push(...runs(ts, full, "knobs", (i, j) => `the knob ${way} filled its track for ${j - i + 1} frame${j > i ? "s" : ""}, the board ${room(i).toFixed(0)} pt larger than the view`));
+    // through two of the camera's steps running: AppKit brings a scroller up to date a frame late now and then
+    for (let i = 0; i < stuck.length; i++) if (stuck[i] && !stuck[i - 1] && !stuck[i + 1]) stuck[i] = false;
     out.push(...runs(ts, stuck, "knobs", (i, j) => `the knob ${way} stood at ${at[j].toFixed(3)} for ${j - i + 1} frame${j > i ? "s" : ""} while the camera moved ${Math.abs(c[j] - c[i - 1]).toFixed(0)} pt`));
   }
   return out;

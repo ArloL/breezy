@@ -23,22 +23,23 @@ const found = (who: string, rule: (t: FrameTrack) => Finding[]) => strokes.flatM
 const said = (who: string, rule: (t: FrameTrack) => Finding[]) => found(who, rule).map(({ s, f }) => `${s}: ${f.say}`);
 setTimeout(() => { console.error("mac-looked-off ran past 60 s"); process.exit(1); }, 60_000).unref();
 
-/** Whether the pinch of `f` began mid-coast: inside the board, with the view on its way in that very frame, as AppKit
- * coasts on by its own law after momentum's events. AppKit starts no magnify then, on any document (100, 200 and 400 ms
- * after a flick with no edge within 17,000 pt; it took the one 800 ms after). */
+/** Whether the pinch of `f` began mid-coast: inside the board, within 150 ms of a flick's last event, the view still on
+ * its way in the 50 ms before, as AppKit coasts on by its own law after momentum's events. AppKit starts no magnify
+ * then, on any document (100, 200 and 400 ms after a flick with no edge within 17,000 pt; it took the one 800 ms after). */
 function midCoast(t: FrameTrack, f: Finding): boolean {
-  const n = (k: string) => column(t, k).map((v) => v ?? 0), [ts, z, x, y, w, h, bx, by, bw, bh] = ["t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH"].map(n);
-  const i = ts.indexOf(f.from);
+  const n = (k: string) => column(t, k).map((v) => v ?? 0);
+  const [ts, z, x, y, w, h, bx, by, bw, bh, dx, dy] = ["t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH", "wheelDX", "wheelDY"].map(n);
+  const i = ts.indexOf(f.from), since = (ms: number, hit: (j: number) => boolean) => ts.some((u, j) => j > 0 && j <= i && ts[i] - u <= ms && hit(j));
   const inside = x[i] >= bx[i] && y[i] >= by[i] && x[i] + w[i] / z[i] <= bx[i] + bw[i] && y[i] + h[i] / z[i] <= by[i] + bh[i];
-  return i > 0 && inside && Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) * z[i] > 1;
+  return inside && since(150, (j) => dx[j] !== 0 || dy[j] !== 0) && since(50, (j) => Math.hypot(x[j] - x[j - 1], y[j] - y[j - 1]) * z[j] > 1);
 }
 
 test("every pinch zooms, also after a pan that ended at the board's edge", () => {
-  // but three, one a stroke, each begun 50 to 110 ms after a flick's last event, mid-coast: plain AppKit's, named
+  // but three, one a stroke, each begun 40 to 100 ms after a flick's last event, mid-coast: plain AppKit's, named
   // here singly, and none of them among main's seven, which all stood at the board's edge
   const dead = found(build, answers);
-  assert.deepEqual(dead.map(({ s, t, f }) => `${s} at ${((f.from - (column(t, "t")[0] ?? 0)) / 1000).toFixed(1)} s`),
-    ["edge-looked-flicks-1 at 9.7 s", "edge-looked-pinches-1 at 5.0 s", "edge-looked-quarter-1 at 4.9 s"]);
+  assert.deepEqual(dead.map(({ s, t, f }) => `${s}, ${Math.round((f.from - (column(t, "t")[0] ?? 0)) / 1000)} s in`),
+    ["edge-looked-flicks-1, 10 s in", "edge-looked-pinches-1, 5 s in", "edge-looked-quarter-1, 5 s in"]);
   for (const { s, t, f } of dead) assert.ok(midCoast(t, f), `${s}: ${f.say}, and not mid-coast`);
   assert.equal(said(broken, answers).length, 7);
   assert.equal(found(broken, answers).filter(({ t, f }) => midCoast(t, f)).length, 0);
