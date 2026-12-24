@@ -100,7 +100,7 @@ test("the pages job plays its part of the set on Linux, as many parts as its mat
   const matrix = /^        part: \[([\d, ]+)\]$/m.exec(pages)?.[1]?.split(", ").map(Number) ?? [], count = Number(/^      PARTS: (\d+)$/m.exec(pages)?.[1]);
   assert.deepEqual(matrix, Array.from({ length: count }, (_, i) => i + 1));
   assert.match(pages, /^      fail-fast: false$/m);
-  assert.match(pages, /^      timeout-minutes: \d+\n      env:\n        PART: \$\{\{ matrix\.part \}\}\n      run: node scripts\/pages-parts\.ts "\$PART\/\$PARTS" \| xargs node --test --test-force-exit$/m);
+  assert.match(pages, /^      timeout-minutes: \d+\n      env:\n        PART: \$\{\{ matrix\.part \}\}\n(?:        #.*\n)*        TMPDIR: \/dev\/shm\n      run: node scripts\/pages-parts\.ts "\$PART\/\$PARTS" \| xargs node --test --test-force-exit$/m);
   assert.match(pages, /npx playwright-core install --with-deps chromium firefox webkit$/m);
   assert.doesNotMatch(pages, /--test-only|test-name-pattern|test-skip-pattern/);
   // some of the files serve on fixed ports, which a connection must not have taken
