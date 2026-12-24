@@ -623,7 +623,7 @@ private func twoLanes() -> Board {
   #expect(c.held.ids == ["l", "a", "b"])
   c.release()
   #expect(xs() == [want, want, 1200, 840])
-  #expect(c.board.lane("l")!.w == 288 + dw)
+  #expect(c.board.lane("l")!.w == max(264, 288 + dw))
   // where a card let go there lands
   #expect(c.board.lane("l")!.column(for: Rect(x: 20, y: 300, w: 240, h: 48)) == want)
   c.model.undoManager.undo()
@@ -642,18 +642,18 @@ private func twoLanes() -> Board {
   #expect(c.board.cards.map { [$0.x, $0.y] } == [[24, 72], [312, 72]])
 }
 
-// #750, point 4: the corner stops where the lane's cards still fit. As web/test/lane-column.test.ts.
-@MainActor @Test func aLanesCornerDraggedToLessThanItsCardsStopsWhereTheyFitIsDrawnNoNarrowerAndStaysSoLetGo() {
+// #750, point 4: the corner stops a step of the grid wider than the lane's widest card. As web/test/lane-column.test.ts.
+@MainActor @Test func aLanesCornerDraggedToLessThanItsCardsStopsAGridWiderThanThemIsDrawnNoNarrowerAndStaysSoLetGo() {
   let before = board([card("a", 24, 72), card("b", 24, 144), card("z", 1200, 72), card("n", 840, 72)], [lane("l", 0, 0, 288), lane("m", 816, 0, 288)])
   let c = canvas(before)
   func xs() -> [Double] { ["a", "b", "z", "n"].map { c.board.card($0)!.x } }
   c.press(at: Point(x: 282, y: 714))
   for x in [200.0, 30, -400] {
     c.dragged(to: Point(x: x, y: 714))
-    #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && c.scene.lanes[0].w == 240 && xs() == [0, 0, 1200, 840], "dragged to \(x)")
+    #expect(c.board.lane("l").map { [$0.w, $0.h] } == [264, 720] && c.scene.lanes[0].w == 264 && xs() == [12, 12, 1200, 840], "dragged to \(x)")
   }
   c.release()
-  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && xs() == [0, 0, 1200, 840])
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [264, 720] && xs() == [12, 12, 1200, 840])
   let resized = c.board
   c.model.undoManager.undo()
   #expect(c.board == before)
@@ -691,9 +691,9 @@ private func twoLanes() -> Board {
   c.model.goOn(from: start, now)
   #expect(c.board.lane("l")!.w == 96 && c.board.cards.map(\.x) == [-72], "as it comes")
   c.dragged(to: Point(x: 101, y: 714))
-  #expect(c.board.lane("l")!.w == 240 && c.board.cards.map(\.x) == [0], "at the next move")
+  #expect(c.board.lane("l")!.w == 264 && c.board.cards.map(\.x) == [12], "at the next move")
   c.release()
-  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [240, 720] && c.board.cards.map { [$0.x, $0.y] } == [[0, 72]])
+  #expect(c.board.lane("l").map { [$0.w, $0.h] } == [264, 720] && c.board.cards.map { [$0.x, $0.y] } == [[12, 72]])
 }
 
 @MainActor @Test func aLaneNarrowerThanItsCardsAlreadyMovesNothingAsItsCornerIsTakenIsMadeNoNarrowerAndWiderHasThemInItsColumn() {

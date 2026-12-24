@@ -270,12 +270,12 @@ private struct LaneResize: Decodable {
       func flat(_ cs: [Card]) -> [Card] { cs.map { var c = $0; if ids.contains(c.id) { c.x = 0 }; return c } }
       #expect(flat(b.cards) == flat(before.cards), "\(say)")
       #expect(b.lanes[1] == before.lanes[1], "\(say)")
-      // with cards it is no narrower than one, or than it was, however narrow it was dragged, and made wider or narrower
-      // none of them sticks out of it, unless they did (#750)
+      // with cards it is no narrower than a grid wider than one, or than it was, however narrow it was dragged, and made
+      // wider or narrower it shows its border on both sides of each, unless it is still too narrow
       let l = b.lanes[0]
-      #expect(carried.cards.isEmpty || l.w >= min(240, before.lanes[0].w), "\(say)")
-      if l.w != before.lanes[0].w && l.w >= 240 {
-        #expect(carried.cards.allSatisfy { b.card($0.id)!.x >= l.x && b.card($0.id)!.x + 240 <= l.x + l.w }, "\(say)")
+      #expect(carried.cards.isEmpty || l.w >= min(264, before.lanes[0].w), "\(say)")
+      if l.w != before.lanes[0].w && l.w >= 264 {
+        #expect(carried.cards.allSatisfy { b.card($0.id)!.x >= l.x + 12 && b.card($0.id)!.x + 240 <= l.x + l.w - 12 }, "\(say)")
       }
       // as it is let go
       var was = 0.0
