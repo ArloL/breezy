@@ -1,0 +1,12 @@
+diff --git a/web/input.ts b/web/input.ts
+index 3f2c5e86..f51b194f 100644
+--- a/web/input.ts
++++ b/web/input.ts
+@@ -110,7 +110,6 @@ export class Input {
+ 
+   tap(p: Point) {
+     this.app.flight.note("input", "tap", { x: Math.round(p.x), y: Math.round(p.y) });
+-    if (this.stoppedCoast) return;
+     const app = this.app;
+     const s = app.state;
+     const h = this.hit(p);

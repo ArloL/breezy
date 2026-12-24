@@ -1,0 +1,13 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..26b50f42 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -281,7 +281,7 @@ export class DomField implements Field {
+       // An input method's text is redrawn once it is done with it, and a dragged one once it is dropped: Chromium drops
+       // it on the text it was lifted from, and nowhere once that was drawn afresh.
+       const { isComposing, inputType } = ev as InputEvent;
+-      if (!isComposing && inputType !== "deleteByDrag") this.composed(ev);
++      if (!isComposing) this.composed(ev);
+       on.input();
+     };
+     el.addEventListener("beforeinput", this.editing);

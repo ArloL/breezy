@@ -15,17 +15,17 @@
 | lane-name | a renamed lane's long name shows from its first letter (#527); header above a phone's keyboard | 15 | 14 / 20 / 18 | 2 (a91a8b49, 8d8141d0) | lane-name-scroll, lane-name-reveal | scroll: here only (9); reveal: here (6) and 1 unit test; alike in 3 browsers |
 | undo | ⌘Z in an open card takes back typing first (D5) | 37 | 14 / 19 / 19 | 0 | undo-typing, undo-menu (undo-asked: caught nowhere) | typing: here (31 of 37) and 16 unit tests; menu: here only (3). The guard against WebKit asking twice (undo-asked) is held by nothing on Linux |
 | keys | keys in a card and on the board (D1, D3, D9, D10, D13): Firefox's emptied last line, Tab, word deletes | 38 (2) | 12 / 24 / 15 | 0 | keys-tab, keys-last-line | tab: here and 1 unit test; last-line (db6ee2ec): here only and in Fx alone (5 cases) |
-| looks | browser zoom, dark colours, less motion, names for a screen reader (G4, G6, G7) | 27 | 9 / 18 / 20 | 1 (d01bdf83) |  |  |
-| link | links in a card: where drawn, what opens on click/tap, a card with one drawn as without | 22 | 15 / 15 / 14 | 4 (b03fd240, 889b9694, 2bbe2ae0, cea23af8) |  |  |
+| looks | browser zoom, dark colours, less motion, names for a screen reader (G4, G6, G7) | 27 | 9 / 18 / 20 | 1 (d01bdf83) | looks-name, looks-dark, looks-motion2, looks-icon (looks-motion: wrong plant, cards have no transition the case watches) | here only, one kind each, alike in 3 browsers. G4's four zooms (12 cases, 12 s) not planted |
+| link | links in a card: where drawn, what opens on click/tap, a card with one drawn as without | 22 | 15 / 15 / 14 | 4 (b03fd240, 889b9694, 2bbe2ae0, cea23af8) | link-noopener, link-bold, link-flick | bold: here only (3); noopener: here (10) and 1 unit test; flick: here (2, Cr's own cases) and 1 unit test |
 | done | Done on a phone deselects the card, so a swipe on it scrolls the board (#610) | 21 | 12 / 13 / 10 | 0 | done-leave, done-mouse | here and unit (5 and 2 tests); alike in 3 browsers |
 | paste | pasted and inserted lines stay lines; a lane's title stays one line (B1–B4) | 27 | 5 / 18 / 10 | 0 | cr-kept | here only, in Fx alone (4 cases): Firefox keeps a pasted carriage return |
-| new-lane | a new lane opens with its name ready to type, shortcuts' letters typed into it (#553) | 27 | 6 / 13 / 9 | 0 |  |  |
-| grow | a card grows in the frame its text grows | 6 | 7 / 10 / 10 | 0 |  |  |
+| new-lane | a new lane opens with its name ready to type, shortcuts' letters typed into it (#553) | 27 | 6 / 13 / 9 | 0 | new-lane-rename, new-lane-named | here (27 and 12) and unit (16 and 3 tests); alike in 3 browsers |
+| grow | a card grows in the frame its text grows | 6 | 7 / 10 / 10 | 0 | grow-ease, grow-clip | here only. ease: 3, alike; clip (1577a9c1): Cr alone |
 | silent | a page whose database never opens loads again (#419), Chromium only | 3 | 0 / 0 / 0 (23) | 0 |  |  |
 | drop-sight | a card dropped below a lane's cards, the lane's top off screen: the view goes with it | 8 | 11 / 6 / 5 | 0 |  |  |
 | text | zero-width spaces kept, right-to-left lines set from the right, long words (C1, C4, C5, C7) | 16 | 4 / 8 / 6 | 0 |  |  |
-| click | double-click on a title opens the card in WebKit; clicks on text (D6, E6) | 22 | 3 / 7 / 5 (2) | 1 (9b6f6cbc) |  |  |
-| drag | words dragged inside a card are kept; files and links dropped on the page (B6) | 13 | 4 / 6 / 4 | 0 |  |  |
+| click | double-click on a title opens the card in WebKit; clicks on text (D6, E6) | 22 | 3 / 7 / 5 (2) | 1 (9b6f6cbc) | click-menu (click-headline: not caught) | menu: here only (3). click-headline is 631fa9aa taken back, the WebKit double-click this file came for: green in all three on Linux, WebKit too |
+| drag | words dragged inside a card are kept; files and links dropped on the page (B6) | 13 | 4 / 6 / 4 | 0 | drag-words, drag-file | here only. words (49e34f0a): red in Cr and Fx, Wk green; file: 4 cases, alike |
 | killed | what was typed outlasts a killed browser (F3) | 3 | 2 / 8 / 3 | 1 (a6c34c47, CI's disk) |  |  |
 | drop | a dropped card stays over the others until it rests | 4 | 3 / 4 / 3 | 0 |  |  |
 | field-contract | DomField held to the field contract the hub's FakeField is held to | 24 | 2 / 5 / 2 | 0 (port taken once, 1 of 40) |  |  |

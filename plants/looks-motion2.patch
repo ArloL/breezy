@@ -1,0 +1,13 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..9d91e44f 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -26,7 +26,7 @@ export { WHEEL_REST } from "./board-camera.ts";
+ // Layout moves settle like UIKit's default spring; a lift pops slightly, as a drag lift on iOS does.
+ const SETTLE = { type: "spring", visualDuration: 0.35, bounce: 0 };
+ const LIFT = { type: "spring", visualDuration: 0.25, bounce: 0.35 };
+-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
++const reduced = () => !matchMedia("(prefers-reduced-motion: reduce)");
+ 
+ /** The part of the screen the board shows through, in screen points. */
+ export interface Area {

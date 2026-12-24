@@ -1,0 +1,12 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..cd9a938d 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -30,7 +30,6 @@
+ @media (prefers-color-scheme: dark) {
+   :root {
+     --paper: #1f1e1c;
+-    --ink: #e9e6df;
+     --ink2: rgb(233 230 223 / 0.68);
+     --ink3: rgb(233 230 223 / 0.42);
+     --hairline: rgb(233 230 223 / 0.12);

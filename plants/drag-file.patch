@@ -1,0 +1,12 @@
+diff --git a/web/main.ts b/web/main.ts
+index 3001dffc..71b71eed 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -293,7 +293,6 @@ document.addEventListener("paste", (e) => {
+ for (const type of ["dragover", "drop"] as const) document.addEventListener(type, (e) => {
+   const files = e.dataTransfer?.types.includes("Files");
+   if (!files && (e.target as Element).closest?.("input, textarea, [contenteditable=plaintext-only]")) return;
+-  e.preventDefault();
+   if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+ });
+ // what a held drag is over has moved, the board scrolled under it, as after a wheel's pan above

@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..3c111e24 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -281,7 +281,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
+ .measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .card, .lane, .sheet, button, .menu, .pill, .selection, #find, .plus, #keys { transition: none !important; }
++  .lane, .sheet, button, .menu, .pill, .selection, #find, .plus, #keys { transition: none !important; }
+ }
+ /* neither, until the boards are read and say which */
+ body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #keys) { display: none !important; }

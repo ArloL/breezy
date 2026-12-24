@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..4327b6a1 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -156,7 +156,7 @@ body {
+ .card.turned .back { display: block; }
+ /* growing between its faces, each at its own size, cross-faded by the view; sized by it on the camera's spring */
+ .card.turning { transition: filter 0.2s var(--ease); filter: drop-shadow(0 5px 9px rgb(0 0 0 / 0.24)); }
+-.card.turning .sheet { overflow: clip; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--ear)), calc(100% - var(--ear)) 100%, 0 100%); }
++.card.turning .sheet { overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--ear)), calc(100% - var(--ear)) 100%, 0 100%); }
+ .card.turning .ear { display: block; }
+ .card.turning.notes .ear { width: var(--ear); height: var(--ear); }
+ .card.turning .front { display: block; position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--front-w); }

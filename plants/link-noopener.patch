@@ -1,0 +1,11 @@
+diff --git a/web/links.ts b/web/links.ts
+index 4088e4cb..4aa8632f 100644
+--- a/web/links.ts
++++ b/web/links.ts
+@@ -43,5 +43,5 @@ export function drawLinks(el: HTMLElement) {
+ 
+ /** Opens `url` in a new tab that knows nothing of this one; nothing but http and https, as others write on the board too. */
+ export function openLink(url: string) {
+-  if (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol)) open(url, "_blank", "noopener,noreferrer");
++  if (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol)) open(url, "_blank");
+ }

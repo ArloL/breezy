@@ -1,0 +1,13 @@
+diff --git a/web/main.ts b/web/main.ts
+index 3001dffc..ecd9a407 100644
+--- a/web/main.ts
++++ b/web/main.ts
+@@ -212,7 +212,7 @@ addEventListener("pointerout", (e) => {
+ });
+ board.addEventListener("contextmenu", (e) => {
+   mouse.menu();
+-  if (!editor(e)) e.preventDefault();
++  e.preventDefault();
+ });
+ // a tap between the keyboard bar's buttons would take focus from the editor, which ends the edit
+ document.getElementById("keys")!.addEventListener("mousedown", (e) => e.preventDefault());

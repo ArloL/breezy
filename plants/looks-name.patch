@@ -1,0 +1,13 @@
+diff --git a/web/index.html b/web/index.html
+index 39557490..2d4f9895 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -49,7 +49,7 @@
+ <header id="top">
+   <div class="pill">
+     <button data-act="boards" aria-label="Boards" hidden><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+-    <button data-act="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
++    <button data-act="undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+     <button data-act="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+   </div>
+   <div class="people" hidden></div>

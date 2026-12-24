@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..d910a911 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -566,7 +566,7 @@ export class App {
+    * a tap for its first card deleted it (#624). */
+   private named() {
+     this.endEditing();
+-    if (this.ui.phone()) this.select([]);
++    
+   }
+ 
+   /** Whether what shows is too short for card `c` at `zoom`. */

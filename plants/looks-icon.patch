@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..a4e5e657 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -179,7 +179,7 @@ button {
+ button:disabled { color: var(--ink3); }
+ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+ /* --ink3 as the whole icon's opacity: as each stroke's colour, it doubled where two cross */
+-button:disabled svg, #find .field > svg { stroke: var(--ink); opacity: 0.42; }
++button:disabled svg, #find .field > svg { stroke: var(--ink3); }
+ button .strong, button.strong { font-weight: 600; color: var(--accent); }
+ 
+ #keys { background: var(--bar); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }

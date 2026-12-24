@@ -16,3 +16,9 @@ back	back-replace, back-activation	here only, one kind each, alike in 3 browsers
 lane-name	lane-name-scroll, lane-name-reveal	scroll: here only (9); reveal: here (6) and 1 unit test; alike in 3 browsers
 undo	undo-typing, undo-menu (undo-asked: caught nowhere)	typing: here (31 of 37) and 16 unit tests; menu: here only (3). The guard against WebKit asking twice (undo-asked) is held by nothing on Linux
 keys	keys-tab, keys-last-line	tab: here and 1 unit test; last-line (db6ee2ec): here only and in Fx alone (5 cases)
+looks	looks-name, looks-dark, looks-motion2, looks-icon (looks-motion: wrong plant, cards have no transition the case watches)	here only, one kind each, alike in 3 browsers. G4's four zooms (12 cases, 12 s) not planted
+link	link-noopener, link-bold, link-flick	bold: here only (3); noopener: here (10) and 1 unit test; flick: here (2, Cr's own cases) and 1 unit test
+click	click-menu (click-headline: not caught)	menu: here only (3). click-headline is 631fa9aa taken back, the WebKit double-click this file came for: green in all three on Linux, WebKit too
+drag	drag-words, drag-file	here only. words (49e34f0a): red in Cr and Fx, Wk green; file: 4 cases, alike
+new-lane	new-lane-rename, new-lane-named	here (27 and 12) and unit (16 and 3 tests); alike in 3 browsers
+grow	grow-ease, grow-clip	here only. ease: 3, alike; clip (1577a9c1): Cr alone
