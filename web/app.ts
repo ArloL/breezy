@@ -258,7 +258,7 @@ export class App {
     return R.cardsInRect(b, r, heightOf);
   }
 
-  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else where one let go there would go or in the open spot nearest it. */
+  /** A card at world point `w`: centred on it, with its top-left there, as a double-click on the Mac puts it, or, with +, by the last one made, else at the end of the lane there or in the open spot nearest it. */
   newCard(w: Point, anchor: "centre" | "corner" | "open" = "centre") {
     this.endEditing();
     this.turn(null);

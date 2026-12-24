@@ -173,8 +173,10 @@ test("cards made one after another with + stand in the order made, in a lane and
 
 test("a card made with + goes right below the last one, before what stood below that, and past a loose card in its way", () => {
   const k = (id: string, x: number, y: number) => ({ id, x, y, w: 240, text: id, color: 1 });
-  const inA = app({ cards: [k("a", 24, 72), k("b", 24, 144), k("c", 24, 216)], lanes: [{ ...lane, w: 288 }] });
+  const inA = app({ cards: [k("a", 24, 72), k("b", 24, 144)], lanes: [{ ...lane, w: 288 }] });
   plus(inA, { x: 144, y: 170 });
+  // one put below it by hand
+  inA.model.update((b) => void b.cards.push(k("c", 24, 300)));
   plus(inA, { x: 144, y: 440 });
   const text = [...inA.model.board.cards].sort((p, q) => p.y - q.y).map((c) => c.text).join(" ");
   assert.equal(text, "a b word word c");
@@ -216,6 +218,24 @@ test("with the last card made with + deleted, out of view or on another board, t
     }
     const n = plus(a, { x: 620, y: 5600 });
     assert.deepEqual([n.x, n.y], [504, 5568], gone);
+  }
+});
+
+test("with no card just made by +, the next goes to the end of the lane in view, and the view glides to show it, after Find too (#668)", async () => {
+  for (const phone of [false, true]) for (const found of [false, true]) {
+    const cards = Array.from({ length: 20 }, (_, i) => ({ id: `k${i}`, x: 24, y: 72 + i * 72, w: 240, text: `k${i}`, color: 1 }));
+    const a = app({ cards, lanes: [{ ...lane, w: 288, h: 1536 }] });
+    if (phone) (a.view as FakeView).screen = PHONE;
+    lookAt(a, 144);
+    if (found) a.reveal({ id: "k8", side: "title" });
+    const c = plus(a, a.view.toWorld(a.view.centre())), what = `${phone} ${found}`;
+    assert.deepEqual([c.x, c.y], [24, 1512], what);
+    for (let t = 0; !(a.view as FakeView).still(); t += 20) {
+      assert.ok(t < 3000, "never stood still");
+      await sleep(20);
+    }
+    const tl = a.view.toScreen(c), area = a.view.area();
+    assert.ok(tl.y >= area.top && tl.y + a.heightOf(c.id) * a.view.cam.zoom <= area.bottom, `${what}: out of sight`);
   }
 });
 
