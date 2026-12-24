@@ -1,11 +1,12 @@
 // Main's Mac jobs. A pull request waits for a Mac, an Intel one, only where it touches what the Mac app builds or reads
 // (scripts/mac-changes.sh), and never for the arm64 jobs, macos and desktop; the required check takes those skips, and the
 // pages job's where the change touches nothing the browsers' tests read (scripts/test/pages.test.ts), and no other. On
-// main the Intel job builds the release, which waits for no arm64 Mac.
+// main the Intel job builds the release, which waits for no arm64 Mac, and only where the push differs in such a file
+// from the release that is out: macos and desktop run on every push all the same.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -114,28 +115,132 @@ test("a pull request needs the Mac unless every file it changes is on the list; 
   assert.equal(answer("pull_request", [], "nothing"), "true", "a diff that fails");
 });
 
-test("a push to main and the schedule need the Mac, whatever changed", () => {
-  for (const event of ["push", "schedule", ""]) assert.equal(answer(event, ["docs/a.md"]), "true", event);
+test("the schedule needs the Mac, whatever changed", () => {
+  for (const event of ["schedule", ""]) assert.equal(answer(event, ["docs/a.md"]), "true", event);
+});
+
+type Release = { tag_name: string; draft: boolean; prerelease: boolean; assets: { name: string; state: string }[] };
+/** The latest release as GitHub answers it, with the feed and the app. */
+const out = (tag: string, over: Partial<Release> = {}): Release => ({
+  tag_name: tag, draft: false, prerelease: false, assets: [{ name: "appcast.xml", state: "uploaded" }, { name: "breezy-macos.zip", state: "uploaded" }], ...over,
+});
+type World = { event?: string; attempt?: string; origin?: boolean; depth?: number };
+
+/**
+ * scripts/mac-changes.sh's answer for a push to main, in a shallow clone as the changes job's: main is a first commit
+ * tagged v1 and then `commits`, each the files it changes, or their contents, tagged v2 and on; `latest` is what gh
+ * answers for the latest release, null for none.
+ */
+function pushed(commits: (string[] | Record<string, string>)[], latest: unknown, { event = "push", attempt = "1", origin = true, depth = 2 }: World = {}): string {
+  const dir = mkdtempSync(join(tmpdir(), "breezy-mac-changes-"));
+  const from = join(dir, "origin"), clone = join(dir, "clone"), bin = join(dir, "bin");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, timeout: 10_000, stdio: "pipe" });
+  mkdirSync(from);
+  mkdirSync(bin);
+  git(from, "init", "--quiet", "--initial-branch=main");
+  [{ "Breezy/App.swift": "released", "docs/a.md": "released" }, ...commits].forEach((commit, i) => {
+    for (const [f, text] of Array.isArray(commit) ? commit.map((f) => [f, `${i}`]) : Object.entries(commit)) {
+      mkdirSync(dirname(join(from, f!)), { recursive: true });
+      writeFileSync(join(from, f!), text!);
+    }
+    git(from, "add", "--all");
+    git(from, "commit", "--quiet", "--allow-empty", "--message", `${i}`);
+    git(from, "tag", `v${i + 1}`);
+  });
+  git(dir, "clone", "--quiet", "--no-tags", `--depth=${depth}`, `file://${from}`, clone);
+  if (!origin) git(clone, "remote", "set-url", "origin", `file://${from}-gone`);
+  writeFileSync(join(bin, "gh"), `#!/bin/bash
+[ "$*" = "api repos/o/r/releases/latest" ] || { echo "asked: $*" >&2; exit 2; }
+[ -f "${dir}/latest" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+cat "${dir}/latest"
+`);
+  chmodSync(join(bin, "gh"), 0o755);
+  if (latest !== null) writeFileSync(join(dir, "latest"), typeof latest === "string" ? latest : JSON.stringify(latest));
+  const r = spawnSync(script, [event], { cwd: clone, encoding: "utf8", timeout: 20_000,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ATTEMPT: attempt, GIT_CEILING_DIRECTORIES: tmpdir() } });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+}
+
+test("a push to main needs no Mac where every file that differs from the release that is out is on the list", () => {
+  assert.equal(pushed([["web/app.ts"]], out("v1")), "false", "only the web");
+  assert.equal(pushed([["docs/a.md", "README.md"]], out("v1")), "false", "only the docs");
+  assert.equal(pushed([[".github/workflows/nightly.yaml", "scripts/end-covered-runs.sh", "scripts/test/gate.test.ts"]], out("v1")), "false", "only CI");
+  assert.equal(pushed([["relay/package.json", "relay/package-lock.json"]], out("v1")), "false", "the relay's packages");
+  // pushes since the release, none with the app
+  assert.equal(pushed([["web/app.ts"], ["docs/a.md"], ["server/sync.php"], ["scenarios/cases.ts"]], out("v1")), "false");
+  assert.equal(pushed([["web/app.ts"], ["docs/a.md"], ["server/sync.php"]], out("v3")), "false");
+  // the app as it was released, after a change taken back
+  assert.equal(pushed([{ "Breezy/App.swift": "changed" }, { "Breezy/App.swift": "released", "web/app.ts": "new" }], out("v1")), "false");
+});
+
+test("a push to main needs the Mac for the app, BreezyKit, the project and a package's version", () => {
+  assert.equal(pushed([["Breezy/App.swift"]], out("v1")), "true", "the app");
+  assert.equal(pushed([["docs/a.md", "BreezyKit/Sources/BreezyKit/CanvasCore.swift"]], out("v1")), "true", "BreezyKit");
+  assert.equal(pushed([["project.yml"]], out("v1")), "true", "the project, which pins Sparkle");
+  assert.equal(pushed([["BreezyKit/Package.swift"]], out("v1")), "true", "BreezyKit's packages");
+  assert.equal(pushed([["mise.toml"]], out("v1")), "true", "XcodeGen's and Xcode's version");
+  assert.equal(pushed([["Breezy/Info.plist"]], out("v1")), "true");
+  assert.equal(pushed([[".github/workflows/main.yaml"]], out("v1")), "true", "what builds the release");
+  assert.equal(pushed([["Breezy/New.swift"], ["web/app.ts"]], out("v1")), "true", "a new file, a push ago");
+  assert.equal(pushed([{ "Breezy/App.swift": "changed" }, { "Breezy/App.swift": "released" }], out("v2")), "true", "taken back since a release with it");
+  assert.equal(pushed([["new.txt"]], out("v1")), "true", "a file of no known kind");
+  assert.equal(pushed([["docs/ä.md"]], out("v1")), "true", "a name git quotes");
+});
+
+test("a push without the app makes up for a release with it that never came out", () => {
+  // v2 changed the app and was tagged, and its release failed, was cancelled or was skipped: v1 is still the latest
+  assert.equal(pushed([["Breezy/App.swift"], ["docs/a.md"]], out("v1")), "true");
+  assert.equal(pushed([["Breezy/App.swift"], ["docs/a.md"], ["web/app.ts"], ["docs/a.md"]], out("v1"), { depth: 1 }), "true", "pushes later, in a clone of one commit");
+  // and once it is out, the next push without the app needs none
+  assert.equal(pushed([["Breezy/App.swift"], ["docs/a.md"]], out("v2")), "false");
+  assert.equal(pushed([["Breezy/App.swift"], ["docs/a.md"], ["web/app.ts"]], out("v3")), "false");
+});
+
+test("a push to main needs the Mac wherever the release that is out cannot be told", () => {
+  const docs = [["docs/a.md"]];
+  assert.equal(pushed(docs, out("v1")), "false");
+  assert.equal(pushed(docs, null), "true", "no release, or no answer");
+  assert.equal(pushed(docs, ""), "true", "an empty answer");
+  assert.equal(pushed(docs, "<html>502</html>"), "true", "no JSON");
+  assert.equal(pushed(docs, {}), "true", "no tag");
+  assert.equal(pushed(docs, out("")), "true", "an empty tag");
+  assert.equal(pushed(docs, out("v9")), "true", "a tag the repository lacks");
+  assert.equal(pushed(docs, out("main")), "true", "a branch for a tag");
+  assert.equal(pushed(docs, out("--upload-pack=x")), "true", "an option for a tag");
+  assert.equal(pushed(docs, out("v1", { draft: true })), "true", "a draft");
+  assert.equal(pushed(docs, out("v1", { prerelease: true })), "true", "a prerelease");
+  assert.equal(pushed(docs, out("v1", { assets: [] })), "true", "a release with no app");
+  assert.equal(pushed(docs, out("v1", { assets: [{ name: "breezy-macos.zip", state: "uploaded" }] })), "true", "a release with no feed");
+  assert.equal(pushed(docs, out("v1", { assets: [{ name: "appcast.xml", state: "uploaded" }, { name: "breezy-macos.zip", state: "new" }] })), "true", "an app half uploaded");
+  assert.equal(pushed(docs, out("v1"), { origin: false }), "true", "a fetch that fails");
+  assert.equal(pushed(docs, out("v2")), "true", "nothing differs: the release is of this commit");
+  assert.equal(pushed([[]], out("v1")), "true", "nothing differs: an empty commit");
+  // asked for by hand, as a run started again releases today
+  assert.equal(pushed(docs, out("v1"), { attempt: "2" }), "true", "a run started again");
+  assert.equal(pushed(docs, out("v1"), { attempt: "" }), "true", "no attempt's number");
+  assert.equal(pushed(docs, out("v1"), { event: "schedule" }), "true", "the schedule");
 });
 
 /** The job `name` of Main, from its key to the next job's. */
 const job = (name: string, yaml = main) => new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)+`, "m").exec(yaml)?.[0] ?? "";
 
-test("the changes job asks the script, on the merge commit and its parents", () => {
+test("the changes job asks the script, on the merge commit and its parents, and may ask for the latest release", () => {
   const changes = job("changes");
   assert.match(changes, /^    runs-on: ubuntu-slim$/m);
   assert.match(changes, /^    outputs:\n      mac: \$\{\{ steps\.mac\.outputs\.mac \}\}$/m);
   assert.match(changes, /^        fetch-depth: 2$/m);
-  assert.match(changes, /^    - id: mac\n      env:\n        EVENT: \$\{\{ github\.event_name \}\}\n      run: echo "mac=\$\(scripts\/mac-changes\.sh "\$EVENT"\)" >> "\$\{GITHUB_OUTPUT\}"$/m);
+  assert.match(changes, /^    permissions:\n      contents: read$/m);
+  assert.match(changes, /^    - id: mac\n      env:\n        EVENT: \$\{\{ github\.event_name \}\}\n        GH_TOKEN: \$\{\{ github\.token \}\}\n      run: echo "mac=\$\(scripts\/mac-changes\.sh "\$EVENT"\)" >> "\$\{GITHUB_OUTPUT\}"$/m);
 });
 
 /** The step of the job `text` named `name`, or the one that uses the action `name`. */
 const step = (text: string, name: string) => text.split(/^(?=    - )/m).find((s) => s.startsWith(`    - name: ${name}\n`) || s.startsWith(`    - uses: ${name}@`)) ?? "";
 
-test("a pull request builds on an Intel Mac unless the changes job said false, and no arm64 job runs on one", () => {
+test("a pull request, and a run on main with a version, build on an Intel Mac unless the changes job said false, and no arm64 job runs on a pull request", () => {
   const build = job("macos-build");
   assert.match(build, /^    needs:\n    - changes\n    - version$/m);
-  assert.match(build, /^    if: \$\{\{ !cancelled\(\) && \(github\.event_name == 'pull_request' && needs\.changes\.outputs\.mac != 'false' \|\| github\.event_name != 'pull_request' && needs\.version\.result == 'success'\) \}\}$/m);
+  assert.match(build, /^    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.mac != 'false' && \(github\.event_name == 'pull_request' \|\| needs\.version\.result == 'success'\) \}\}$/m);
   assert.match(build, /^    runs-on: macos-26-intel$/m);
   assert.match(step(build, "Test BreezyKit"), /^      run: swift test --package-path BreezyKit$/m);
   assert.doesNotMatch(step(build, "Test BreezyKit"), /if:/);
@@ -171,7 +276,8 @@ test("on main the Intel job releases the app it builds for arm64, and the releas
     assert.match(job(name), /^    needs:\n    - version\n    - macos-build\n/m, name);
     assert.doesNotMatch(job(name), /- macos\n/, name);
   }
-  // !cancelled(), as a red changes job would skip them otherwise, and so each needed job's result by name
+  // !cancelled(), as a red changes job would skip them otherwise, and so each needed job's result by name: a skipped
+  // macos-build, where the app is as released, skips both
   const released = "!cancelled\\(\\) && needs\\.version\\.result == 'success' && needs\\.version\\.outputs\\.newest == 'true' && needs\\.macos-build\\.result == 'success'";
   assert.match(job("appcast"), new RegExp(`^    if: \\$\\{\\{ ${released} \\}\\}$`, "m"));
   assert.match(job("release"), new RegExp(`^    if: \\$\\{\\{ ${released} && needs\\.appcast\\.result == 'success' \\}\\}$`, "m"));
@@ -215,6 +321,21 @@ test("the required check is green on a pull request with macos and desktop skipp
   assert.ok(passes("pull_request", green(sparePages)));
   assert.ok(passes("pull_request", green({ ...spare, ...sparePages, changes: { result: "success", outputs: { mac: "false", pages: "false" } } })));
   for (const event of ["push", "schedule"]) assert.ok(passes(event, green()), event);
+});
+
+// a push to main with the app as it was released
+const unbuilt: Needs = { changes: { result: "success", outputs: { mac: "false", pages: "true" } }, "macos-build": skip };
+
+test("the required check is green on main with macos-build skipped where changes said false, and with no other job skipped", () => {
+  assert.ok(passes("push", green(unbuilt)));
+  for (const name of ["macos", "desktop", "pages", "web", "sync", "android", "changes"]) assert.ok(!passes("push", green({ ...unbuilt, [name]: skip })), `${name} skipped`);
+  for (const name of Object.keys(green())) for (const result of ["failure", "cancelled"]) assert.ok(!passes("push", green({ ...unbuilt, [name]: { result } })), `${name} ${result}`);
+  // with no answer, with the pages' answer alone, or with the changes job red
+  assert.ok(!passes("push", green({ ...unbuilt, changes: { result: "success", outputs: {} } })));
+  assert.ok(!passes("push", green({ ...unbuilt, changes: { result: "success", outputs: { pages: "false" } } })));
+  assert.ok(!passes("push", green({ ...unbuilt, changes: { result: "failure", outputs: { mac: "false" } } })));
+  // pages' answer is a pull request's alone
+  assert.ok(!passes("push", green({ ...unbuilt, changes: { result: "success", outputs: { mac: "false", pages: "false" } }, pages: skip })));
 });
 
 test("the required check is red for a red, cancelled or missing job, and for any other skip", () => {
