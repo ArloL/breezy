@@ -208,8 +208,8 @@ extension Board {
   /// it has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays
   /// the one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it
   /// always gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it.
-  /// Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw it at, off the grid under
-  /// the pointer and no further than it may grow.
+  /// Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw
+  /// it at, off the grid under the pointer and no further than it may grow.
   @discardableResult
   public mutating func resizeLane(_ id: String, w: Double, h: Double, also: [Rect] = []) -> Vector? {
     guard let i = laneIndex(id) else { return nil }
