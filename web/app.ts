@@ -288,15 +288,16 @@ export class App {
     return R.laneUnder(this.view.shown(), this.showing());
   }
 
-  /** A lane right of the last one made, else centred on world point `p`, by default the middle of the view, its name ready to type; nothing during a drag. */
-  newLane(p: Point = this.view.toWorld(this.view.centre())) {
+  /** A lane right of the last one made, else centred on the middle of the view; at world point `at`, where a pointer is, the last one counts only while seen and else the lane is centred there; its name ready to type; nothing during a drag. */
+  newLane(at?: Point) {
+    const p = at ?? this.view.toWorld(this.view.centre());
     this.endEditing();
     if (this.model.inGesture) return;
     this.model.begin();
     const [shown, heightOf] = this.shown();
     let id!: string;
     this.model.update((b) => {
-      const s = R.laneSpot(shown, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, heightOf, this.made.map((m) => m.id), this.showing());
+      const s = R.laneSpot(shown, p.x - R.LANE_W / 2, p.y - R.LANE_H / 2, heightOf, this.made.map((m) => m.id), at && this.showing());
       id = R.addLane(b, s.x, s.y);
       this.stack(b);
     });

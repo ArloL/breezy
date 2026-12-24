@@ -275,10 +275,11 @@ export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, mad
 }
 
 /** Where a new lane with its top-left near (`x`, `y`) goes: the first place right of the last lane `made` that is still
- * there, tops level, while that is seen in `view`; else the nearest open spot. */
-export function laneSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: string[], view: Rect) {
+ * there, tops level; else the nearest open spot. Where a pointer says where, `view` is what it sees, and the last lane
+ * counts only while seen in it. */
+export function laneSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: string[], view?: Rect) {
   const l = made.map((id) => lane(b, id)).findLast((l) => l);
-  if (l && seen(l, view)) return clearFrom(b, { x: l.x, y: l.y, w: LANE_W, h: LANE_H }, "x", "w", heightOf);
+  if (l && (!view || seen(l, view))) return clearFrom(b, { x: l.x, y: l.y, w: LANE_W, h: LANE_H }, "x", "w", heightOf);
   return openSpot(b, LANE_W, LANE_H, x, y, heightOf);
 }
 
