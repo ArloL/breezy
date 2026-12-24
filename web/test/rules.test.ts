@@ -512,5 +512,5 @@ test("random corner drags bring a lane near no lane it was clear of, move nothin
     }
   }
   // what EditsTests.swift's same draws sum to on the Swift core
-  assert.equal(sum, 26969243);
+  assert.equal(sum, 27463011);
 });

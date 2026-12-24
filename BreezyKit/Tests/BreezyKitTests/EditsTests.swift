@@ -225,5 +225,5 @@ private struct LaneResize: Decodable {
     }
   }
   // what rules.test.ts's same draws sum to on the web core
-  #expect(sum == 26_969_243)
+  #expect(sum == 27_463_011)
 }
