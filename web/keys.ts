@@ -22,6 +22,7 @@ export interface KeyApp {
   endEditing(): void;
   selectedCards(): Card[];
   zoomBy(f: number): void;
+  input: { drag: { action: string } | null; dragCancel(): void };
   zoomTo(z: number): void;
   switchSide(): void;
   turn(id: string | null): void;
@@ -125,8 +126,13 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
       const id = mouse.hoveredCard() ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
       return app.turn(id === s.turned ? null : id);
     }
-    // a menu's Esc closes only the menu
-    case "escape": return ui.menuOpen() ? ui.closeMenu() : s.turned ? app.turn(null) : app.select([]);
+    // a menu's Esc closes only the menu, a drag's only undoes the drag
+    case "escape": {
+      if (ui.menuOpen()) return ui.closeMenu();
+      const d = app.input.drag;
+      if (d && d.action !== "pan") return app.input.dragCancel();
+      return s.turned ? app.turn(null) : app.select([]);
+    }
     case "delete": return s.selection.size && app.removeSelection();
     case "new-lane": return app.newLane(mouse.pointer ? app.view.toWorld(mouse.pointer) : undefined);
     default:

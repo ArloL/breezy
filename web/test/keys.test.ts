@@ -146,6 +146,7 @@ test("an Esc that closes a menu does nothing else: what is selected stays select
   const mk = (open: boolean) =>
     ({
       state: { selection: new Set(["a"]), turned: null },
+      input: { drag: null },
       ui: { menuOpen: () => open, closeMenu: () => calls.push("close") },
       select: () => calls.push("select"),
       turn: () => calls.push("turn"),
