@@ -393,7 +393,7 @@ export function cardsInLane(b: Board, id: string, heightOf: HeightOf) {
  * began on with others' changes since, but those of `taken`, which another holds or writes in and which stay where that
  * one sees them. All fit in a lane as wide as the widest that goes along, which its column centres, and reaching to the
  * end of each that stays. */
-export function carry(b: Board, id: string, w: number, heightOf: HeightOf, taken: ReadonlySet<string> = new Set()): Carried {
+export function carry(b: Board, id: string, w: number, heightOf: HeightOf, taken: { has(id: string): boolean } = new Set<string>()): Carried {
   const all = cardsInLane(b, id, heightOf), cards = all.filter((c) => !taken.has(c.id)), x = lane(b, id)?.x ?? 0;
   return { w, cards: cards.map(({ id, x, y }) => ({ id, x, y })), fit: Math.max(0, ...all.map((c) => (taken.has(c.id) ? c.x + c.w - x : c.w))) };
 }
