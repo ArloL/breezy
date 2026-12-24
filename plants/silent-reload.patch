@@ -1,0 +1,12 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..e49f7067 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -47,7 +47,6 @@ export class Library {
+         again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
+         reload: () => {
+           console.warn("storage silent: the page loads again");
+-          location.reload();
+         },
+         say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
+         unsay: () => (document.getElementById("sheet")!.hidden = true),

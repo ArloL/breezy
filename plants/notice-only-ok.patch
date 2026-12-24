@@ -1,0 +1,13 @@
+diff --git a/web/sheet.ts b/web/sheet.ts
+index 7abccd6e..7aff4b07 100644
+--- a/web/sheet.ts
++++ b/web/sheet.ts
+@@ -12,7 +12,7 @@ export interface Answer {
+  * Passing `value` shows the field. Esc or a click beside the sheet is Cancel, when it has one. A `notice` has only
+  * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
+  */
+-export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = onlyOk({ ok, danger, cancel, choices }) }: {
++export function ask({ title, message = "", value, placeholder = "", ok = "OK", danger = null, cancel = "Cancel", choices = [], notice = false }: {
+   title: string;
+   message?: string;
+   value?: string;

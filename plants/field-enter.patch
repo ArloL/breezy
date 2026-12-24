@@ -1,0 +1,12 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..dd5a96eb 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -297,7 +297,6 @@ export class DomField implements Field {
+       const enter = on.enter;
+       el.onkeydown = (ev) => {
+         if (ev.key !== "Enter" || composingKey(ev)) return;
+-        ev.preventDefault();
+         enter();
+       };
+     }

@@ -1,0 +1,13 @@
+diff --git a/web/wheel.ts b/web/wheel.ts
+index 27e5b8b0..d09fc466 100644
+--- a/web/wheel.ts
++++ b/web/wheel.ts
+@@ -24,7 +24,7 @@ export function wheelAction({ deltaX, deltaY, deltaMode, ctrlKey, metaKey, shift
+     const d = Math.max(-MAX_ZOOM_DELTA, Math.min(MAX_ZOOM_DELTA, deltaY * unit));
+     return { zoom: Math.exp(-d * ZOOM_PER_PT), notch: deltaMode !== 0 || Math.abs(deltaY * unit) >= MAX_ZOOM_DELTA };
+   }
+-  if (shiftKey && !deltaX && !mac) return { pan: { x: -deltaY * unit, y: 0 } };
++  
+   return { pan: { x: -deltaX * unit, y: -deltaY * unit } };
+ }
+ 

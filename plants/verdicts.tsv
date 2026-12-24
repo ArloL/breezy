@@ -22,3 +22,20 @@ click	click-menu (click-headline: not caught)	menu: here only (3). click-headlin
 drag	drag-words, drag-file	here only. words (49e34f0a): red in Cr and Fx, Wk green; file: 4 cases, alike
 new-lane	new-lane-rename, new-lane-named	here (27 and 12) and unit (16 and 3 tests); alike in 3 browsers
 grow	grow-ease, grow-clip	here only. ease: 3, alike; clip (1577a9c1): Cr alone
+drop	drop-above	here only (4: mouse ×3, finger in Cr)
+taken	taken-up, drop-above	here only (3 each), alike
+drop-sight	drop-sight-reveal	here (4 of 8) and 9 unit tests; the "rests in sight, board stays" kind (4) not red
+pointer-name	pointer-name	here only (3), alike
+hidden	hidden-end	here (6) and 2 unit tests, alike
+notice	notice-only-ok	here only (6 of 7), alike; no unit test red
+wheel	wheel-turned, wheel-shift	here and unit (8 and 1 tests); turned also red in native.e2e; 10 other page files turn a wheel
+swipe	swipe-auto	here only (3): the style is read, no browser swipes
+silent	silent-reload	here only (3, Chromium)
+text	text-zwsp, text-rtl	here only (7 and 3), alike; C7 and the composed title's case red under zwsp in Cr
+update	update-edit	here (3) and 1 unit test, alike
+killed	killed-typed (killed-late: wrong plant, typing has its own timer)	here (3) and 4 unit tests, alike
+field-contract	field-enter, field-caret	enter: here only and in no other page file (3); caret: here (12), click's D6 (6) and keys (22), no unit test
+harness	—	the harness's own code, no plant in web/ applies; not judged
+agent	—	the scenarios' agent, no plant in web/ applies; not judged
+sight-reader	—	web/sight.ts's reader in Chromium; not planted (1 s)
+rows	—	the rows' list, no browser; not judged

@@ -1,0 +1,13 @@
+diff --git a/web/presence.ts b/web/presence.ts
+index 689176d8..a498243d 100644
+--- a/web/presence.ts
++++ b/web/presence.ts
+@@ -78,7 +78,7 @@ export class Presence {
+       const name = el.lastChild as HTMLElement;
+       name.textContent = c.person.name;
+       // it covered what they write; the card they hold has their name above it
+-      name.hidden = this.carets.some((w) => w.key === c.key);
++      name.hidden = false;
+       const p = this.view.toScreen(c);
+       el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+     }

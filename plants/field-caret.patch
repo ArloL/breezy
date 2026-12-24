@@ -1,0 +1,12 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..f1c86438 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -302,7 +302,6 @@ export class DomField implements Field {
+       };
+     }
+     el.focus({ preventScroll: true });
+-    this.caretToEnd(text);
+   }
+ 
+   text() {

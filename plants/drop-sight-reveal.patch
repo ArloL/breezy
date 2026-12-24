@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..be807af7 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -731,7 +731,7 @@ export class App {
+     const [y, t] = along(r.y, r.h, h.y, h.h, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
+     if (!revealing(cam, { x, y, w, h: t }, a, "top", 0)) return;
+     // a lane is gone to whole: the least pan may leave its title out
+-    const pan = this.view.reveal(lane ? r : { x, y, w, h: t });
++    const pan = lane ? this.view.reveal(r) : null;
+     if (pan) this.flight.note("decision", "reveal", { path: "drop", pan: [Math.round(pan.x), Math.round(pan.y)] });
+   }
+ 

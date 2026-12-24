@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..3fe7c33b 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -141,7 +141,7 @@ body {
+ .card.editing .ear { pointer-events: none; }
+ 
+ /* each paragraph goes the way its first letter reads, as AppKit's do */
+-.front, .notes, .heading, .lane .title { unicode-bidi: plaintext; }
++
+ .front { padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink2); outline: none; }
+ .headline { font-weight: 600; color: var(--ink); }
+ /* a press is on the front, not on the title's span: the edit a double-click opens draws the span afresh, and WebKit, the

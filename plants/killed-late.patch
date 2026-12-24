@@ -1,0 +1,13 @@
+diff --git a/web/binding.ts b/web/binding.ts
+index 83d494ca..3275e95c 100644
+--- a/web/binding.ts
++++ b/web/binding.ts
+@@ -77,7 +77,7 @@ export class Binding {
+       return;
+     }
+     clearTimeout(this.timer);
+-    this.timer = setTimeout(() => this.flush(), 300);
++    this.timer = setTimeout(() => this.flush(), 30000);
+   }
+ 
+   /** Flushes typing, then waits 300 ms before the next flush while keys keep coming. */

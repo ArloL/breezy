@@ -1,0 +1,12 @@
+diff --git a/web/binding.ts b/web/binding.ts
+index 83d494ca..3509a30a 100644
+--- a/web/binding.ts
++++ b/web/binding.ts
+@@ -73,7 +73,6 @@ export class Binding {
+     if (this.waiting && !this.model.inGesture) return this.pull();
+     if (this.parted()) return;
+     if (this.model.inGesture && this.editing()) {
+-      if (!this.throttled) this.typed();
+       return;
+     }
+     clearTimeout(this.timer);

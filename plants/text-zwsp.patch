@@ -1,0 +1,12 @@
+diff --git a/web/field.ts b/web/field.ts
+index 39c3ba56..41c93117 100644
+--- a/web/field.ts
++++ b/web/field.ts
+@@ -58,7 +58,6 @@ const seeded = new WeakSet<HTMLElement>();
+ 
+ /** `s`, of `el`'s text from its start, without composing's zero-width space, which what is composed goes before. */
+ function unseeded(el: HTMLElement, s: string) {
+-  if (!seeded.has(el)) return s;
+   const at = s.split("\n", 1)[0].lastIndexOf("\u200b");
+   return at < 0 ? s : s.slice(0, at) + s.slice(at + 1);
+ }

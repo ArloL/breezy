@@ -21,22 +21,22 @@
 | paste | pasted and inserted lines stay lines; a lane's title stays one line (B1–B4) | 27 | 5 / 18 / 10 | 0 | cr-kept | here only, in Fx alone (4 cases): Firefox keeps a pasted carriage return |
 | new-lane | a new lane opens with its name ready to type, shortcuts' letters typed into it (#553) | 27 | 6 / 13 / 9 | 0 | new-lane-rename, new-lane-named | here (27 and 12) and unit (16 and 3 tests); alike in 3 browsers |
 | grow | a card grows in the frame its text grows | 6 | 7 / 10 / 10 | 0 | grow-ease, grow-clip | here only. ease: 3, alike; clip (1577a9c1): Cr alone |
-| silent | a page whose database never opens loads again (#419), Chromium only | 3 | 0 / 0 / 0 (23) | 0 |  |  |
-| drop-sight | a card dropped below a lane's cards, the lane's top off screen: the view goes with it | 8 | 11 / 6 / 5 | 0 |  |  |
-| text | zero-width spaces kept, right-to-left lines set from the right, long words (C1, C4, C5, C7) | 16 | 4 / 8 / 6 | 0 |  |  |
+| silent | a page whose database never opens loads again (#419), Chromium only | 3 | 0 / 0 / 0 (23) | 0 | silent-reload | here only (3, Chromium) |
+| drop-sight | a card dropped below a lane's cards, the lane's top off screen: the view goes with it | 8 | 11 / 6 / 5 | 0 | drop-sight-reveal | here (4 of 8) and 9 unit tests; the "rests in sight, board stays" kind (4) not red |
+| text | zero-width spaces kept, right-to-left lines set from the right, long words (C1, C4, C5, C7) | 16 | 4 / 8 / 6 | 0 | text-zwsp, text-rtl | here only (7 and 3), alike; C7 and the composed title's case red under zwsp in Cr |
 | click | double-click on a title opens the card in WebKit; clicks on text (D6, E6) | 22 | 3 / 7 / 5 (2) | 1 (9b6f6cbc) | click-menu (click-headline: not caught) | menu: here only (3). click-headline is 631fa9aa taken back, the WebKit double-click this file came for: green in all three on Linux, WebKit too |
 | drag | words dragged inside a card are kept; files and links dropped on the page (B6) | 13 | 4 / 6 / 4 | 0 | drag-words, drag-file | here only. words (49e34f0a): red in Cr and Fx, Wk green; file: 4 cases, alike |
-| killed | what was typed outlasts a killed browser (F3) | 3 | 2 / 8 / 3 | 1 (a6c34c47, CI's disk) |  |  |
-| drop | a dropped card stays over the others until it rests | 4 | 3 / 4 / 3 | 0 |  |  |
-| field-contract | DomField held to the field contract the hub's FakeField is held to | 24 | 2 / 5 / 2 | 0 (port taken once, 1 of 40) |  |  |
-| notice | notices with only OK close on Enter and Escape (#550) | 7 | 1 / 4 / 3 (1) | 0 |  |  |
-| update | a version deployed during an edit waits for its end (goal 1e), real service worker | 3 | 2 / 5 / 2 | 0 |  |  |
-| hidden | a page hidden in mid-edit ends the edit as the field does (#578) | 6 | 2 / 4 / 2 | 0 |  |  |
-| swipe | overscroll-behavior that keeps Firefox from swiping back a page (E7) | 3 | 1 / 2 / 4 | 0 |  |  |
-| taken | a card the other person drags is drawn over the resting ones until it rests (#647) | 3 | 2 / 3 / 2 | 0 |  |  |
-| wheel | a wheel pans; ⇧-wheel sideways off the Mac in Firefox (E2) | 4 | 1 / 3 / 3 | 0 |  |  |
-| pointer-name | the name at another's pointer does not cover the card they write in | 3 | 1 / 3 / 1 | 0 |  |  |
-| harness | the harness: recording a row's run, a case that never ends is ended and logged | 5 | 0 / 0 / 0 (4) | — |  |  |
-| agent | the scenarios' agent that reads an iPhone's page; Chromium posing as an iPhone | 6 | 0 / 0 / 0 (1) | — |  |  |
-| rows | the rows' list itself (no browser) | 11 | 0 / 0 / 0 | — |  |  |
-| sight-reader | the sight check's reader of a caret with no box (Chrome on Android), Chromium | 3 | 0 / 0 / 0 | — |  |  |
+| killed | what was typed outlasts a killed browser (F3) | 3 | 2 / 8 / 3 | 1 (a6c34c47, CI's disk) | killed-typed (killed-late: wrong plant, typing has its own timer) | here (3) and 4 unit tests, alike |
+| drop | a dropped card stays over the others until it rests | 4 | 3 / 4 / 3 | 0 | drop-above | here only (4: mouse ×3, finger in Cr) |
+| field-contract | DomField held to the field contract the hub's FakeField is held to | 24 | 2 / 5 / 2 | 0 (port taken once, 1 of 40) | field-enter, field-caret | enter: here only and in no other page file (3); caret: here (12), click's D6 (6) and keys (22), no unit test |
+| notice | notices with only OK close on Enter and Escape (#550) | 7 | 1 / 4 / 3 (1) | 0 | notice-only-ok | here only (6 of 7), alike; no unit test red |
+| update | a version deployed during an edit waits for its end (goal 1e), real service worker | 3 | 2 / 5 / 2 | 0 | update-edit | here (3) and 1 unit test, alike |
+| hidden | a page hidden in mid-edit ends the edit as the field does (#578) | 6 | 2 / 4 / 2 | 0 | hidden-end | here (6) and 2 unit tests, alike |
+| swipe | overscroll-behavior that keeps Firefox from swiping back a page (E7) | 3 | 1 / 2 / 4 | 0 | swipe-auto | here only (3): the style is read, no browser swipes |
+| taken | a card the other person drags is drawn over the resting ones until it rests (#647) | 3 | 2 / 3 / 2 | 0 | taken-up, drop-above | here only (3 each), alike |
+| wheel | a wheel pans; ⇧-wheel sideways off the Mac in Firefox (E2) | 4 | 1 / 3 / 3 | 0 | wheel-turned, wheel-shift | here and unit (8 and 1 tests); turned also red in native.e2e; 10 other page files turn a wheel |
+| pointer-name | the name at another's pointer does not cover the card they write in | 3 | 1 / 3 / 1 | 0 | pointer-name | here only (3), alike |
+| harness | the harness: recording a row's run, a case that never ends is ended and logged | 5 | 0 / 0 / 0 (4) | — | — | the harness's own code, no plant in web/ applies; not judged |
+| agent | the scenarios' agent that reads an iPhone's page; Chromium posing as an iPhone | 6 | 0 / 0 / 0 (1) | — | — | the scenarios' agent, no plant in web/ applies; not judged |
+| rows | the rows' list itself (no browser) | 11 | 0 / 0 / 0 | — | — | the rows' list, no browser; not judged |
+| sight-reader | the sight check's reader of a caret with no box (Chrome on Android), Chromium | 3 | 0 / 0 / 0 | — | — | web/sight.ts's reader in Chromium; not planted (1 s) |

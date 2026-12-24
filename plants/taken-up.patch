@@ -1,0 +1,13 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..04b73a89 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -492,7 +492,7 @@ export class View {
+     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
+     const e = this.element(c.id, this.cardsEl, SHEET);
+     // what the other person holds lies over the resting cards as on their screen (#647), under what is lifted here
+-    const lifted = s.lifted.has(c.id), up = lifted || !!who;
++    const lifted = s.lifted.has(c.id), up = lifted;
+     const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, s.refused === c.id, p]);
+     if (e.key === key && (!e.above || up || moving(e))) return;
+     e.key = key;

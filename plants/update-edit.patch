@@ -1,0 +1,13 @@
+diff --git a/web/update.ts b/web/update.ts
+index 92ab8276..d6d6a0f2 100644
+--- a/web/update.ts
++++ b/web/update.ts
+@@ -64,7 +64,7 @@ export function startUpdates(app: App) {
+     const hiddenFor = Date.now() - hiddenAt;
+     const due = shouldReload({ running, latest: latest(await ask("status", 2000)), hiddenFor, editing: false });
+     // a reload that loses text is worse than none this time: the next return tries again
+-    if (due && await saved(app) && !app.state.editing && !app.state.renaming) {
++    if (due && await saved(app) ) {
+       location.reload();
+       return;
+     }

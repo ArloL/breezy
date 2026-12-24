@@ -1,0 +1,13 @@
+diff --git a/web/wheel.ts b/web/wheel.ts
+index 27e5b8b0..fe99b367 100644
+--- a/web/wheel.ts
++++ b/web/wheel.ts
+@@ -25,7 +25,7 @@ export function wheelAction({ deltaX, deltaY, deltaMode, ctrlKey, metaKey, shift
+     return { zoom: Math.exp(-d * ZOOM_PER_PT), notch: deltaMode !== 0 || Math.abs(deltaY * unit) >= MAX_ZOOM_DELTA };
+   }
+   if (shiftKey && !deltaX && !mac) return { pan: { x: -deltaY * unit, y: 0 } };
+-  return { pan: { x: -deltaX * unit, y: -deltaY * unit } };
++  return { pan: { x: -deltaX * unit, y: deltaY * unit } };
+ }
+ 
+ // A trackpad's momentum, which browsers do not mark, is a run of deltas that never grow: this many, about 50 ms, from

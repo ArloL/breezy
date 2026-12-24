@@ -1,0 +1,13 @@
+diff --git a/web/style.css b/web/style.css
+index 2f0051d5..40905648 100644
+--- a/web/style.css
++++ b/web/style.css
+@@ -348,7 +348,7 @@ body:not([data-screen="boards"]) #boards { display: none; }
+ #board.native::-webkit-scrollbar { display: none; }
+ /* a trackpad's push into the board's left edge was Firefox's back swipe, which left the board; contained, it stretches,
+    where `none` does not */
+-@media (pointer: fine) { #board.native { overscroll-behavior: contain; } }
++
+ #board.native .grid { visibility: hidden; position: fixed; }
+ #board.native .native-content { position: relative; transform-origin: 0 0; background-color: var(--paper); }
+ .native-dots { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px); }

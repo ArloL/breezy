@@ -1,0 +1,14 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..72967231 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -525,8 +525,7 @@ export class App {
+   /** The page is hidden: the edit or rename in progress ends as its field's `done` ends it, and with none nothing is
+    * touched, so that keys stay `blocked` or `refused`. */
+   hidden() {
+-    if (this.state.renaming) this.named();
+-    else if (this.state.editing) this.leaveEditing();
++    if (this.state.renaming || this.state.editing) this.endEditing();
+   }
+ 
+   /** Turn while editing: turns the card and goes on editing the other side, in the same undo step. */
