@@ -90,7 +90,7 @@ To go with it:
 - So what one sees while dragging is what stays, but where cards need more height (F5). It is the stacking at the drop, unchanged by this branch.
 - A loose card between two lanes: main widened over the card and the next lane, the branch stops short of the lane. The card did not move.
 - Narrowed from two columns to one: the cards of the second column stay where they were, loose, as on main.
-- A card held or typed in by the other person, in the lane being resized: 25 runs, no jump at the drop, boards the same. Such a card in the *neighbour's* lane I did not run.
+- A card held or typed in by the other person, in the lane being resized: 20 runs set out to do it, no jump at the drop, boards the same. Fewer really did, as some lanes had no card and the simulated Mac can't type; I did not count them, so this is thin. Such a card in the *neighbour's* lane I did not run.
 
 ## 4. Two people
 
