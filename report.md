@@ -1,1 +1,1 @@
-generated cases through both cores; random runs in the background
+read places near a lane's end; random runs go on
