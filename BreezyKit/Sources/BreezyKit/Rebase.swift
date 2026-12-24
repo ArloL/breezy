@@ -96,16 +96,20 @@ extension Board {
   /// this, stored as `raw`: they stack around it but write no place for it, so where they moved cards past each other, the
   /// room they left tells where it is for them; else it goes where it changes sides with the fewest cards, and of such
   /// places to one with room. The lane's end has room for it, but tells no more than that, as no card stands below to show
-  /// a gap; and none if the card is `unsent`, made here and on no other board yet: nobody leaves that one any room.
-  mutating func keepPlace(of id: String, raw: Board, was: Board, unsent: Bool = false) {
+  /// a gap; and none if the card is `unsent`, made here and on no other board yet: nobody leaves that one any room. A card
+  /// that was not in `was` changes sides with it too if `live` has it, by its top where its maker shows it, another's card
+  /// not finished when it came: above the written card if not below its top, as one made at a card's place pushes that down.
+  mutating func keepPlace(of id: String, raw: Board, was: Board, unsent: Bool = false, live: [String: Double] = [:]) {
     guard let index = cardIndex(id), let l = stackedIn(cards[index]) else { return }
     let c = cards[index].rect(height: 0)
     func column(_ b: Board) -> [Card] {
       b.cards.filter { b.stackedIn($0)?.id == l.id && $0.rect(height: 0).sharesColumn(with: c) }.sorted { $0.y < $1.y }
     }
-    let all = column(self), others = all.filter { $0.id != id }, before = column(was).map(\.id)
+    let all = column(self), others = all.filter { $0.id != id }, stood = column(was), before = stood.map(\.id)
     guard let at = before.firstIndex(of: id) else { return }
-    let sides = others.map { before.firstIndex(of: $0.id) }, known = sides.compactMap { $0 }
+    let known = others.compactMap { before.firstIndex(of: $0.id) }, top = stood[at].y
+    // half a place off the card's own: on one side of it, between no others
+    let sides = others.map { d in before.firstIndex(of: d.id).map(Double.init) ?? live[d.id].map { Double(at) + ($0 > top ? 0.5 : -0.5) } }
     let moved = zip(known, known.dropFirst()).contains { $0 > $1 }
     var least = Double.infinity
     for k in 0...others.count {
@@ -116,7 +120,7 @@ extension Board {
         y = prev.y + 1
       }
       let full = (k == others.count ? unsent : raw.card(others[k].id)!.y - from < 3 * Metrics.grid) ? 1.0 : 0
-      let crossed = Double(sides.enumerated().count { n, i in i.map { n < k ? $0 > at : $0 < at } ?? false })
+      let crossed = Double(sides.enumerated().count { n, i in i.map { n < k ? $0 > Double(at) : $0 < Double(at) } ?? false })
       let cost = (moved && (full > 0 || k == others.count) ? 1e6 : 0) + crossed * 2 + full
       if cost < least { (least, cards[index].y) = (cost, y) }
     }

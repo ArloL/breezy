@@ -245,15 +245,12 @@ export class Binding {
       c.y = l.y + l.h - R.GRID;
       this.restack(b);
     }
-    const { board, beside } = this.model, before = structuredClone(board);
+    const { board, beside } = this.model;
     // one made here is below what others were writing then
-    before.cards.push(...beside.cards.filter((x) => !R.card(board, x.id)));
-    // and a card another is making stands where its maker has it, which is before a card at the same place, and in the
-    // lane it ends, which is no taller here before it is done
-    const theirs = unsent ? [] : this.shown().cards.filter((x) => x.id !== open && !R.card(before, x.id)).sort((p, q) => p.y - q.y);
-    for (const t of theirs) for (const l of before.lanes) if (R.inLane(l, R.cardRect(t, 0), R.GRID)) l.h = Math.max(l.h, t.y + 3 * R.GRID);
-    before.cards.unshift(...theirs);
-    keepPlace(b, raw, before, open, unsent);
+    const before = { ...board, cards: [...board.cards, ...beside.cards.filter((x) => !R.card(board, x.id))] };
+    // and where a card another has not finished stands, the live layer tells, until what they pushed of it is pulled
+    const theirs = unsent ? [] : this.shown().cards.filter((x) => x.id !== open && !R.card(before, x.id));
+    keepPlace(b, raw, before, open, unsent, new Map(theirs.map((x) => [x.id, x.y])));
     this.restack(b);
   }
 }
