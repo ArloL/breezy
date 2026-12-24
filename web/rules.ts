@@ -43,8 +43,9 @@ export const card = (b: Board, id: string) => b.cards.find((c) => c.id === id);
 export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 
 /** A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
- * is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room. */
-export function addCard(b: Board, x: number, y: number, px = x) {
+ * is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
+ * clear of other lanes, of cards, tall as `heightOf` says, and of `also`. */
+export function addCard(b: Board, x: number, y: number, px = x, heightOf: HeightOf = () => 2 * GRID, also: Rect[] = []) {
   const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
   const at = cardRect(c, 2 * GRID);
   const off = (l: Lane, x: number) => Math.max(l.x - x, x - l.x - l.w, 0);
@@ -52,7 +53,7 @@ export function addCard(b: Board, x: number, y: number, px = x) {
     ?? b.lanes.filter((l) => intersects(l, at)).sort((m, n) => off(m, px) - off(n, px))[0];
   if (l) {
     const beside = { ...at, x: px < l.x ? l.x - CARD_W : l.x + l.w };
-    if (off(l, snap(px)) && !b.lanes.some((l) => intersects(l, beside))) c.x = beside.x;
+    if (off(l, snap(px)) && ![...rects(b, heightOf), ...also].some((r) => intersects(r, beside))) c.x = beside.x;
     else {
       // as a card dropped there, by the column under the pointer
       c.x = column(l, { ...at, x: px - CARD_W / 2 });
@@ -86,7 +87,8 @@ export function placeCard(b: Board, x: number, y: number, px: number, heightOf: 
     for (const o of by.cards) if (o.x + o.w / 2 > l.x && o.x + o.w / 2 < l.x + l.w && o.y >= l.y && o.y <= end) end = Math.max(end, lineBelow(cardRect(o, by.heights.get(o.id)!)));
     if (px > l.x && px < l.x + l.w && y >= l.y + l.h && y < end) y = l.y + l.h - 1;
   }
-  const id = addCard({ cards: b.cards, lanes: [...b.lanes, ...by.lanes] }, x, y, px);
+  const theirs = by.cards.map((o) => cardRect(o, by.heights.get(o.id)!));
+  const id = addCard({ cards: b.cards, lanes: [...b.lanes, ...by.lanes] }, x, y, px, heightOf, theirs);
   gravity(b, heightOf, by);
   const c = card(b, id)!;
   for (const o of by.cards) {

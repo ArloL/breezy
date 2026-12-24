@@ -12,5 +12,6 @@
   { "name": "in a lane they are naming: at its top", "lanes": [], "theirs": { "lanes": [[0, 288]] }, "click": [200, 400], "want": [24, 72] },
   { "name": "by a lane they are naming: beside it", "lanes": [], "theirs": { "lanes": [[0, 288]] }, "click": [-20, 400], "want": [-240, 408] },
   { "name": "loose near theirs: where the pointer is", "lanes": [], "theirs": { "cards": [[0, 0, 48]] }, "click": [200, 24], "want": [192, 24] },
-  { "name": "at the top, theirs begun where the third now stands: that one goes below theirs at once, not at the next step", "lanes": [[0, 288]], "cards": [72, 144, 216], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 60], "want": [24, 72], "others": [144, 216, 360] }
+  { "name": "at the top, theirs begun where the third now stands: that one goes below theirs at once, not at the next step", "lanes": [[0, 288]], "cards": [72, 144, 216], "theirs": { "cards": [[24, 216, 48]] }, "click": [200, 60], "want": [24, 72], "others": [144, 216, 360] },
+  { "name": "just left of a lane with their loose card beside it: in the lane, not on theirs", "lanes": [[0, 288]], "theirs": { "cards": [[-240, 408, 48]] }, "click": [-20, 400], "want": [24, 72] }
 ]
