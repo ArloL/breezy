@@ -81,3 +81,41 @@ test("a lane's corner drag given up puts its cards back", () => {
   mouse.cancel();
   assert.deepEqual(app.model.board, was);
 });
+
+test("a lane of two columns narrowed to one stacks them in the one, by their tops and then as the board has them, and ⌘Z parts them again", () => {
+  const board: Board = { cards: [card("a", 18, 72), card("b", 18, 144), card("p", 294, 72), card("q", 294, 144)], lanes: [{ id: "l", x: 0, y: 0, w: 552, h: 720, title: "L" }] };
+  const app = new App(structuredClone(board), fakePorts), mouse = new Mouse(app);
+  app.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  mouse.down({ x: 546, y: 714, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 282, y: 714 });
+  mouse.up({ x: 282, y: 714 });
+  const now = app.model.board.cards.toSorted((p, q) => p.y - q.y);
+  assert.deepEqual(now.map((c) => [c.id, c.x]), [["a", 24], ["p", 24], ["b", 24], ["q", 24]]);
+  for (const [i, c] of now.entries()) if (i) assert.ok(c.y >= now[i - 1]!.y + app.heightOf(now[i - 1]!.id), `${c.id} below ${now[i - 1]!.id}`);
+  app.model.undo();
+  assert.deepEqual(app.model.board, board);
+});
+
+test("what a reload and the other person read has the cards where the corner's drag took them", async () => {
+  const { Store } = await import("../sync/store.ts"), { Binding } = await import("../binding.ts"), { settle } = await import("./helpers/store.ts");
+  const store = new Store();
+  const id = store.createBoard("B", { cards: [card("a", 24, 72), card("b", 24, 144)], lanes: [{ id: "l", x: 0, y: 0, w: 288, h: 720, title: "L" }] });
+  settle(store);
+  const restack = (b: Board) => R.gravity(b, () => 48);
+  const app = new App(store.board(id), fakePorts), binding = new Binding(store, app.model, id, restack), mouse = new Mouse(app);
+  app.model.onChange = () => binding.changed();
+  app.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  mouse.down({ ...CORNER, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: CORNER.x + 24, y: CORNER.y });
+  mouse.up({ x: CORNER.x + 24, y: CORNER.y });
+  binding.flush();
+  const read = store.board(id);
+  restack(read);
+  assert.deepEqual(read.cards.map((c) => [c.id, c.x, c.y]), [["a", 36, 72], ["b", 36, 144]]);
+  assert.equal(R.lane(read, "l")!.w, 312);
+  app.model.undo();
+  binding.flush();
+  const back = store.board(id);
+  restack(back);
+  assert.deepEqual(back.cards.map((c) => [c.id, c.x, c.y]), [["a", 24, 72], ["b", 24, 144]]);
+});
