@@ -41,11 +41,14 @@ for (const dw of [48, 24, -24, -48, 264]) {
     model.redo();
     assert.deepEqual(model.board, resized);
 
-    const made = app.newCard({ x: (288 + dw) / 2, y: 400 }, "centre")!;
+    // in its first column, of two at the widest
+    app.newCard({ x: 100, y: 400 }, "centre");
+    const made = app.state.editing!.id;
+    model.update((b) => R.setText(b, made, "made"));
     app.endEditing();
-    mouse.down({ x: 1210, y: 80, shiftKey: false, altKey: false }, 0);
-    mouse.move({ x: 150, y: 500 });
-    mouse.up({ x: 150, y: 500 });
+    mouse.down({ x: 1320, y: 80, shiftKey: false, altKey: false }, 0);
+    mouse.move({ x: 100, y: 500 });
+    mouse.up({ x: 100, y: 500 });
     assert.deepEqual(R.cardsInLane(model.board, "l", app.heightOf).map((c) => [c.id, c.x]).sort(), [["a", want], ["b", want], [made, want], ["z", want]].sort());
   });
 }

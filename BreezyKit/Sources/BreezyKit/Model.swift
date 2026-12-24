@@ -45,6 +45,17 @@ public struct Lane: Codable, Equatable, Identifiable, Sendable {
 /// Card heights depend on fonts, so the rules take them from the app.
 public typealias HeightOf = (String) -> Double
 
+/// The cards a lane had when a drag of its corner began, where they stood, and how wide it was.
+public struct Carried: Equatable, Sendable {
+  public var w: Double
+  public var cards: [Origin]
+
+  public init(w: Double, cards: [Origin]) {
+    self.w = w
+    self.cards = cards
+  }
+}
+
 /// Where an item stood when a drag began.
 public struct Origin: Equatable, Sendable {
   public var id: String
