@@ -202,11 +202,7 @@ extension CanvasView {
       return
     }
     guard core.refused(ids) else { return }
-    dragPoint = nil
-    stopEdgeScroll()
-    marquee.isHidden = true
-    placeLanes()
-    layoutCards()
+    dragCancelled()
   }
 
   /// Where the caret is in the card being edited, for others to draw.

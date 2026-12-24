@@ -127,6 +127,15 @@ extension CanvasView {
     layoutCards()
   }
 
+  /// The view's part of a drag's end that was not a release: Esc, or someone else got there first.
+  func dragCancelled() {
+    dragPoint = nil
+    stopEdgeScroll()
+    marquee.isHidden = true
+    placeLanes()
+    layoutCards()
+  }
+
   /// The folded corner, which turns the card over.
   func hitsFold(_ c: Card, _ p: NSPoint) -> Bool { core.hitsFold(c, Point(p)) }
 }
