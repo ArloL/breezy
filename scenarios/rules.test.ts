@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { draw, PAIRS, play, shrink, wrong } from "./rules.ts";
 import type { Scene } from "./device.ts";
+import { World, type SimDevice } from "./world.ts";
 
 const [from, count] = (process.env.RULES_SEEDS ?? "1:100").split(":").map(Number) as [number, number];
 const STEPS = Number(process.env.RULES_STEPS ?? 40);
@@ -26,6 +27,52 @@ test("a card on another, and one out of its lane's end, are wrong; a held, a tur
   assert.equal(wrong(scene([card("a", 72, 120), card("b", 144)]), new Set(["b"])), null);
   assert.equal(wrong(scene([card("a", 72, 120), card("b", 144)], "a"), new Set()), null);
   assert.equal(wrong(scene([card("a", 72), card("b", 144, 120)]), new Set())?.[0], "a lane holds its cards");
+});
+
+test("a Mac's edit stays open until Done, Esc or a press ends it, or it is given up; a double-click opens one", async () => {
+  const w = await World.start(["swift", "swift"]);
+  try {
+    const [a, b] = w.devices as [SimDevice, SimDevice];
+    const texts = async (d: SimDevice) => (await d.scene()).cards.map((c) => c.text).sort().join("|");
+    const ended = async (how: string, text: string) => {
+      await w.settle();
+      assert.equal(await texts(a), text, `the writer's after ${how}`);
+      assert.equal(await texts(b), text, `the other's after ${how}`);
+    };
+    await a.addLane(260, 300);
+    await a.op({ op: "newCard", x: 200, y: 0, text: "a" });
+    await a.op({ op: "edit", n: 0, text: "x" });
+    await w.settle();
+    // open still: the other sees it typed, and may not take the card
+    assert.equal(await texts(b), "ax");
+    await b.op({ op: "type", n: 0, text: "theirs" });
+    await a.op({ op: "edit", n: 0, text: "y" });
+    await a.op({ op: "done" });
+    await ended("Done", "axy");
+    await a.op({ op: "edit", n: 0, text: "z" });
+    await a.key("Escape");
+    await ended("Esc", "axyz");
+    await a.op({ op: "edit", n: 0, text: "gone" });
+    await a.op({ op: "cancel" });
+    await ended("giving up", "axyz");
+    await a.op({ op: "edit", n: 0, text: "q" });
+    await a.pointer("down", { x: 700, y: 300 });
+    await a.pointer("up", { x: 700, y: 300 });
+    await ended("a press", "axyzq");
+    const c = (await a.scene()).cards[0]!, mid = { x: c.x + c.w / 2, y: c.y + c.h / 2 };
+    for (const clicks of [1, 2]) (await a.pointer("down", mid, { clicks }), await a.pointer("up", mid, { clicks }));
+    // into the edit the double-click opened: 9 would be another card's
+    await a.op({ op: "edit", n: 9, text: "r" });
+    await a.op({ op: "done" });
+    await ended("a double-click and Done", "axyzqr");
+    const free = { x: 200, y: 400 };
+    for (const clicks of [1, 2]) (await a.pointer("down", free, { clicks }), await a.pointer("up", free, { clicks }));
+    await a.op({ op: "edit", n: 0, text: "new" });
+    await a.key("Escape");
+    await ended("a double-click in the lane", "axyzqr|new");
+  } finally {
+    w.stop();
+  }
 });
 
 for (const [pair, from, count] of runs) {
