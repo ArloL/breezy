@@ -82,6 +82,8 @@ export class Presence {
       const p = this.view.toScreen(c);
       el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
+    // carets are measured on the page, where iOS may have scrolled the board up under its keyboard
+    const o = this.carets.length ? this.layer.getBoundingClientRect() : null;
     for (const c of this.carets) {
       const r = this.view.caretRect(c.id, c.back, c.at);
       if (!r) continue;
@@ -89,7 +91,7 @@ export class Presence {
       live.add(key);
       const el = this.element(key, "caret", "");
       el.style.setProperty("--who", c.person.colour);
-      el.style.transform = `translate(${r.x}px, ${r.y}px)`;
+      el.style.transform = `translate(${r.x - o!.left}px, ${r.y - o!.top}px)`;
       el.style.height = `${r.h}px`;
     }
     for (const [key, el] of this.els) {
