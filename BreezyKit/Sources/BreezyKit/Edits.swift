@@ -21,9 +21,10 @@ public struct Room {
 
 extension Board {
   /// A new card at the grid point nearest (`x`, `y`), the pointer, but across no lane's edge: fully inside the lane that is
-  /// in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room.
+  /// in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
+  /// clear of other lanes, of cards, tall as `heightOf` says, and of `also`.
   @discardableResult
-  public mutating func addCard(x: Double, y: Double) -> String {
+  public mutating func addCard(x: Double, y: Double, heightOf: HeightOf = { _ in 2 * Metrics.grid }, also: [Rect] = []) -> String {
     let w = Metrics.cardWidth, g = Metrics.grid
     var card = Card(id: newID(), x: snap(x), y: snap(y))
     let at = card.rect(height: 2 * g)
@@ -32,7 +33,7 @@ extension Board {
       ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { off($0, x) < off($1, x) }) {
       var beside = at
       beside.x = x < l.x ? l.x - w : l.x + l.w
-      if off(l, card.x) > 0 && !lanes.contains(where: { $0.rect.intersects(beside) }) {
+      if off(l, card.x) > 0 && !(rects(heightOf) + also).contains(where: { $0.intersects(beside) }) {
         card.x = beside.x
       } else {
         // as a card dropped there, by the column under the pointer
@@ -62,7 +63,7 @@ extension Board {
     }
     let own = lanes.count
     lanes += by.board.lanes
-    let id = addCard(x: x, y: y)
+    let id = addCard(x: x, y: y, heightOf: heightOf, also: by.board.cards.map { $0.rect(height: by.heights[$0.id]!) })
     lanes.removeLast(lanes.count - own)
     gravity(heightOf, beside: by)
     for o in by.board.cards {
