@@ -96,6 +96,20 @@ test("a lane of two columns narrowed to one stacks them in the one, by their top
   assert.deepEqual(app.model.board, board);
 });
 
+test("a lane narrowed to one column and widened past where it began, in one drag, has its cards in the columns under where they stood as it began", () => {
+  const board: Board = { cards: [card("a", 18, 72), card("p", 294, 72)], lanes: [{ id: "l", x: 0, y: 0, w: 552, h: 720, title: "L" }] };
+  const app = new App(board, fakePorts), mouse = new Mouse(app);
+  app.view.setCamera({ x: 0, y: 0, zoom: 1 });
+  mouse.down({ x: 546, y: 714, shiftKey: false, altKey: false }, 0);
+  mouse.move({ x: 498, y: 714 });
+  assert.deepEqual(app.model.board.cards.map((c) => c.x), [132, 132], "in one column meanwhile");
+  mouse.move({ x: 570, y: 714 });
+  // not both in the first, under where the last step had them
+  assert.deepEqual(app.model.board.cards.map((c) => c.x), [24, 312]);
+  mouse.up({ x: 570, y: 714 });
+  assert.deepEqual(app.model.board.cards.map((c) => [c.x, c.y]), [[24, 72], [312, 72]]);
+});
+
 test("what a reload and the other person read has the cards where the corner's drag took them", async () => {
   const { Store } = await import("../sync/store.ts"), { Binding } = await import("../binding.ts"), { settle } = await import("./helpers/store.ts");
   const store = new Store();
