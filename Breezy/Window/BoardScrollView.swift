@@ -91,15 +91,17 @@ final class BoardScrollView: NSScrollView {
   }
 
   /// Zoomed out, AppKit's bounce stops a few pt short of the board's edge and its scroll never ends, so that it starts
-  /// no pinch (2612.0.270): once fingers and momentum have ended and the view stands still past the edge, it is put on
-  /// the edge, and AppKit ends the scroll. Not under fingers, which may hold it stretched there.
+  /// no pinch (2612.0.270): once the view has stood still past the edge for 0.1 s with no scroll event, no fingers
+  /// holding it stretched there and no pinch, it is put on the edge, and AppKit ends the scroll. Looked at again every
+  /// 0.1 s while the scroll is live: momentum's events skip `scrollWheel(with:)`, and not every momentum says it ended.
   private func settleLater() {
     settling?.cancel()
     let at = contentView.bounds.origin
     let settle = DispatchWorkItem { [weak self] in
-      guard let self, scrolling, frames?.fingersScroll != true else { return }
+      guard let self, scrolling else { return }
       let clip = contentView, to = clip.constrainBoundsRect(clip.bounds).origin
-      guard clip.bounds.origin == at else { return settleLater() }
+      let quiet = ProcessInfo.processInfo.systemUptime - (frames?.lastWheel ?? 0) >= 0.1
+      guard clip.bounds.origin == at, quiet, frames?.fingersScroll != true, !magnifying else { return settleLater() }
       guard to != at else { return }
       clip.scroll(to: to)
       reflectScrolledClipView(clip)
