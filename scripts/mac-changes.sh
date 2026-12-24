@@ -19,6 +19,11 @@ spared() {
   return 1
 }
 
+# What makes the release beside the app, and needs no Mac on a pull request: the script of its feed
+releases() {
+  [ "$1" = scripts/appcast.ts ]
+}
+
 if [ "${1:-}" = --spared ]; then
   while IFS= read -r f; do
     if spared "$f"; then echo "$f"; fi
@@ -65,7 +70,7 @@ if [ -n "$base" ] && files=$(git diff --no-renames --name-only "$base" HEAD) && 
   mac=false
   while IFS= read -r f; do
     if [ "$f" = .github/workflows/main.yaml ] && [ "$1" = push ] && released_alike "$base"; then continue; fi
-    if ! spared "$f"; then
+    if ! spared "$f" || { [ "$1" = push ] && releases "$f"; }; then
       echo "needs the Mac: $f" >&2
       mac=true
       break
