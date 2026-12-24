@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..9118cebf 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -307,7 +307,7 @@ export class Library {
+     const o = this.opened, { view } = this.app;
+     if (!o || this.group!.engine.lastCycle === o.synced || (o.empty && !this.items(this.app.model.board).length)) return;
+     this.opened = null;
+-    if (!same(view.cam, o.cam) || (o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) return;
++    if ((o.seen && inSight(this.items(this.app.model.board), o.cam, view.area()))) return;
+     // as a board opening, whose zoom is no change to show
+     const { ready } = view;
+     view.ready = false;

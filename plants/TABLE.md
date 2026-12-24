@@ -1,13 +1,13 @@
 | File | There for | Cases (skipped) | s Cr / Fx / Wk (other) | Mended without a bug (inferred from `git log`) | Plant(s) | Verdict |
 |---|---|---|---|---|---|---|
-| found | Find's hit drawn over a card that covers it; hit in long cards, lanes' names, ⇧↩ (#549) | 40 | 35 / 43 / 46 | 1 (716df9e1 sped up) |  |  |
-| on-cards | a board first opened, or opened empty, shows its cards (216e0a3d, b5b4bc8a, 8a8a11ad) | 36 | 29 / 52 / 36 | 2 (300 s deadline, split twice) |  |  |
-| back-caret | the board follows the caret on a card's back, whatever nodes hold its lines, keyboard up (#654) | 24 | 32 / 41 / 38 | 0 |  |  |
-| left | the app opens on the board it had open, where that was left | 37 | 23 / 41 / 31 | 2 (0ce1e51a; outgrew 300 s) |  |  |
+| found | Find's hit drawn over a card that covers it; hit in long cards, lanes' names, ⇧↩ (#549) | 40 | 35 / 43 / 46 | 1 (716df9e1 sped up) | found-front, found-over, found-back, found-turn; found-line, found-press, found-lane | here only: front (3), over (3), back (3), turn (3 "line's start and wrap"); here and web/test/found.test.ts etc.: line (16 page cases, 17 unit), press (9, 2 unit), lane (6, 2 unit). Every red alike in Cr, Fx, Wk |
+| on-cards | a board first opened, or opened empty, shows its cards (216e0a3d, b5b4bc8a, 8a8a11ad) | 36 | 29 / 52 / 36 | 2 (300 s deadline, split twice) | open-fitted, open-touched, open-kept | here only (npm test green); every kind red alike in 3 browsers × 2 pannings, but "filled where it opened empty" under open-touched red in Wk alone |
+| back-caret | the board follows the caret on a card's back, whatever nodes hold its lines, keyboard up (#654) | 24 | 32 / 41 / 38 | 0 | back-caret-node, back-caret-newline | here only; node: 17 of 24 red in all three; newline: red in Fx and Wk only, Cr green. Front cases (6) red under neither |
+| left | the app opens on the board it had open, where that was left | 37 | 23 / 41 / 31 | 2 (0ce1e51a; outgrew 300 s) | open-left, open-fitted, open-bar | here only; alike in 3 browsers × 2 pannings; not red under any plant: "shows no list before it", "nothing where it was left", invite's link, two tabs |
 | replay | recorded platform traces (Firefox/Mac, Android, iOS input) replayed against their rows; plant focus-away | 76 | 20 / 41 / 19 | 0 (2 never-ending cases, #479) |  |  |
 | long-card | a card taller than a phone's screen opens with the caret where it was double-tapped (#625) | 46 | 17 / 31 / 27 | 2 (cd6ebbd0, b75d9ff3) |  |  |
 | scrolled | typing faster than the camera follows leaves the board's box and the page unscrolled, on a phone | 18 | 22 / 27 / 24 | 0 |  |  |
-| first-sync | a board open as its first sync comes goes to the cards (split off on-cards) | 24 | 18 / 28 / 21 | 0 |  |  |
+| first-sync | a board open as its first sync comes goes to the cards (split off on-cards) | 24 | 18 / 28 / 21 | 0 | open-fitted, open-touched (open-arrived: wrong plant, the check is doubled by a listener) | here only; alike in 3 browsers × 2 pannings |
 | let-go | a card a finger dropped or duplicated is deselected, so a swipe on it scrolls (#629) | 21 | 22 / 25 / 20 | 2 (d101e618, c573d0b2) |  |  |
 | native.e2e | ?pan=native: wheel, ⌘-scroll zoom, find's glide, touch pinch stretch and spring back, board covers the window; plants overlay-last, still-pinch, native-no-settle | 43 (8) | 19 / 14 / 31 | 7 (waits and retries, 2026-11-11 to 12-20) |  |  |
 | grid | the dot grid makes no background change under a zoom (iOS flicker, 1dd075e); plant css-grid | 9 | 17 / 21 / 24 | 0 |  |  |

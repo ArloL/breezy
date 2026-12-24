@@ -1,0 +1,15 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..bf355019 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -360,8 +360,8 @@ export class View {
+       return { x: r.left, y: r.top, h: r.height };
+     }
+     // the notes being edited are a text for each line and newline that Return made, of which the first is one line (#654)
+-    const [node, offset] = back || side.querySelector(".link") ? textPoint(side, at) : frontPoint(side, at);
+-    if (!node) return null;
++    const [node, offset] = side.querySelector(".link") ? textPoint(side, at) : back ? [side.firstChild, at] as const : frontPoint(side, at);
++    if (!node || back && !(node instanceof Text)) return null;
+     const r = document.createRange();
+     r.setStart(node, node instanceof Text ? Math.min(offset, node.length) : 0);
+     r.collapse(true);

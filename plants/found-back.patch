@@ -1,0 +1,13 @@
+diff --git a/web/ui.ts b/web/ui.ts
+index f7d515a0..e160d67b 100644
+--- a/web/ui.ts
++++ b/web/ui.ts
+@@ -72,7 +72,7 @@ export class UI {
+       }
+       if (e.key !== "Enter") return;
+       e.preventDefault();
+-      this.step(e.shiftKey ? -1 : 1);
++      this.step(1);
+     });
+     visualViewport!.addEventListener("resize", () => {
+       this.place();

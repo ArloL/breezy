@@ -1,0 +1,6 @@
+found	found-front (c92496a2 taken back)	caught here only: 1 case, red in Cr, Fx and Wk alike; npm test green
+found	found-front, found-over, found-back, found-turn; found-line, found-press, found-lane	here only: front (3), over (3), back (3), turn (3 "line's start and wrap"); here and web/test/found.test.ts etc.: line (16 page cases, 17 unit), press (9, 2 unit), lane (6, 2 unit). Every red alike in Cr, Fx, Wk
+on-cards	open-fitted, open-touched, open-kept	here only (npm test green); every kind red alike in 3 browsers × 2 pannings, but "filled where it opened empty" under open-touched red in Wk alone
+first-sync	open-fitted, open-touched (open-arrived: wrong plant, the check is doubled by a listener)	here only; alike in 3 browsers × 2 pannings
+left	open-left, open-fitted, open-bar	here only; alike in 3 browsers × 2 pannings; not red under any plant: "shows no list before it", "nothing where it was left", invite's link, two tabs
+back-caret	back-caret-node, back-caret-newline	here only; node: 17 of 24 red in all three; newline: red in Fx and Wk only, Cr green. Front cases (6) red under neither

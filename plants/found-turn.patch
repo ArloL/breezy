@@ -1,0 +1,13 @@
+diff --git a/web/view.ts b/web/view.ts
+index d4211f3d..67b409ce 100644
+--- a/web/view.ts
++++ b/web/view.ts
+@@ -370,7 +370,7 @@ export class View {
+     if (!rect?.height) return null;
+     // a face turning is drawn aside from where it comes to rest
+     const by = new DOMMatrix(char ? side.closest<HTMLElement>(".front, .back")!.style.transform : ""), { zoom } = this.cam;
+-    return { x: rect.left - by.e * zoom, y: rect.top - by.f * zoom, h: rect.height };
++    return { x: rect.left, y: rect.top, h: rect.height };
+   }
+ 
+   /** What the link of card `id` drawn at screen point `p`, from the board's top, opens, null where there is none. */

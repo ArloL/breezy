@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..29029938 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -791,7 +791,7 @@ export class App {
+       // high while it comes in
+       const a = this.view.area(), { zoom } = this.view.cam;
+       const part = (size: number, room: number, spare: number) => size * zoom + spare > room ? (room - 96) / zoom : size;
+-      this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left, 0), h: part(l.h, a.bottom - a.top, 32) });
++      this.view.centreOn(R.laneRect(l));
+     }
+     this.view.invalidate();
+   }

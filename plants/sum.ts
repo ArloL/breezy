@@ -18,6 +18,6 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".log")).sort()) {
   }
   let done = ""; try { done = readFileSync(`${dir}/${f.replace(".log", ".done")}`, "utf8").trim(); } catch { done = "TIMEOUT"; }
   rows.push(`${f.replace(".log", "")}\t${pass}\t${fail}\t${skip}\t${s.chromium!.toFixed(0)}\t${s.firefox!.toFixed(0)}\t${s.webkit!.toFixed(0)}\t${s.other!.toFixed(0)}\t${done}`);
-  if (fails) for (const b of bad) rows.push(`   ✖ ${b}`);
+  if (fails) { const k = new Map<string, string[]>(); for (const b of bad) { const e = /,? in (chromium|firefox|webkit)/i.exec(b), n = b.replace(/,? in (chromium|firefox|webkit)/i, "").replace(/,? panning (by )?(camera|native)/, " [pan]"); k.set(n, [...(k.get(n) ?? []), (e?.[1] ?? top).slice(0, 2)]); } for (const [n, e] of k) rows.push(`   ✖ ${e.length}x (${Object.entries(Object.groupBy(e, (x) => x)).map(([a, b]) => a + b!.length).join(" ")}) ${n.slice(0, 150)}`); }
 }
 console.log("file\tpass\tfail\tskip\tCr\tFx\tWk\tother\trc wall\n" + rows.join("\n"));

@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..38dfa63b 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -152,7 +152,7 @@ export class Library {
+       this.updateLive();
+     }, { signal });
+     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
+-    for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
++    
+     addEventListener("online", () => spaces.retryAll(true), { signal });
+     addEventListener("popstate", () => this.wentTo(), { signal });
+     for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, () => this.enter(), { signal, capture: true, passive: true });

@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..422fed40 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -135,7 +135,7 @@ export class App {
+   /** Where a board never opened here opens: on its cards and lanes, an empty one with its origin under the top bar. */
+   opening(b: Board = this.model.board): Cam {
+     const area = this.ui.area();
+-    return fitted(b.cards.map((c) => this.view.rectOf(c)), b.lanes, area) ?? cornerOn({ x: 0, y: 0 }, area);
++    return cornerOn({ x: 0, y: 0 }, area);
+   }
+ 
+   /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default as at first. */

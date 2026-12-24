@@ -1,0 +1,13 @@
+diff --git a/web/app.ts b/web/app.ts
+index f3eaa8b0..bd5533cc 100644
+--- a/web/app.ts
++++ b/web/app.ts
+@@ -785,7 +785,7 @@ export class App {
+     // the hit's own pan is the only one, counted from what one was looking at
+     this.turn(m.side === "back" ? m.id : null, false);
+     const l = !c && R.lane(b, m.id);
+-    if (c && !this.revealLine(c, m)) this.view.centreOn(this.view.rectOf(c));
++    if (c) this.view.centreOn(this.view.rectOf(c));
+     if (l) {
+       // of a lane too big to show whole, the top left, where its name is: 48 in, as Find's bar is measured up to 25 too
+       // high while it comes in

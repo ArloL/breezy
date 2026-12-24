@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..dff5dca8 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -332,7 +332,7 @@ export class Library {
+     if (!this.id || !this.kept) return;
+     const cam = { ...this.app.view.cam }, size = this.size(), was = this.kept;
+     const moved = !same(cam, was.cam) || size.w !== was.size.w || size.h !== was.size.h;
+-    if (!moved && (was.saved || !inSight(this.items(this.app.model.board), cam, this.app.view.area()))) return;
++    if (!moved) return;
+     this.kept = { cam, size, saved: true };
+     this.left.keepPlace(this.id, placeOf(cam, size));
+   }

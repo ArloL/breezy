@@ -1,0 +1,13 @@
+diff --git a/web/library.ts b/web/library.ts
+index ec65fce8..9fa236bc 100644
+--- a/web/library.ts
++++ b/web/library.ts
+@@ -280,7 +280,7 @@ export class Library {
+     document.body.dataset.screen = "board";
+     this.left.open = id;
+     const size = this.size(), left = this.left.place(id), at = left && reopenAt(left, size, this.items(b), this.app.view.area());
+-    this.app.load(b, at);
++    this.app.load(b);
+     const cam = { ...this.app.view.cam };
+     this.kept = { cam, size, saved: Boolean(at) };
+     this.opened = { cam, empty: !this.items(b).length, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
