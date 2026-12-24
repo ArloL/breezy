@@ -2,11 +2,14 @@
 // run that does is shrunk to the fewest steps that still do. RULES_SEEDS=from:count draws others, as the nightly does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draw, play, shrink, wrong } from "./rules.ts";
+import { draw, PAIRS, play, shrink, wrong } from "./rules.ts";
 import type { Scene } from "./device.ts";
 
 const [from, count] = (process.env.RULES_SEEDS ?? "1:100").split(":").map(Number) as [number, number];
 const STEPS = Number(process.env.RULES_STEPS ?? 40);
+/** RULES_PAIR=mixed or swift plays the Mac's core beside the phone, or two of it. */
+const PAIR = (process.env.RULES_PAIR ?? "web") as keyof typeof PAIRS, kinds = PAIRS[PAIR];
+if (!kinds) throw new Error(`RULES_PAIR is ${Object.keys(PAIRS).join(", ")}, not ${PAIR}`);
 
 const card = (id: string, y: number, h = 48) => ({ id, x: 24, y, w: 240, h, selected: false, held: false });
 const scene = (cards: ReturnType<typeof card>[], turned: string | null = null): Scene =>
@@ -21,10 +24,10 @@ test("a card on another, and one out of its lane's end, are wrong; a held, a tur
 });
 
 for (let seed = from; seed < from + count; seed++) {
-  test(`two people in a lane break no rule: seed ${seed}`, async () => {
-    const steps = draw(seed, STEPS), b = await play(seed, steps);
+  test(`two people in a lane break no rule: ${PAIR} seed ${seed}`, async () => {
+    const steps = draw(seed, STEPS), b = await play(seed, steps, undefined, kinds);
     if (!b) return;
-    const few = await shrink(seed, steps.slice(0, b.at + 1), b.rule);
+    const few = await shrink(seed, steps.slice(0, b.at + 1), b.rule, kinds);
     assert.fail(`"${b.rule}" is broken: ${b.what}\nafter ${JSON.stringify(few)}`);
   });
 }

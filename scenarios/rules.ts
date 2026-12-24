@@ -2,7 +2,7 @@
 // wrong on a board, looked for at each step's rest. An edit or a drag may stay open while the other acts.
 import { Rng } from "../scripts/fuzz/rng.ts";
 import type { Point } from "../web/types.ts";
-import { World, type Scene, type SceneItem, type SimDevice } from "./world.ts";
+import { PHONES, World, type Kind, type Scene, type SceneItem, type SimDevice } from "./world.ts";
 
 /** `card` counts the scene's cards; `fx` and `fy` are fractions of the lane. `open` writes in a card and `hold` drags
  * one, and both keep it until that device's `letGo`, or its next step of another kind. */
@@ -45,9 +45,14 @@ export function wrong(s: Scene, kept: Set<string>): [rule: string, what: string]
   return null;
 }
 
-/** Plays `steps` on a desktop browser and an Android phone sharing a lane; the first rule broken at a rest, or null. */
-export async function play(seed: number, steps: Step[], log: (line: string) => void = () => {}): Promise<Broken | null> {
-  const w = await World.start(["web", "android"], seed);
+/** The pairs that play: the web's desktop and phone, the Mac's core beside the phone, and two Macs. A Mac has a mouse
+ * and no finger: the second of two holds and drops with its mouse, and its swipes are no step. */
+export const PAIRS = { web: ["web", "android"], mixed: ["swift", "android"], swift: ["swift", "swift"] } satisfies Record<string, [Kind, Kind]>;
+
+/** Plays `steps` on `kinds` sharing a lane, a desktop browser and an Android phone unless told; the first rule broken at
+ * a rest, or null. */
+export async function play(seed: number, steps: Step[], log: (line: string) => void = () => {}, kinds: [Kind, Kind] = PAIRS.web): Promise<Broken | null> {
+  const w = await World.start(kinds, seed);
   try {
     const ds = w.devices as [SimDevice, SimDevice];
     await ds[0].addLane(260, 300);
@@ -59,7 +64,8 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
     /** The card a finger pressed, as it lay then, the one it dropped in this step, and the last it dropped where it lay:
      * that one stays selected, as after a hold that strayed, and a swipe on it moves it. */
     let pressed: SceneItem | null = null, dropped: SceneItem | null = null, strayed: string | null = null, touched = "";
-    const pointer = (by: number, phase: "down" | "move" | "up" | "cancel", p: Point) => (by ? ds[by]!.fingers(phase, [[0, p]]) : ds[by]!.pointer(phase, p));
+    const finger = (by: number) => !!PHONES[kinds[by]!];
+    const pointer = (by: number, phase: "down" | "move" | "up" | "cancel", p: Point) => (finger(by) ? ds[by]!.fingers(phase, [[0, p]]) : ds[by]!.pointer(phase, p));
     const letGo = async (by: number, giveUp = false) => {
       const o = open[by];
       open[by] = null;
@@ -67,7 +73,7 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       if (o === "edit") await ds[by]!.op({ op: "done" });
       else if (o) {
         await pointer(by, giveUp ? "cancel" : "up", o);
-        if (by) dropped = pressed;
+        if (finger(by)) dropped = pressed;
       }
     };
     const stray = (phone: Scene) => {
@@ -82,11 +88,12 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
         await letGo(s.by, s.do === "letGo" && s.giveUp);
       }
       const d = ds[s.by]!, sc = await d.scene(), l = sc.lanes[0];
-      if (s.by) stray(sc);
+      if (finger(s.by)) stray(sc);
       // undone
       if (!l) continue;
       // every other swipe starts on the card the finger last wrote or dropped, as a person reads on from there
       const c = "card" in s ? (s.do === "swipe" && s.card % 2 && sc.cards.find((x) => x.id === touched)) || sc.cards[s.card % Math.max(1, sc.cards.length)] : undefined;
+      if (s.do === "swipe" && !finger(s.by)) continue;
       if (s.by && c && s.do !== "swipe") touched = c.id;
       /** As the device's operations count its cards. */
       const n = c ? sc.cards.map((x) => x.id).sort().indexOf(c.id) : 0;
@@ -102,11 +109,11 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
         open[s.by] = "edit";
       }
       else if (s.do === "drag" || s.do === "hold") {
-        if (s.by) pressed = c;
+        if (finger(s.by)) pressed = c;
         const [a, b] = [await d.screen(grip), await d.screen(to!)];
         await pointer(s.by, "down", a);
         // past a finger's hold
-        await d.wait(s.by ? 450 : 16);
+        await d.wait(finger(s.by) ? 450 : 16);
         for (const f of [0.3, 0.7, 1]) (await pointer(s.by, "move", { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }), await d.wait(16));
         open[s.by] = b;
         for (const x of (await d.scene()).cards) if (x.held || x.raised) theirs[s.by]!.add(x.id);
@@ -133,11 +140,11 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
 }
 
 /** The fewest of `steps` found that still break `rule`, dropping one at a time from the last. */
-export async function shrink(seed: number, steps: Step[], rule: string) {
+export async function shrink(seed: number, steps: Step[], rule: string, kinds: [Kind, Kind] = PAIRS.web) {
   let kept = steps;
   for (let i = kept.length - 1; i >= 0; i--) {
     const fewer = kept.toSpliced(i, 1);
-    if ((await play(seed, fewer))?.rule === rule) kept = fewer;
+    if ((await play(seed, fewer, undefined, kinds))?.rule === rule) kept = fewer;
   }
   return kept;
 }
