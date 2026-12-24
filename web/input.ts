@@ -301,9 +301,7 @@ export class Input {
   /** The cards the lane of corner drag `d` had on `start`, the board its drag began on, others' changes since included:
    * all but those another holds or writes in, which stay where that one sees them. */
   private carried(d: Drag, start: Board): R.Carried {
-    const { app } = this;
-    const cards = R.cardsInLane(start, d.id!, app.heightOf).filter((c) => !app.state.taken.has(c.id));
-    return { w: d.size!.w, cards: cards.map(({ id, x, y }) => ({ id, x, y })) };
+    return R.carry(start, d.id!, d.size!.w, this.app.heightOf, this.app.state.taken);
   }
 
   /** The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it. */

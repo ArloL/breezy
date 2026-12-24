@@ -384,6 +384,14 @@ export function cardsInLane(b: Board, id: string, heightOf: HeightOf) {
   return l ? b.cards.filter((c) => inLane(l, cardRect(c, heightOf(c.id)))) : [];
 }
 
+/** What a drag of lane `id`'s corner, `w` wide as it began, carries: the cards the lane has on `b`, the board the drag
+ * began on with others' changes since, but those of `taken`, which another holds or writes in and which stay where that
+ * one sees them. */
+export function carry(b: Board, id: string, w: number, heightOf: HeightOf, taken: ReadonlySet<string> = new Set()): Carried {
+  const cards = cardsInLane(b, id, heightOf).filter((c) => !taken.has(c.id));
+  return { w, cards: cards.map(({ id, x, y }) => ({ id, x, y })) };
+}
+
 export const cardsInRect = (b: Board, r: Rect, heightOf: HeightOf) => b.cards.filter((c) => intersects(r, cardRect(c, heightOf(c.id))));
 
 /** Card `id` and the cards below it in its lane's column; outside a lane, the card alone. */

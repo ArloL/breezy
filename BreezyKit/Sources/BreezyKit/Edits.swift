@@ -237,6 +237,14 @@ extension Board {
     return cards.filter { lane.rect.takes($0.rect(height: heightOf($0.id))) }
   }
 
+  /// What a drag of lane `id`'s corner, `w` wide as it began, carries: the cards the lane has on this board, the one the
+  /// drag began on with others' changes since, but those of `taken`, which another holds or writes in and which stay
+  /// where that one sees them.
+  public func carry(_ id: String, w: Double, heightOf: HeightOf, taken: Set<String> = []) -> Carried {
+    let cards = cardsInLane(id, heightOf: heightOf).filter { !taken.contains($0.id) }
+    return Carried(w: w, cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+  }
+
   public func cardsInRect(_ r: Rect, heightOf: HeightOf) -> [Card] {
     cards.filter { r.intersects($0.rect(height: heightOf($0.id))) }
   }
