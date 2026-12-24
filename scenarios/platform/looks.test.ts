@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
+import { BrowserDevice } from "../browser.ts";
 import { CARD, demo, ENGINES, ends, middleOf, press } from "./page.ts";
 
 const open = demo();
@@ -229,3 +230,28 @@ test("a card's blank back says how a desk writes on it, and how a phone does", a
   assert.deepEqual(await says({}), ["Double-click to write on the back"]);
   assert.deepEqual(await says({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } }), ["Double-tap to write on the back"]);
 });
+
+/** What of the top bar the zoom's capsule is drawn over, by name. */
+const underZoom = (page: Page) => page.evaluate(() => {
+  const zoom = document.querySelector("#zoom-level:not([hidden])")!.getBoundingClientRect();
+  return [...document.querySelectorAll<HTMLElement>("#top button, #top .person, #find:not([hidden])")].filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width && zoom.left < r.right && zoom.right > r.left && zoom.top < r.bottom && zoom.bottom > r.top;
+  }).map((e) => e.ariaLabel || e.textContent || e.id);
+});
+
+for (const engine of ENGINES) test(`on a narrow phone, the zoom a card opens to is shown over nothing in the top bar, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  // as in a space another is in: the way back to the boards, and their initials
+  await page.evaluate(async () => {
+    const { chip } = (await import("/presence.js" as string)) as typeof import("../../web/presence.ts");
+    document.querySelector<HTMLElement>('[data-act="boards"]')!.hidden = false;
+    const row = document.querySelector<HTMLElement>("#top .people")!;
+    row.hidden = false;
+    row.replaceChildren(chip({ device: "b", name: "Mo", colour: "#c33" }));
+  });
+  const at = (await page.locator(`[data-id="${CARD}"]`).boundingBox())!, finger = new BrowserDevice(engine, page);
+  const p = { x: at.x + 40, y: at.y + at.height / 2 };
+  await finger.gesture([[0, "down", [[0, p]]], [40, "up", [[0, p]]], [60, "down", [[0, p]]], [40, "up", [[0, p]]]]);
+  await page.waitForSelector("#zoom-level:not([hidden])");
+  assert.deepEqual(await underZoom(page), []);
+}, { hasTouch: true, viewport: { width: 375, height: 812 } }));
