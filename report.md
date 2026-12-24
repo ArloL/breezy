@@ -1,1 +1,1 @@
-regression confirmed on both cores and on the hub, stored for both; now what each commit is needed for
+second trigger of the same regression under test; report next
