@@ -58,6 +58,7 @@ export class Library {
       spaces = new Spaces(storage, {}, { readOnly: true });
     }
     const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left);
+    lib.invite = (saved as { invite?: string | null }).invite ?? null;
     const link = linked();
     if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
     if (link) left.open = null;
@@ -97,6 +98,8 @@ export class Library {
   private going = true;
   /** An invite link the open page was sent to, asked about once its entry is left. */
   private link: string | null = null;
+  /** An opened invite link not yet joined or refused, offered on the list. */
+  private invite: string | null = null;
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
@@ -360,9 +363,30 @@ export class Library {
   renderList() {
     const { spaces } = this;
     const shown = spaces.groups().filter((g) => g.space || !spaces.spaces.length || g.store.boards().length);
-    document.querySelector(".boards-groups")!.replaceChildren(...shown.map((g) => this.renderGroup(g)));
+    document.querySelector(".boards-groups")!.replaceChildren(...this.renderInvite(), ...shown.map((g) => this.renderGroup(g)));
     this.renderStatus();
     this.renderPeople();
+  }
+
+  private renderInvite(): HTMLElement[] {
+    const invite = this.invite ? parseInvite(this.invite) : null;
+    if (!invite || this.spaces.groupFor(invite.space)) return [];
+    const section = document.createElement("section"), ul = document.createElement("ul"), li = document.createElement("li"), join = document.createElement("button");
+    section.className = "boards-group";
+    ul.className = "boards-list";
+    join.className = "new join strong";
+    join.textContent = invite.name ? `Join “${invite.name}”` : `Join the space on ${new URL(invite.server).hostname}`;
+    join.addEventListener("click", () => this.join(this.invite!));
+    li.append(join);
+    ul.append(li);
+    section.append(ul);
+    return [section];
+  }
+
+  private keepInvite(link: string | null) {
+    this.invite = link;
+    if (!this.spaces.readOnly) void storage.save("invite", link);
+    if (!this.id) this.renderList();
   }
 
   renderGroup(g: Group) {
@@ -645,8 +669,10 @@ export class Library {
 
   /** Joins the space in `text`, a link opened or pasted, or asks for one; a link opened asks first. */
   async join(text?: string) {
-    if (!this.spaces.me.name && !(await this.askName())) return;
     const opened = text !== undefined;
+    // before the name is asked, so that refusing it, or a reload, doesn't lose the link
+    if (opened && parseInvite(text!)) this.keepInvite(text!);
+    if (!this.spaces.me.name && !(await this.askName())) return;
     if (!opened) {
       const r = await ask({ title: "Join Space", message: "Paste the invite link from another device.", value: "", placeholder: "Invite link", ok: "Join" });
       if (!r) return;
@@ -658,9 +684,10 @@ export class Library {
     if (!known) {
       const host = new URL(invite.server).hostname;
       const title = invite.name ? `Join “${invite.name}” on ${host}?` : `Join the space on ${host}?`;
-      if (opened && !(await ask({ title, ok: "Join" }))) return;
+      if (opened && !(await ask({ title, ok: "Join" }))) return this.keepInvite(null);
     }
     const g = known ?? this.spaces.join(invite);
+    if (this.invite && parseInvite(this.invite)?.space === invite.space) this.keepInvite(null);
     this.showList();
     this.reveal(g);
     await g.engine.sync();
