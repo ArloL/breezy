@@ -159,24 +159,26 @@ private struct LanesClear: Decodable {
 }
 
 private struct LaneResize: Decodable {
-  var name: String, lanes: [[Double]], also: [[Double]]?, cards: [[Double]]?, loose: [[Double]]?, to: [[Double]], want: [Double], cardsWant: [[Double]]?, drawn: [Double]?
-  enum CodingKeys: String, CodingKey { case name, lanes, also, cards, loose, to, want, cardsWant = "cards want", drawn }
+  var name: String, lanes: [[Double]], also: [[Double]]?, cards: [[Double]]?, loose: [[Double]]?, theirs: [[Double]]?, to: [[Double]], want: [Double], cardsWant: [[Double]]?, drawn: [Double]?
+  enum CodingKeys: String, CodingKey { case name, lanes, also, cards, loose, theirs, to, want, cardsWant = "cards want", drawn }
 }
 
 /// The first lane's corner dragged to each size of `to` in turn, `also` where others' lanes are drawn; `drawn` is the
-/// size it shows at the last, off the grid. `cards` were in it when the drag began and go along, `loose` ones were not.
-/// rules.test.ts plays the same.
+/// size it shows at the last, off the grid. `cards` were in it when the drag began and go along, `loose` ones were not,
+/// and `theirs` were in it too, held or written in by another. rules.test.ts plays the same.
 @Test func aLaneResizedStopsAGridShortOfTheNextLaneAndTakesItsCardsAlong() throws {
   for c in try JSONDecoder().decode([LaneResize].self, from: fixture("lane-resize.json")) {
     let cards = (c.cards ?? []).enumerated().map { card("c\($0)", $1[0], $1[1]) }, loose = (c.loose ?? []).enumerated().map { card("f\($0)", $1[0], $1[1]) }
-    var b = board(cards + loose, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
-    let before = b, carried = Carried(w: c.lanes[0][2], cards: cards.map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+    let theirs = (c.theirs ?? []).enumerated().map { card("t\($0)", $1[0], $1[1]) }
+    var b = board(cards + loose + theirs, c.lanes.enumerated().map { lane("\($0)", $1[0], $1[1], $1[2], $1[3]) })
+    let before = b, carried = b.carry("0", w: c.lanes[0][2], heightOf: h48, taken: Set(theirs.map(\.id)))
+    #expect(carried.cards.map(\.id) == cards.map(\.id), "\(c.name)")
     var drawn: Vector?
     for to in c.to { drawn = b.resizeLane("0", w: to[0], h: to[1], also: (c.also ?? []).map { Rect(x: $0[0], y: $0[1], w: $0[2], h: $0[3]) }, carrying: carried) }
     #expect(b.lanes[0] == lane("0", c.lanes[0][0], c.lanes[0][1], c.want[0], c.want[1]), "\(c.name)")
     if let want = c.drawn { #expect(drawn.map { [$0.dx, $0.dy] } == want, "\(c.name)") }
     #expect(b.cards.prefix(cards.count).map { [$0.x, $0.y] } == c.cardsWant ?? c.cards ?? [], "\(c.name)")
-    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()) && Array(b.cards.dropFirst(cards.count)) == loose, "\(c.name)")
+    #expect(Array(b.lanes.dropFirst()) == Array(before.lanes.dropFirst()) && Array(b.cards.dropFirst(cards.count)) == loose + theirs, "\(c.name)")
   }
 }
 
@@ -257,7 +259,7 @@ private struct LaneResize: Decodable {
       _ = drop(&b, "c\(i)", cx, cy)
     }
     for step in 0..<6 {
-      let before = b, carried = Carried(w: b.lanes[0].w, cards: b.cardsInLane("l", heightOf: h48).map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+      let before = b, carried = b.carry("l", w: b.lanes[0].w, heightOf: h48)
       // across and down, or down alone
       let w = int(4) != 0 ? 96 + 24.0 * Double(int(40)) + Double(int(24)) : b.lanes[0].w, h = 96 + 24.0 * Double(int(40))
       b.resizeLane("l", w: w, h: h, carrying: carried)
