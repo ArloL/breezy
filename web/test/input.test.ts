@@ -697,3 +697,67 @@ test("a double tap off the notes being cleared, on a card with no title, takes t
   assert.equal(a.state.turned, null);
   assert.equal(a.model.inGesture, false);
 });
+
+const press = (a: App, m: Mouse, key: string) => {
+  const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+  if (cmd) perform(a, cmd, m);
+};
+
+test("Esc during a drag puts back what it moved, leaves no undo step, and the drag goes no further", () => {
+  const { app: a, mouse } = app();
+  const was = structuredClone(a.model.board);
+  // a card, a lane by its header, and a lane's corner
+  for (const p of [{ x: 700, y: 100 }, { x: 100, y: 10 }, { x: 283, y: 715 }]) {
+    const to = { x: p.x + 96, y: p.y + 96 };
+    mouse.down({ ...p, shiftKey: false, altKey: false }, 0);
+    mouse.move(to);
+    assert.notDeepEqual(a.model.board, was);
+    press(a, mouse, "Escape");
+    assert.deepEqual([a.input.drag, a.state.held.size, a.state.float, a.model.board], [null, 0, null, was]);
+    mouse.move({ x: to.x + 48, y: to.y });
+    mouse.up({ x: to.x + 48, y: to.y });
+    assert.deepEqual([a.model.board, a.model.inGesture, a.model.canUndo], [was, false, false]);
+  }
+});
+
+test("Esc during a box goes back to what was selected before it, and during a finger's drag puts the card back", () => {
+  const { app: a, mouse } = app();
+  a.select(["a"]);
+  mouse.down({ x: 400, y: 300, shiftKey: true, altKey: false }, 0);
+  mouse.move({ x: 900, y: 50 });
+  a.select([]);
+  mouse.move({ x: 910, y: 50 });
+  press(a, mouse, "Escape");
+  assert.deepEqual([a.input.drag, a.state.marquee, [...a.state.selection]], [null, null, ["a"]]);
+  mouse.up({ x: 910, y: 50 });
+
+  const was = structuredClone(a.model.board);
+  a.input.touchStart({ x: 700, y: 100 });
+  a.input.dragStart({ x: 700, y: 100 }, { x: 600, y: 200 }, true);
+  press(a, mouse, "Escape");
+  a.input.dragMove({ x: 500, y: 250 });
+  a.input.dragEnd({ x: 500, y: 250 }, { x: 0, y: 0 });
+  assert.deepEqual([a.model.board, a.model.canUndo], [was, false]);
+});
+
+test("Esc on a press that has not moved deselects, and during a pan too", () => {
+  const { app: a, mouse } = app();
+  mouse.down({ x: 700, y: 100, shiftKey: false, altKey: false }, 0);
+  press(a, mouse, "Escape");
+  assert.equal(a.state.selection.size, 0);
+  mouse.up({ x: 700, y: 100 });
+  a.select(["a"]);
+  a.input.touchStart({ x: 400, y: 600 });
+  a.input.dragStart({ x: 400, y: 600 }, { x: 350, y: 550 }, false);
+  press(a, mouse, "Escape");
+  assert.deepEqual([a.input.drag?.action, a.state.selection.size], ["pan", 0]);
+  a.input.dragCancel();
+});
+
+test("zoom keys pressed faster than the zoom moves each take their whole step", () => {
+  const { app: a, mouse } = app();
+  const zoom = a.view.cam.zoom;
+  for (let i = 0; i < 3; i++) perform(a, "zoom-out", mouse);
+  assert.ok(Math.abs(a.view.camera.goal().zoom - zoom / 1.25 ** 3) < 1e-9, `${a.view.camera.goal().zoom}`);
+  a.view.camera.stop();
+});
