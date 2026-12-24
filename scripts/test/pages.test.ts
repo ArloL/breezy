@@ -125,6 +125,8 @@ test("the pages job plays some files in fewer browsers, each a file there is; a 
   for (const [name, yaml] of [["desktop", main], ["desktop", nightly]] as const) assert.doesNotMatch(job(name, yaml), /BREEZY_FEWER_BROWSERS/);
   const names = files().map((f) => f.replace(/^.*\//, "").replace(/(\.test)?\.ts$/, ""));
   assert.deepEqual(Object.keys(FEWER).filter((n) => !names.includes(n)), []);
+  // a file with no browser plays nothing and hangs to its deadline
+  assert.deepEqual(Object.keys(FEWER).filter((n) => !FEWER[n]!.length), []);
   assert.deepEqual(browsersOf("scenarios/platform/new.test.ts", true), ["chromium", "firefox", "webkit"]);
   assert.deepEqual(browsersOf("scenarios/native.e2e.ts", true), ["chromium", "webkit"]);
   assert.deepEqual(browsersOf("scenarios/native.e2e.ts", false), ["chromium", "firefox", "webkit"]);
