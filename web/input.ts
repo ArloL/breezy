@@ -363,8 +363,9 @@ export class Input {
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
       // while it grows, as it may grow over more
       app.model.update((b) => {
-        const l = R.lane(b, d.id!)!;
-        for (let h = 0; l.h > h;) {
+        // ⌫ during the drag may have taken it
+        const l = R.lane(b, d.id!);
+        for (let h = 0; l && l.h > h;) {
           h = l.h;
           app.stack(b);
         }
