@@ -45,14 +45,17 @@ public struct Lane: Codable, Equatable, Identifiable, Sendable {
 /// Card heights depend on fonts, so the rules take them from the app.
 public typealias HeightOf = (String) -> Double
 
-/// The cards a lane had when a drag of its corner began, where they stood, and how wide it was.
+/// The cards a lane had when a drag of its corner began, where they stood, and how wide it was; `fit` is the least
+/// width all it has fit in, those that stay too, 0 with none.
 public struct Carried: Equatable, Sendable {
   public var w: Double
   public var cards: [Origin]
+  public var fit: Double
 
-  public init(w: Double, cards: [Origin]) {
+  public init(w: Double, cards: [Origin], fit: Double = 0) {
     self.w = w
     self.cards = cards
+    self.fit = fit
   }
 }
 

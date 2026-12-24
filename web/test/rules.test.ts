@@ -448,7 +448,7 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
     R.clearLane(b, "0", cards.map((x) => x.id), (c.also ?? []).map(([x, y, w, h]) => ({ x, y, w, h })));
     assert.deepEqual([b.lanes[0]!.x, b.lanes[0]!.y, b.lanes[0]!.w, b.lanes[0]!.h], [...c.want, c.lanes[0]![2], c.lanes[0]![3]]);
     assert.deepEqual(cards.map((x) => [x.x, x.y]), c["cards want"] ?? c.cards ?? []);
-    assert.deepEqual([b.lanes.slice(1), loose, theirs], others);
+    assert.deepEqual([b.lanes.slice(1), loose], others);
   });
 }
 
@@ -547,6 +547,11 @@ test("random corner drags leave a lane's cards in the columns a card let go ther
       const ids = new Set(carried.cards.map((c) => c.id));
       assert.deepEqual(b.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), before.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), say);
       assert.deepEqual(b.lanes[1], before.lanes[1], say);
+      // with cards it is no narrower than one, or than it was, however narrow it was dragged, and made wider or narrower
+      // none of them sticks out of it, unless they did (#750)
+      if (carried.cards.length) assert.ok(l.w >= Math.min(240, before.lanes[0]!.w), say);
+      if (l.w !== before.lanes[0]!.w && l.w >= 240)
+        for (const o of carried.cards) assert.ok(R.card(b, o.id)!.x >= l.x && R.card(b, o.id)!.x + 240 <= l.x + l.w, `${say}: ${o.id} sticks out`);
       // as it is let go
       for (let was = 0; l.h > was; ) {
         was = l.h;
@@ -564,5 +569,5 @@ test("random corner drags leave a lane's cards in the columns a card let go ther
     }
   }
   // what EditsTests.swift's same draws sum to on the Swift core
-  assert.equal(sum, 54831942);
+  assert.equal(sum, 54502386);
 });

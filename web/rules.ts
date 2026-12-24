@@ -139,10 +139,12 @@ export interface Origin {
   y: number;
 }
 
-/** The cards a lane had when a drag of its corner began, where they stood, and how wide it was. */
+/** The cards a lane had when a drag of its corner began, where they stood, and how wide it was; `fit` is the least width
+ * all it has fit in, those that stay too, 0 with none. */
 export interface Carried {
   w: number;
   cards: Origin[];
+  fit?: number;
 }
 
 /** Where everything not held stood when a drag began. */
@@ -355,8 +357,10 @@ function laneRoom(l: Lane, size: "w" | "h", other: number, taken: Rect[]) {
  * short of each other lane in its way, as a lane let go keeps clear of them: it widens as far as it may at the length it
  * has, then lengthens as far as it may at that width, from the size it has, so the side that met a lane first stays the
  * one that is stopped, and one step that meets a lane's corner both ways goes on above it, widening. Smaller it always
- * gets. Lying on a lane, it grows no further; nearer than a grid to one but not on it, no further toward it. Its
- * cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that they
+ * gets, but no narrower than its cards fit, on the grid, as the lane's column has them: `carried.fit`; narrower than
+ * that as the drag began, no narrower than it began, so that it is not changed by a touch and can go back there. Its
+ * length stops for no card: let go, it grows to its stack. Lying on a lane, it grows no further; nearer than a grid to
+ * one but not on it, no further toward it. Its cards `carried` go along, each centred in the column under where it stood, as one let go there lands, so that they
  * and those made or let go in it later stand in one column; at the width it began with they stand where they stood.
  * Nothing else moves. `also` count as lanes: those others hold or make, where they are drawn. Gives the size to draw
  * it at, off the grid under the pointer and no further than it may grow. */
@@ -364,7 +368,8 @@ export function resizeLane(b: Board, id: string, w: number, h: number, also: Rec
   const l = lane(b, id);
   if (!l) return;
   const taken = [...b.lanes.filter((m) => m !== l).map(laneRect), ...also];
-  const sw = Math.max(LANE_MIN, snap(w)), sh = Math.max(LANE_MIN, snap(h));
+  const least = Math.max(LANE_MIN, Math.min(carried?.w ?? 0, Math.ceil((carried?.fit ?? 0) / GRID) * GRID));
+  const sw = Math.max(least, snap(w)), sh = Math.max(LANE_MIN, snap(h));
   // again while it changes: shorter, it may widen past what stopped it
   for (let was = ""; was !== `${l.w} ${l.h}`; ) {
     was = `${l.w} ${l.h}`;
@@ -375,7 +380,7 @@ export function resizeLane(b: Board, id: string, w: number, h: number, also: Rec
     const c = card(b, o.id);
     if (c) c.x = l.w === carried!.w ? o.x : column(l, { x: o.x, y: o.y, w: c.w, h: 0 });
   }
-  const dw = Math.min(Math.max(LANE_MIN, w), laneRoom(l, "w", l.h, taken));
+  const dw = Math.min(Math.max(least, w), laneRoom(l, "w", l.h, taken));
   return { w: dw, h: Math.min(Math.max(LANE_MIN, h), laneRoom(l, "h", dw, taken)) };
 }
 
@@ -386,10 +391,11 @@ export function cardsInLane(b: Board, id: string, heightOf: HeightOf) {
 
 /** What a drag of lane `id`'s corner, `w` wide as it began, carries: the cards the lane has on `b`, the board the drag
  * began on with others' changes since, but those of `taken`, which another holds or writes in and which stay where that
- * one sees them. */
+ * one sees them. All fit in a lane as wide as the widest that goes along, which its column centres, and reaching to the
+ * end of each that stays. */
 export function carry(b: Board, id: string, w: number, heightOf: HeightOf, taken: ReadonlySet<string> = new Set()): Carried {
-  const cards = cardsInLane(b, id, heightOf).filter((c) => !taken.has(c.id));
-  return { w, cards: cards.map(({ id, x, y }) => ({ id, x, y })) };
+  const all = cardsInLane(b, id, heightOf), cards = all.filter((c) => !taken.has(c.id)), x = lane(b, id)?.x ?? 0;
+  return { w, cards: cards.map(({ id, x, y }) => ({ id, x, y })), fit: Math.max(0, ...all.map((c) => (taken.has(c.id) ? c.x + c.w - x : c.w))) };
 }
 
 export const cardsInRect = (b: Board, r: Rect, heightOf: HeightOf) => b.cards.filter((c) => intersects(r, cardRect(c, heightOf(c.id))));
