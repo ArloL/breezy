@@ -482,6 +482,7 @@ export class App {
     const to = along(cam), goal = axes && along(end), x = (cam.x - to.x) / cam.zoom, y = (cam.y - to.y) / cam.zoom;
     view.openAt(to);
     if (goal) view.setCamera(goal, true);
+    this.flight.note("decision", "follow", { id, by: [by.x, by.y], went: [x, y] });
     for (const e of view.els.values()) {
       e.mx?.jump(e.mx.get() + x);
       e.my?.jump(e.my.get() + y);
