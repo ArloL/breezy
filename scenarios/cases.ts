@@ -681,16 +681,14 @@ export const cases: Case[] = [
       await a.selectAll();
       await a.key("c", { meta: true });
       assert.equal(await a.clipboard(), "plan", "after ⌘C in the find field, the copy selected");
-      // the board takes the keyboard back, and pastes no text as a card
+      // the board takes the keyboard back, and pastes the text as one card
       await a.key("Escape");
-      await a.key("v", { meta: true });
-      await s.settle();
-      assert.equal((await b.scene()).cards.length, 2, "cards after ⌘V of the find field's text");
       // the board with the keyboard, as Esc leaves the Mac's window without it
-      if (a.kind === "mac") {
-        await a.click(await nothing(a));
-        assert.equal(await a.key("v", { meta: true }), "disabled", "Paste in the Edit menu with plain text alone on the pasteboard");
-      }
+      if (a.kind === "mac") await a.click(await nothing(a));
+      const pasted = await a.key("v", { meta: true });
+      if (a.kind === "mac") assert.notEqual(pasted, "disabled", "Paste in the Edit menu with plain text alone on the pasteboard");
+      await s.settle();
+      assert.deepEqual((await b.scene()).cards.map((c) => c.text).filter((t) => t !== text), ["plan"], "cards beside the two after ⌘V of the find field's text");
     },
   },
   {

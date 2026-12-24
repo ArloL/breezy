@@ -8,7 +8,7 @@ import { App } from "../../web/app.ts";
 import { Mouse } from "../../web/mouse.ts";
 import { Gestures, HOLD_MS } from "../../web/gestures.ts";
 import { command, perform } from "../../web/keys.ts";
-import { clipText } from "../../web/clip.ts";
+import { clipText, pasted } from "../../web/clip.ts";
 import { DESKTOP, FakeView, fakeHeight, fakePorts, type Screen } from "../../web/test/fakes.ts";
 import type { Person } from "../../web/presence.ts";
 import type { Model } from "../../web/model.ts";
@@ -457,7 +457,12 @@ class WebDevice {
             const text = f.copy(o.key === "x");
             if (text !== null) this.clip = { text, cards: null };
           }
-          else if (o.key === "v") this.clip?.cards && a.paste(this.clip.cards, { x: DESKTOP.w / 2, y: DESKTOP.h / 2 });
+          else if (o.key === "v") {
+            // a field's text is one card's, as main.ts has it
+            const p = this.clip && (this.clip.cards ?? pasted("", this.clip.text)), centre = { x: DESKTOP.w / 2, y: DESKTOP.h / 2 };
+            if (typeof p === "string") a.pasteText(p, centre);
+            else if (p) a.paste(p, centre);
+          }
           else {
             const c = o.key === "c" ? a.copySelection() : a.cutSelection();
             if (c) this.clip = { text: clipText(c), cards: c };
