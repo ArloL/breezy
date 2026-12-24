@@ -35,10 +35,11 @@ test.after(() => {
 
 for (const type of [chromium, firefox, webkit]) test(`1e a version deployed during an edit waits for the app to have been away, in ${type.name()}`, () => inTime(async () => {
   deploy("one");
-  const browser = await type.launch();
+  const browser = await type.launch(), said: string[] = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(15_000);
+    page.on("console", (m) => m.type() === "warning" && said.push(m.text()));
     /** What the service worker runs and has ready. */
     const versions = () => page.evaluate(() => new Promise<{ current: string | null; next: string | null }>((done) => void navigator.serviceWorker.ready.then((reg) => {
       const channel = new MessageChannel();
@@ -62,6 +63,9 @@ for (const type of [chromium, firefox, webkit]) test(`1e a version deployed duri
     const running = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-act="version"]')!.dataset.version);
 
     await page.goto(url);
+    // the boards first: storage silent for 5 s at a launch loads the page once more (web/silence.ts), as on CI's slow
+    // disk, and what is asked of the page then is lost with it
+    await page.waitForSelector(".boards-list .open");
     await reads({ current: "one", next: null });
     await page.click(".boards-list .open");
     await page.waitForSelector(".cards .card");
@@ -89,6 +93,10 @@ for (const type of [chromium, firefox, webkit]) test(`1e a version deployed duri
     // on the board it was on
     await page.waitForSelector(".cards .card");
     assert.match(await page.evaluate(() => document.querySelector(".cards")!.textContent!), /budget before and after/);
+  } catch (error) {
+    // what the page warned of, which says why it loaded again
+    console.log(`the page warned: ${said.join("; ") || "nothing"}`);
+    throw error;
   } finally {
     await browser.close();
   }
