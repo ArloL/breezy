@@ -821,13 +821,54 @@ export class App {
     const editing = !this.state.refused && this.typing;
     this.leaveEditing();
     if (editing && this.model.undos.at(-1) === top) return;
+    const was = this.model.board;
     this.model.undo();
+    this.showChange(was);
   }
 
   redo() {
     if (this.typingStep("redo")) return;
     this.endEditing();
+    const was = this.model.board;
     this.model.redo();
+    this.showChange(was);
+  }
+
+  /** After an undo or redo of the board `was`: stays still if any of what changed shows, else pans the least to it all,
+   * or, where that doesn't fit, to the one nearest the middle. */
+  private showChange(was: Board) {
+    const now = this.model.board;
+    if (now === was) return;
+    // what came, went or reads otherwise says more than what moved, and of that what moved farthest, not what it pushed
+    const edited: Rect[] = [], moved: { r: Rect; by: number }[] = [], lanes: Rect[] = [];
+    const cards = new Map(was.cards.map((c) => [c.id, c]));
+    for (const c of now.cards) {
+      const o = cards.get(c.id);
+      cards.delete(c.id);
+      if (!o || o.text !== c.text || o.notes !== c.notes || o.color !== c.color) edited.push(this.view.rectOf(c));
+      else if (o.x !== c.x || o.y !== c.y) moved.push({ r: this.view.rectOf(c), by: Math.hypot(c.x - o.x, c.y - o.y) });
+    }
+    for (const c of cards.values()) edited.push(this.view.rectOf(c));
+    const old = new Map(was.lanes.map((l) => [l.id, l]));
+    for (const l of now.lanes) {
+      const o = old.get(l.id);
+      old.delete(l.id);
+      if (!o) edited.push(R.laneRect(l));
+      else if (o.title !== l.title) edited.push({ ...R.laneRect(l), h: R.LANE_HEADER });
+      else if (o.x !== l.x || o.y !== l.y || o.w !== l.w || o.h !== l.h) lanes.push(R.laneRect(l));
+    }
+    edited.push(...[...old.values()].map(R.laneRect));
+    const far = Math.max(...moved.map((m) => m.by)) - R.GRID;
+    const changed = edited.length ? edited : moved.length ? moved.filter((m) => m.by >= far).map((m) => m.r) : lanes;
+    if (!changed.length) return;
+    const a = this.view.area(), cam = this.view.camera.goal(), v = seenFrom(cam, a);
+    // by half, of the thing or of the screen
+    const along = (lo: number, size: number, from: number, to: number) => Math.min(lo + size, from + to) - Math.max(lo, from) >= Math.min(size, to) / 2;
+    if (changed.some((r) => along(r.x, r.w, v.x, v.w) && along(r.y, r.h, v.y, v.h))) return;
+    const all = extent(changed), off = (r: Rect) => Math.hypot(r.x + r.w / 2 - v.x - v.w / 2, r.y + r.h / 2 - v.y - v.h / 2);
+    const fits = all.w <= v.w - 32 / cam.zoom && all.h <= v.h - 32 / cam.zoom;
+    const pan = this.view.reveal(fits ? all : changed.reduce((n, r) => off(r) < off(n) ? r : n));
+    if (pan) this.flight.note("decision", "reveal", { path: "undo", pan: [Math.round(pan.x), Math.round(pan.y)] });
   }
 
   /**

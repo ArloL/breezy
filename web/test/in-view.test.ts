@@ -19,7 +19,7 @@ function desk(cards: Board["cards"], cam: Cam = { x: 100, y: 100, zoom: 1 }) {
   view.screen = DESKTOP;
   view.setCamera(cam);
   const mouse = new Mouse(app);
-  const key = (command: "turn" | "escape") => perform(app, command, mouse);
+  const key = (command: "turn" | "escape" | "undo" | "redo") => perform(app, command, mouse);
   const goal = () => ({ ...view.camera.goal() });
   /** Whether card `id` is wholly on the screen, once the camera gets there. */
   const shows = (id: string) => {
@@ -71,5 +71,47 @@ test("turned back after one panned right away from it, the board stays", () => {
   view.setCamera({ ...goal(), x: goal().x - 3000 });
   const there = goal();
   key("escape");
+  assert.deepEqual(goal(), there);
+});
+
+test("undo and redo show what they change off the screen, and stay still for what shows", () => {
+  const { app, view, key, goal, shows } = desk([card("a", 0), card("far", 3000)]);
+  app.model.perform("Colour", (b) => R.setColor(b, new Set(["far"]), 2));
+  app.model.perform("Colour", (b) => R.setColor(b, new Set(["a"]), 2));
+  const before = goal();
+  key("undo");
+  assert.deepEqual(goal(), before);
+  key("undo");
+  assert.ok(shows("far"));
+  view.setCamera(before);
+  key("redo");
+  assert.ok(shows("far"));
+});
+
+test("undo of a new card off the screen shows where it was", () => {
+  const { app, key, goal } = desk([card("a", 0)]);
+  app.model.perform("New Card", (b) => b.cards.push(card("new", 3000)));
+  key("undo");
+  const v = seenFrom(goal(), app.view.area());
+  assert.ok(v.y < 3000 && 3000 < v.y + v.h);
+});
+
+test("undo of a move goes to the card moved, though what it pushed shows", () => {
+  const { app, key, shows } = desk([card("a", 3000), card("b", 0)]);
+  app.model.perform("Move", (b) => {
+    b.cards[0]!.y = 0;
+    b.cards[1]!.y = 72;
+  });
+  key("undo");
+  assert.ok(shows("a"));
+});
+
+test("of changes too far apart for one screen, undo goes to one, and to none while one shows", () => {
+  const { app, key, goal, shows } = desk([card("a", 3000), card("b", -3000)]);
+  app.model.perform("Colour", (b) => R.setColor(b, new Set(["a", "b"]), 2));
+  key("undo");
+  assert.ok(shows("a") !== shows("b"));
+  const there = goal();
+  key("redo");
   assert.deepEqual(goal(), there);
 });
