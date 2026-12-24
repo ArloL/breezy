@@ -517,3 +517,50 @@ test("random corner drags bring a lane near no lane it was clear of, move nothin
   // what EditsTests.swift's same draws sum to on the Swift core
   assert.equal(sum, 27463011);
 });
+
+/** EditsTests.swift draws the same, by the same generator. */
+test("random corner drags leave a lane's cards in the columns a card let go there lands in, and nothing else moved", () => {
+  let seed = 11;
+  const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const drop = (b: Board, id: string, x: number, y: number) => {
+    b.cards.push(card(id, x, y));
+    R.settle(b, h48, { held: new Set([id]), land: true });
+    return R.card(b, id)!;
+  };
+  let sum = 0;
+  for (let round = 0; round < 300; round++) {
+    const l = lane("l", 24 * int(20), 24 * int(20), 240 + 24 * int(30), 720);
+    const b = board([card("loose", l.x + l.w + 24 * int(20), l.y + 24 * int(20))], [l, lane("m", l.x, l.y + 2400, 288, 720)]);
+    drop(b, "other", l.x + 24, l.y + 2500);
+    const n = 1 + int(5);
+    for (let i = 0; i < n; i++) drop(b, `c${i}`, l.x + int(l.w) - 120, l.y + 72 + int(600));
+    for (let step = 0; step < 6; step++) {
+      const before = structuredClone(b), carried = { w: l.w, cards: R.cardsInLane(b, "l", h48).map(({ id, x, y }) => ({ id, x, y })) };
+      // across and down, or down alone
+      const w = int(4) ? 96 + 24 * int(40) + int(24) : l.w, h = 96 + 24 * int(40);
+      R.resizeLane(b, "l", w, h, [], carried);
+      const say = `round ${round} step ${step}: ${JSON.stringify(before)} to ${w}×${h}`;
+      // at the width it had, all is where it was; nothing but its own cards moves, and those only across
+      if (l.w === before.lanes[0]!.w) assert.deepEqual(b.cards, before.cards, say);
+      const ids = new Set(carried.cards.map((c) => c.id));
+      assert.deepEqual(b.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), before.cards.map((c) => (ids.has(c.id) ? { ...c, x: 0 } : c)), say);
+      assert.deepEqual(b.lanes[1], before.lanes[1], say);
+      // as it is let go
+      for (let was = 0; l.h > was; ) {
+        was = l.h;
+        R.gravity(b, h48);
+      }
+      // a card let go on any of them lands in its column, if the lane was made wider or narrower
+      if (l.w !== before.lanes[0]!.w) {
+        for (const o of carried.cards) {
+          const c = R.card(b, o.id)!, again = structuredClone(b);
+          if (!R.inLane(l, R.cardRect(c, 48))) continue;
+          assert.equal(drop(again, "new", c.x + int(9) - 4, c.y + 10).x, c.x, `${say}: ${o.id} at ${c.x}`);
+        }
+      }
+      sum += b.cards.reduce((s, c, i) => s + (i + 1) * (c.x + 2 * c.y), 0) + l.w + 3 * l.h;
+    }
+  }
+  // what EditsTests.swift's same draws sum to on the Swift core
+  assert.equal(sum, 54831942);
+});

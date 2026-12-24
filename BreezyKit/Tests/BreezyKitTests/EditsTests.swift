@@ -231,3 +231,62 @@ private struct LaneResize: Decodable {
   // what rules.test.ts's same draws sum to on the web core
   #expect(sum == 27_463_011)
 }
+
+/// As rules.test.ts's, by the same draws: random corner drags leave a lane's cards in the columns a card let go there
+/// lands in, and nothing else moved.
+@Test func randomCornerDragsLeaveALanesCardsInTheColumnsACardLetGoThereLandsIn() {
+  var seed = 11
+  func int(_ n: Int) -> Int {
+    seed = (seed * 48271) % 2_147_483_647
+    return seed % n
+  }
+  func drop(_ b: inout Board, _ id: String, _ x: Double, _ y: Double) -> Card {
+    b.cards.append(card(id, x, y))
+    b.settle(h48, held: [id], land: true)
+    return b.card(id)!
+  }
+  var sum = 0.0
+  for round in 0..<300 {
+    let x = 24.0 * Double(int(20)), y = 24.0 * Double(int(20)), w0 = 240 + 24.0 * Double(int(30))
+    let lx = x + w0 + 24.0 * Double(int(20)), ly = y + 24.0 * Double(int(20))
+    var b = board([card("loose", lx, ly)], [lane("l", x, y, w0, 720), lane("m", x, y + 2400, 288, 720)])
+    _ = drop(&b, "other", x + 24, y + 2500)
+    let n = 1 + int(5)
+    for i in 0..<n {
+      let cx = x + Double(int(Int(b.lanes[0].w))) - 120, cy = y + 72 + Double(int(600))
+      _ = drop(&b, "c\(i)", cx, cy)
+    }
+    for step in 0..<6 {
+      let before = b, carried = Carried(w: b.lanes[0].w, cards: b.cardsInLane("l", heightOf: h48).map { Origin(id: $0.id, x: $0.x, y: $0.y) })
+      // across and down, or down alone
+      let w = int(4) != 0 ? 96 + 24.0 * Double(int(40)) + Double(int(24)) : b.lanes[0].w, h = 96 + 24.0 * Double(int(40))
+      b.resizeLane("l", w: w, h: h, carrying: carried)
+      let say = "round \(round) step \(step): \(before) to \(w)×\(h)"
+      // at the width it had, all is where it was; nothing but its own cards moves, and those only across
+      if b.lanes[0].w == before.lanes[0].w { #expect(b.cards == before.cards, "\(say)") }
+      let ids = Set(carried.cards.map(\.id))
+      func flat(_ cs: [Card]) -> [Card] { cs.map { var c = $0; if ids.contains(c.id) { c.x = 0 }; return c } }
+      #expect(flat(b.cards) == flat(before.cards), "\(say)")
+      #expect(b.lanes[1] == before.lanes[1], "\(say)")
+      // as it is let go
+      var was = 0.0
+      while b.lanes[0].h > was {
+        was = b.lanes[0].h
+        b.gravity(h48)
+      }
+      // a card let go on any of them lands in its column, if the lane was made wider or narrower
+      if b.lanes[0].w != before.lanes[0].w {
+        for o in carried.cards {
+          let c = b.card(o.id)!
+          var again = b
+          guard b.lanes[0].rect.takes(c.rect(height: 48)) else { continue }
+          let dx = Double(int(9)) - 4
+          #expect(drop(&again, "new", c.x + dx, c.y + 10).x == c.x, "\(say): \(o.id) at \(c.x)")
+        }
+      }
+      sum += b.cards.enumerated().reduce(0) { $0 + Double($1.offset + 1) * ($1.element.x + 2 * $1.element.y) } + b.lanes[0].w + 3 * b.lanes[0].h
+    }
+  }
+  // what rules.test.ts's same draws sum to on the web core
+  #expect(sum == 54831942)
+}
