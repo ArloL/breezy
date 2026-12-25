@@ -199,6 +199,10 @@ enum SelfTest {
       ended("−", names: ["Another", "Minus", "New Board"], selected: "Minus")
       if let sheet = boards.window.attachedSheet { boards.window.endSheet(sheet, returnCode: .cancel) } else { failures.append("− asked nothing") }
     })
+    rename("Quit", {
+      Library.shared.quit()
+      if !store.boards.map(\.title).contains("Quit") { failures.append("a quit during a rename stored \(store.boards.map(\.title)), without “Quit”") }
+    })
     rename("Gone", { store.deleteBoard(mine) }, { open("the board’s deletion by someone else", "Gone") }, enterKey,
       { ended("Return after the board’s deletion by someone else", names: ["Another", "New Board"], selected: nil) })
     func next() {
