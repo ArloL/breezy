@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, ENGINES } from "./page.ts";
+import { demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const phone = (width: number) => ({ hasTouch: true, viewport: { width, height: 740 } });
@@ -105,3 +105,53 @@ for (const engine of ENGINES) for (const [width, factor] of [[360, 1.3], [360, 1
   await look("the boards");
   assert.deepEqual(seen, []);
 }, phone(width)));
+
+/** The phone's text `factor` times its default, by what the page would measure. */
+const larger = async (page: Page, factor: number) => {
+  await page.addStyleTag({ content: `.text-size { width: ${100 * factor}px !important; }` });
+  await page.waitForFunction((f) => document.documentElement.style.getPropertyValue("--text") === `${f}`, factor, { timeout: 3000 });
+};
+const zoomOf = (page: Page) => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector(".world")!).transform).a);
+/** The zoom, once it has stood at `zoom`. */
+const zoomed = (page: Page, zoom: number) => page.waitForFunction((z) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector(".world")!).transform).a - z) < 0.001, zoom, { timeout: 5000 });
+/** Each card's height in board points, and its text's size. */
+const cards = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".cards .card")].map((c) => [c.dataset.id!, c.offsetHeight, getComputedStyle(c.querySelector(".front")!).fontSize] as const).sort());
+const editing = (page: Page) => page.evaluate(() => {
+  const b = document.querySelector(".card.editing")!.getBoundingClientRect();
+  return { left: b.left, right: b.right, w: innerWidth };
+});
+
+for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`with larger text a new board opens and a card is edited larger, no card measured otherwise, panning by the ${pan}, in ${engine}`, () => open(engine, `?demo=select&pan=${pan}`, async (page) => {
+  const before = await cards(page), zoom = await zoomOf(page);
+  await larger(page, 1.5);
+  await still(page);
+  assert.equal(await zoomOf(page), zoom, "the open board keeps its zoom");
+  const card = (await page.locator('[data-id="c-offsite"] .front').boundingBox())!;
+  const at = [card.x + card.width / 2, card.y + 20] as const;
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+  await zoomed(page, 328 / 240);
+  await still(page);
+  const open = await editing(page);
+  // a native board's scroll is in whole points
+  assert.ok(open.left >= 15 && open.right <= open.w - 15, `the card being edited at ${open.left} to ${open.right} of ${open.w}`);
+  await larger(page, 1.3);
+  await still(page);
+  assert.ok(Math.abs((await zoomOf(page)) - 328 / 240) < 0.001, "and a card being edited");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".card.editing"));
+  assert.deepEqual(await cards(page), before);
+
+  await page.goto(new URL(`/?pan=${pan}`, page.url()).href);
+  await page.locator(".boards-list .new").waitFor();
+  await larger(page, 1.5);
+  await page.click(".boards-list .new");
+  await page.fill("#sheet input", "New");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('body[data-screen="board"]');
+  await zoomed(page, 1.125);
+  // a finger's, as a mouse's edit is at any zoom
+  await page.tap('[data-act="add"]');
+  await page.tap('[data-act="new-card"]');
+  await zoomed(page, 328 / 240);
+}, phone(360)));

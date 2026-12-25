@@ -10,7 +10,7 @@ import type { Board, Cam, Card, Clip, HeightOf, Point, Rect } from "./types.ts";
 import { extent, inside, revealing, seenFrom } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
-import { cornerOn, fitted } from "./place.ts";
+import { cornerOn, editZoom, fitted } from "./place.ts";
 import { overlaid, tallOf, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
@@ -149,8 +149,8 @@ export class App {
 
   /** Where a board never opened here opens: on its cards and lanes, an empty one with its origin under the top bar. */
   opening(b: Board = this.model.board): Cam {
-    const area = this.ui.area();
-    return fitted(b.cards.map((c) => this.view.rectOf(c)), b.lanes, area) ?? cornerOn({ x: 0, y: 0 }, area);
+    const area = this.ui.area(), text = this.ui.textSize();
+    return fitted(b.cards.map((c) => this.view.rectOf(c)), b.lanes, area, text) ?? cornerOn({ x: 0, y: 0 }, area, text);
   }
 
   /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default as at first. */
@@ -474,11 +474,12 @@ export class App {
     this.hold([id]);
     this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
-    if (this.touching && this.view.cam.zoom < 1) {
+    const zoom = this.touching ? editZoom(c.w, this.view.area(), this.ui.textSize()) : 0;
+    if (this.view.cam.zoom < zoom) {
       const about = this.view.toScreen({ x: c.x + c.w / 2, y: c.y });
       // about its top, a line far down a tall card would go as far from the finger
-      if (tap && this.tooTall(c, 1)) about.y = tap.y;
-      this.view.zoomAround(about, 1, true);
+      if (tap && this.tooTall(c, zoom)) about.y = tap.y;
+      this.view.zoomAround(about, zoom, true);
     }
     this.ui.update();
     this.revealEditing();

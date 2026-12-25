@@ -25,6 +25,8 @@ export interface Screen {
   keyboard: number;
   keyboardMs: number;
   keyboardTop?: number;
+  /** The phone's text size, as a factor of its default, 1 without. */
+  text?: number;
 }
 
 export const DESKTOP: Screen = { w: 1200, h: 800, top: 0, bottom: 800, keyboard: 0, keyboardMs: 0 };
@@ -419,6 +421,9 @@ export class FakeUI implements UIPort {
   update() {}
   updateSync() {}
   updateZoom() {}
+  textSize() {
+    return (this.app.view as FakeView).screen.text ?? 1;
+  }
   constructor(app: App) {
     this.app = app;
   }
