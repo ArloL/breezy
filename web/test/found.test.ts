@@ -192,6 +192,16 @@ test("a hit far along a line of a tall card wider than the window is in view", (
   assert.ok(x >= 0 && x + 40 <= MINI.w, `the hit is at ${x} of ${MINI.w}`);
 });
 
+test("the next place on a tall card comes into view", () => {
+  const { app, view } = tall({ text: `${TALL}\n${line(60)}` });
+  view.setCamera({ x: 0, y: 0, zoom: 1 });
+  const [, second] = R.search(app.model.board, line(60));
+  app.reveal(second!);
+  view.setCamera(view.camera.goal());
+  const l = view.caretRect("c", false, app.model.board.cards[0]!.text.lastIndexOf(line(60)))!;
+  assert.ok(l.y >= 114 && l.y + l.h <= MINI.bottom, `the second place is at ${l.y}`);
+});
+
 // F8: a card Find turned stayed turned when nothing matched any more.
 const turnable = () => {
   const app = new App({ cards: ["a", "b"].map((id, i) => ({ id, x: 0, y: 200 * i, w: 240, text: `front ${id}`, notes: `back ${id}`, color: 1 })), lanes: [] }, fakePorts);
