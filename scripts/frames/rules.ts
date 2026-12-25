@@ -7,7 +7,7 @@ import { column } from "./track.ts";
 import type { FrameTrack } from "../../web/flight.ts";
 
 export interface Finding {
-  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "chrome" | "answers" | "coasts" | "edgeLeaps" | "knobs";
+  rule: "follow" | "coverage" | "continuity" | "flicker" | "scrollers" | "curve" | "path" | "rest" | "fades" | "editor" | "answers" | "coasts" | "edgeLeaps" | "knobs";
   /** The first and last frame's `t`, in ms. */
   from: number;
   to: number;
@@ -380,14 +380,6 @@ export function editorHolds(t: FrameTrack, max = 10): Finding[] {
   const [z, dark, back, n] = ["zoom", "dark", "back", "changed"].map((f) => column(t, f).map(num));
   return n.flatMap((c, i) => c > max ? [{ rule: "editor", from: i, to: i,
     say: `${c} pixels of the card's ${back[i] ? "back" : "front"} changed as its editor opened at ${z[i]} in ${dark[i] ? "dark" : "light"}` }] : []);
-}
-
-
-/** The chrome is never covered by the board: no frame where the board paints over the web's top bar, as native
- * panning's pinch overlay did on iOS (11a483a). */
-export function chrome(t: FrameTrack): Finding[] {
-  const c = maybe(t, "coverTop").map(num);
-  return runs(column(t, "t"), c.map((v) => v > 0), "chrome", (a, b) => `the board painted over the top bar for ${b - a + 1} frame${b > a ? "s" : ""}`);
 }
 
 /** A pinch zooms: one whose steps ask for more than `min` of zoom, Σ|ln(1 + magnify)|, moves the zoom at all. AppKit

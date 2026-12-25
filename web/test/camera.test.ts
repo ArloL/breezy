@@ -33,18 +33,11 @@ const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i)
 const near = (a: number, b: number, e: number) => assert.ok(Math.abs(a - b) <= e, `${a} ≉ ${b} (±${e})`);
 
 test("a frame from before a coast began, as a busy page gets, draws it where it began", () => {
-  for (const begin of [(c: Camera) => c.coast({ x: 0.8, y: -0.57 }), (c: Camera) => {
-    // a flick while a zoom springs back
-    c.set({ x: 0, y: 0, zoom: MAX_ZOOM * 1.2 });
-    c.reboundZoom({ x: 0, y: 0 }, TOUCH_ZOOM_BAND);
-    c.flick({ x: 0.8, y: -0.57 });
-  }]) {
-    let frame: ((t: number) => void) | undefined;
-    const c = new Camera(() => {}, { now: () => 490, raf: (f) => ((frame = f), 1), caf: () => {} });
-    begin(c);
-    frame!(0);
-    assert.deepEqual([c.cam.x, c.cam.y].map((v) => Math.round(v) || 0), [0, 0]);
-  }
+  let frame: ((t: number) => void) | undefined;
+  const c = new Camera(() => {}, { now: () => 490, raf: (f) => ((frame = f), 1), caf: () => {} });
+  c.coast({ x: 0.8, y: -0.57 });
+  frame!(0);
+  assert.deepEqual([c.cam.x, c.cam.y].map((v) => Math.round(v) || 0), [0, 0]);
 });
 
 test("a coast moves by UIKit's deceleration and stops by itself", () => {
@@ -138,32 +131,6 @@ test("a touch let go past a limit springs back to it, and within it coasts on", 
   near(c.cam.x, 100 - (100 / 3) * 2, 1e-9);
   c.settle({ x: 100, y: 100 }, { x: 1, y: 0 });
   assert.ok(c.moving);
-});
-
-test("a pan during a zoom's spring back moves the board with the finger, and its flick coasts on past the zoom's rest", () => {
-  const f = { x: 100, y: 200 }, a = setup({ x: 0, y: 0, zoom: 2.6 }), b = setup({ x: 0, y: 0, zoom: 2.6 });
-  for (const { c } of [a, b]) c.reboundZoom(f, TOUCH_ZOOM_BAND);
-  for (let i = 1; i <= 4; i++) {
-    b.c.panBy({ x: 16, y: -8 });
-    a.tick();
-    b.tick();
-    assert.equal(b.c.cam.zoom, a.c.cam.zoom);
-    near(b.c.cam.x, a.c.cam.x + 16 * i, 1e-9);
-    near(b.c.cam.y, a.c.cam.y - 8 * i, 1e-9);
-  }
-  b.c.flick({ x: 1, y: -0.5 });
-  let last = b.c.cam.x - a.c.cam.x, zoomedFor = 0;
-  for (let i = 0; i < 200 && b.c.moving; i++) {
-    if (b.c.cam.zoom !== MAX_ZOOM) zoomedFor = i;
-    a.tick();
-    b.tick();
-    const x = b.c.cam.x - a.c.cam.x;
-    assert.ok(x >= last - 1e-9 && x - last <= 16, `moved ${x - last} in frame ${i}`);
-    last = x;
-  }
-  assert.ok(zoomedFor > 5, `the flick ended the spring back after ${zoomedFor} frames`);
-  assert.equal(b.c.cam.zoom, MAX_ZOOM);
-  near(last, 64 + projection(1), 12);
 });
 
 test("settling keeps the focus point still while the zoom returns", () => {

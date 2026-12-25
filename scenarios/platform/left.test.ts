@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { ENGINES } from "./page.ts";
-import { alike, each, keeping, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
+import { doubleClick, ENGINES } from "./page.ts";
+import { alike, CARD, each, keeping, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
 
 each("a board opens where it was left, after the list and after a reload, and the list if that was open", async (page) => {
   const first = await start(page);
@@ -42,6 +42,49 @@ each("a board with nothing where it was left opens as at first", async (page) =>
   // left where its cards have since moved away
   await kept(page, (id) => [`place:${id}`, { x: 50000, y: 50000, zoom: 1 }]);
   alike(await rested(page), first, "nothing in sight");
+});
+
+// the browser's own panning, which More switched to until 2026-12-25 and this key kept
+each("a device that had chosen native panning opens its board where it was left, moved by the camera, with what was being typed", async (page) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await start(page);
+  await move(page, 130, 90);
+  // WebKit loses a place written only as the page goes
+  await toList(page);
+  await pick(page, "Sample");
+  const box = (await page.locator(".headline", { hasText: CARD }).boundingBox())!;
+  await doubleClick(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await page.keyboard.type(" typed");
+  // the write a key starts, done well within it
+  await page.waitForTimeout(500);
+  const left = await rested(page);
+  const board = () => page.evaluate(() => ({
+    scrolled: [document.getElementById("board")!.scrollLeft, document.getElementById("board")!.scrollTop], drawn: document.querySelector<HTMLElement>(".world")!.style.transform,
+    typed: document.querySelector(".cards")!.textContent!.includes("budget typed"), kept: localStorage.getItem("breezy.pan"),
+  }));
+  for (const how of ["stored", "asked for in the address"]) {
+    await page.evaluate((v) => (v ? localStorage.setItem("breezy.pan", v) : localStorage.removeItem("breezy.pan")), how === "stored" ? "native" : "");
+    if (how === "stored") await reload(page);
+    else {
+      await page.goto(new URL("/?pan=native", page.url()).href);
+      await loaded(page);
+    }
+    alike(await rested(page), left, how);
+    const was = await board();
+    assert.deepEqual([was.typed, was.kept, was.scrolled], [true, null, [0, 0]], how);
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 60);
+    await page.waitForFunction(([t]) => document.querySelector<HTMLElement>(".world")!.style.transform !== t || document.getElementById("board")!.scrollTop, [was.drawn]);
+    const y = left.y!;
+    left.y = (await rested(page)).y;
+    assert.ok(Math.abs(y - 60 - left.y!) < 1.5, `${how}: a wheel of 60 moved the board from ${y} to ${left.y}`);
+    assert.deepEqual((await board()).scrolled, [0, 0], `${how}: the browser scrolled the board`);
+    await toList(page);
+    await pick(page, "Sample");
+  }
+  assert.deepEqual(errors, []);
 });
 
 each("a start on a board shows no list before it", async (page) => {

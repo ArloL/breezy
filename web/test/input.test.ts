@@ -144,74 +144,6 @@ test("a pan goes as far as the finger, though iOS scrolls the page under its key
   }
 });
 
-test("in native mode a pan drag on the empty board moves nothing and coasts nothing: the browser pans", () => {
-  const { app: a } = app();
-  a.input.native = true;
-  const cam = { ...a.view.cam };
-  a.input.touchStart({ x: 400, y: 600 });
-  a.input.dragStart({ x: 400, y: 600 }, { x: 350, y: 550 }, false);
-  assert.equal(a.input.drag?.action, "pan");
-  a.input.dragMove({ x: 300, y: 500 });
-  assert.deepEqual(a.view.cam, cam);
-  a.input.dragEnd({ x: 300, y: 500 }, { x: -2, y: -2 });
-  assert.deepEqual(a.view.cam, cam);
-  assert.equal(a.view.camera.moving, false);
-});
-
-test("in native mode a one-finger zoom zooms around the point first touched, doubling for every 150 pt down", () => {
-  const { app: a } = app();
-  a.input.native = true;
-  const p = { x: 400, y: 300 }, w0 = a.view.toWorld(p), z0 = a.view.cam.zoom;
-  a.input.zoomDragStart(p);
-  a.input.zoomDrag(75);
-  a.input.zoomDrag(150);
-  assert.ok(Math.abs(a.view.cam.zoom - z0 * 2) < 1e-9, `zoom ${a.view.cam.zoom}`);
-  const w1 = a.view.toWorld(p);
-  assert.ok(Math.abs(w1.x - w0.x) < 1e-9 && Math.abs(w1.y - w0.y) < 1e-9, `the point first touched moved to ${JSON.stringify(w1)}`);
-  // held at the limit, with no stretch past it to spring back from
-  a.input.zoomDrag(900);
-  assert.equal(a.view.cam.zoom, 2);
-  a.input.zoomDragEnd();
-  assert.equal(a.input.pinchBase, null);
-});
-
-test("in native mode a one-finger zoom cancelled puts the camera back", () => {
-  const { app: a } = app();
-  a.input.native = true;
-  const cam = { ...a.view.cam };
-  a.input.zoomDragStart({ x: 400, y: 300 });
-  a.input.zoomDrag(150);
-  a.input.zoomDragCancel();
-  assert.deepEqual(a.view.cam, cam);
-  assert.equal(a.input.pinchBase, null);
-});
-
-test("in native mode the pointers' pinch moves nothing: the touches' own pinch has the board", () => {
-  const { app: a } = app();
-  a.input.native = true;
-  const cam = { ...a.view.cam };
-  a.input.pinchStart({ x: 400, y: 300 });
-  a.input.pinch({ x: 420, y: 320 }, 2);
-  assert.deepEqual(a.view.cam, cam);
-  a.input.pinchEnd({ x: 1, y: 1 });
-  a.input.pinchStart({ x: 400, y: 300 });
-  a.input.pinchCancel();
-  assert.deepEqual(a.view.cam, cam);
-  assert.equal(a.view.camera.moving, false);
-});
-
-test("in native mode a pan cancelled leaves the camera where the browser took it", () => {
-  const { app: a } = app();
-  a.input.native = true;
-  a.input.touchStart({ x: 400, y: 600 });
-  a.input.dragStart({ x: 400, y: 600 }, { x: 350, y: 550 }, false);
-  // the browser's pan, as the scroll position's camera
-  a.view.setCamera({ ...a.view.cam, y: a.view.cam.y - 80 });
-  const cam = { ...a.view.cam };
-  a.input.dragCancel();
-  assert.deepEqual(a.view.cam, cam);
-});
-
 test("keys typed on after an edit ended by itself, as another device has the card, do nothing until a press, Esc or ⌘Z", () => {
   const key = (a: App, m: Mouse, key: string, metaKey = false) => {
     const cmd = command({ key, code: "", metaKey, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
@@ -521,8 +453,8 @@ function linked() {
   a.input.openLink = (url) => void opened.push(url);
   const fingers = new Gestures(a.input);
   /** A finger down, as main.ts hands it on. */
-  const touch = (id: number, x: number, y: number, t: number, coasting = false) => {
-    a.input.touchStart({ x, y }, coasting);
+  const touch = (id: number, x: number, y: number, t: number) => {
+    a.input.touchStart({ x, y });
     fingers.down(id, x, y, t);
   };
   return { app: a, mouse, opened, fingers, touch };
@@ -556,9 +488,6 @@ test("a pan, a hold, a held drag and a pinch on a link open nothing, nor does a 
   a.view.camera.coast({ x: 0.01, y: 1 });
   touch(1, p.x, p.y, 5000);
   fingers.up(1, p.x, p.y, 5050);
-  // the browser's own scrolling, which link.test.ts has it do
-  touch(1, p.x, p.y, 7000, true);
-  fingers.up(1, p.x, p.y, 7050);
   assert.deepEqual(opened, []);
 });
 

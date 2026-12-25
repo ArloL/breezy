@@ -13,10 +13,10 @@ function setup(step?: (t: number) => void) {
   const queue = new Map<number, (t: number) => void>();
   let id = 0;
   const flight = new Flight({ now: () => now });
-  const state = { cam: { x: 0, y: 0, zoom: 1 } as Cam, coverTop: false, grid: 0 };
+  const state = { cam: { x: 0, y: 0, zoom: 1 } as Cam, grid: 0 };
   const source: FrameSource = {
     cam: () => state.cam, stage: () => ({ w: 1200, h: 800 }), board: () => ({ x: -1194, y: -1194, w: 3000, h: 3000 }),
-    coverTop: () => state.coverTop, gridShort: () => state.grid, step,
+    gridShort: () => state.grid, step,
   };
   const r = new FrameRecorder(flight, source, {
     raf: (f) => (queue.set(++id, f), id), caf: (i) => queue.delete(i), hidden: () => hidden,
@@ -101,7 +101,7 @@ test("camX is the board point at the view's top left", () => {
   assert.deepEqual([col("camX")[0], col("camY")[0], col("zoom")[0]], [100, 50, 2]);
 });
 
-test("a native pinch's frames follow its transform", () => {
+test("a pinch's frames follow the camera", () => {
   const { r, state, tick, col } = setup();
   r.magnify(0, "began");
   for (let i = 1; i <= 4; i++) {
@@ -139,23 +139,6 @@ test("the first two touches are the fingers, the pinch's centre between them", (
   assert.equal(col("f1x")[1], null);
 });
 
-test("a native pan's touches are its fingers, those lifted gone", () => {
-  const { r, tick, col } = setup();
-  const at = (identifier: number, clientX: number, clientY: number) => ({ identifier, clientX, clientY });
-  r.fingers([at(1, 100, 300)]);
-  tick();
-  r.fingers([at(1, 100, 280), at(2, 200, 300)]);
-  tick();
-  r.fingers([at(2, 210, 300)]);
-  tick();
-  r.fingers([]);
-  tick();
-  assert.deepEqual(col("f1x"), [100, 100, 210, null]);
-  assert.deepEqual(col("f1y"), [300, 280, 300, null]);
-  assert.deepEqual(col("f2x"), [null, 200, null, null]);
-  assert.deepEqual(col("px"), [100, 150, 210, 210]);
-});
-
 test("a hidden page keeps no loop, and wakes on input", () => {
   const { r, tick, queue, setHidden, rows } = setup();
   setHidden(true);
@@ -181,13 +164,12 @@ test("no loop while recording is off", () => {
   }
 });
 
-test("the top bar covered and the grid short reach the frames", () => {
+test("the grid falling short reaches the frames", () => {
   const { r, state, tick, col } = setup();
-  state.coverTop = true;
   state.grid = 40;
   r.wake();
   tick();
-  assert.deepEqual([col("coverTop")[0], col("grid")[0]], [1, 40]);
+  assert.equal(col("grid")[0], 40);
 });
 
 test("a pinch begun as the last ended, in one frame, keeps its own begin", () => {

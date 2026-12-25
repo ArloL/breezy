@@ -179,7 +179,6 @@ export class FakeView implements ViewPort {
   area = () => this.screenArea();
   onCamera = () => {};
   onRender = () => {};
-  onMagnify = (_by: number, _phase: "began" | "changed" | "ended") => {};
   shown: () => Board;
   // what someone else holds is drawn over the others too, as view.ts's (#647)
   raised = () => [...[...this.els].filter(([, e]) => e.above).map(([id]) => id), ...this.app.state.taken.keys()];
@@ -264,14 +263,6 @@ export class FakeView implements ViewPort {
 
   board(): Rect {
     return { x: -1194, y: -1194, w: 4000, h: 4000 };
-  }
-
-  shownCam(): Cam {
-    return this.cam;
-  }
-
-  coverTop() {
-    return false;
   }
 
   gridShort() {

@@ -1,5 +1,5 @@
 // Level 2 (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 1): the owner's 41 reference strokes, as
-// Firefox handed each to the page in camera mode (scripts/web-fixture.ts's captures), replayed in Node through the
+// Firefox handed each to the page (scripts/web-fixture.ts's captures), replayed in Node through the
 // web core, the board's camera, the wheel's pan and the recorder of frames, and judged by every rule against AppKit's
 // replay of the stroke, a pan's path from when it was posted, as web-pinch's. Each build's findings are held in
 // web-core-strokes-known.json, a ratchet as web-pinch's. The pans' `path` findings, and pinch-pan-13's, five pans, are the

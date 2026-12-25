@@ -1,9 +1,9 @@
 // Calibration (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 4): a cheaper level is trusted only while
-// it moves the board as real input did, for the same stroke in the same mode. Level 2, the web core in Node, replays
-// level 4's camera-mode captures, taken of hold-d0d8b46's build, and holds to their zoom and to where each came to
-// rest; level 3's Firefox holds to the native captures in scenarios/strokes.e2e.ts. Level 2 so finds a change to the
+// it moves the board as real input did, for the same stroke. Level 2, the web core in Node, replays
+// level 4's captures, taken of hold-d0d8b46's build, and holds to their zoom and to where each came to
+// rest; level 3's Firefox holds to the same captures in scenarios/strokes.e2e.ts. Level 2 so finds a change to the
 // replay or to the web's zoom and pan paths since that build, not a browser's own change, which only a new capture
-// shows: node scripts/web-fixture.ts --build <name> --pan camera --repeats 3 [--list <strokes>].
+// shows: node scripts/web-fixture.ts --build <name> --repeats 3 [--list <strokes>].
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { track } from "../../scripts/frames/check.ts";
 import { restGap, zoomGap } from "../../scripts/frames/gaps.ts";
 
 const fixtures = new URL("../../scripts/test/fixtures/web-pinch/", import.meta.url).pathname;
-/** The captures level 2 calibrates against: camera mode, with each stroke's own repeat spread beside them; the
+/** The captures level 2 calibrates against, with each stroke's own repeat spread beside them; the
  * pinches', and the pans' on a board as wide as the reference app's. */
 const BUILDS = ["hold-d0d8b46-camera", "pans-7546b2d-camera"];
 const BUILD = BUILDS[0]!;
@@ -23,7 +23,7 @@ const REST = 1;
 setTimeout(() => { console.error("feel-levels ran past 60 s"); process.exit(1); }, 60_000).unref();
 
 
-test("each level calibrates against its own mode's capture: level 2's zoom stays within 0.12, or a stroke's repeat spread, of camera mode's, and comes to rest where it did", () => {
+test("each level calibrates against the captures: level 2's zoom stays within 0.12, or a stroke's repeat spread, of theirs, and comes to rest where it did", () => {
   const drifted: string[] = [];
   for (const build of BUILDS) {
     const spread: Record<string, number> = JSON.parse(readFileSync(`${fixtures}${build}-spread.json`, "utf8"));

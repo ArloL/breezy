@@ -5,7 +5,7 @@ import { Gestures, HOLD_MS, holdCheck } from "./gestures.ts";
 import { referenceBoard, referenceStart, sampleBoard, stressBoard } from "./sample.ts";
 import { startUpdates } from "./update.ts";
 import { DOUBLE_MS, Mouse } from "./mouse.ts";
-import { DoubleTap, doubleTapZoom, wheelAction, wheelOnCamera } from "./wheel.ts";
+import { DoubleTap, doubleTapZoom, wheelOnCamera } from "./wheel.ts";
 import { command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
@@ -17,10 +17,6 @@ import { View, WHEEL_REST } from "./view.ts";
 import { WheelFrames } from "./frames.ts";
 import { UI } from "./ui.ts";
 import { Presence } from "./presence.ts";
-import { panMode, storedPan, storePan } from "./pan-mode.ts";
-import { NativeSurface } from "./native/surface.ts";
-import { wireTouch } from "./native/touch-wiring.ts";
-import type { CameraSurface } from "./surface.ts";
 import { repaintStrip } from "./strip.ts";
 import { followTextSize } from "./text-size.ts";
 
@@ -106,31 +102,25 @@ function record(app: App) {
 
 followTextSize();
 const params = new URLSearchParams(location.search);
-const askedPan = params.get("pan");
-if (askedPan === "native" || askedPan === "camera") storePan(askedPan);
-const pan = panMode(location.search, storedPan());
+// what More's Panning switch chose, until it went on 2026-12-25
+try {
+  localStorage.removeItem("breezy.pan");
+} catch {}
 if (params.has("record")) void import("./record.ts").then((m) => m.install());
 // ?stress, ?demo and ?reference show boards that are not kept, as before
 const reference = referenceStart(location.search);
 const scratch = params.has("stress") ? stressBoard() : params.has("demo") ? sampleBoard() : reference ? referenceBoard(location.search) : null;
 if (scratch) document.body.dataset.screen = "board";
 const board = document.getElementById("board")!;
-let native = null as NativeSurface | null;
 const app = new App(scratch ?? { cards: [], lanes: [] }, {
   view: (app) => {
     const v = new View(board, app.model, app.state);
     v.wheel.onStream = (s) => app.flight.note("input", "wheel", s);
-    if (pan === "native") v.useSurface(native = new NativeSurface(board, v, app.flight, (v.surface as CameraSurface).grid));
     return v;
   },
   presence: (view) => new Presence(view),
-  ui: (app) => {
-    const ui = new UI(app);
-    ui.setPanMode(pan);
-    return ui;
-  },
+  ui: (app) => new UI(app),
 });
-app.input.native = pan === "native";
 app.view.openAt(reference ?? app.opening());
 app.view.render();
 startUpdates(app);
@@ -154,23 +144,18 @@ if (devFlight) {
 const boardTop = () => board.getBoundingClientRect().top;
 const onBoard = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY - boardTop() });
 const gestures = new Gestures(app.input, boardTop);
-if (native) wireTouch(app, board, native, gestures);
 const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
 /** A mouse press that began on the board, not in an editor, though its double-click may have opened one under it. */
 let boardClick = false;
 /** When a finger's press that counts on from one on the board last came. */
 let pressedBoard = -Infinity;
-// what the frames keep of the pointers: every finger, and where a mouse is; on a native board the fingers come as touches
+// what the frames keep of the pointers: every finger, and where a mouse is
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
-const framed = (e: PointerEvent, x: number | null, y: number | null) => pan === "native" && touch(e) || app.frames.pointer(e.pointerId, x, y, touch(e));
+const framed = (e: PointerEvent, x: number | null, y: number | null) => app.frames.pointer(e.pointerId, x, y, touch(e));
 board.addEventListener("pointerdown", (e) => framed(e, e.clientX, e.clientY), { capture: true, passive: true });
 addEventListener("pointermove", (e) => framed(e, e.clientX, e.clientY), { capture: true, passive: true });
 for (const ended of ["pointerup", "pointercancel"]) addEventListener(ended, (e) => framed(e as PointerEvent, null, null), { capture: true, passive: true });
-if (pan === "native") for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(type, (e) => {
-  // a pinch lifts the touched content out of the board, to its overlay
-  if ((e.target as Element).closest?.("#board, .native-overlay")) app.frames.fingers((e as TouchEvent).touches);
-}, { capture: true, passive: true });
 // before the bars' buttons act on it too
 addEventListener("pointerdown", (e) => { app.touching = touch(e); }, { capture: true, passive: true });
 board.addEventListener("pointerdown", (e) => {
@@ -185,7 +170,7 @@ board.addEventListener("pointerdown", (e) => {
     board.setPointerCapture(e.pointerId);
     return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey }, e.timeStamp);
   }
-  app.input.touchStart(onBoard(e), native?.coasting(e.timeStamp));
+  app.input.touchStart(onBoard(e));
   gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
   holdCheck(performance.now() + HOLD_MS + 10, (t) => gestures.tick(t));
 });
@@ -199,8 +184,7 @@ board.addEventListener("mousedown", (e) => {
   if (!editor(e) || boardClick || on) e.preventDefault();
 });
 // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
-// Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
-board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
+board.addEventListener("touchstart", (e) => editor(e) || e.preventDefault(), { passive: false });
 addEventListener("pointermove", (e) => {
   app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
@@ -230,7 +214,7 @@ document.getElementById("keys")!.addEventListener("mousedown", (e) => e.preventD
 
 // each burst of wheel events as it arrives, before anything acts on it: a slow drag in Firefox once left no stream
 let burst = 0;
-// a wheel's deltas or a ⌃-wheel's pinch for the frames, every one, a native board's that the browser scrolls too
+// a wheel's deltas or a ⌃-wheel's pinch for the frames, every one
 const wheelFrames = new WheelFrames(app.frames, { rest: WHEEL_REST, pinching: () => pinch });
 addEventListener("wheel", (e) => wheelFrames.take(e), { capture: true, passive: true });
 addEventListener("wheel", (e) => {
@@ -249,17 +233,6 @@ document.documentElement.addEventListener("wheel", (e) => {
   if (doubleTap.take(e)) return e.preventDefault();
   // a menu taller than a low screen scrolls
   if (!e.ctrlKey && (e.target as Element).closest?.(".menu")) return;
-  // A native board scrolls itself, and Breezy keeps the zoom. A wheel during the app's own move, as find's glide, stops
-  // it and scrolls the board itself: the glide's last write, reaching the browser after it had begun the wheel's scroll,
-  // cancelled that scroll. At once: Chromium at times never began a smooth scroll asked for right after that write.
-  if (pan === "native" && !e.ctrlKey && !e.metaKey) {
-    if (!app.view.camera.moving) return;
-    e.preventDefault();
-    const by = wheelAction(e).pan!;
-    if (native?.springing) return app.view.camera.panBy(by);
-    app.view.camera.stop();
-    return board.scrollBy({ left: -by.x, top: -by.y, behavior: "instant" });
-  }
   e.preventDefault();
   // should Safari also send the pinch as ⌃-wheel, it would zoom twice
   if (pinch && e.ctrlKey) return;
@@ -313,19 +286,13 @@ for (const type of ["dragover", "drop"] as const) document.addEventListener(type
   e.preventDefault();
   if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
 });
-// what a held drag is over has moved, the board scrolled under it, as after a wheel's pan above
-if (pan === "native") board.addEventListener("scroll", () => app.input.drag && app.input.dragMove(app.input.drag.last), { passive: true });
 // iOS can hide the page mid-gesture, as when swiping home, without a pointercancel.
 document.addEventListener("visibilitychange", () => document.hidden && gestures.cancelAll());
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => repaintStrip());
 // Safari reports a trackpad pinch as gesture events, their scale counting from the pinch's start; a touch pinch comes as pointers.
 let pinch = false, pinchScale = 1;
-// a touch pinch's own, which in native mode the touches pinch: Breezy holds no pointers on a native pan, and these zoomed
-// under it
-const touchGestures = pan === "native" && matchMedia("(pointer: coarse)").matches;
 document.addEventListener("gesturestart", (e) => {
   e.preventDefault();
-  if (touchGestures) return;
   if (!gestures.points.size) pinch = true;
   if (pinch) {
     pinchScale = 1;

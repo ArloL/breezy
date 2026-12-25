@@ -11,7 +11,6 @@ import { CameraSurface } from "./surface.ts";
 import { WheelPan } from "./wheel.ts";
 import { FOLD } from "./policy.ts";
 import type { Field } from "./ports.ts";
-import type { Surface } from "./surface.ts";
 import type { Limits } from "./camera.ts";
 import type { MotionValue } from "./motion.ts";
 import type { Model } from "./model.ts";
@@ -108,7 +107,7 @@ export class View {
   set seen(r: Rect | null) {
     this.core.seen = r;
   }
-  surface: Surface;
+  surface: CameraSurface;
   els: Map<string, Shown>;
   /** Each card turning: how far it is from its front, 0, to its back, 1; with reduced motion only its faces fade. */
   turns: Map<string, { p: MotionValue<number>; fade: boolean }>;
@@ -118,8 +117,6 @@ export class View {
   area: () => Area;
   onCamera: () => void;
   onRender: () => void;
-  /** A pinch the view itself takes, as native panning's, changed its scale by `by` (scale / last − 1). */
-  onMagnify: (by: number, phase: "began" | "changed" | "ended") => void;
   shown: () => Board;
   heightOf: HeightOf;
 
@@ -136,10 +133,7 @@ export class View {
     this.surface = new CameraSurface(root.querySelector<HTMLElement>(".world")!, new Grid(root.querySelector<HTMLCanvasElement>(".grid")!, () => this.sized()));
     this.core = new BoardCamera({
       board: () => this.model.board, rectOf: (c) => this.rectOf(c), stage: () => this.stage(), apply: (c) => this.apply(c),
-      rested: () => {
-        this.surface.rested();
-        this.drawGrid();
-      },
+      rested: () => this.drawGrid(),
       reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
     this.camera = this.core.camera;
@@ -158,7 +152,6 @@ export class View {
     this.area = () => ({ top: 0, bottom: innerHeight, left: 0, right: innerWidth });
     this.onCamera = () => {};
     this.onRender = () => {};
-    this.onMagnify = () => {};
     /** The board as drawn: the model's, with others' live edits over it. */
     this.shown = () => this.model.board;
     this.heightOf = (id) => {
@@ -246,31 +239,15 @@ export class View {
     this.onCamera();
   }
 
-  /** The view's size came or changed: the board takes in what shows, as native panning's layout does. A board opened from
+  /** The view's size came or changed: the board takes in what shows. A board opened from
    * the list rests before its size is known, so it had taken in nothing (#525). */
   private sized() {
     this.takeIn();
     this.drawGrid();
   }
 
-  /** Swaps how the camera shows, and shows it there. */
-  useSurface(s: Surface) {
-    this.surface.dispose();
-    this.surface = s;
-    this.apply(this.cam);
-  }
-
   drawGrid() {
     this.surface.drawGrid(this.cam, this.board());
-  }
-
-  /** The camera as drawn, a native pinch's transform composed in. */
-  shownCam(): Cam {
-    return this.surface.shownCam(this.cam);
-  }
-
-  coverTop(): boolean {
-    return this.surface.coverTop();
   }
 
   gridShort(): number {
@@ -285,11 +262,6 @@ export class View {
   /** As far as the cards and lanes, the margin, and what showed when the camera last rested. */
   board(): Rect {
     return this.core.board();
-  }
-
-  /** The board takes in what shows now, and only that, as Freeform's canvas does when a scroll ends. */
-  rest() {
-    this.core.rest();
   }
 
   /** Where a pan begun now may reach. A bounce it catches is not taken in: the pan picks the stretch up. */
