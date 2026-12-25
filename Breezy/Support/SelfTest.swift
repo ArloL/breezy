@@ -27,6 +27,7 @@ enum SelfTest {
     case "boards-rename": MainActor.assumeIsolated { boardsRename(d) }
     case "boards-rename-stays": MainActor.assumeIsolated { boardsRenameStays(d) }
     case "space-dialogs": MainActor.assumeIsolated { spaceDialogs(d) }
+    case "edit-ended-behind": MainActor.assumeIsolated { editEndedBehind(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
@@ -280,6 +281,25 @@ enum SelfTest {
     RunLoop.main.add(timer, forMode: .common)
     RunLoop.main.add(timer, forMode: .modalPanel)
     RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
+  }
+
+  /// The sheet for an edit ended from outside waits for its window while another board's is in front.
+  @MainActor private static func editEndedBehind(_ d: Driver) {
+    let name = "edit-ended-behind", doc = d.wc.document as! BoardDocument
+    let other = Library.shared.open(Library.shared.spaces.local.store.createBoard(title: "Other"))!.window!
+    d.later(0.5) { MainActor.assumeIsolated { () -> Void in
+      doc.binding.blocked(d.board, false)
+      d.later(0.5) { MainActor.assumeIsolated { () -> Void in
+        if d.window.attachedSheet != nil { finish(name, "the sheet came up on the window behind") }
+        if NSApp.orderedWindows.first(where: \.isVisible) !== other { finish(name, "the window behind came to the front") }
+        d.window.makeKeyAndOrderFront(nil)
+        // an app not in front has no key window to make
+        if !d.window.isKeyWindow { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: d.window) }
+        d.later(0.5) { MainActor.assumeIsolated { () -> Void in
+          finish(name, d.window.attachedSheet == nil ? "no sheet once its window was gone to" : nil)
+        } }
+      } }
+    } }
   }
 
   /// A check of pixels needs the window on screen; behind a locked or sleeping screen nothing is drawn to compare.

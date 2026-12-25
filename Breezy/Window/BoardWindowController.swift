@@ -239,6 +239,14 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   @objc func actualSize(_ sender: Any?) { scrollView.springMagnification(to: 1, centeredAt: centre) }
   @objc func newLane(_ sender: Any?) { canvas.addLaneAtCentre() }
 
+  /// What waits for this window to be gone to.
+  var whenKey: [() -> Void] = []
+
+  func windowDidBecomeKey(_ notification: Notification) {
+    for show in whenKey { show() }
+    whenKey = []
+  }
+
   func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
     // in world points, as the clip view's move as the board grows; under keys of their own, which a build from before
     // the board was bounded does not read as its fixed document's points
