@@ -2,9 +2,11 @@ let label: HTMLLabelElement | undefined;
 
 /**
  * A light tap of the Taptic Engine, where iOS would give one. Safari 18 and later play it when a switch is toggled
- * through its label; it may only do so during a user gesture, and elsewhere this does nothing.
+ * through its label; it may only do so during a user gesture, and elsewhere this does nothing. Android vibrates, once
+ * the page has been tapped: before that Chrome refuses and logs it.
  */
 export function haptic() {
+  if (/Android/.test(navigator.userAgent) && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(10);
   if (!label) {
     label = document.createElement("label");
     label.ariaHidden = "true";

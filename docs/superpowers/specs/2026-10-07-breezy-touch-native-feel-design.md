@@ -42,7 +42,7 @@ Coasting speeds from the dot grid were unreliable past about 12 pt per frame, be
 - **Keyboard bar:** moves with the keyboard's curve (about 0.25 s) when the keyboard comes and goes.
 
 ### 4. System
-- **Haptics:** Safari 18+ taps when a hidden `<input type="checkbox" switch>` is toggled through its label during a user gesture. It is used where iOS would tap: drops, crossing a zoom limit, picking a menu item, and moving between menu items. The 300 ms lift fires from a timer, outside any user gesture, so it may stay silent; the phone decides.
+- **Haptics:** Safari 18+ taps when a hidden `<input type="checkbox" switch>` is toggled through its label during a user gesture. It is used where iOS would tap: drops, crossing a zoom limit, picking a menu item, and moving between menu items. The 300 ms lift fires from a timer, outside any user gesture, so it may stay silent; the phone decides. Chrome on Android vibrates for 10 ms at the same moments (`navigator.vibrate`).
 - **Launch images** (`apple-touch-startup-image`) for the iPhone sizes, in paper colour with the icon, light and dark, so launching from the home screen does not flash white.
 
 ## Architecture
