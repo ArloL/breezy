@@ -406,6 +406,53 @@ test("within 10 s of the server answering again after minutes, a change made mea
   assert.ok(took <= 10, `pushed ${took} s after the server answered again`);
 });
 
+test("once the server answers again, a relay waiting out its back-off is tried at once", async () => {
+  // #523: a connection dead without a word, as on a train; the relay's back-off, up to 30 s, was the last to end
+  const srv = servers(), relay = new FakeRelay();
+  let now = 1_000_000, down = false;
+  const transport = (s: StoreState) => {
+    const t = srv.transport(s);
+    if (down) t.failure = "unreachable";
+    return t;
+  };
+  const spaces = await Spaces.open(new MemoryStorage(), { transport, socket: () => relay.connect(), now: () => now });
+  const g = spaces.newSpace(SERVER, "Work");
+  srv.server(g.space).relay = "wss://relay.example/";
+  await g.engine.sync();
+  await settleLive(g);
+  g.live!.connect();
+  await relay.run();
+  await g.engine.running;
+  const poll = async () => {
+    now += 5000;
+    spaces.syncAll({ polling: true });
+    await g.engine.running;
+  };
+  // its back-off never ends by itself here
+  g.live!.schedule = () => {};
+  down = true;
+  relay.kick(relay.sockets[0]!, 1006);
+  await relay.run();
+  await poll();
+  assert.equal(g.engine.status.state, "unreachable");
+  assert.equal(g.live!.connected, false);
+  const opened = relay.opened;
+  down = false;
+  await poll();
+  await poll();
+  assert.equal(g.engine.status.state, "synced");
+  assert.equal(relay.opened, opened + 1);
+  await relay.run();
+  assert.equal(g.live!.connected, true);
+  // a cycle that follows a synced one asks nothing of the relay
+  const pings = relay.pings;
+  now += 30_000;
+  await poll();
+  await relay.run();
+  assert.equal(relay.opened, opened + 1);
+  assert.equal(relay.pings, pings);
+});
+
 test("a push is announced, and an announced push is pulled at once", async () => {
   const srv = servers(), relay = new FakeRelay();
   const a = await liveSpaces(srv, relay), b = await liveSpaces(srv, relay);
