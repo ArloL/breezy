@@ -5,7 +5,8 @@ import BreezyKit
 /// scroll or pinch catches the spring where it is. Springs hold their points in the document's own coordinates, the
 /// board's, which stay put as the board grows at its left or top, where the clip view's move.
 final class BoardScrollView: NSScrollView {
-  private var spring: (value: Double, v: Double, to: Double, centre: NSPoint, last: CFTimeInterval)?
+  /// `at`: where on screen the zoom holds `centre`, from the clip view's origin.
+  private var spring: (value: Double, v: Double, to: Double, centre: NSPoint, at: CGVector, last: CFTimeInterval)?
   private var link: CADisplayLink?
   /// A pan the app makes, each axis on the camera's spring, as the web app's camera pans.
   private var pan: (x: Double, vx: Double, y: Double, vy: Double, to: NSPoint, last: CFTimeInterval, link: CADisplayLink)?
@@ -158,11 +159,17 @@ final class BoardScrollView: NSScrollView {
       return setMagnification(z, centeredAt: centre)
     }
     let o = offset
-    spring = (log(magnification), spring?.v ?? 0, log(z), NSPoint(x: centre.x + o.dx, y: centre.y + o.dy), CACurrentMediaTime())
+    spring = (log(magnification), spring?.v ?? 0, log(z), NSPoint(x: centre.x + o.dx, y: centre.y + o.dy), onScreen(centre), CACurrentMediaTime())
     guard link == nil else { return }
     let l = displayLink(target: self, selector: #selector(tick(_:)))
     l.add(to: .main, forMode: .common)
     link = l
+  }
+
+  /// Where on screen the clip view's point `p` is, from its origin.
+  private func onScreen(_ p: NSPoint) -> CGVector {
+    let o = contentView.bounds.origin
+    return CGVector(dx: (p.x - o.x) * magnification, dy: (p.y - o.y) * magnification)
   }
 
   private func stopSpring() {
@@ -188,8 +195,9 @@ final class BoardScrollView: NSScrollView {
   }
 
   /// Moves what shows by `d`, in the document's points, at once; a pan under way goes on to where it went, by as much
-  /// more.
+  /// more, and a zoom about what moved with it.
   func shift(by d: CGVector) {
+    if let c = spring?.centre { spring?.centre = NSPoint(x: c.x + d.dx, y: c.y + d.dy) }
     if var p = pan {
       (p.x, p.y, p.to) = (p.x + d.dx, p.y + d.dy, NSPoint(x: p.to.x + d.dx, y: p.to.y + d.dy))
       pan = p
@@ -228,7 +236,12 @@ final class BoardScrollView: NSScrollView {
     s.last = link.timestamp
     let done = abs(s.value - s.to) < 1e-5 && abs(s.v) < 1e-4
     if done { stopSpring() } else { spring = s }
-    setMagnification(exp(done ? s.to : s.value), centeredAt: clip(s.centre))
+    let zoom = exp(done ? s.to : s.value), by = zoom / magnification, c = clip(s.centre)
+    guard by != 1 else { return }
+    // AppKit puts each frame's scroll position on whole pixels, which slipped the centre up to 5 pt in one zoom: zoomed
+    // about the point from which it lands where it belongs
+    let now = onScreen(c), slip = CGVector(dx: s.at.dx - now.dx, dy: s.at.dy - now.dy), k = (1 - by) * magnification
+    setMagnification(zoom, centeredAt: NSPoint(x: c.x + slip.dx / k, y: c.y + slip.dy / k))
   }
 }
 

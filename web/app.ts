@@ -7,7 +7,7 @@ import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
 import type { Library } from "./library.ts";
 import type { Board, Cam, Card, Clip, HeightOf, Point, Rect } from "./types.ts";
-import { extent, inside, revealing, seenFrom } from "./camera.ts";
+import { clampZoom, extent, inside, revealing, seenFrom, zoomPoint } from "./camera.ts";
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, editZoom, fitted } from "./place.ts";
@@ -359,9 +359,14 @@ export class App {
     this.select(this.model.board.cards.map((c) => c.id));
   }
 
-  /** Zooms about the middle of the view, animated, as the Mac's zoom commands do. */
+  /** Zooms about what is selected and the card or lane being written in, else, or with none of it in view, about the
+   * middle of the view, animated, as the Mac's zoom commands do. */
   zoomTo(z: number) {
-    this.view.zoomAround(this.view.centre(), z, true);
+    const { selection, editing, renaming } = this.state, { x, y, zoom } = this.view.camera.goal(), b = this.view.shown();
+    const mine = (i: { id: string }) => selection.has(i.id) || i.id === editing?.id || i.id === renaming;
+    const rects = [...b.cards.filter(mine).map((c) => this.view.rectOf(c)), ...b.lanes.filter(mine).map(R.laneRect)]
+      .map((r) => ({ x: r.x * zoom + x, y: r.y * zoom + y, w: r.w * zoom, h: r.h * zoom }));
+    this.view.zoomAround(zoomPoint(rects, this.view.area(), clampZoom(z) / zoom) ?? this.view.centre(), z, true);
   }
 
   zoomBy(f: number) {

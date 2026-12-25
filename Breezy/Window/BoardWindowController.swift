@@ -234,9 +234,20 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
   }
 
-  @objc func zoomIn(_ sender: Any?) { scrollView.springMagnification(to: scrollView.magnification * 1.25, centeredAt: centre) }
-  @objc func zoomOut(_ sender: Any?) { scrollView.springMagnification(to: scrollView.magnification / 1.25, centeredAt: centre) }
-  @objc func actualSize(_ sender: Any?) { scrollView.springMagnification(to: 1, centeredAt: centre) }
+  @objc func zoomIn(_ sender: Any?) { zoom(to: scrollView.magnification * 1.25) }
+  @objc func zoomOut(_ sender: Any?) { zoom(to: scrollView.magnification / 1.25) }
+  @objc func actualSize(_ sender: Any?) { zoom(to: 1) }
+
+  /// Zooms about what is selected or written in, else, or with none of it in view, about the window's middle.
+  private func zoom(to zoom: CGFloat) {
+    let z = min(max(zoom, scrollView.minMagnification), scrollView.maxMagnification)
+    // less what the find bar and the scrollers cover
+    let v = canvas.showing, i = scrollView.contentView.contentInsets
+    let view = Rect(x: v.minX + i.left, y: v.minY + i.top, w: v.width - i.left - i.right, h: v.height - i.top - i.bottom)
+    let p = canvas.core.zoomPoint(in: view, by: z / scrollView.magnification, writing: canvas.editingID ?? canvas.renaming?.id)
+    scrollView.springMagnification(to: z, centeredAt: p.map { canvas.clipPoint(NSPoint(x: $0.x, y: $0.y)) } ?? centre)
+  }
+
   @objc func newLane(_ sender: Any?) { canvas.addLaneAtCentre() }
 
   /// What waits for this window to be gone to.

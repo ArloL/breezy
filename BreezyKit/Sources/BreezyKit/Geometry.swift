@@ -63,6 +63,19 @@ public struct Rect: Equatable, Sendable {
     return s
   }
 
+  /// Where a zoom by factor `by`, asked for by a key or a menu, holds still in view `view` with `selected` selected: the
+  /// middle of those at least partly in view, or on the view's edge nearest it; moved so far that what fits ends wholly
+  /// in view. Nil with none in view. As the web app's zoomPoint, held to Tests/Fixtures/zoom-point.json.
+  public static func zoomPoint(_ selected: [Rect], in view: Rect, by: Double) -> Point? {
+    guard let r = around(selected.filter(view.intersects)) else { return nil }
+    func axis(_ at: Double, _ size: Double, _ from: Double, _ room: Double) -> Double {
+      let c = min(max(at + size / 2, from), from + room), end = c + (at - c) * by
+      if by == 1 || size * by > room { return c }
+      return c + (min(max(end, from), from + room - size * by) - end) / (1 - by)
+    }
+    return Point(x: axis(r.x, r.w, view.x, view.w), y: axis(r.y, r.h, view.y, view.h))
+  }
+
   /// How far what `area` shows moves after cards, or a lane, a drop sent out of sight, as the web app's `followDrop`:
   /// they rest here and were let go at `held`, all in screen points. Nothing unless more is hidden than there, by `step`
   /// or more; else as `revealShift`, on the axes where more is, for a lane for the `whole` of it, so that of one too big

@@ -163,6 +163,9 @@ export class Camera {
    * coasts on under it. */
   around: { focus: Point; world: Point; shift: Point; from: number; to: number; flick?: { v: Point; t0: number } } | null = null;
 
+  /** An animated zoom's pan goes by its zoom, so that the point it is about holds still all the way. */
+  private along: { from: Cam; to: Cam } | null = null;
+
   constructor(
     apply: (cam: Cam) => void,
     { now = () => performance.now(), raf = (f) => requestAnimationFrame(f), caf = (id) => cancelAnimationFrame(id) }: Clock = {},
@@ -188,6 +191,7 @@ export class Camera {
     const a = this.axes;
     if (!a || planted("reveal-current")) return { ...this.cam };
     const to = (k: AxisKey, now: number) => a[k]?.spring?.to ?? a[k]?.rebound?.to ?? now;
+    if (this.along) return { ...this.along.to };
     const r = this.around;
     if (r) return { x: r.focus.x - r.world.x * Math.exp(r.to) + r.shift.x, y: r.focus.y - r.world.y * Math.exp(r.to) + r.shift.y, zoom: Math.exp(r.to) };
     return { x: to("x", this.cam.x), y: to("y", this.cam.y), zoom: a.z?.spring ? Math.exp(a.z.spring.to) : this.cam.zoom };
@@ -204,6 +208,7 @@ export class Camera {
     this.frame = 0;
     this.axes = null;
     this.around = null;
+    this.along = null;
   }
 
   /** Coasts the pan from velocity `v` in pt/ms, as Freeform's; given how long it takes to rest, `over` ms, as AppKit's. */
@@ -241,6 +246,15 @@ export class Camera {
       y: { spring: { value: this.cam.y, v: v.y, to: target.y } },
       z: { spring: { value: Math.log(this.cam.zoom), v: v.zoom, to: Math.log(target.zoom) } },
     });
+  }
+
+  /** Springs the zoom to `to`'s, about the one point that has the same place on screen in both cameras. */
+  zoomTo(to: Cam) {
+    const from = { ...this.cam }, z = Math.log(from.zoom);
+    // as good as a pan: the point is too far off
+    if (Math.abs(Math.log(to.zoom) - z) < 1e-3) return this.springTo(to);
+    this.run({ z: { spring: { value: z, v: 0, to: Math.log(to.zoom) } } });
+    this.along = { from, to: { ...to } };
   }
 
   /** Back from past the board's edge to `target`, from velocity `v` in pt/ms; with `w`, as AppKit's spring at that rate. */
@@ -345,6 +359,11 @@ export class Camera {
         this.put(k, s.value);
       }
     }
+    const { along } = this;
+    if (along) {
+      const { from, to } = along, p = (this.cam.zoom - from.zoom) / (to.zoom - from.zoom);
+      Object.assign(this.cam, busy ? { x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p } : to);
+    }
     const a = this.around, f = a?.flick;
     if (a) {
       const p = (Math.log(this.cam.zoom) - a.from) / (a.to - a.from);
@@ -359,6 +378,7 @@ export class Camera {
     else {
       this.axes = null;
       this.around = null;
+      this.along = null;
       if (f) this.coast({ x: decay(f.v.x, since(f.t0)), y: decay(f.v.y, since(f.t0)) });
       else this.onRest();
     }
@@ -386,4 +406,19 @@ export function revealing(cam: Cam, r: Rect, a: Area, prefer: "top" | "bottom" =
   else if (s.y < a.top + py) y += a.top + py - s.y;
   else if (s.y + h > a.bottom - py) y += a.bottom - py - (s.y + h);
   return x === cam.x && y === cam.y ? null : { x, y, zoom };
+}
+
+/** Where a zoom by factor `by`, asked for by a key or a menu, holds still in view `a` with `selected` selected: the
+ * middle of those at least partly in view, or on the view's edge nearest it; moved so far that what fits ends wholly in
+ * view. Null with none in view. As BreezyKit's Rect.zoomPoint, held to BreezyKit/Tests/Fixtures/zoom-point.json. */
+export function zoomPoint(selected: Rect[], a: Area, by: number): Point | null {
+  const seen = selected.filter((r) => r.x < a.right && r.x + r.w > a.left && r.y < a.bottom && r.y + r.h > a.top);
+  if (!seen.length) return null;
+  const axis = (at: number, size: number, lo: number, hi: number) => {
+    const c = clamp(at + size / 2, lo, hi), end = c + (at - c) * by;
+    if (by === 1 || size * by > hi - lo) return c;
+    return c + (clamp(end, lo, hi - size * by) - end) / (1 - by);
+  };
+  const r = extent(seen);
+  return { x: axis(r.x, r.w, a.left, a.right), y: axis(r.y, r.h, a.top, a.bottom) };
 }
