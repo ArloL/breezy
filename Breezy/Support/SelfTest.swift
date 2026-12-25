@@ -1859,6 +1859,7 @@ extension SelfTest {
       (0.5, {
         shows("a click on a board that another window shows", first, 2)
         check(NSApp.orderedWindows.first(where: \.isVisible) === d.window, "the window clicked in is not in front")
+        check((d.wc.document as? BoardDocument)?.front === d.wc, "others see the pointer of the other window")
         at("back on a board that another window shows", d.wc, mine)
         at("beside it", b, its)
         lib.open(other)
