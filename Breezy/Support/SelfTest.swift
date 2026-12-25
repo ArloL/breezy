@@ -77,7 +77,7 @@ enum SelfTest {
   /// leaves its name alone; on the board shown it does nothing. A slow click on the selected name,
   /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
   /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
-  /// event it is handling. Each new window lies clear of those there, in sight as a whole.
+  /// event it is handling. The context menu's Rename names the row clicked, the window keeping its board. Each new window lies clear of those there, in sight as a whole.
   @MainActor private static func boardsRename(_ d: Driver) {
     let name = "boards-rename", boards = BoardsDriver(d), w = boards.window, o = boards.outline
     let editing = boards.editing, stroke = boards.stroke, enter = boards.enter
@@ -159,6 +159,7 @@ enum SelfTest {
       steps.append((0.3, { if !editing() { finish(name, "Return after a rename by \(key) did not rename again") } }))
     }
     var third = "", windows: [NSWindow] = []
+    let row = { (id: String) in (0..<o.numberOfRows).first { (o.item(atRow: $0) as? BoardsViewController.Row)?.board?.id == id } ?? -1 }
     steps.append((0.3, {
       stroke("\u{1b}", 53)
       third = store.createBoard(title: "Third")
@@ -175,6 +176,28 @@ enum SelfTest {
         }
         windows.append(new)
       }
+    }))
+    steps.append((0.5, {
+      w.makeKeyAndOrderFront(nil)
+      let p = o.convert(NSPoint(x: o.bounds.midX, y: o.rect(ofRow: row(third)).midY), to: nil)
+      let press = NSEvent.mouseEvent(with: .rightMouseDown, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+      guard let menu = o.menu(for: press) else { finish(name, "no context menu") }
+      boards.list.menuNeedsUpdate(menu)
+      let i = menu.indexOfItem(withTitle: "Rename")
+      if i < 0 { finish(name, "a board’s menu has \(menu.items.map(\.title))") }
+      menu.performActionForItem(at: i)
+    }))
+    steps.append((0.3, {
+      let text = (w.firstResponder as? NSTextView)?.string
+      if text != "Third" { finish(name, "the menu’s Rename has “\(text ?? "no field")” in editing") }
+      enter("From the menu")
+      shot(d, "menu-rename")
+      stroke("\r", 36)
+    }))
+    steps.append((0.3, {
+      if store.title(of: third) != "From the menu" { finish(name, "the menu’s Rename stored “\(store.title(of: third) ?? "")”") }
+      if d.wc.boardID != mine || o.selectedRow != row(mine) { finish(name, "the menu’s Rename left \(d.window.title) shown and row \(o.selectedRow) marked") }
     }))
     steps.append((0.3, { finish(name, nil) }))
     func next() {
