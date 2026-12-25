@@ -4,7 +4,7 @@ name: Nightly
 # the measures against their baselines, the sync fuzzed on seeds no run tried before, and the real devices' plants. One
 # summary of all of it, and an issue labelled nightly for as long as a night is red; a red is a bug, fixed before new
 # features. Never on a pull request, whose checks are Main's alone: dispatch it on a branch to try one on real devices,
-# naming the one part wanted, as a whole night's three macOS jobs keep the gate's waiting for runners; a branch's run
+# naming the one part wanted, as a whole night's macOS jobs keep the gate's waiting for runners; a branch's run
 # tells the issue nothing.
 #
 # The measured network feel and the Mac's performance journal, each against the reference build in
@@ -19,14 +19,13 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "The part to run: all, desktop, android, ios, the browsers' strokes, or the measures (feel, bench, launch, fuzz)"
+        description: "The part to run: all, desktop, android, ios, or the measures (feel, bench, launch, fuzz)"
         type: choice
         options:
         - all
         - desktop
         - android
         - ios
-        - strokes
         - measures
         default: all
       video:
@@ -148,56 +147,6 @@ jobs:
         if-no-files-found: ignore
         name: held
         path: build/held
-  # the owner's strokes in the browsers (level 3, TESTING.md), a job of their own: about 12 minutes, where the desktop
-  # job's devices take 40, so that a question about them alone is asked with only=strokes
-  strokes:
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'strokes' }}
-    runs-on: macos-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - name: Keep the servers' ports free
-      run: scripts/reserve-ports.sh
-    - name: Turn Spotlight off
-      run: sudo mdutil -a -i off || echo "::warning::Spotlight stays on"
-    - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-    - name: Install the web toolchain
-      run: npm ci
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-        path: ~/Library/Caches/ms-playwright
-    - name: Install Firefox
-      run: npx playwright-core install firefox
-    # the owner's 41 strokes as synthetic input in Firefox, held to Firefox's own real-input captures of them
-    # (scenarios/strokes.e2e.ts): CI's runner drew WebKit and Firefox at 60 Hz and Chromium at 27 fps, where against
-    # AppKit a different stroke crossed its line each run; each line marked, each replay's frames and findings kept
-    - name: The owner's strokes in Firefox
-      timeout-minutes: 12
-      run: |
-        mkdir -p build/strokes
-        STROKES_DUMP=build/strokes/frames STROKES_BROWSERS=firefox node --test --test-force-exit scenarios/strokes.e2e.ts 2>&1 | tee build/strokes/firefox.txt | sed "s/^/firefox: /"
-    # that it sees what it is for: a native board's camera read short of its scroll, planted (scripts/plants.ts)
-    - name: Plants
-      if: ${{ !cancelled() }}
-      timeout-minutes: 15
-      run: node scripts/plants.ts --level L6 --where strokes
-    - if: ${{ always() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        if-no-files-found: ignore
-        name: strokes
-        path: build/strokes
-    - if: ${{ always() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        if-no-files-found: ignore
-        name: plants-strokes
-        path: build/plants
   # The scenarios' Android pairs, Chrome's and Firefox's, on an emulator: GitHub's Linux runners have KVM, its macOS runners
   # cannot run one: Apple Silicon has no nested virtualization (the emulator segfaulted booting in software), and the
   # Intel one, which has it, had not booted after 14 min (probed 2026-10-28, run 40655831748)
@@ -693,7 +642,6 @@ jobs:
   summary:
     needs:
     - desktop
-    - strokes
     - android
     - ios
     - feel

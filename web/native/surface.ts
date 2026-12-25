@@ -246,7 +246,7 @@ export class NativeSurface implements Surface {
     this.written = { x: NaN, y: NaN };
     this.following = true;
     try {
-      this.view.camera.set(camOf(planted("native-scroll-scale") ? { x: at.x * 0.95, y: at.y * 0.95 } : at, this.shown.board, this.shown.zoom));
+      this.view.camera.set(camOf(at, this.shown.board, this.shown.zoom));
     } finally {
       this.following = false;
     }

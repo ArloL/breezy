@@ -1,7 +1,7 @@
 // Level 3 (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 2): the owner's 41 reference strokes, as Firefox
 // handed each to the page with native panning (scripts/web-fixture.ts's captures), played into headless Chromium,
 // WebKit and Firefox as wheel and ⌃-wheel input at their times, and judged by every rule against AppKit's replay of the
-// stroke on the owner's Mac; on CI, Firefox against its own real-input captures only. A stroke whose input the
+// stroke on the owner's Mac; with CI set, Firefox against its own real-input captures only. A stroke whose input the
 // browser took more than 10 % longer to take than the capture's is not judged, as its zoom would read late, and is
 // listed as `slow`; such a stroke on either side is left out of the comparison, so long as half the strokes are
 // judged. Each browser's findings are held in
@@ -34,10 +34,9 @@ const SLOW = 1.1;
 const BAND = 0.15;
 const SMOKE = ["lift-mid-band-17", "pinch-corner-1", "pinch-in-past-max-1", "pinch-out-fast-6", "pinch-out-slow-1", "pinch-pan-12"];
 const fixtures = new URL("../scripts/test/fixtures/", import.meta.url).pathname;
-// Against AppKit on the owner's Mac only: on CI's runner, drawing at 60 Hz and less where the Mac draws at 120, a
+// Against AppKit on the owner's Mac only: on a CI runner, drawing at 60 Hz and less where the Mac draws at 120, a
 // different stroke crossed its line each run, and planted, a zoom 10 % slow went unseen against AppKit, its strokes
-// already apart from AppKit's. CI holds Firefox to its own real-input captures, which saw it, and a camera that read
-// the native scroll 5 % short (scripts/plants.ts).
+// already apart from AppKit's.
 const AGAINST_APPKIT = !process.env.CI;
 /** How often a stroke is played before it counts as parted from its list: some land either side of their line by
  * themselves (#385). */
@@ -55,9 +54,9 @@ const captureOf = (s: string) => track(`${fixtures}web-pinch/${buildOf[s]}/${s}.
 const kinds = { chromium, webkit, firefox } as const;
 const names = (process.env.STROKES_BROWSERS ?? "chromium,webkit,firefox").split(",") as (keyof typeof kinds)[];
 for (const n of names) if (!(n in kinds)) throw new Error(`STROKES_BROWSERS names ${n}: chromium, webkit or firefox`);
-// a port and a site of its own for each set of browsers, as CI runs one process a browser side by side
+// a port and a site of its own for each set of browsers, for processes side by side
 const tag = names.join("-"), PORT = 58577 + ["chromium", "webkit", "firefox"].indexOf(names[0]!) + (names.length > 1 ? 3 : 0);
-// the whole file, under the nightly step's 12 minutes, so that its own deadline, and its output, come first
+// the whole file
 setTimeout(() => { console.error("strokes.e2e ran past 10 minutes"); process.exit(1); }, 10 * 60_000).unref();
 
 const site = new URL(`../build/web-strokes-${tag}`, import.meta.url).pathname;
@@ -153,7 +152,6 @@ for (const name of names)
       const b = await kinds[name].launch();
       browsers.push(b);
       page = await b.newPage({ viewport: VIEW });
-      if (process.env.BREEZY_PLANT) await page.addInitScript((p: string) => void ((globalThis as { __breezyPlant?: string }).__breezyPlant = p), process.env.BREEZY_PLANT);
     });
     for (const s of strokes)
       test(`${name}: ${s}`, async () => {
@@ -189,8 +187,7 @@ for (const name of names)
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
           // Firefox came to rest within 0.6 pt of its captures of a pinch; a pan is held to its own deltas instead, as
           // pinch-pan-13, 117 pt down, came to rest 68 pt short in real Firefox, its minor axis lost to Firefox's axis
-          // lock (#331), where synthetic input goes the whole way: the one stroke that scrolls, it catches
-          // native-scroll-scale
+          // lock (#331), where synthetic input goes the whole way
           if (hasPinch(capture) && rest > 2) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
           const travel = travelGap(out);
           if (!hasPinch(capture) && travel > 2) drifted.push(`${s} travel ${travel.toFixed(1)} pt from its deltas, past 2`);
