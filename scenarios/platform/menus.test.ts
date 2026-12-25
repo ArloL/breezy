@@ -25,10 +25,12 @@ const middle = async (at: Locator) => {
 };
 /** Touches of `page` by CDP, the browser's own gestures: they scroll and cancel the pointer, or click. Its
  * synthesizeScrollGesture and synthesizeTapGesture do so on a Mac; on Linux they send pointers alone, and no page scrolls
- * or hears a click (runs 51701422294 and 51709105681). */
+ * or hears a click (runs 51701422294 and 51709105681). `ms`, a touch's time in Unix time, is for a gesture whose speed
+ * counts: Chromium takes a touch without one to be made as it arrives. */
 const fingerOn = async (page: Page) => {
   const touch = await page.context().newCDPSession(page);
-  return (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }, ms?: number) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [], ...(ms === undefined ? {} : { timestamp: ms / 1000 }) });
 };
 /** Does `scroll`, and waits until the list has come to rest after it. */
 const toRest = async (page: Page, scroll: () => Promise<unknown>) => {
@@ -174,11 +176,13 @@ for (const engine of ENGINES) {
       for (const type of ["pointerdown", "pointerup", "pointercancel", "click"]) el.addEventListener(type, () => (document.body.dataset.heard = `${document.body.dataset.heard ?? ""} ${type}`));
     });
     await toRest(page, async () => {
+      // each touch with the time it is meant for: a lift that a busy runner sent 70 ms late set off no glide
+      const at = Date.now();
       for (let i = 0; i <= 5; i++) {
-        await finger(i ? "touchMove" : "touchStart", { x, y: 700 - 100 * i });
+        await finger(i ? "touchMove" : "touchStart", { x, y: 700 - 100 * i }, at + 16 * i);
         await page.waitForTimeout(16);
       }
-      await finger("touchEnd");
+      await finger("touchEnd", undefined, at + 16 * 6);
       const lifted = await top();
       await page.waitForFunction((lifted) => document.getElementById("boards")!.scrollTop > lifted + 20, lifted, { timeout: 5000 });
       await tap();
