@@ -1,5 +1,5 @@
 {
-  "about": "Undo and keeping a written card's place, beside another device's changes. Cards are [x, y]; the lane is 528 × 480 at 240, 48, so it stacks from 120 down, and a card starting below 456 is past its end. Under resize the lane is at 0, 0, 720 long and w wide: one column at 24 when 288 wide, at 48 when 336 and at 144 when 528, two at 18 and 294 when 552.",
+  "about": "Undo and keeping a written card's place, beside another device's changes. Cards are [x, y]; the lane is 528 × 480 at 240, 48, so it stacks from 120 down, and a card starting below 456 is past its end. Under resize the lane is at 0, 0, 720 long and w wide: one column at 24 when 288 wide, at 48 when 336 and at 144 when 528, two at 18 and 294 when 552. Under made the step made card n, with the text t; a second lane of the same size is at 816, 48.",
   "lane": [240, 48, 528, 480],
   "undo": [
     { "name": "a move in its column, pushed on since: back where it was, as much further on", "after": [264, 240], "before": [264, 360], "pushed": 48, "want": [264, 408] },
@@ -31,6 +31,16 @@
       "now": { "w": 528, "cards": { "L": [144, 72], "a": [144, 144], "b": [144, 216] } },
       "want": { "L": [144, 72], "a": [18, 144], "b": [294, 216] }
     }
+  ],
+  "made": [
+    { "name": "untouched since: gone", "was": { "a": [264, 120], "n": [264, 192] }, "now": { "a": [264, 120], "n": [264, 192] }, "gone": true },
+    { "name": "another card moved above it since, which pushed it on: gone", "was": { "n": [264, 120], "a": [264, 192] }, "now": { "a": [264, 120], "n": [264, 192] }, "gone": true },
+    { "name": "moved to its lane's other column since: gone, as it is still in the lane it was made in", "was": { "a": [264, 120], "n": [264, 192] }, "now": { "a": [264, 120], "n": [504, 240] }, "gone": true },
+    { "name": "pushed on and written in since: stays, with what was written", "was": { "n": [264, 120], "a": [264, 192] }, "now": { "a": [264, 120], "n": [264, 192] }, "text": "t more", "gone": false },
+    { "name": "moved to another lane since: stays there", "was": { "a": [264, 120], "n": [264, 192] }, "now": { "a": [264, 120], "n": [840, 120] }, "gone": false },
+    { "name": "taken out of its lane since: stays", "was": { "a": [264, 120], "n": [264, 192] }, "now": { "a": [264, 120], "n": [0, 240] }, "gone": false },
+    { "name": "made loose and moved since, which no stacking does: stays", "was": { "n": [0, 240] }, "now": { "n": [0, 288] }, "gone": false },
+    { "name": "made loose and put into a lane since: stays", "was": { "n": [0, 240] }, "now": { "n": [264, 120] }, "gone": false }
   ],
   "keep": [
     {

@@ -62,7 +62,9 @@ struct StepBackCases: Decodable {
   /// A step that changed the lane's width, `w`, and its cards' places with it.
   struct Resized: Decodable { var w: Double, cards: [String: [Double]] }
   struct Resize: Decodable { var name: String, from: Resized, to: Resized, now: Resized, want: [String: [Double]] }
-  var lane: [Double], undo: [Undo], resize: [Resize], keep: [Keep]
+  /// A step that made card `n`; `text` is what it says now, if not what it said then.
+  struct Made: Decodable { var name: String, was: [String: [Double]], now: [String: [Double]], text: String?, gone: Bool }
+  var lane: [Double], undo: [Undo], resize: [Resize], made: [Made], keep: [Keep]
 }
 
 /// rebase.test.ts plays the same.
@@ -79,6 +81,14 @@ struct StepBackCases: Decodable {
     let b = Board.stepBack(from: of(c.from), to: of(c.to), now: of(c.now))
     #expect(Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, [$0.x, $0.y]) }) == c.want, "\(c.name)")
     #expect(b.lanes[0].w == c.to.w, "\(c.name)")
+  }
+  for c in cases.made {
+    let of = { (cards: [String: [Double]], text: String) in
+      board(cards.sorted { $0.key < $1.key }.map { card($0.key, $0.value[0], $0.value[1], $0.key == "n" ? text : "t") }, lanes + [lane("m", 816, l[1], l[2], l[3])])
+    }
+    let n = Board.stepBack(from: of(c.was, "t"), to: of(c.was.filter { $0.key != "n" }, "t"), now: of(c.now, c.text ?? "t")).card("n")
+    #expect(n.map { [$0.x, $0.y] } == (c.gone ? nil : c.now["n"]), "\(c.name)")
+    #expect(n?.text == (c.gone ? nil : c.text ?? "t"), "\(c.name)")
   }
   for c in cases.keep {
     let of = { (cards: [String: [Double]]) in board(cards.sorted { $0.key < $1.key }.map { card($0.key, $0.value[0], $0.value[1]) }, lanes) }

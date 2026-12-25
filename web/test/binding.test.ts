@@ -402,8 +402,8 @@ test("an undo of a new order in a lane keeps to it though another device has pus
   assert.deepEqual(shown(), ["a 24 72", "b 24 432", "c 24 504"]);
 });
 
-test("an undo leaves a card where another device moved it, in the lane or out of it", () => {
-  for (const [moved, want] of [[at("m", 60), ["a 24 144", "m 24 72"]], [{ ...card("m", 96), x: 480 }, ["a 24 72", "m 480 96"]]] as const) {
+test("an undo of a new card takes it away though another device moved it in its lane, and leaves it where that took it out (#649)", () => {
+  for (const [moved, want] of [[at("m", 60), ["a 24 72"]], [{ ...card("m", 96), x: 480 }, ["a 24 72", "m 480 96"]]] as const) {
     const { model, theirs, shown } = lane([at("a", 72)]);
     model.perform("New Card", (b) => b.cards.push(at("m", 144)));
     theirs(moved);

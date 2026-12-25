@@ -66,6 +66,8 @@ extension Board {
 
   /// An undo or redo of the step `from` → `to` on the board as it is `now`: `rebase`, but a card that kept its lane, its
   /// column and its order there was only pushed on by the lane's stacking, which is no change another device made to it.
+  /// Nor is any place in its lane to a card the step takes away, one it made: there another's card moved past it or a
+  /// drag of it cannot be told from the stacking, so it goes unless it has left the lane or says or looks other than it did.
   static func stepBack(from: Board, to: Board, now: Board) -> Board {
     func stacked(_ b: Board) -> [String: (c: Card, l: Lane?)] {
       Dictionary(b.cards.map { ($0.id, ($0, b.stackedIn($0))) }, uniquingKeysWith: { a, _ in a })
@@ -75,6 +77,10 @@ extension Board {
     var base = from, mine = to
     for i in from.cards.indices {
       let c = from.cards[i]
+      if let l = was[c.id]?.l, let (n, at) = present[c.id], at?.id == l.id, !to.cards.contains(where: { $0.id == c.id }) {
+        (base.cards[i].x, base.cards[i].y) = (n.x, n.y)
+        continue
+      }
       guard let l = was[c.id]?.l, let (n, at) = present[c.id], let nl = at, n.x == c.x, n.y != c.y, (nl.id, nl.x, nl.y) == (l.id, l.x, l.y) else { continue }
       let kept = from.cards.allSatisfy { d in
         guard d.id != c.id, was[d.id]?.l?.id == l.id, let (e, at) = present[d.id], let el = at, el.id == l.id,

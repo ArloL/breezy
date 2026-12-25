@@ -451,8 +451,8 @@ func anUndoTakesBackACardOrItsMoveThatOnlyTheLanesStackingHasPushedOnSince(moved
   #expect(d.shown() == ["a 24 72", "b 24 432", "c 24 504"])
 }
 
-@MainActor @Test(arguments: [(24.0, 60.0, ["a 24 144", "m 24 72"]), (480.0, 96.0, ["a 24 72", "m 480 96"])])
-func anUndoLeavesACardWhereAnotherDeviceMovedIt(x: Double, y: Double, want: [String]) {
+@MainActor @Test(arguments: [(24.0, 60.0, ["a 24 72"]), (480.0, 96.0, ["a 24 72", "m 480 96"])])
+func anUndoOfANewCardTakesItAwayThoughAnotherDeviceMovedItInItsLaneAndLeavesItWhereThatTookItOut(x: Double, y: Double, want: [String]) {
   let d = Shared([card("a", 24, 72, "x")])
   d.model.perform("New Card") { $0.cards.append(card("m", 24, 144, "x")) }
   d.theirs(card("m", x, y, "x"))
