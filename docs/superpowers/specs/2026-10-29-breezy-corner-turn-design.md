@@ -24,7 +24,7 @@ Turning a card on a phone feels too quick, and a card without notes has nothing 
 | Single tap or click on the corner | turns | selects, as on the rest of the card |
 | Double tap or double-click on the corner | edits | turns |
 | Double tap or double-click elsewhere on the card | edits | edits |
-| Space, Tab while editing, the selection bar's Turn over | turns | turns |
+| Space, Tab while editing, the selection bar's Notes or Front | turns | turns |
 | Pointer tap area | the fold's own square | the corner's own 32 pt square |
 | Finger tap area | 44 pt centred on the fold | a square inside the card, anchored to its bottom-right: 64 pt on screen at 100 % and above, shrinking with the card below 100 % |
 

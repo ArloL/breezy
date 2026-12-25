@@ -36,11 +36,11 @@ Bottom, above the home indicator: a **+** button offering Card or Lane. A new ca
 
 ### Editing
 - Editing zooms the board to at least 100 % around the card and keeps it above the keyboard.
-- A bar above the keyboard offers Turn (Tab on the Mac) and Done. Tapping outside the card also ends editing.
+- A bar above the keyboard offers Notes, or Front on the back (Tab on the Mac), and Done. Tapping outside the card also ends editing.
 - The first line is the title, set semibold while typing. A card blank on both sides is deleted when editing ends.
 
 ### Turning a card
-Tap its folded corner (44 pt touch area) or Turn in the selection bar. A turned card is 480 pt wide, or the screen width less 32 pt if that is narrower at the current zoom. Tapping elsewhere turns it back.
+Tap its folded corner (44 pt touch area) or the selection bar's turn button, named Notes or Front. A turned card is 480 pt wide, or the screen width less 32 pt if that is narrower at the current zoom. Tapping elsewhere turns it back.
 
 ### Search
 The search button opens a field under the top bar with next and previous. It searches card fronts, card backs and lane titles; each match scrolls into view with the accent highlight, turning a card over for a match on its back.

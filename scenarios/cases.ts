@@ -511,7 +511,7 @@ const chaos = (input: "mouse" | "touch"): Case => ({
           // nor under another card, which takes the tap and ends the edit
           const others = await Promise.all((await a.scene()).cards.filter((x) => x.id !== id).map((x) => onScreen(a, x.id)));
           const covered = (c: Box) => others.some((o) => c.x + c.w > o.x - 4 && c.x < o.x + o.w + 4 && c.y + c.h > o.y - 4 && c.y < o.y + o.h + 4);
-          // nor under the 44 pt bar a phone shows over the keyboard, whose Turn a tap meant for the text pressed once
+          // nor under the 44 pt bar a phone shows over the keyboard, whose Notes a tap meant for the text pressed once
           const on = e.chars.flatMap((c, i) => c && c.y > e.view.y + 90 && c.y + c.h < e.view.y + e.view.h - 54 && !near(c, e.caret) && !near(c, tapped) && !covered(c) ? [[i, c] as const] : []);
           if (r < 0.9 && on.length) {
             const [i, c] = pick(on);
@@ -1270,7 +1270,7 @@ export const cases: Case[] = [
       await a.doubleTap(await a.world({ x: size.w / 2, y: size.h * 0.4 }));
       await a.still("the zoom and the keyboard to settle");
       await a.type("front");
-      // Turn on the keys bar, as a person turns a card being edited on a phone
+      // Notes on the keys bar, as a person turns a card being edited on a phone
       await a.tapOn('[data-act="key-turn"]');
       await a.still("the card to turn");
       // and its top edge, above the caret, where a person starts to read it
