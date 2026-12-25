@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
-import { ENGINES, press } from "./page.ts";
+import { ENGINES, MACOS, press } from "./page.ts";
 import { keeping, open, site, start, toList } from "./left.ts";
 
 /** Whether all of `menu` is in the window, and each of its buttons is what a press on it hits, once scrolled to. */
@@ -22,6 +22,22 @@ const screen = (page: Page) => page.evaluate(() => document.body.dataset.screen)
 const middle = async (at: Locator) => {
   const r = (await at.boundingBox())!;
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+/** Touches of `page` by CDP, the browser's own gestures: they scroll and cancel the pointer, or click. Its
+ * synthesizeScrollGesture and synthesizeTapGesture do so on a Mac; on Linux they send pointers alone, and no page scrolls
+ * or hears a click (runs 51701422294 and 51709105681). */
+const fingerOn = async (page: Page) => {
+  const touch = await page.context().newCDPSession(page);
+  return (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+};
+/** Does `scroll`, and waits until the list has come to rest after it. */
+const toRest = async (page: Page, scroll: () => Promise<unknown>) => {
+  await page.evaluate(() => {
+    delete document.body.dataset.rests;
+    document.getElementById("boards")!.addEventListener("scrollend", () => (document.body.dataset.rests = "yes"), { once: true });
+  });
+  await scroll();
+  await page.waitForFunction(() => document.body.dataset.rests, undefined, { timeout: 5000 });
 };
 
 for (const engine of ENGINES) {
@@ -100,14 +116,11 @@ for (const engine of ENGINES) {
     await page.locator(".menu.more").waitFor({ state: "hidden", timeout: 3000 });
   }));
 
-  // CDP's touches are the browser's own gesture, which scrolls and cancels the pointer; its synthesizeScrollGesture is so on
-  // a Mac, and on Linux scrolls no page, not even a plain one (run 51701422294)
   if (engine === "chromium") test(`a scroll that starts on a board's dots opens no menu, and a tap there does, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
     await start(page, "camera");
     await toList(page);
-    const touch = await page.context().newCDPSession(page), dots = page.locator(".boards-list li .edit").first();
-    const finger = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const finger = await fingerOn(page), dots = page.locator(".boards-list li .edit").first();
     await page.evaluate(() => {
       const menu = document.querySelector<HTMLElement>(".menu.board")!;
       new MutationObserver(() => menu.hidden || (document.body.dataset.opened = "yes")).observe(menu, { attributeFilter: ["hidden"] });
@@ -125,11 +138,12 @@ for (const engine of ENGINES) {
     };
     await swipe(-25);
     await page.addStyleTag({ content: ".boards-groups { padding-bottom: 3000px }" });
-    await swipe(-140);
-    // the page hears of the compositor's scroll when it can
-    await page.waitForFunction(() => document.getElementById("boards")!.scrollTop > 0, undefined, { timeout: 5000 });
+    // a tap while the list still glides would only stop it
+    await toRest(page, () => swipe(-140));
+    assert.ok(await page.evaluate(() => document.getElementById("boards")!.scrollTop > 0), "the list scrolled");
     await page.evaluate(() => void (document.getElementById("boards")!.scrollTop = 0));
-    await touch.send("Input.synthesizeTapGesture", { ...await middle(dots), gestureSourceType: "touch" });
+    await finger("touchStart", await middle(dots));
+    await finger("touchEnd");
     await page.locator(".menu.board").waitFor({ timeout: 3000 });
     await page.keyboard.press("Escape");
     await page.locator(".menu.board").waitFor({ state: "hidden", timeout: 3000 });
@@ -138,6 +152,41 @@ for (const engine of ENGINES) {
     await finger("touchStart", at);
     await finger("touchMove", { x: at.x, y: at.y - 13 });
     await finger("touchEnd");
+    await page.locator(".menu.board").waitFor({ timeout: 3000 });
+  }, { viewport: { width: 393, height: 760 }, hasTouch: true }));
+
+  if (engine === "chromium") test(`a tap on a board's dots that stops the list's glide opens no menu, and the next does, in ${engine}`, {
+    skip: MACOS && "Chromium on a Mac sends such a tap its click",
+  }, () => open(engine, "?demo", async (page) => {
+    site(page);
+    await start(page, "camera");
+    await toList(page);
+    // dots under the finger wherever the list has got to
+    await page.addStyleTag({ content: ".boards-list li .edit { height: 9000px }" });
+    const finger = await fingerOn(page), dots = page.locator(".boards-list li .edit").first();
+    const { x } = await middle(dots);
+    const top = () => page.evaluate(() => document.getElementById("boards")!.scrollTop);
+    const tap = async () => {
+      await finger("touchStart", { x, y: 400 });
+      await finger("touchEnd");
+    };
+    await dots.evaluate((el) => {
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"]) el.addEventListener(type, () => (document.body.dataset.heard = `${document.body.dataset.heard ?? ""} ${type}`));
+    });
+    await toRest(page, async () => {
+      for (let i = 0; i <= 5; i++) {
+        await finger(i ? "touchMove" : "touchStart", { x, y: 700 - 100 * i });
+        await page.waitForTimeout(16);
+      }
+      await finger("touchEnd");
+      const lifted = await top();
+      await page.waitForFunction((lifted) => document.getElementById("boards")!.scrollTop > lifted + 20, lifted, { timeout: 5000 });
+      await tap();
+    });
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => document.body.dataset.heard), " pointerdown pointercancel pointerdown pointerup");
+    assert.ok(await page.locator(".menu.board").isHidden(), "no menu");
+    await tap();
     await page.locator(".menu.board").waitFor({ timeout: 3000 });
   }, { viewport: { width: 393, height: 760 }, hasTouch: true }));
 
