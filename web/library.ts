@@ -720,7 +720,7 @@ export class Library {
       text = r.value;
     }
     const invite = parseInvite(text!);
-    if (!invite) return ask({ title: "That isn’t an invite link", message: "Copy the whole link from Share Invite on the other device.", cancel: null });
+    if (!invite) return ask({ title: "That isn’t an invite link", message: "Copy the whole link and paste it.", cancel: null });
     const known = this.spaces.groupFor(invite.space);
     if (!known) {
       const host = new URL(invite.server).hostname;

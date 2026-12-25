@@ -158,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var invite: Invite?
     guard ask(alert, wrong: {
       invite = Invite(link: input.stringValue)
-      return invite == nil ? "That isn’t an invite link. Copy the whole link from Share Invite on the other device." : nil
+      return invite == nil ? "That isn’t an invite link. Copy the whole link and paste it." : nil
     }), let invite else { return }
     join(invite)
   }
