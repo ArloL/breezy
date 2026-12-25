@@ -254,7 +254,7 @@ export class UI {
     this.$('[data-act="pan-mode"]').textContent = `Panning: ${mode === "native" ? "Native" : "Camera"}`;
   }
 
-  /** A light tap where the device has a Taptic Engine. */
+  /** A light tap on an iPhone or Android phone. */
   haptic() {
     haptic();
   }
