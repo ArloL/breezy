@@ -7,13 +7,11 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /**
  * Pull-down menus as UIKit has them: a menu opens on touch-down and grows out of its button; the finger that opened
  * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it. `pick(item)` runs an item;
- * `hover(item)` hears each item the finger slides onto. A list's menu opens to a finger only as it lifts, which one that
- * scrolls the list does not, and to Enter or Space on its button, with the focus in it.
+ * `hover(item)` hears each item the finger slides onto. A list's menu opens to a finger only at its click, which the
+ * browser sends for neither a scroll nor a tap that stops the list's glide, and to Enter or Space on its button, with
+ * the focus in it.
  */
 type Item = (item: HTMLElement) => void;
-
-/** How far a finger may move and still tap a list's button: a list too short to scroll cancels no pointer. */
-const TAP = 15;
 
 /** Keeps the next click from what lies under what just closed, up to another press or key. */
 export function eatClicks() {
@@ -57,7 +55,8 @@ export class Menus {
    * button in a list, called as the menu opens. */
   attach(opener: HTMLButtonElement, menu: HTMLElement, aim?: () => void) {
     let sliding: number | null = null;
-    let tap: { id: number; x: number; y: number } | null = null;
+    /** Whether the last press was a mouse's, which acted ahead of its click. */
+    let acted = false;
     const show = () => {
       aim?.();
       this.open(opener, menu);
@@ -65,10 +64,8 @@ export class Menus {
     const toggle = () => (this.menu === menu ? this.close() : show());
     opener.addEventListener("pointerdown", (e) => {
       if (opener.disabled || e.button !== 0) return;
-      if (aim && e.pointerType !== "mouse") {
-        tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        return;
-      }
+      acted = e.pointerType === "mouse";
+      if (aim && !acted) return;
       toggle();
       if (this.menu === menu) sliding = e.pointerId;
     });
@@ -76,10 +73,6 @@ export class Menus {
       if (e.pointerId === sliding) this.slide(e.clientX, e.clientY);
     });
     const end = (e: PointerEvent) => {
-      if (e.pointerId === tap?.id) {
-        if (e.type === "pointerup" && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= TAP) toggle();
-        tap = null;
-      }
       if (e.pointerId !== sliding) return;
       sliding = null;
       const item = this.hot;
@@ -88,11 +81,13 @@ export class Menus {
     };
     opener.addEventListener("pointerup", end);
     opener.addEventListener("pointercancel", end);
-    // a key's click says 0
     if (aim) opener.addEventListener("click", (e) => {
-      if (e.detail) return;
+      // a key's click says 0
+      const again = acted && e.detail;
+      acted = false;
+      if (again) return;
       toggle();
-      if (this.menu === menu) menu.querySelector<HTMLElement>("button:not([hidden])")?.focus();
+      if (!e.detail && this.menu === menu) menu.querySelector<HTMLElement>("button:not([hidden])")?.focus();
     });
   }
 

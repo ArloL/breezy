@@ -141,6 +141,41 @@ for (const engine of ENGINES) {
     await page.locator(".menu.board").waitFor({ timeout: 3000 });
   }, { viewport: { width: 393, height: 760 }, hasTouch: true }));
 
+  // Chrome on Android sends a tap that stops a gliding list a pointerup and no click; Chromium on a Mac sends both
+  test(`a list's dots open their menu to a finger's click, not to its pointerup, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    site(page);
+    await keeping(page, "camera", [[0, 0]], undefined, true);
+    for (const [dots, menu] of [[".boards-list li .edit", ".menu.board"], [".boards-group header .edit", ".menu.space"]] as const) {
+      const opened = await page.locator(dots).first().evaluate((el, menu) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const at = { pointerId: 9, pointerType: "touch", isPrimary: true, clientX: x + width / 2, clientY: y + height / 2, bubbles: true, cancelable: true };
+        const open = () => !document.querySelector<HTMLElement>(menu)!.hidden;
+        el.dispatchEvent(new PointerEvent("pointerdown", at));
+        el.dispatchEvent(new PointerEvent("pointerup", at));
+        const lifted = open();
+        el.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+        return { lifted, clicked: open() };
+      }, menu);
+      assert.deepEqual(opened, { lifted: false, clicked: true }, menu);
+      await page.keyboard.press("Escape");
+      await page.locator(menu).waitFor({ state: "hidden", timeout: 3000 });
+      const { x, y } = await middle(page.locator(dots).first());
+      await page.touchscreen.tap(x, y);
+      await page.locator(menu).waitFor({ timeout: 3000 });
+      await page.touchscreen.tap(x, y);
+      await page.locator(menu).waitFor({ state: "hidden", timeout: 3000 });
+      // a mouse's press opens it, and its click leaves it open
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.locator(menu).waitFor({ timeout: 3000 });
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      assert.ok(await page.locator(menu).isVisible(), `${menu} after a mouse's click`);
+      await page.keyboard.press("Escape");
+      await page.locator(menu).waitFor({ state: "hidden", timeout: 3000 });
+    }
+  }, { hasTouch: true }));
+
   // Android often calls a double tap's second click a first
   for (const button of ["cancel", "ok"]) for (const counted of [true, false]) test(`a double ${counted ? "click" : "tap, uncounted,"} on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await start(page, "camera");
