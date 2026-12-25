@@ -227,7 +227,8 @@ public struct SyncStatus: Equatable, Sendable {
   /// after, 10 s on, whether the failure came at once or after `HTTPTransport.stall` of silence.
   static let retry: TimeInterval = 7.5
   /// And how long after it failed, at the least: a cycle long in failing, as a large push on a slow line, is not sent
-  /// again at once by the poll that came meanwhile. After `HTTPTransport.stall` of silence it is still the second poll.
+  /// again at once by the poll that came meanwhile. After `HTTPTransport.stall` of silence it is still the second
+  /// poll, up to some 50 kB sent.
   static let pause: TimeInterval = 2.5
 
   /// `now` is the wall clock, for when the status says it last synced; given `now` alone, it times back-offs too.
