@@ -1,4 +1,4 @@
-// What the bars say, in headless Chromium, Firefox and WebKit.
+// What the bars and a new lane say, in headless Chromium, Firefox and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -6,7 +6,7 @@ import { CARD, demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const PHONE = { viewport: { width: 375, height: 664 }, hasTouch: true };
-const BAR = '[data-act="turn"]', KEYS = '[data-act="key-turn"]';
+const BAR = '[data-act="turn"]', KEYS = '[data-act="key-turn"]', TITLE = ".lane.renaming .title";
 
 const name = (page: Page) => page.getAttribute(BAR, "aria-label");
 
@@ -35,3 +35,26 @@ for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as con
   assert.equal(await colour('.selection [data-act="delete"]'), await colour('[data-act="delete-board"]'));
   assert.notEqual(await colour('.selection [data-act="delete"]'), await colour('[data-act="duplicate"]'));
 }, { ...PHONE, colorScheme }));
+
+/** The new lane's name as the page has it, and the hint drawn in its place. */
+const title = (page: Page) => page.$eval(TITLE, (e) => ({ text: e.textContent, hint: getComputedStyle(e, "::after").content, w: e.getBoundingClientRect().width }));
+
+for (const engine of ENGINES) test(`a new lane's empty name shows a hint that is no part of it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await page.tap(".add > button");
+  await page.tap('[data-act="new-lane"]');
+  await page.waitForFunction((t) => document.activeElement?.matches(t), TITLE);
+  const lane = await page.$eval(TITLE, (e) => e.closest<HTMLElement>(".lane")!.dataset.id!);
+  const empty = await title(page);
+  assert.deepEqual([empty.text, empty.hint], ["", '"Lane"']);
+  assert.ok(empty.w > 20, `the hint is ${empty.w} px wide`);
+  await page.keyboard.type("Xy");
+  assert.deepEqual([(await title(page)).text, (await title(page)).hint], ["Xy", "none"]);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  assert.equal((await title(page)).hint, '"Lane"');
+  await page.keyboard.type("Q");
+  assert.equal((await title(page)).text, "Q");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((id) => document.querySelector(`[data-id="${id}"] .title`)!.textContent === "Lane", lane);
+}, PHONE));

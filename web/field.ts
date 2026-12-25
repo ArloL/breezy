@@ -118,6 +118,8 @@ function beforeLastLine(el: HTMLElement, edit: StaticRange | undefined): string 
 /** Draws notes or a lane's title again as one text where an edit put lines or blocks in it that are not the app's: a
  * title's lines, as of a pasted text, go on one. */
 function redrawText(el: HTMLElement, kind: "notes" | "title") {
+  // the <br> a browser leaves in a title emptied, which would hide its hint
+  if (kind === "title" && !el.textContent) return el.replaceChildren();
   const stray = [...el.children].some((c) => c.nodeName !== "BR");
   if (!stray && !(kind === "title" ? /[\r\n]/ : /\r/).test(el.textContent)) return;
   const line = (s: string) => kind === "title" ? s.replace(/\n+/g, " ") : s;
