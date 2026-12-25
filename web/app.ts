@@ -56,6 +56,8 @@ export class App {
   touching: boolean;
   /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
   copies: ReadonlySet<string> | null = null;
+  /** Says what its person could not know, in a title and a line: a sheet in a browser, which only its button closes. */
+  tell: (title: string, message: string) => void = () => {};
   state: State;
   model: Model;
   view: ViewPort;
@@ -393,12 +395,13 @@ export class App {
     this.typed = t;
   }
 
-  /** Someone else has the card being edited: its edit ends with the board as `b`. The keys its person goes on typing do
-   * nothing until `endEditing`, as a press or Esc brings. */
-  blocked(b: Board) {
+  /** Someone else has the card being edited: its edit ends with the board as `b`, what was typed `kept` in a copy. The
+   * keys its person goes on typing do nothing until `endEditing`, as a press or Esc brings, which they are told. */
+  blocked(b: Board, kept = false) {
     this.cancelEditing(b);
     this.state.blocked = true;
     this.select([]);
+    this.tell("This card was changed on another device", `Your edit has ended.${kept ? " What you typed is in a copy beside it." : ""}`);
   }
 
   /** Someone else got there first with `ids`: the drag or rename under way on any of them goes back as it began. An edit

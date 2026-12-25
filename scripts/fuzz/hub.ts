@@ -44,6 +44,7 @@ export interface Pointer {
 export type Op =
   | { op: "newSpace"; server: string; name: string }
   | { op: "createBoard"; title: string }
+  | { op: "deleteBoard"; board: string }
   | { op: "open"; board: string }
   | { op: "join"; invite: Invite }
   | { op: "show"; visible: boolean }

@@ -35,3 +35,16 @@ test("a sheet with a question to answer is not closed by Escape", () => open("ch
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), false);
 }));
+
+// as the library tells of an edit ended from another device, or of a board deleted there (#534, #551)
+for (const engine of ENGINES) test(`what tells of an edit ended elsewhere stays through the keys of someone typing on, and its OK closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await page.evaluate(async () => {
+    const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+    void ask({ title: "This card was changed on another device", message: "Your edit has ended. What you typed is in a copy beside it.", cancel: null, notice: false });
+  });
+  for (const key of ["a", "Space", "Enter", "Backspace", "Escape", "l"]) await page.keyboard.press(key);
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), false, "closed by a key");
+  await page.click('#sheet [data-sheet="ok"]');
+  assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), true);
+}));

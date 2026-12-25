@@ -1,4 +1,4 @@
-import { withFreshIDs } from "./sync/store.ts";
+import { KEPT, withFreshIDs } from "./sync/store.ts";
 import { Spaces } from "./sync/spaces.ts";
 import { isOpen, storage } from "./sync/idb.ts";
 import { orSilent } from "./silence.ts";
@@ -146,6 +146,8 @@ export class Library {
     signal.addEventListener("abort", () => timers.forEach(clearInterval));
     spaces.onLive = () => this.liveChanged();
     app.onSelect = () => this.updateLive();
+    // no notice, which Enter would close: its person may be typing on, not looking
+    app.tell = (title, message) => void ask({ title, message, cancel: null, notice: false });
     document.addEventListener("visibilitychange", () => {
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {
@@ -229,13 +231,15 @@ export class Library {
 
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
     if (this.id && group === this.group && boards.has(this.id)) {
-      if (group.store.title(this.id) === null) return this.showList();
-      if (remote) {
+      if (group.store.title(this.id) === null) this.showList();
+      else if (remote) {
         this.binding!.pull();
         // records pushed through the relay come with no status
         this.arrived();
       }
     }
+    // after the list, as the edit it ends writes what was typed last
+    if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted on another device", `What you typed on it is on a new board, “${KEPT}”.`);
     if (!this.id) this.renderList();
     this.app.ui.updateSync();
   }
@@ -292,7 +296,7 @@ export class Library {
     this.keepPlace();
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
     this.binding.editing = () => this.app.state.editing?.id ?? null;
-    this.binding.blocked = (b) => this.app.blocked(b);
+    this.binding.blocked = (b, kept) => this.app.blocked(b, kept);
     this.binding.under = (was, began) => this.app.follow(was, began);
     const s = this.app.state;
     this.session = this.collab(group).open(id, this.app.model, this.binding, {

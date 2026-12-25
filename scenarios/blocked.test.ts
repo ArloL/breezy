@@ -73,6 +73,36 @@ for (const kind of ["web", "swift"] as const) {
   }
 }
 
+for (const kind of ["web", "swift"] as const) {
+  for (const cutOff of [false, true]) {
+    test(`what a device ${cutOff ? "cut off" : "holding the card"} typed shows on both, on a board of its own, once the other deleted the board (#551, web → ${kind})`, async () => {
+      const w = await World.start(["web", kind]);
+      try {
+        const [a, b] = w.devices as [SimDevice, SimDevice];
+        const id = await a.addCard(96, 96);
+        await a.typeInto(id, "x");
+        await a.addCard(480, 96);
+        await w.settle();
+        await doubleClick(a, id);
+        await w.wait(1000);
+        const gone = () => b.op({ op: "deleteBoard", board: w.boardID });
+        if (cutOff) await away(w, a, async () => (await a.type(" mine"), void (await gone())));
+        else {
+          await a.type(" mine");
+          await gone();
+        }
+        await w.settle();
+        for (const d of [a, b]) {
+          const { boards } = await w.hub.command(d.d, { cmd: "state" });
+          assert.deepEqual(Object.values(boards).map((x) => [x.title, x.cards.map((c) => c.text)]), [["Kept from a deleted board", ["x mine"]]]);
+        }
+      } finally {
+        w.stop();
+      }
+    });
+  }
+}
+
 test("back from being cut off, a device goes on typing in a card nobody touched", async () => {
   const w = await World.start(["web", "web"]);
   try {

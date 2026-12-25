@@ -37,9 +37,9 @@ private func aLaneGoesBackAndOnWithTheTypingInItsCard(c: TypingLane) {
   // the card open, and its text after each stretch
   var open: String?, made = "", name = "", texts: [String] = [], depth = 0, version = 9
   binding.editing = { open }
-  binding.blocked = {
+  binding.blocked = { b, _ in
     open = nil
-    model.cancel(to: $0)
+    model.cancel(to: b)
   }
   func edit(_ id: String, _ step: String) {
     (open, name, texts, depth) = (id, step, [model.board.card(id)!.text], 0)

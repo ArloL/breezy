@@ -72,10 +72,13 @@ import Foundation
         })
     }
     spaces.flushLocal = { [weak self] in self?.open?.binding.flush() }
-    spaces.onChange = { [weak self] _, boards, remote in
-      guard let self, let o = open, boards.contains(o.id) else { return }
-      if o.group.store.title(of: o.id) == nil { return close() }
-      if remote { o.binding.pull() }
+    spaces.onChange = { [weak self] g, boards, remote in
+      guard let self else { return }
+      if let o = open, boards.contains(o.id) {
+        if o.group.store.title(of: o.id) == nil { close() } else if remote { o.binding.pull() }
+      }
+      // as the Mac's Library: what was typed on a board deleted elsewhere goes to one of its own
+      for b in boards { g.store.rescue(b) }
     }
     spaces.onLive = { [weak self] g in
       self?.open?.binding.held()
@@ -161,6 +164,7 @@ import Foundation
     case "createBoard":
       guard let g = spaces.spaces.first else { throw SimError("no space") }
       return .object(["board": .string(g.store.createBoard(title: try o.string("title")))])
+    case "deleteBoard": spaces.spaces.first?.store.deleteBoard(try o.string("board"))
     case "open":
       close()
       guard let id = o["board"]?.string else { return .object(["opened": .bool(false)]) }

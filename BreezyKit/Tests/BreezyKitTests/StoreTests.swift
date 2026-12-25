@@ -334,3 +334,47 @@ func settle(_ s: Store, version: Int = 1) {
   waiting.removeFirst()()
   #expect(saves == 2)
 }
+
+/// Every text a store shows, on any of its boards.
+private func texts(_ s: Store) -> [String] { s.boards.flatMap { s.board($0.id).cards.map(\.text) }.sorted() }
+/// Another device deleted board `id` with its cards, as the server tells it.
+private func deleteElsewhere(_ s: Store, _ id: String, _ cards: [String]) {
+  s.merge([Incoming(id: id, version: 2, record: .marker("board"))] + cards.map { Incoming(id: $0, version: 2, record: .marker("card")) })
+}
+
+@Test(arguments: [true, false])
+func whatWasTypedIntoACardShowsOnABoardOfItsOwnOnceAnotherDeviceDeletedItsBoard(held: Bool) {
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0, "x"), card("d", 240, 0, "other")]))
+  settle(s)
+  s.keeps = { held && $0 == "c" }
+  s.apply(["c": .fields(["text": .string("x mine")])])
+  var heard: [Set<String>] = []
+  s.onChange = { boards, _ in heard.append(boards) }
+  deleteElsewhere(s, id, ["c", "d"])
+  // what the editor had not written yet, as the open board closes
+  if held { s.apply(["c": .fields(["text": .string("x mine on")])]) }
+  let kept = s.rescue(id)
+  #expect(texts(s) == [held ? "x mine on" : "x mine"])
+  #expect(s.boards.map(\.id) == [kept].compactMap { $0 })
+  #expect(s.boards.map(\.title) == ["Kept from a deleted board"])
+  #expect(heard.last == kept.map { [$0] })
+  #expect(s.rescue(id) == nil, "kept twice")
+  #expect(texts(s) == [held ? "x mine on" : "x mine"])
+}
+
+@Test func aDeletedBoardWhoseCardsNobodyTypedIntoHereLeavesNoBoard() {
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0, "x"), card("d", 240, 0, "other")]))
+  settle(s)
+  s.apply(["d": .fields(["pos": .array([.number(48), .number(48)])])])
+  s.merge([Incoming(id: id, version: 2, record: .marker("board"))])
+  #expect(s.rescue(id) == nil)
+  deleteElsewhere(s, id, ["c", "d"])
+  #expect(s.rescue(id) == nil)
+  #expect(s.boards.isEmpty)
+  let mine = s.createBoard(title: "Mine", contents: board([card("e", 0, 0, "typed")]))
+  #expect(s.rescue(mine) == nil, "a board that is there")
+  s.deleteBoard(mine)
+  #expect(s.rescue(mine) == nil, "a board deleted here")
+}

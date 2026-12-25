@@ -199,3 +199,45 @@ test("a store not syncing has no name to change", () => {
   assert.equal(s.name, null);
   assert.deepEqual(s.state.records, {});
 });
+
+/** Every text a store shows, on any of its boards. */
+const texts = (s: Store) => s.boards().flatMap((b) => s.board(b.id).cards.map((c) => c.text)).sort();
+/** Another device deleted board `id` with its cards, as the server tells it. */
+const deleteElsewhere = (s: Store, id: string, cards: string[]) => s.merge([id, ...cards].map((r) => ({ id: r, version: 2, record: deletedRecord(r === id ? "board" : "card") })));
+
+for (const held of [true, false]) {
+  test(`what was typed into a card ${held ? "held here" : "while cut off"} shows on a board of its own once another device deleted its board (#551)`, () => {
+    const s = new Store();
+    const id = s.createBoard("Plans", { cards: [card("c", "x"), card("d", "other")], lanes: [] });
+    settle(s);
+    s.keeps = (c) => held && c === "c";
+    s.apply({ c: { fields: { text: "x mine" } } });
+    const heard: string[][] = [];
+    s.onChange = (boards) => heard.push([...boards]);
+    deleteElsewhere(s, id, ["c", "d"]);
+    // what the editor had not written yet, as the open board closes
+    if (held) s.apply({ c: { fields: { text: "x mine on" } } });
+    const kept = s.rescue(id);
+    assert.deepEqual(texts(s), [held ? "x mine on" : "x mine"]);
+    assert.deepEqual(s.boards(), [{ id: kept, title: "Kept from a deleted board" }]);
+    assert.deepEqual(heard.at(-1), [kept]);
+    assert.equal(s.rescue(id), null, "kept twice");
+    assert.deepEqual(texts(s), [held ? "x mine on" : "x mine"]);
+  });
+}
+
+test("a deleted board whose cards nobody typed into here leaves no board, nor do its cards while the server has yet to tell of their end", () => {
+  const s = new Store();
+  const id = s.createBoard("Plans", { cards: [card("c", "x"), card("d", "other")], lanes: [] });
+  settle(s);
+  s.apply({ d: { fields: { pos: [48, 48] } } });
+  s.merge([{ id, version: 2, record: deletedRecord("board") }]);
+  assert.equal(s.rescue(id), null);
+  deleteElsewhere(s, id, ["c", "d"]);
+  assert.equal(s.rescue(id), null);
+  assert.deepEqual(s.boards(), []);
+  const mine = s.createBoard("Mine", { cards: [card("e", "typed")], lanes: [] });
+  assert.equal(s.rescue(mine), null, "a board that is there");
+  s.deleteBoard(mine);
+  assert.equal(s.rescue(mine), null, "a board deleted here");
+});
