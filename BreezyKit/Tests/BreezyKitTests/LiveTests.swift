@@ -917,7 +917,9 @@ private func unpack(_ m: PeerMessage?) -> [Pack] { data(m).flatMap { try? Pack.u
   clock.advance(0.025)
   #expect(ls[1].overlay(on: B1)[C1] == ["pos": pos(5, 0)])
 
-  ls[0].sendLive(board: B1, items: [C1: ["pos": pos(10, 0)], C2: ["pos": pos(1, 1)]], caret: nil)
+  // C1's gesture has ended, its push not answered yet
+  ls[0].finished(board: B1, items: [C1: ["pos": pos(10, 0)]])
+  ls[0].sendLive(board: B1, items: [C2: ["pos": pos(1, 1)]], caret: nil)
   send()
   relay.run()
   clock.advance(0.999)
@@ -1066,7 +1068,7 @@ private func unpack(_ m: PeerMessage?) -> [Pack] { data(m).flatMap { try? Pack.u
   let (relay, _, a, b) = two()
   let presence = sentBy(relay, a.id).last { $0.body["t"]?.string == "presence" }!.body
   #expect(presence["colour"] == nil)
-  #expect(presence["v"] == .number(2))
+  #expect(presence["v"] == .number(3))
   #expect(presence["boards"] == .array([.string(B1)]))
   #expect(b.people(on: B1).first?.colour == colour(a.me.device))
 }
@@ -1702,11 +1704,20 @@ private func firstItem(_ v: [Pack], _ key: Int64) -> Pack? { v[5].map?.first?.1.
 
 /// Plays the `steps` of a case of told-no-longer.json from one device to another over a channel; `put(i, sent)` is what
 /// reaches the receiver of step i's bodies. What the receiver shows after each step.
-@MainActor private func told(_ steps: [[String: JSONValue]], put: (Int, [Data]) -> [Data] = { $1 }) -> [JSONValue] {
+@MainActor private func told(_ steps: [[String: JSONValue]], today: Bool = false, put: (Int, [Data]) -> [Data] = { $1 }) throws -> [JSONValue] {
   let (relay, clock, ts, ls) = direct()
   open(ts, ls, 0, 1)
+  // a device of today says version 2
+  if today {
+    try inject(relay, from: ls[0], [
+      "t": .string("presence"), "v": .number(2), "device": .string(ls[0].me.device), "name": .string("P0"),
+      "board": .string(B1), "boards": .array([.string(B1)]), "selection": .array([]),
+    ])
+  }
   var shown: [JSONValue] = []
   for (i, s) in steps.enumerated() {
+    if let f = s["finished"]?.object { ls[0].finished(board: B1, items: f.mapValues { $0.object! }) }
+    if let keep = s["release"]?.array { ls[0].release(keeping: Set(keep.compactMap(\.string))) }
     if let ids = s["hold"]?.array { ls[0].hold(Set(ids.compactMap(\.string))) }
     relay.run()
     if let b = s["send"]?.object {
@@ -1734,10 +1745,10 @@ private func firstItem(_ v: [Pack], _ key: Int64) -> Pack? { v[5].map?.first?.1.
   for c in cases.map({ $0.object! }) {
     let name = c["name"]!.string!, steps = c["steps"]!.array!.map { $0.object! }
     var sent: [[Data]] = []
-    let shown = told(steps) { sent.append($1); return $1 }
+    let shown = try told(steps) { sent.append($1); return $1 }
     #expect(shown == steps.map { $0["want"]! }, Comment(rawValue: name))
     // from a device of today
-    let fromToday = told(steps) { i, _ in steps[i]["today"]!.array!.map { bytes($0.string!) } }
+    let fromToday = try told(steps, today: true) { i, _ in steps[i]["today"]!.array!.map { bytes($0.string!) } }
     #expect(fromToday == steps.map { $0["wantToday"]! }, Comment(rawValue: "from today's: \(name)"))
     // to one, which merges every body into the last
     let decoder = LiveDecoder()

@@ -55,6 +55,9 @@ public struct Peer: Equatable, Sendable {
   public var person: Person?
   /// 2 when its presence says so: it reads compact bodies.
   public var v = 1
+  /// Its keyframes and JSON bodies name all it still tells, and it tells on what it finished and still holds (#720):
+  /// its presence says version 3. One from before leaves out of them what it finished.
+  public var whole = false
   public var board: String?
   /// Every board it shows; nil when its presence names only `board`.
   public var boards: [String]?
@@ -289,6 +292,8 @@ public struct Peer: Equatable, Sendable {
   var holding: Bool { id.map { holds[$0] != nil } ?? false }
   /// What this connection holds, or has asked to.
   public private(set) var mine: Set<String> = []
+  /// What gestures that ended, and edits outside one, changed of items still held, and on which board.
+  private var carried: [String: (board: String, fields: LiveFields)] = [:]
   /// Pulled since the relay welcomed it: what others did while it was away is in.
   private(set) var current = false
   public var onChange: (() -> Void)?
@@ -659,11 +664,12 @@ public struct Peer: Equatable, Sendable {
     let fold = cursor && !everyone && !mine.isEmpty && live != nil && c?.board == live?.board ? c.map { [$0.x, $0.y] } : nil
     var folded: [String] = []
     if let live {
+      let items = withCarried(live.board, live.items)
       let json: [String: JSONValue] = [
-        "t": .string("live"), "board": .string(live.board), "items": .object(Self.trimmed(live.items, by: 100).mapValues(JSONValue.object)),
+        "t": .string("live"), "board": .string(live.board), "items": .object(Self.trimmed(items, by: 100).mapValues(JSONValue.object)),
         "caret": Self.caretJSON(live.caret),
       ]
-      let body = LiveBody(board: live.board, items: live.items, starts: live.starts, caret: live.caret, cursor: fold)
+      let body = LiveBody(board: live.board, items: items, starts: live.starts, caret: live.caret, cursor: fold)
       folded = try emit(pipe, .live, recipients(live.board), json) { s in
         try pipe.liveEncoder.encode(body, seq: s.seq, at: s.at, now: s.now)
       }
@@ -885,6 +891,7 @@ public struct Peer: Equatable, Sendable {
       let was = watches(p)
       p.person = Person(device: device, name: String((b["name"]?.string ?? "").prefix(100)))
       p.v = (b["v"]?.number ?? 1) >= 2 ? 2 : 1
+      p.whole = (b["v"]?.number ?? 1) >= 3
       p.board = b["board"]?.string
       p.boards = b["boards"]?.array?.compactMap(\.string)
       p.selection = (b["selection"]?.array ?? []).compactMap(\.string)
@@ -900,7 +907,7 @@ public struct Peer: Equatable, Sendable {
       let board = b["board"]?.string
       if board != p.overlayBoard { p.motion = [:] }
       p.overlayBoard = board
-      let items = b["items"]?.object ?? [:], whole = b["whole"] == .bool(true)
+      let items = b["items"]?.object ?? [:], whole = b["whole"] == .bool(true) && p.whole
       // a whole body names all its sender still tells: what it leaves out of what that one holds is told no longer
       if whole {
         for id in holds[from] ?? [] where items[id]?.object == nil && p.overlay.removeValue(forKey: id) != nil {
@@ -1066,7 +1073,7 @@ public struct Peer: Equatable, Sendable {
     guard connected else { return }
     if to == nil { presenceSent = now() }
     send([
-      "t": .string("presence"), "v": .number(2), "device": .string(me.device), "name": .string(me.name),
+      "t": .string("presence"), "v": .number(3), "device": .string(me.device), "name": .string(me.name),
       "board": presence.board.map(JSONValue.string) ?? .null, "boards": .array(presence.boards.map(JSONValue.string)),
       "selection": .array(presence.selection.map(JSONValue.string)),
       "cursor": cursor.map {
@@ -1105,6 +1112,16 @@ public struct Peer: Equatable, Sendable {
   /// Lets go of all it holds but `keep`, which a gesture still open holds: that one's live bodies go on.
   public func release(keeping keep: Set<String> = []) {
     let ids = mine.subtracting(keep)
+    // the pushes of the gestures that ended are answered: of what one still open keeps, only that one tells now, so
+    // its body goes once more, without them
+    let told = carried.keys.contains(where: keep.contains)
+    carried = [:]
+    if told, let lastLive, lastLive.once == 0, !roster.isEmpty {
+      for p in pipes {
+        p.live = true
+        run(p)
+      }
+    }
     guard !ids.isEmpty else { return }
     mine.subtract(ids)
     guard mine.isEmpty else {
@@ -1130,6 +1147,23 @@ public struct Peer: Equatable, Sendable {
       p.live = true
       run(p)
     }
+  }
+
+  /// A gesture on `board` has ended, or an edit outside one was made, having changed `items`: of those this device
+  /// still holds, as until the gesture's push is answered, every body tells these fields on. A keyframe, as of the next
+  /// gesture or edit, says all its sender still tells, and others would take what it left out from their screens before
+  /// the push is in.
+  public func finished(board: String, items: [String: LiveFields]) {
+    for (id, fields) in Self.trimmed(items) where mine.contains(id) {
+      carried[id] = (board, (carried[id]?.fields ?? [:]).merging(fields) { $1 })
+    }
+  }
+
+  /// `items` with what is carried of `board`, under what `items` says.
+  private func withCarried(_ board: String, _ items: [String: LiveFields]) -> [String: LiveFields] {
+    var out = items
+    for (id, c) in carried where c.board == board { out[id] = c.fields.merging(items[id] ?? [:]) { $1 } }
+    return out
   }
 
   /// What an edit outside a gesture changed of items on `board`, such as a recolour, so that others show it at once

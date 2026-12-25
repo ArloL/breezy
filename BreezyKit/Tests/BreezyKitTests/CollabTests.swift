@@ -1206,3 +1206,31 @@ private func aCardLetGoInThePartOfALaneThatIsOnlyDrawnLandsInTheLaneWhichIsThenA
   await d.engine.sync()
   #expect(text() == "th")
 }
+
+@MainActor @Test func whatAGestureChangedIsToldOnWhileTheNextIsOpenUntilItsPushIsAnswered() async {
+  let d = await Setup()
+  let (model, session) = d.open(d.b1)
+  var shown: [[String: LiveFields]] = [], held: [Set<String>] = []
+  // before the first gesture's push is answered, the next one open
+  d.transport.beforePush = {
+    d.clock.advance(0)
+    d.relay.run()
+    d.clock.advance(0.2)
+    shown.append(d.other.overlay(on: d.b1))
+    held.append(d.live.mine)
+  }
+  model.begin()
+  session.hold([C1])
+  model.update(move(C1, 24))
+  model.end("Move")
+  model.begin()
+  session.hold([C2])
+  model.update(move(C2, 504))
+  await d.settle()
+  // the next gesture's first body is a keyframe, and names C1 too
+  #expect(held.first == [C1, C2])
+  #expect(shown.first == [C1: ["pos": Records.pair(24, 0)], C2: ["pos": Records.pair(504, 0)]])
+  #expect(d.live.mine == [C2])
+  model.end("Move")
+  await d.settle()
+}

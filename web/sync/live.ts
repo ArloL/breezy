@@ -48,6 +48,9 @@ export interface Presence {
 interface Peer {
   person: Person | null;
   v?: number;
+  /** Its keyframes and JSON bodies name all it still tells, and it tells on what it finished and still holds (#720):
+   * its presence says version 3. One from before leaves out of them what it finished. */
+  whole?: boolean;
   board: string | null;
   boards?: string[] | null;
   selection: string[];
@@ -266,6 +269,8 @@ export class Live {
   holds: Map<string, Set<string>>;
   /** What this connection holds, or has asked to. */
   mine: Set<string>;
+  /** What gestures that ended, and edits outside one, changed of items still held, and on which board. */
+  carried = new Map<string, { board: string; fields: LiveItem }>();
   /** Pulled since the relay welcomed it: what others did while it was away is in. */
   current = false;
   presence: Presence;
@@ -612,8 +617,9 @@ export class Live {
     const fold = cursor && !everyone && live && this.mine.size && c?.board === live.board ? [c.x, c.y] : null;
     let folded: string[] = [];
     if (live) {
-      const json = { t: "live", board: live.board, items: trimmed(live.items, 100), caret: live.caret };
-      folded = this.emit(pipe, "live", this.recipients(live.board), { ...live, cursor: fold }, json);
+      const items = this.withCarried(live.board, live.items);
+      const json = { t: "live", board: live.board, items: trimmed(items, 100), caret: live.caret };
+      folded = this.emit(pipe, "live", this.recipients(live.board), { ...live, items, cursor: fold }, json);
       if (live.once) {
         // the next body starts afresh, and nothing repeats this one
         pipe.restart();
@@ -771,6 +777,7 @@ export class Live {
         const was = this.watches(p);
         p.person = personOf(b.device as string, String(b.name ?? "").slice(0, 100));
         p.v = typeof b.v === "number" && b.v >= 2 ? 2 : 1;
+        p.whole = typeof b.v === "number" && b.v >= 3;
         p.board = typeof b.board === "string" ? b.board : null;
         p.boards = Array.isArray(b.boards) ? b.boards.filter((x) => typeof x === "string") : null;
         p.selection = Array.isArray(b.selection) ? b.selection.filter((x) => typeof x === "string") : [];
@@ -791,7 +798,7 @@ export class Live {
         p.overlayBoard = board;
         const items = (b.items ?? {}) as { [id: string]: Body | null };
         // a whole body names all its sender still tells: what it leaves out of what that one holds is told no longer
-        const whole = b.whole === true, named = (id: string) => !!items[id] && typeof items[id] === "object";
+        const whole = b.whole === true && p.whole === true, named = (id: string) => !!items[id] && typeof items[id] === "object";
         if (whole) for (const id of this.holds.get(from) ?? []) if (!named(id) && p.overlay.delete(id)) p.unheld.delete(id);
         for (const [id, f] of Object.entries(items)) {
           if (!f || typeof f !== "object") continue;
@@ -947,7 +954,7 @@ export class Live {
     if (!to) this.presenceSent = this.now();
     const { device, name } = this.me;
     const c = this.cursor && { board: this.cursor.board, x: round(this.cursor.x, 100), y: round(this.cursor.y, 100) };
-    this.send({ t: "presence", v: 2, device, name, ...this.presence, cursor: c }, to);
+    this.send({ t: "presence", v: 3, device, name, ...this.presence, cursor: c }, to);
   }
 
   /** This device's pointer on `board`; null x and y hide it. Each pipe sends the latest when its gate lets it; none while
@@ -977,6 +984,16 @@ export class Live {
   /** Lets go of all it holds but `keep`, which a gesture still open holds: that one's live bodies go on. */
   release(keep: ReadonlySet<string> = new Set()): void {
     const ids = [...this.mine].filter((id) => !keep.has(id)).sort();
+    // the pushes of the gestures that ended are answered: of what one still open keeps, only that one tells now, so
+    // its body goes once more, without them
+    const told = [...this.carried.keys()].some((id) => keep.has(id));
+    this.carried.clear();
+    if (told && this.lastLive && !this.lastLive.once && this.roster.size) {
+      for (const p of this.pipes) {
+        p.live = true;
+        p.gate.run();
+      }
+    }
     if (!ids.length) return;
     for (const id of ids) this.mine.delete(id);
     if (this.mine.size) return void (this.connected && this.frame({ t: "release", ids }));
@@ -995,6 +1012,21 @@ export class Live {
       p.live = true;
       p.gate.run();
     }
+  }
+
+  /** A gesture on `board` has ended, or an edit outside one was made, having changed `items`: of those this device
+   * still holds, as until the gesture's push is answered, every body tells these fields on. A keyframe, as of the next
+   * gesture or edit, says all its sender still tells, and others would take what it left out from their screens before
+   * the push is in. */
+  finished(board: string, items: LiveItems): void {
+    for (const [id, fields] of Object.entries(trimmed(items))) if (this.mine.has(id)) this.carried.set(id, { board, fields: { ...this.carried.get(id)?.fields, ...fields } });
+  }
+
+  /** `items` with what is carried of `board`, under what `items` says. */
+  withCarried(board: string, items: LiveItems): LiveItems {
+    const out = { ...items };
+    for (const [id, c] of this.carried) if (c.board === board) out[id] = { ...c.fields, ...items[id] };
+    return out;
   }
 
   /** What an edit outside a gesture changed of items on `board`, such as a recolour, so that others show it at once

@@ -101,6 +101,8 @@ class Session {
   held: Set<string> | null;
   /** The fields others were seen changing live since no gesture was under way here, by item. */
   watched: Map<string, Set<string>>;
+  /** The board the gesture under way began on. */
+  began: Board | null = null;
 
   constructor(collab: Collab, id: string, model: SessionModel, binding: SessionBinding, caret: () => Caret | null, items: LiveItemsOf) {
     Object.assign(this, { collab, id, model, binding, caret, items });
@@ -126,6 +128,7 @@ class Session {
     const live = group.live;
     if (model.inGesture) {
       this.gesturing = true;
+      this.began = model.start;
       if (!live?.mine.size) return;
       live.sendLive(id, this.items(model.start!, model.board, live.mine, id), this.caret(), startPositions(model.start, live.mine));
       return;
@@ -139,10 +142,14 @@ class Session {
       const now = group.engine.pushesNow();
       group.engine.sync();
       const ids = new Set([...before.cards, ...before.lanes, ...model.board.cards, ...model.board.lanes].map((x) => x.id));
-      if (live && now && !planted("edit-after-push")) live.sendEdit(id, liveFields(before, model.board, ids, id));
+      const items = liveFields(before, model.board, ids, id);
+      // of what a gesture that ended still holds, as where its card landed
+      live?.finished(id, items);
+      if (live && now && !planted("edit-after-push")) live.sendEdit(id, items);
       return;
     }
     const { collab } = this;
+    if (this.began) live?.finished(id, liveFields(this.began, model.board, this.held, id));
     for (const i of this.held) collab.dropped.add(i);
     this.held = null;
     if (!group.space) return;

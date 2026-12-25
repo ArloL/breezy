@@ -938,7 +938,9 @@ test("a live edit that comes direct before its hold is shown and keeps its track
   clock.advance(25);
   assert.deepEqual(ls[1].overlay(B1).get(C1), { pos: [5, 0] });
 
-  ls[0].sendLive(B1, { [C1]: { pos: [10, 0] }, [C2]: { pos: [1, 1] } }, null);
+  // C1's gesture has ended, its push not answered yet
+  ls[0].finished(B1, { [C1]: { pos: [10, 0] } });
+  ls[0].sendLive(B1, { [C2]: { pos: [1, 1] } }, null);
   await deliver();
   await relay.run();
   clock.advance(999);
@@ -1083,7 +1085,7 @@ test("presence says the version and boards, without a colour; people still have 
   const { relay, a, b } = await two();
   const presence = (await sentBy(relay, a.id)).filter((s) => s.body.t === "presence").at(-1)!.body;
   assert.ok(!("colour" in presence));
-  assert.equal(presence.v, 2);
+  assert.equal(presence.v, 3);
   assert.deepEqual(presence.boards, [B1]);
   assert.equal(b.people(B1)[0].colour, colourOf(a.me.device));
 });
@@ -1655,16 +1657,21 @@ test("the channels' repeat of the first cursor on another board goes to everyone
   assert.deepEqual(ts[0].sent.splice(0).map((s) => s.id).sort(), everyone);
 });
 
-type Told = { hold?: string[]; send?: { items: LiveItems; caret?: Caret; starts?: Starts }; edit?: LiveItems; ms: number; want: object; today: string[]; wantToday: object; todayShows: object };
+type Told = { finished?: LiveItems; release?: string[]; hold?: string[]; send?: { items: LiveItems; caret?: Caret; starts?: Starts }; edit?: LiveItems; ms: number; want: object; today: string[]; wantToday: object; todayShows: object };
 const hexOf = (b: Uint8Array) => Buffer.from(b).toString("hex");
 
 /** Plays `steps` from one device to another over a channel; `put(i, sent)` is what reaches the receiver of step i's
  * bodies. → what the receiver shows after each step. */
-async function told(steps: Told[], put: (i: number, sent: Uint8Array[]) => Uint8Array[] = (_, sent) => sent) {
+async function told(steps: Told[], put: (i: number, sent: Uint8Array[]) => Uint8Array[] = (_, sent) => sent, today = false) {
   const { relay, clock, ts, ls, open } = await direct();
   open(0, 1);
+  // a device of today says version 2
+  if (today) await ls[0].send({ t: "presence", v: 2, ...ls[0].me, board: B1, boards: [B1], selection: [] });
+  await relay.run();
   const shown = [];
   for (const [i, s] of steps.entries()) {
+    if (s.finished) ls[0].finished(B1, s.finished);
+    if (s.release) ls[0].release(new Set(s.release));
     if (s.hold) ls[0].hold(s.hold);
     await relay.run();
     if (s.send) ls[0].sendLive(B1, s.send.items, s.send.caret ?? null, s.send.starts ?? {});
@@ -1685,7 +1692,7 @@ for (const c of fixture("told-no-longer.json").cases as { name: string; steps: T
     const sent: Uint8Array[][] = [];
     assert.deepEqual(await told(c.steps, (i, s) => (sent[i] = s)), c.steps.map((s) => s.want));
     // from a device of today
-    assert.deepEqual(await told(c.steps, (i) => c.steps[i].today.map((h) => Uint8Array.from(Buffer.from(h, "hex")))), c.steps.map((s) => s.wantToday), "from today's");
+    assert.deepEqual(await told(c.steps, (i) => c.steps[i].today.map((h) => Uint8Array.from(Buffer.from(h, "hex"))), true), c.steps.map((s) => s.wantToday), "from today's");
     // to one, which merges every body into the last
     const decoder = new LiveDecoder(), overlay = new Map<string, Fields>();
     const merged = sent.map((bodies) => {

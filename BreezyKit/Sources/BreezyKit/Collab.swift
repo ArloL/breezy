@@ -136,6 +136,8 @@ import Foundation
     /// The model was in a gesture at the last edit, and in which of its gestures.
     private var gesturing = false
     private var gesture = 0
+    /// The board the gesture under way began on.
+    private var began: Board?
     /// What a gesture asked to hold and has not finished yet.
     fileprivate var held: Set<String>?
     /// The fields others were seen changing live since no gesture was under way here, by item.
@@ -168,6 +170,7 @@ import Foundation
         next()
         gesturing = true
         gesture = model.begun
+        began = start
         guard let live, !live.mine.isEmpty else { return }
         live.sendLive(board: id, items: items(start, model.board, live.mine, id), caret: caret(),
                       starts: Records.startPositions(start, ids: live.mine))
@@ -183,7 +186,10 @@ import Foundation
         Task { await group.engine.sync() }
         let b = model.board
         let ids = Set(before.cards.map(\.id) + before.lanes.map(\.id) + b.cards.map(\.id) + b.lanes.map(\.id))
-        if let live, now { live.sendEdit(board: id, items: Records.liveFields(from: before, to: b, ids: ids, board: id)) }
+        let items = Records.liveFields(from: before, to: b, ids: ids, board: id)
+        // of what a gesture that ended still holds, as where its card landed
+        live?.finished(board: id, items: items)
+        if let live, now { live.sendEdit(board: id, items: items) }
         return
       }
       finish()
@@ -202,6 +208,7 @@ import Foundation
     private func finish() {
       guard let held, let binding else { return }
       let collab = collab, group = collab.group
+      if let began, let model { group.live?.finished(board: id, items: Records.liveFields(from: began, to: model.board, ids: held, board: id)) }
       collab.dropped.formUnion(held)
       self.held = nil
       guard let space = group.space else { return }

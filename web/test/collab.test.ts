@@ -626,3 +626,28 @@ test("a drag cancelled by Esc lets go of its card on the other device too", asyn
   await d.settle();
   assert.deepEqual([d.other.taken().size, d.other.overlay(d.b1).size, xOf(d.store, d.b1, C1)], [0, 0, 0]);
 });
+
+test("what a gesture changed is told on while the next is open, until its push is answered (#720)", async () => {
+  const d = await setup();
+  const { model, session } = d.open(d.b1);
+  let answer = () => {};
+  d.transport.beforePush = () => new Promise<void>((done) => (answer = done));
+  model.begin();
+  session.hold(new Set([C1]));
+  model.update(move(C1, 24));
+  model.end("Move");
+  model.begin();
+  session.hold(new Set([C2]));
+  model.update(move(C2, 504));
+  await d.relay.run();
+  d.clock.advance(200);
+  // the next gesture's first body is a keyframe, and names C1 too
+  assert.deepEqual([...d.live.mine].sort(), [C1, C2].sort());
+  assert.deepEqual(Object.fromEntries(d.other.overlay(d.b1)), { [C1]: { pos: [24, 0] }, [C2]: { pos: [504, 0] } });
+  answer();
+  d.transport.beforePush = async () => {};
+  await d.settle();
+  assert.deepEqual([...d.live.mine], [C2]);
+  model.end("Move");
+  await d.settle();
+});
