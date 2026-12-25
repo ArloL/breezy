@@ -115,7 +115,7 @@ extension Notification.Name {
   func quit() {
     for d in documents {
       d.windowController?.canvas.endEditing()
-      d.windowController?.keepPlace()
+      d.windowController?.board.keepPlace()
       d.binding.flush()
     }
     // a board's name being typed in the Boards window
@@ -171,9 +171,9 @@ extension Notification.Name {
         }
         if remote {
           d.windowController?.canvas.staying { d.binding.pull() } ?? d.binding.pull()
-          d.windowController?.arrived()
+          d.windowController?.board.arrived()
         } else {
-          d.windowController?.touched = true
+          d.windowController?.board.touched = true
         }
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
@@ -218,7 +218,7 @@ extension Notification.Name {
           await group.engine.sync()
           // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
           doc?.binding.flush()
-          if let wc = doc?.windowController, !wc.touched, places[id] == was, wc.shown(was) == nil { wc.fit() }
+          if let board = doc?.windowController?.board, !board.touched, places[id] == was, board.shown(was) == nil { board.fit() }
         }
       }
     }
