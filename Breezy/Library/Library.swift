@@ -184,13 +184,14 @@ extension Notification.Name {
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
 
-  /// Says what its person could not know, on `window`. Return doesn't close it: they may be typing on, not looking.
+  /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
+  /// Esc does.
   private func tell(_ told: (title: String, message: String), on window: NSWindow?) {
     guard let window else { return }
     let alert = NSAlert()
     alert.messageText = told.title
     alert.informativeText = told.message
-    alert.addButton(withTitle: "OK").keyEquivalent = ""
+    alert.addButton(withTitle: "OK").keyEquivalent = "\u{1b}"
     alert.beginSheetModal(for: window)
   }
 

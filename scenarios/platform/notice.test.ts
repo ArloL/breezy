@@ -37,21 +37,28 @@ test("a sheet with a question to answer is not closed by Escape", () => open("ch
 }));
 
 // as the library tells of an edit ended from another device, or of a board deleted there (#534, #551)
-for (const engine of ENGINES) test(`what tells of an edit ended elsewhere stays through the keys of someone typing on, and its OK closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+for (const engine of ENGINES) for (const end of ["Escape", "OK"]) test(`what tells of an edit ended elsewhere stays through the keys of someone typing on, none of which reach the board, and ${end} closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await page.evaluate(async () => {
-    const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+    const { tell } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
     // what happened to the sheet, for a failure to say which key closed it and how
     const sheet = document.getElementById("sheet")!, seen: string[] = (window as unknown as { seen: string[] }).seen = [];
     const at = () => `${Math.round(performance.now())} ms, focus on ${document.activeElement?.tagName}.${document.activeElement?.className}`;
     for (const type of ["keydown", "keyup", "click", "submit", "focusin"]) addEventListener(type, (e) => seen.push(`${type} ${(e as KeyboardEvent).key ?? ""} on ${(e.target as Element).tagName}.${(e.target as Element).className} ${(e.target as HTMLElement).dataset?.sheet ?? ""} at ${at()}`), true);
     new MutationObserver(() => seen.push(`sheet ${sheet.hidden ? "hidden" : "shown"} at ${at()}`)).observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
-    void ask({ title: "This card was changed on another device", message: "Your edit has ended. What you typed is in a copy beside it.", cancel: null, notice: false });
+    void tell("This card was changed on another device", "Your edit has ended. What you typed is in a copy beside it.");
     seen.push(`asked at ${at()}, sheet ${sheet.hidden ? "hidden" : "shown"}`);
   });
-  for (const key of ["a", "Space", "Enter", "Backspace", "Escape", "l"]) await page.keyboard.press(key);
+  /** What the keys would change: lanes, what is selected, turned or written in. */
+  const board = () => page.evaluate(() => [".lane", ".card", ".selected", ".turned", "[contenteditable]:focus"].map((s) => document.querySelectorAll(s).length).join(" "));
+  const before = await board();
+  for (const key of ["a", "Space", "Enter", "Backspace", "l", "Meta+a", "Control+a", "Tab", "Space", "Enter"]) await page.keyboard.press(key);
   await page.waitForTimeout(200);
   const seen = async () => (await page.evaluate(() => [location.href, ...((window as unknown as { seen?: string[] }).seen ?? ["a new document: nothing seen"])])).join("\n");
   assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), false, `closed by a key:\n${await seen()}`);
-  await page.click('#sheet [data-sheet="ok"]');
+  assert.equal(await board(), before, `a key reached the board:\n${await seen()}`);
+  if (end === "OK") await page.click('#sheet [data-sheet="ok"]');
+  else await page.keyboard.press(end);
   assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), true);
+  await page.keyboard.press("l");
+  assert.notEqual(await board(), before, "the board's keys stayed off");
 }));
