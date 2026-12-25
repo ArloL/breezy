@@ -199,6 +199,18 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS edit-ended-behind")
   }
 
+  /// The app's own check of ⌘0, ⌘+ and ⌘−, which watches the view all through each zoom.
+  func testAZoomKeyHoldsTheSelectedCardStill() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Front", "notes": "Back", "color": 1},
+               {"id": "b", "x": 480, "y": 0, "w": 240, "text": "Other", "color": 2}]}
+    """#, ["-BreezySelfTest", "zoom-keys", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS zoom-keys")
+  }
+
   func testCreateTypeAndUndoACard() {
     open(empty)
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleClick()
