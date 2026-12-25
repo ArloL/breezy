@@ -28,6 +28,8 @@
   --crease-hi: rgb(255 255 255 / 0.45);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light dark;
+  /* the phone's text size, as text-size.ts sets it: for the controls' text alone */
+  --text: 1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +74,8 @@ body {
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
+
+#find, #find-none, #keys, #boards, #sheet, .menu { font-size: calc(16px * var(--text)); line-height: calc(24px * var(--text)); }
 
 /* clip: a box the browser cannot scroll. `hidden` it scrolled to a caret the camera had not yet followed, and left it so,
    all that is drawn then off from where taps are taken */
@@ -215,7 +219,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 #zoom-level {
   position: fixed; left: 50%; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;
   padding: 0 14px; height: 36px; line-height: 36px; border-radius: 999px;
-  font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink);
+  font-size: calc(15px * var(--text)); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink);
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
   border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
 }
@@ -240,7 +244,7 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
 #find > button[data-act="close-find"] { padding: 0 8px; }
 #find .clear svg { width: 20px; height: 20px; fill: var(--ink3); stroke: var(--paper); stroke-width: 2; }
 #keys { transition: top 0.25s cubic-bezier(0.25, 0.1, 0.25, 1); }
-#find .count { color: var(--ink3); font-size: 15px; font-variant-numeric: tabular-nums; padding: 0 4px; }
+#find .count { color: var(--ink3); font-size: calc(15px * var(--text)); font-variant-numeric: tabular-nums; padding: 0 4px; }
 #find-none {
   position: fixed; left: 12px; right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px);
   width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; box-sizing: border-box; display: flex; padding: 6px 14px;
@@ -300,11 +304,44 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
   display: flex; justify-content: space-between; padding: 0 8px; border-top: 1px solid var(--hairline);
 }
 
-.measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+.measure, .text-size { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+/* 100 px at the phone's own default text size: Chrome on Android tells the factor, iOS sets this font alone by it, 17 px at
+   the default. A desk stays as it is: macOS's is 13 px. */
+.text-size { width: 100px; }
+@media (pointer: coarse) { .text-size { width: calc(100px * env(preferred-text-scale, 1)); } }
+@supports (-webkit-touch-callout: none) { .text-size { font: -apple-system-body; width: calc(100em / 17); } }
 
 @media (prefers-reduced-motion: reduce) {
   .card, .lane, .sheet, button, .menu, .pill, .selection, #find, .plus, #keys { transition: none !important; }
 }
+/* The phone's text set larger: names wrap that were cut, what no longer fits beside its neighbour goes below it, and what
+   a finger is to hit is 44 pt. */
+[data-larger] .menu { max-width: calc(100vw - 24px); }
+[data-larger] .menu button { height: auto; min-height: 48px; padding-block: 6px; overflow-wrap: anywhere; }
+[data-larger] .colours .menu i { flex: none; }
+[data-larger] :is(.boards-list .open, .boards-list .new) { height: auto; min-height: 52px; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; }
+[data-larger] .boards-group h2 { white-space: normal; overflow-wrap: anywhere; }
+[data-larger] .sheet-card { width: min(100%, calc(320px * var(--text))); max-height: 100%; overflow-y: auto; overflow-wrap: anywhere; }
+[data-larger] :is(#sheet, #find) input { height: 44px; }
+[data-larger] .sheet-choices button { height: auto; min-height: 44px; padding-block: 4px; }
+/* side by side at one width, or all below one another, Cancel last */
+[data-larger] .sheet-buttons { flex-wrap: wrap-reverse; }
+[data-larger] .sheet-buttons button { flex: 1 0 calc(50% - 4px); white-space: nowrap; }
+[data-larger] .sheet-buttons:not(:has([hidden])) button { flex-basis: 100%; }
+[data-larger] #find .field { height: 44px; padding-right: 0; }
+[data-larger] #find button { min-width: 44px; height: 44px; }
+[data-larger] #find-none {
+  display: block; max-height: calc(4 * 24px * var(--text) + 8px); overflow: hidden; overflow-wrap: anywhere;
+  white-space: normal; text-align: center; border-radius: 22px;
+}
+[data-larger] #find-none span { white-space: pre-wrap; }
+/* Find's field in a row of its own, over the arrows and Cancel */
+@media (max-width: 500px) {
+  [data-larger] #find { flex-wrap: wrap; justify-content: flex-end; border-radius: 27px; }
+  [data-larger] #find .field { flex-basis: 100%; }
+  [data-larger] #find-none, [data-larger] body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 170px); }
+}
+
 /* neither, until the boards are read and say which */
 body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #find-none, #keys) { display: none !important; }
 /* The bar itself stays: each time it appears, iOS colours the strip behind a Home Screen app's clock from the top of the
@@ -316,7 +353,7 @@ body:not([data-screen="board"]) #top > * { visibility: hidden; }
 }
 body:not([data-screen="boards"]) #boards { display: none; }
 .boards-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.boards-top h1 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; }
+.boards-top h1 { margin: 0; font-size: calc(28px * var(--text)); line-height: calc(34px * var(--text)); font-weight: 700; }
 .boards-list { list-style: none; margin: 8px 0 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--sheet); box-shadow: var(--lift); }
 .boards-list li { display: flex; align-items: center; border-top: 1px solid var(--hairline); }
 .boards-list li:first-child { border-top: 0; }
@@ -325,15 +362,15 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .boards-group { margin-top: 24px; }
 .boards-group header { display: flex; align-items: center; min-height: 44px; padding-left: 16px; }
 .boards-group header div { flex: 1; min-width: 0; }
-.boards-group h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.boards-group .status { margin: 0; color: var(--ink2); font-size: 13px; line-height: 18px; }
+.boards-group h2 { margin: 0; font-size: calc(20px * var(--text)); line-height: calc(25px * var(--text)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boards-group .status { margin: 0; color: var(--ink2); font-size: calc(13px * var(--text)); line-height: calc(18px * var(--text)); }
 .boards-group header .edit { width: 44px; height: 44px; color: var(--ink2); }
 .boards-list .new { flex: 1; height: 52px; padding: 0 16px; text-align: left; }
 .menu.space, .menu.board { position: fixed; max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); left: auto; translate: none; }
 #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.2); }
 .sheet-card { box-sizing: border-box; width: min(100%, 320px); padding: 20px 16px 12px; border-radius: 26px; background: var(--sheet); box-shadow: var(--lift); text-align: center; }
 .sheet-title { margin: 0; font-weight: 600; }
-.sheet-message { margin: 4px 0 0; color: var(--ink2); font-size: 15px; line-height: 20px; white-space: pre-line; }
+.sheet-message { margin: 4px 0 0; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); white-space: pre-line; }
 .sheet-card input {
   box-sizing: border-box; width: 100%; height: 40px; margin-top: 14px; padding: 0 12px; font: inherit; color: var(--ink);
   background: var(--press); border: 0; border-radius: 12px; outline: none; -webkit-appearance: none; appearance: none;
@@ -346,7 +383,7 @@ body:not([data-screen="boards"]) #boards { display: none; }
 @media (prefers-color-scheme: dark) { .sheet-buttons .danger, .menu button.danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-choices button { height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
-.menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: 15px; line-height: 20px; white-space: pre-line; }
+.menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); white-space: pre-line; }
 
 #board .presence { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .presence .cursor { position: absolute; left: 0; top: 0; }
@@ -362,7 +399,7 @@ body:not([data-screen="boards"]) #boards { display: none; }
   font-size: 12px; line-height: 28px; font-weight: 600; text-align: center; box-shadow: 0 0 0 2px var(--paper);
 }
 .boards-list .people { gap: 2px; }
-.boards-list .person { width: 22px; height: 22px; border-radius: 11px; font-size: 10px; line-height: 22px; }
+.boards-list .person { width: calc(22px * var(--text)); height: calc(22px * var(--text)); border-radius: calc(11px * var(--text)); font-size: calc(10px * var(--text)); line-height: calc(22px * var(--text)); }
 
 /* ?pan=native: the board scrolls itself, the grid a pattern in what scrolls; past its edge, a rubber band shows a shade
    darker */
