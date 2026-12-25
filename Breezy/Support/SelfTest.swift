@@ -39,6 +39,7 @@ enum SelfTest {
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
+    case "undo-follow": MainActor.assumeIsolated { undoFollow(d) }
     case "lane-line": MainActor.assumeIsolated { laneLine(d) }
     case "find-lane-title": MainActor.assumeIsolated { findLaneTitle(d) }
     case "find-long": findLong(d)
@@ -283,6 +284,31 @@ enum SelfTest {
     RunLoop.main.add(timer, forMode: .common)
     RunLoop.main.add(timer, forMode: .modalPanel)
     RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
+  }
+
+  /// ⌘Z and ⇧⌘Z go to what they change out of sight.
+  @MainActor private static func undoFollow(_ d: Driver) {
+    let name = "undo-follow"
+    func away() { d.wc.place(origin: .zero, zoom: 1) }
+    func shown() -> Bool { d.canvas.visibleRect.contains(d.canvas.doc(d.canvas.drawnRect(d.board.cards[0]))) }
+    away()
+    if shown() { finish(name, "the card is in sight from the start") }
+    d.model.perform("Colour") { $0.setColor(["far"], 2) }
+    var steps: [(mods: NSEvent.ModifierFlags, what: String)] = [(.command, "⌘Z"), ([.command, .shift], "⇧⌘Z")]
+    func next() {
+      guard !steps.isEmpty else { finish(name, nil) }
+      let (mods, what) = steps.removeFirst()
+      away()
+      // the undo manager closes its group at the next event
+      d.later(0.3) { MainActor.assumeIsolated { () -> Void in
+        d.key("z", code: 6, mods: mods)
+        d.later(1.5) { MainActor.assumeIsolated { () -> Void in
+          if !shown() { finish(name, "after \(what) the card it changed is out of sight") }
+          next()
+        } }
+      } }
+    }
+    next()
   }
 
   /// A lane made narrower or wider shows its header as it would draw it afresh, the line under its name among it.
@@ -1726,6 +1752,8 @@ extension SelfTest {
     if d.board.card("far") != nil { finish(name, "undo left the far card") }
     if c.bounds != corner { finish(name, "the board is \(c.bounds) once the far card went, was \(corner)") }
     if !near(c.showing.origin, shown.origin) || !near(screen("a"), a) { finish(name, "shrinking moved what shows") }
+    // the undo goes on to where the card was, which is not looked at here
+    sv.stopSprings()
     // zoomed out around the middle over the cards, the board holds all the view shows as it is, and the middle holds
     d.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 1)
     let mid = centre()

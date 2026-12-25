@@ -143,13 +143,23 @@ extension CanvasView {
 extension CanvasView {
   /// Glides the view after cards, or a lane, let go at `was`, where the drop sent them out of sight.
   func followDrop(_ was: [Origin]) {
+    follow("drop") { core.followDropShift(was, in: $0, zoom: $1) }
+  }
+
+  /// Goes to what an undo or redo of the board `was` changed out of sight.
+  func followStep(_ was: Board) {
+    follow("undo") { core.stepShift(from: was, in: $0, zoom: $1) }
+  }
+
+  /// Pans by what `shift` asks of the area on screen, or of the one a pan under way goes to.
+  private func follow(_ path: String, _ shift: (Rect, Double) -> Vector) {
     guard let scroll = enclosingScrollView as? BoardScrollView else { return }
     // in screen points, as the pad is; the find bar covers the insets
-    let v = visibleRect, z = Double(zoom), i = scroll.contentView.contentInsets
-    let area = Rect(x: v.minX * z + i.left, y: v.minY * z + i.top, w: v.width * z - i.left - i.right, h: v.height * z - i.top - i.bottom)
-    let s = core.followDropShift(was, in: area, zoom: z)
+    let v = visibleRect, at = scroll.panTo ?? v.origin, z = Double(zoom), i = scroll.contentView.contentInsets
+    let area = Rect(x: at.x * z + i.left, y: at.y * z + i.top, w: v.width * z - i.left - i.right, h: v.height * z - i.top - i.bottom)
+    let s = shift(area, z)
     guard s != Vector() else { return }
-    core.flight.note(.decision, "reveal", ["path": .string("drop"), "pan": .array([.number(s.dx.rounded()), .number(s.dy.rounded())])])
-    scroll.springScroll(to: NSPoint(x: v.minX - s.dx / z, y: v.minY - s.dy / z))
+    core.flight.note(.decision, "reveal", ["path": .string(path), "pan": .array([.number(s.dx.rounded()), .number(s.dy.rounded())])])
+    scroll.springScroll(to: NSPoint(x: at.x - s.dx / z, y: at.y - s.dy / z))
   }
 }

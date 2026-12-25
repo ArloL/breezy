@@ -456,6 +456,44 @@ public struct Hit: Sendable {
     return r.followDropShift(from: h, in: area, step: Metrics.grid * z, whole: lane)
   }
 
+  /// How far the view goes after an undo or redo of the board `was`, as the web app's `showChange`, in screen points:
+  /// `area` is what it shows of the board at `zoom`, there. Nothing while any of what changed shows; else to all of it,
+  /// or, where that doesn't fit, to the one nearest the middle.
+  public func stepShift(from was: Board, in area: Rect, zoom z: Double) -> Vector {
+    let now = board
+    // what came, went or reads otherwise says more than what moved, and of that what moved farthest, not what it pushed
+    var edited: [Rect] = [], moved: [(r: Rect, by: Double)] = [], lanes: [Rect] = []
+    var cards = Dictionary(was.cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    for c in now.cards {
+      let o = cards.removeValue(forKey: c.id)
+      if o == nil || o!.text != c.text || o!.notes != c.notes || o!.color != c.color { edited.append(drawnRect(c)) }
+      else if let o, o.x != c.x || o.y != c.y { moved.append((drawnRect(c), hypot(c.x - o.x, c.y - o.y))) }
+    }
+    edited += cards.values.map { Rect(x: $0.x, y: $0.y, w: $0.w, h: tallOf($0)) }
+    var old = Dictionary(was.lanes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    for l in now.lanes {
+      guard let o = old.removeValue(forKey: l.id) else {
+        edited.append(l.rect)
+        continue
+      }
+      if o.title != l.title { edited.append(Rect(x: l.x, y: l.y, w: l.w, h: Metrics.laneHeader)) }
+      else if o.rect != l.rect { lanes.append(l.rect) }
+    }
+    edited += old.values.map(\.rect)
+    let far = (moved.map(\.by).max() ?? 0) - Metrics.grid
+    let changed = (!edited.isEmpty ? edited : !moved.isEmpty ? moved.filter { $0.by >= far }.map(\.r) : lanes)
+      .map { Rect(x: $0.x * z, y: $0.y * z, w: $0.w * z, h: $0.h * z) }
+    // by half, of the thing or of the screen
+    func along(_ at: Double, _ size: Double, _ from: Double, _ room: Double) -> Bool {
+      min(at + size, from + room) - max(at, from) >= min(size, room) / 2
+    }
+    guard let all = Rect.around(changed),
+          !changed.contains(where: { along($0.x, $0.w, area.x, area.w) && along($0.y, $0.h, area.y, area.h) }) else { return Vector() }
+    func off(_ r: Rect) -> Double { hypot(r.x + r.w / 2 - area.x - area.w / 2, r.y + r.h / 2 - area.y - area.h / 2) }
+    let fits = all.w <= area.w - 32 && all.h <= area.h - 32
+    return (fits ? all : changed.min { off($0) < off($1) }!).revealShift(in: area)
+  }
+
   /// The pointer moved to `p` without a press, or left the board with nil.
   public func hover(at p: Point?) { pointer = p }
 

@@ -301,6 +301,23 @@ func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bo
   #expect(c.turned == nil)
 }
 
+@MainActor @Test func theViewGoesToWhatAnUndoChangedOutOfSight() {
+  let c = canvas(board([card("a", 0, 0), card("b", 2400, 0)]))
+  let area = Rect(x: -100, y: -100, w: 1000, h: 600)
+  var went: [Vector] = []
+  c.model.onStep = { went.append(c.stepShift(from: $0, in: area, zoom: 1)) }
+  c.model.perform("Colour") { $0.setColor(["b"], 2) }
+  c.model.undoManager.undo()
+  c.model.undoManager.redo()
+  let far = c.drawnRect(c.board.card("b")!).revealShift(in: area)
+  #expect(far.dx < 0 && went == [far, far])
+  // one of what changed shows: nothing moves
+  went = []
+  c.model.perform("Delete") { $0.remove(["a", "b"]) }
+  c.model.undoManager.undo()
+  #expect(went == [Vector()])
+}
+
 @MainActor @Test func deleteDuringADragDoesNothing() {
   let c = canvas(board([card("a", 0, 0)], [lane("l", 960, 0, 288)]))
   // a card pressed and then moved, a lane's header and its corner

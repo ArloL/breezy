@@ -185,6 +185,13 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS lane-line")
   }
 
+  func testUndoGoesToWhatItChangesOutOfSight() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "far", "x": 4800, "y": 2400, "w": 240, "text": "Far away", "color": 1}]}"#, ["-BreezySelfTest", "undo-follow", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS undo-follow")
+  }
+
   func testAnEndedEditsSheetWaitsForItsWindow() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(empty, ["-BreezySelfTest", "edit-ended-behind", "-BreezySelfTestOut", out.path])
