@@ -186,13 +186,13 @@ extension Notification.Name {
 
   /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
   /// Esc does.
-  private func tell(_ told: (title: String, message: String), on window: NSWindow?) {
+  private func tell(_ told: (title: String, message: String), on window: NSWindow?, then closed: (() -> Void)? = nil) {
     guard let window else { return }
     let alert = NSAlert()
     alert.messageText = told.title
     alert.informativeText = told.message
     alert.addButton(withTitle: "OK").keyEquivalent = "\u{1b}"
-    alert.beginSheetModal(for: window)
+    alert.beginSheetModal(for: window) { _ in closed?() }
   }
 
   /// Board `id`'s window, made if need be; nil when there is no such board.
@@ -253,7 +253,10 @@ extension Notification.Name {
     doc.binding.editing = { [weak canvas] in canvas?.editing?.id }
     doc.binding.blocked = { [weak self, weak canvas] b, kept in
       canvas?.cancelEditing(to: b)
-      self?.tell(Told.editEnded(kept: kept), on: canvas?.window)
+      // the keys typed on went to no one, then to the sheet: once it is closed, the board has them again, as on the web
+      self?.tell(Told.editEnded(kept: kept), on: canvas?.window) {
+        if let canvas, let window = canvas.window, window.firstResponder === window { window.makeFirstResponder(canvas) }
+      }
     }
     canvas.onFloat = { [weak doc] in doc?.session?.edited() }
     if let g = spaces.group(of: id) {
