@@ -53,7 +53,7 @@ export class Menus {
   attach(opener: HTMLButtonElement, menu: HTMLElement) {
     let sliding: number | null = null;
     opener.addEventListener("pointerdown", (e) => {
-      if (opener.disabled) return;
+      if (opener.disabled || e.button !== 0) return;
       if (this.menu === menu) return this.close();
       this.open(opener, menu);
       sliding = e.pointerId;
