@@ -312,7 +312,7 @@ const PAGE = `<script>
     }
     const row = rowOf(op.title);
     if (!row) return { skipped: true };
-    tap(row.querySelector(".edit"));
+    row.querySelector(".edit").click();
     tap(document.querySelector('[data-act="' + (op.edit === "rename" ? "rename" : "delete") + '-board"]'));
     await until("the board's sheet", () => sheetTitle()?.startsWith(op.edit === "rename" ? "Rename" : "Delete"));
     if (op.edit === "rename") {
