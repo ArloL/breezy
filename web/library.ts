@@ -38,10 +38,11 @@ export interface Goods {
   n: number;
 }
 
-/** How a tab that shares the boards with others on a computer reaches them, and `ask`s for the boards. */
+/** How a tab that shares the boards with others on a computer reaches them, and `ask`s for the boards, `soft` of
+ * one out of sight alone. */
 export interface Tabs {
   post: (told: Told) => void;
-  ask: () => void;
+  ask: (soft?: boolean) => void;
 }
 
 const MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
@@ -1074,7 +1075,11 @@ export class Library {
   tick() {
     this.keepPlace();
     for (const g of this.spaces.spaces) this.collab(g).tick();
-    if (!document.hidden) this.tellShown();
+    if (!document.hidden) {
+      this.tellShown();
+      // a tab out of sight has left the relay and stops polling, and nobody may click here
+      if (!this.owns) this.tabs?.ask(true);
+    }
     if (this.shown.sweep()) this.updateLive();
     if (this.hands.sweep()) this.liveChanged();
     this.lend(true);
