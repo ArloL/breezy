@@ -16,6 +16,7 @@ import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
+import { Histories } from "./model.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
@@ -93,6 +94,8 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
+  /** Not kept by `reopen`: another tab's steps may be the last ones. */
+  private readonly histories = new Histories();
   /** The open board's camera and size, right of the drawer, as opened or last kept, and whether that is its place in `left`. */
   kept?: { cam: Cam; size: Size; saved: boolean };
   /** Until the open board's first sync is in, or, of one that opened empty, its first things, or its person touches anything:
@@ -254,10 +257,16 @@ export class Library {
       }
       this.nameTab();
     }
+    this.pruneSteps();
     // after the list, as the edit it ends writes what was typed last
     if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
     if (this.listShows) this.renderList();
     this.app.ui.updateSync();
+  }
+
+  /** A board deleted, moved to another space or gone with its space has nothing to undo any more. */
+  private pruneSteps() {
+    this.histories.prune((id) => this.spaces.groupOf(id) !== null);
   }
 
   /** Makes the history say what shows: the list's entry and, on it, the open board's; beside the drawer each board shown,
@@ -375,7 +384,7 @@ export class Library {
     setDrawer(this.beside ? this.left.drawer : null);
     const size = this.size(), edge = drawerWidth(), area = this.app.view.area(), left = this.left.place(id);
     const at = left && reopenAt(left, size, this.items(b), { ...area, left: area.left - edge, right: area.right - edge });
-    this.app.load(b, at && { ...at, x: at.x + edge });
+    this.app.load(b, at && { ...at, x: at.x + edge }, this.histories.of(id));
     const cam = { ...this.app.view.cam };
     this.kept = { cam: { ...cam, x: cam.x - edge }, size, saved: Boolean(at) };
     this.opened = { cam, empty: !this.items(b).length, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
@@ -917,6 +926,7 @@ export class Library {
     try {
       await this.spaces.leave(g);
     } finally {
+      this.pruneSteps();
       this.renderList();
     }
   }

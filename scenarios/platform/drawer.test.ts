@@ -176,6 +176,64 @@ each("what is being typed when another board is clicked is kept, and the keys ar
   await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("budget typed more"));
 });
 
+each("back on a board, by a click or the browser's Back, Undo and Redo go on with its steps and leave the other's; a drag cut off is none", async (page) => {
+  const can = (undo: boolean, redo: boolean, what: string) => page.waitForFunction((want) => ["undo", "redo"].map((a) => String(!document.querySelector<HTMLButtonElement>(`#top [data-act="${a}"]`)!.disabled)).join() === want, `${undo},${redo}`, { timeout: 5000 }).catch(() => assert.fail(`${what}: Undo is to be ${undo}, Redo ${redo}`));
+  const reads = (text: string, is: boolean) => page.waitForFunction(([text, is]) => document.querySelector(".cards")!.textContent!.includes(text as string) === is, [text, is] as const);
+  const press = (act: string) => page.click(`#top [data-act="${act}"]`);
+  await pick(page, "Sample");
+  await edit(page);
+  await page.keyboard.type(" typed");
+  await page.keyboard.press("Escape");
+  await add(page, "Other");
+  await can(false, false, "on a board just made");
+  await page.mouse.dblclick(700, 400);
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await page.keyboard.type("Here");
+  await pick(page, "Sample");
+  await titled(page, "Sample");
+  await can(true, false, "back by a click");
+  await press("undo");
+  await reads("typed", false);
+  await can(false, true, "its one step undone");
+  await go(page, -1);
+  await titled(page, "Other");
+  await can(true, false, "the other board, by Back");
+  await reads("Here", true);
+  await press("undo");
+  await reads("Here", false);
+  await go(page, 1);
+  await titled(page, "Sample");
+  await can(false, true, "by Forward");
+  await press("redo");
+  await reads("typed", true);
+  const lane = async () => {
+    await rested(page);
+    return (await page.locator(".lanes > .lane").first().boundingBox())!;
+  };
+  const was = await lane();
+  await page.mouse.move(was.x + 100, was.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(was.x + 100, was.y + 150, { steps: 3 });
+  // long enough for what the drag did so far to be written
+  await page.waitForTimeout(500);
+  assert.ok((await page.locator(".lanes > .lane").first().boundingBox())!.y > was.y + 50, "the lane is dragged");
+  await go(page, -1);
+  await titled(page, "Other");
+  await page.mouse.move(was.x + 100, was.y + 200);
+  await page.mouse.up();
+  await can(false, true, "the drag let go on the other board");
+  await go(page, 1);
+  await titled(page, "Sample");
+  const now = await lane();
+  assert.ok(Math.abs(now.y - was.y) < 2, `the lane at ${now.y}, before the drag at ${was.y}`);
+  await can(true, false, "after the drag");
+  await press("undo");
+  await reads("typed", false);
+  await can(false, true, "the drag was no step");
+  await reload(page);
+  await can(false, false, "loaded again");
+});
+
 each("a card comes where the pointer is, and a zoom holds still what is under it", async (page) => {
   await pick(page, "Sample");
   await add(page, "Other");

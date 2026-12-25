@@ -207,3 +207,28 @@ each("one's cursor is taken off a board one leaves for the list", async (page) =
   const sent = await page.evaluate(() => (window as unknown as { sent: boolean[] }).sent);
   assert.deepEqual([sent.includes(true), sent.at(-1)], [true, false]);
 }, NARROW);
+
+each("on a phone, a board opened again from the list has its steps to undo and redo", async (page) => {
+  const button = (act: string) => page.locator(`#top [data-act="${act}"]`), cards = page.locator(".cards > .card");
+  await start(page);
+  const n = await cards.count(), first = (await cards.filter({ hasText: CARD }).boundingBox())!;
+  await page.touchscreen.tap(first.x + first.width / 2, first.y + first.height / 2);
+  await page.tap('#bottom [data-act="delete"]');
+  await page.waitForFunction((n) => document.querySelectorAll(".cards > .card").length === n, n - 1);
+  await toList(page);
+  await page.click("button.new");
+  await page.fill("#sheet input", "Other");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.title.startsWith("Other"));
+  assert.ok(await button("undo").isDisabled(), "nothing done on the other board");
+  await toList(page);
+  await pick(page, "Sample");
+  assert.deepEqual([await cards.count(), await button("undo").isEnabled(), await button("redo").isDisabled()], [n - 1, true, true]);
+  await button("undo").tap();
+  await page.waitForFunction((n) => document.querySelectorAll(".cards > .card").length === n, n);
+  await toList(page);
+  await pick(page, "Sample");
+  assert.deepEqual([await cards.count(), await button("undo").isDisabled(), await button("redo").isEnabled()], [n, true, true]);
+  await button("redo").tap();
+  await page.waitForFunction((n) => document.querySelectorAll(".cards > .card").length === n, n - 1);
+}, { viewport: { width: 390, height: 780 }, hasTouch: true });

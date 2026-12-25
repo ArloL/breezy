@@ -10,6 +10,30 @@ interface Step {
   name: string;
 }
 
+/** What Undo and Redo go through on one board, the last step last. */
+export interface Steps {
+  undos: Step[];
+  redos: Step[];
+}
+
+const noSteps = (): Steps => ({ undos: [], redos: [] });
+
+/** The steps made on each board shown since the page loaded, by board id: they outlast a change of boards. */
+export class Histories {
+  private boards = new Map<string, Steps>();
+
+  /** Board `id`'s, for the model that shows it to go on with. */
+  of(id: string): Steps {
+    if (!this.boards.has(id)) this.boards.set(id, noSteps());
+    return this.boards.get(id)!;
+  }
+
+  /** Drops those of boards that are no longer `there`: one that comes back, as when a space is joined again, has none. */
+  prune(there: (id: string) => boolean) {
+    for (const id of this.boards.keys()) if (!there(id)) this.boards.delete(id);
+  }
+}
+
 const none = (): Beside => ({ cards: [], lanes: [], heights: new Map() });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -22,8 +46,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  */
 export class Model {
   board: Board;
-  undos: Step[];
-  redos: Step[];
+  steps = noSteps();
   /** What others had not finished when a card was made here: it keeps clear of that until they have. */
   beside = none();
   start: Board | null;
@@ -35,12 +58,18 @@ export class Model {
 
   constructor(board: Board) {
     this.board = board;
-    this.undos = [];
-    this.redos = [];
     this.start = null;
     this.onChange = () => {};
     this.restack = () => {};
     this.again = null;
+  }
+
+  get undos() {
+    return this.steps.undos;
+  }
+
+  get redos() {
+    return this.steps.redos;
   }
 
   get inGesture() {
@@ -133,19 +162,19 @@ export class Model {
     this.onChange();
   }
 
-  /** Another board in place of this one, with no history. */
-  replace(board: Board) {
+  /** Another board in place of this one, with the `steps` made on it before: they undo field by field too what others
+   * changed while it was not shown. A gesture under way here leaves none. */
+  replace(board: Board, steps = noSteps()) {
     this.board = board;
     this.beside = none();
     this.start = null;
-    this.undos = [];
-    this.redos = [];
+    this.steps = steps;
     this.onChange();
   }
 
   record(before: Board, name: string) {
     this.undos.push({ from: structuredClone(this.board), to: before, name });
     if (this.undos.length > UNDO_LIMIT) this.undos.shift();
-    this.redos = [];
+    this.redos.length = 0;
   }
 }
