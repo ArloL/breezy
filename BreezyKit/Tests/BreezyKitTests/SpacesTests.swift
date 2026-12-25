@@ -424,6 +424,52 @@ func aScriptedLaunchOrACopyBuildsNoDirectTransport(_ bundleID: String?, _ argume
   #expect(took <= 10, "pushed \(took) s after the server answered again")
 }
 
+@MainActor @Test func onceTheServerAnswersAgainARelayWaitingOutItsBackOffIsTriedAtOnce() async throws {
+  // #523, as web/test/spaces.test.ts has it
+  var ms = 1_000_000.0, down = false
+  let servers = Servers(), relay = FakeRelay()
+  // the relay's back-off never ends by itself here
+  let spaces = try Spaces(
+    directory: tempDirectory(), me: Person(device: newID(), name: "Ana"),
+    transport: { state, _ in
+      let t = FakeTransport(servers.server(state.space!))
+      if down { t.failure = .unreachable }
+      return t
+    },
+    socket: { relay.connect($0) }, uptime: { ms }, schedule: { _, _ in })
+  let g = spaces.newSpace(server: testServer, name: "Work")
+  servers.server(g.space!).relay = "wss://relay.example/"
+  await g.engine.sync()
+  g.live!.connect()
+  relay.run()
+  await g.engine.sync()
+  func poll() async {
+    ms += 5000
+    await g.engine.sync()
+  }
+  down = true
+  relay.kick(relay.sockets[0], code: 1006)
+  relay.run()
+  await poll()
+  #expect(g.engine.status.state == .unreachable)
+  #expect(!g.live!.connected)
+  let opened = relay.opened
+  down = false
+  await poll()
+  await poll()
+  #expect(g.engine.status.state == .synced)
+  #expect(relay.opened == opened + 1)
+  relay.run()
+  #expect(g.live!.connected)
+  // a cycle that follows a synced one asks nothing of the relay
+  let pings = relay.pings
+  ms += 30_000
+  await poll()
+  relay.run()
+  #expect(relay.opened == opened + 1)
+  #expect(relay.pings == pings)
+}
+
 @MainActor @Test func aPushIsAnnouncedAndAnnouncedPushesArePulledAtOnce() async throws {
   let servers = Servers(), relay = FakeRelay()
   let a = try liveSpaces(servers, relay), b = try liveSpaces(servers, relay)
