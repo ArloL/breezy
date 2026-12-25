@@ -405,6 +405,30 @@ test("a card moved again after a push whose answer was lost stays where it was m
   for (const d of [a, b]) assert.deepEqual(d.store.board(id).cards.map((c) => c.x), [200]);
 });
 
+test("a card written on 30 times, a try each, after a push whose answer was lost and with the server away since, comes back as one card", async () => {
+  // #508: the push the server took was no longer among the 16 sent that were kept, so its refusal merged against no
+  // base and copied the text; at a try every 10 s that is under three minutes away
+  const { server, a, b, id } = await pair(newID);
+  a.transport.push = async (writes, since, epoch) => {
+    server.push(writes, since, epoch);
+    throw new TransportError("unreachable");
+  };
+  a.edit(id, (x) => (x.cards[0].text = "0"));
+  await a.engine.sync();
+  a.transport.push = FakeTransport.prototype.push;
+  a.transport.failure = "unreachable";
+  for (let i = 1; i <= 30; i++) {
+    a.engine.reset();
+    a.edit(id, (x) => (x.cards[0].text = `${i}`));
+    await a.engine.sync();
+  }
+  a.transport.failure = null;
+  a.engine.reset();
+  await a.engine.sync();
+  await b.engine.sync();
+  for (const d of [a, b]) assert.deepEqual(d.store.board(id).cards.map((c) => c.text), ["30"]);
+});
+
 test("a device ended just after a push keeps what it changed since", async () => {
   const { server, a, b, id } = await pair(newID);
   let saved: StoreState | undefined;

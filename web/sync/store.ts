@@ -60,7 +60,9 @@ export const withFreshIDs = (board: Board): Board => ({
 });
 
 const empty = (): Board => ({ cards: [], lanes: [] });
-const SENT_KEPT = 16;
+/** How many versions of a record sent and not yet answered are kept: the server may have taken any one of them, its
+ * answer lost, and refuses the next with it. At a try every 10 s, a card edited before each, about a quarter of an hour. */
+const SENT_KEPT = 100;
 /** The title of a board made for what a deleted one left behind. */
 export const KEPT = "Kept from a deleted board";
 
