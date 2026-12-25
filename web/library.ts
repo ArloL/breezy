@@ -80,8 +80,11 @@ export class Library {
       console.warn("boards not loaded", error);
       spaces = new Spaces(storage, {}, { readOnly: true, following });
     }
-    const save: typeof storage.save = async (key, value) => void (spaces.readOnly || spaces.following || await storage.save(key, value));
-    const left = new Left(saved, save), lib = new Library(app, spaces, left, tabs);
+    const save: typeof storage.save = async (key, value) => {
+      if (spaces.readOnly || spaces.following) throw new Error("not saved");
+      await storage.save(key, value);
+    };
+    const left = new Left(saved, save, matchMedia("(pointer: coarse)").matches), lib = new Library(app, spaces, left, tabs);
     lib.invite = (saved as { invite?: string | null }).invite ?? null;
     const link = linked();
     if (spaces.fresh && !link && !following) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
@@ -248,7 +251,11 @@ export class Library {
       spaces.flushAll();
     };
     document.addEventListener("visibilitychange", () => document.hidden && hide(), { signal });
-    addEventListener("pagehide", hide, { signal });
+    addEventListener("pagehide", () => {
+      hide();
+      this.left.leave();
+    }, { signal });
+    addEventListener("pageshow", () => this.left.stay(), { signal });
     document.querySelector<HTMLElement>('[data-act="boards"]')!.hidden = false;
   }
 

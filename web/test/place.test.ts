@@ -91,11 +91,20 @@ function memory() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 }
+/** Has what follows go on in `tab`. */
+const go = (tab: Storage) => Object.assign(globalThis, { sessionStorage: tab });
 /** A page of `tab` loaded on a device that keeps `disk`. */
-const load = (disk: { [key: string]: unknown }, tab = memory()) => {
-  Object.assign(globalThis, { sessionStorage: tab });
-  return new Left({ ...disk }, async (k, v) => void (disk[k] = v));
+const load = (disk: { [key: string]: unknown }, tab = memory(), phone = false) => {
+  go(tab);
+  return new Left(structuredClone(disk), async (k, v) => void (disk[k] = structuredClone(v)), phone);
 };
+/** What a duplicated tab begins with, or one restored by its browser. */
+const copy = (tab: Storage) => {
+  const to = memory(), kept = tab.getItem("breezy.tab");
+  if (kept) to.setItem("breezy.tab", kept);
+  return to;
+};
+const P = { x: 1, y: 2, zoom: 0.5 }, Q = { x: 3, y: 4, zoom: 1 }, R = { x: 5, y: 6, zoom: 2 };
 
 test("each tab opens on its own board, and a new one on the last opened on the device", () => {
   const disk = {}, one = memory(), two = memory();
@@ -114,8 +123,10 @@ test("each tab opens on its own board, and a new one on the last opened on the d
 
 test("a tab restored after its browser was killed, with an older board of its own, opens on the last", () => {
   const disk = {}, tab = memory();
-  load(disk, tab).open = "a";
+  const first = load(disk, tab);
+  first.open = "a";
   const older = tab.getItem("breezy.tab")!;
+  first.leave();
   load(disk, tab).open = "b";
   tab.setItem("breezy.tab", older);
   assert.equal(load(disk, tab).open, "b");
@@ -132,4 +143,132 @@ test("a place is kept by board, and with storage refused the app goes on", async
   left.keepPlace("a", p);
   assert.equal(left.open, "a");
   assert.deepEqual(left.place("a"), p);
+});
+
+test("each tab keeps its own places and drawer over a reload, and a new one begins with what the device had last", () => {
+  const disk = {}, one = memory(), two = memory();
+  const a = load(disk, one);
+  assert.equal(a.drawer, true, "open at first");
+  a.open = "x";
+  a.keepPlace("x", P);
+  const b = load(disk, two);
+  assert.deepEqual([b.open, b.place("x"), b.drawer], ["x", P, true]);
+  b.keepPlace("x", Q);
+  b.keepPlace("y", R);
+  b.drawer = false;
+  go(one);
+  a.leave();
+  const again = load(disk, one);
+  assert.deepEqual([again.place("x"), again.drawer], [P, true], "the first tab loaded again");
+  assert.deepEqual(again.place("y"), R, "a board it never showed, where the device left it");
+  assert.deepEqual([load(disk).place("x"), load(disk).drawer], [Q, false], "a third tab");
+});
+
+test("a tab keeps what its device's storage refuses, as another tab has the boards", () => {
+  const disk = { open: { tab: "another", open: "y" }, "place:x": Q }, tab = memory();
+  Object.assign(globalThis, { sessionStorage: tab });
+  const left = new Left(structuredClone(disk), async () => { throw new Error("another tab has the boards"); });
+  left.open = "x";
+  left.keepPlace("x", P);
+  left.drawer = false;
+  left.leave();
+  const again = load(disk, tab);
+  assert.deepEqual([again.open, again.place("x"), again.drawer], ["x", P, false]);
+});
+
+test("a duplicated tab begins as a copy and goes its own way, whichever is loaded again or restored", () => {
+  const disk = {}, one = memory();
+  const a = load(disk, one);
+  a.open = "x";
+  a.keepPlace("x", P);
+  const two = copy(one), b = load(disk, two);
+  assert.deepEqual([b.open, b.place("x")], ["x", P]);
+  // the copy goes further, so that its record is the newer one
+  for (const p of [Q, R, Q]) b.keepPlace("x", p);
+  b.open = "y";
+  const killed = [copy(one), copy(two)] as const;
+  for (const [tab, left] of [[one, a], [two, b]] as const) {
+    go(tab);
+    left.leave();
+  }
+  for (const [first, second] of [[one, two], killed] as const) {
+    const again = load(disk, first), other = load(disk, second);
+    assert.deepEqual([again.open, again.place("x")], ["x", P]);
+    assert.deepEqual([other.open, other.place("x")], ["y", Q]);
+  }
+});
+
+test("tabs restored after their browser was killed, with older states of their own, are each as last kept", () => {
+  const disk = {}, tabs = [memory(), memory(), memory()];
+  const older = tabs.map((t, i) => {
+    const left = load(disk, t);
+    left.open = `board ${i}`;
+    const kept = copy(t);
+    left.leave();
+    return kept;
+  });
+  // each has the boards in its turn
+  tabs.forEach((t, i) => {
+    const left = load(disk, t);
+    left.open = `later ${i}`;
+    left.keepPlace(`later ${i}`, { ...P, x: i });
+    if (i === 1) left.drawer = false;
+  });
+  const again = older.map((t) => load(disk, t));
+  assert.deepEqual(again.map((l, i) => [l.open, l.place(`later ${i}`)!.x, l.drawer]), [["later 0", 0, true], ["later 1", 1, false], ["later 2", 2, true]]);
+});
+
+test("the store keeps few tabs, those changed last", () => {
+  const disk: { tabs?: object } = {};
+  let last = memory();
+  for (let i = 0; i < 50; i++) load(disk, (last = memory())).open = `${i}`;
+  assert.ok(Object.keys(disk.tabs!).length <= 10);
+  assert.ok(JSON.stringify(disk.tabs).includes('"49"'));
+});
+
+test("a tab of a version before goes on with its board, the device's drawer and places", () => {
+  const tab = memory(), disk = { open: { tab: "me", open: "y" }, drawer: false, "place:y": Q };
+  tab.setItem("breezy.tab", JSON.stringify({ tab: "me", open: "x" }));
+  const left = load(disk, tab);
+  assert.deepEqual([left.open, left.drawer, left.place("y")], ["y", false, Q]);
+  tab.setItem("breezy.tab", JSON.stringify({ tab: "other", open: "x" }));
+  assert.equal(load(disk, tab).open, "x");
+});
+
+test("on a phone a place is the device's, as before", () => {
+  const disk: { [key: string]: unknown } = {}, one = memory(), a = load(disk, one, true);
+  a.open = "x";
+  a.keepPlace("x", P);
+  load(disk, memory(), true).keepPlace("x", Q);
+  go(one);
+  a.leave();
+  assert.deepEqual(load(disk, one, true).place("x"), Q);
+  assert.deepEqual(Object.keys(disk).sort(), ["open", "place:x"]);
+  assert.deepEqual(Object.keys(JSON.parse(one.getItem("breezy.tab")!)).sort(), ["open", "tab"]);
+});
+
+test("a tab that gets the boards saves what it couldn't, and none of what others kept since is lost", async () => {
+  const disk: { [key: string]: unknown } = {}, one = memory(), two = memory();
+  let has = true;
+  go(one);
+  const a = new Left({}, async (k, v) => {
+    if (!has) throw new Error("another tab has the boards");
+    disk[k] = structuredClone(v);
+  });
+  a.open = "x";
+  a.keepPlace("x", P);
+  a.keepPlace("y", P);
+  await null;
+  has = false;
+  a.keepPlace("y", Q);
+  const b = load(disk, two), older = copy(two);
+  b.open = "x";
+  b.keepPlace("x", R);
+  go(one);
+  has = true;
+  a.join(structuredClone(disk));
+  assert.deepEqual([disk["place:x"], disk["place:y"]], [R, Q], "each board where the device left it last");
+  assert.deepEqual([a.open, a.place("x"), a.place("y")], ["x", P, Q], "this tab's own");
+  const again = load(disk, older);
+  assert.deepEqual([again.open, again.place("x")], ["x", R], "the other tab, restored");
 });

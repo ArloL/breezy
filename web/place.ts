@@ -1,4 +1,4 @@
-// Which board this device had open and where it left each: kept in this browser, never synced.
+// Which board this tab had open and where it left each: kept in this browser, never synced.
 import { clampZoom, extent, MIN_ZOOM, seenFrom } from "./camera.ts";
 import { inLane } from "./rules.ts";
 import type { StateStorage } from "./sync/spaces.ts";
@@ -60,65 +60,117 @@ export function fitted(cards: Rect[], lanes: Rect[], area: Area, text = 1): Cam 
   return whole && inSight([first], whole, area) ? whole : cornerOn(first, area, text);
 }
 
+/** What a tab had open and where, by which it goes on: `n` counts its changes, and `gone` says that its page went.
+ * A phone's is its board alone. */
+interface Tab {
+  tab: string;
+  open: string | null;
+  n?: number;
+  drawer?: boolean;
+  places?: { [board: string]: Place };
+  gone?: true;
+}
+
+/** How many tabs the store keeps: a browser killed loses only the last seconds of a tab's sessionStorage. */
+const TABS = 8;
+
 /** What was open and where, beside the boards in IndexedDB: localStorage lost what was written half a second before
- * Chromium or Firefox was killed. The tab's own board is in its sessionStorage too, for two tabs on different boards. */
+ * Chromium or Firefox was killed. Each tab goes on with its own, in its sessionStorage, which is there at once and also
+ * while another tab has the boards and nothing else can be saved; a new one begins with the device's last. */
 export class Left {
   private saved: { [key: string]: unknown };
   private save: StateStorage["save"];
-  /** What this tab kept itself, by key. */
-  private own = new Set<string>();
-  private tab: { tab: string; open: string | null } | null = null;
+  /** What wasn't saved, as another tab had the boards, by key. */
+  private unsaved = new Map<string, unknown>();
+  private tab: Tab;
 
-  /** `saved` as `loadAll` gave it; `save` may keep nothing, while another tab has the boards. */
-  constructor(saved: { [key: string]: unknown }, save: StateStorage["save"]) {
+  /** `saved` as `loadAll` gave it. A `phone` has one place a board, whichever tab left it. */
+  constructor(saved: { [key: string]: unknown }, save: StateStorage["save"], phone = false) {
     this.saved = saved;
     this.save = save;
+    const last = saved.open as Tab | undefined;
+    let own: Tab | null = null;
     try {
-      this.tab = JSON.parse(sessionStorage.getItem("breezy.tab")!);
+      own = JSON.parse(sessionStorage.getItem("breezy.tab")!);
     } catch {}
+    // a browser killed and its tab restored brings back an older sessionStorage
+    const kept = own && (saved.tabs as { [tab: string]: Tab } | undefined)?.[own.tab];
+    // a page that never went is still there: this tab is its copy, by Duplicate Tab, and gets a name of its own
+    const tab = own && (phone || own.gone) ? own.tab : crypto.randomUUID();
+    if (own && last?.tab === own.tab && (phone || !own.n)) own = last;
+    else if (!phone && kept && kept.n! > (own!.n ?? 0)) own = kept;
+    this.tab = { tab, open: (own ?? last)?.open ?? null };
+    if (phone) return;
+    Object.assign(this.tab, { n: own?.n ?? 0, drawer: own?.drawer ?? saved.drawer !== false, places: own?.places ?? {} });
+    this.stay();
   }
 
-  /** The board open last, null for the list. The device's, if this tab wrote it: a browser killed and its tab restored
-   * brings back an older sessionStorage. */
+  /** The board open last, null for the list. */
   get open(): string | null {
-    const last = this.saved.open as typeof this.tab | undefined;
-    return (this.tab && this.tab.tab !== last?.tab ? this.tab : last)?.open ?? null;
+    return this.tab.open;
   }
 
   set open(open: string | null) {
-    this.tab = { tab: this.tab?.tab ?? crypto.randomUUID(), open };
-    this.keep("open", this.tab);
-    try {
-      sessionStorage.setItem("breezy.tab", JSON.stringify(this.tab));
-    } catch {}
+    this.keep("open", { tab: this.tab.tab, open });
+    this.change({ open });
   }
 
-  /** Goes on with `saved`, what other tabs kept, but for what this one did. */
+  /** Goes on with `saved`, what other tabs kept, as this one has the boards now, and keeps what it couldn't before. */
   join(saved: { [key: string]: unknown }) {
-    this.saved = { ...saved, ...Object.fromEntries(Object.entries(this.saved).filter(([key]) => this.own.has(key))) };
-    for (const key of this.own) if (key !== "open") this.save(key, this.saved[key]).catch(() => {});
+    const { unsaved } = this;
+    this.unsaved = new Map();
+    this.saved = saved;
+    for (const [key, value] of unsaved) if (key !== "tabs") this.keep(key, value);
+    if (unsaved.has("tabs")) this.change({});
   }
 
   /** Whether the drawer is open, where there is one: until it was first closed, too. */
   get drawer(): boolean {
-    return this.saved.drawer !== false;
+    return this.tab.drawer !== false;
   }
 
-  set drawer(open: boolean) {
-    if (open !== this.drawer) this.keep("drawer", open);
+  set drawer(drawer: boolean) {
+    if (drawer === this.drawer) return;
+    this.keep("drawer", drawer);
+    this.change({ drawer });
   }
 
+  /** Where this tab left board `id`, or else the device. */
   place(id: string) {
-    return this.saved[`place:${id}`] as Place | undefined;
+    return this.tab.places?.[id] ?? (this.saved[`place:${id}`] as Place | undefined);
   }
 
   keepPlace(id: string, p: Place) {
     this.keep(`place:${id}`, p);
+    if (this.tab.places) this.change({ places: { ...this.tab.places, [id]: p } });
+  }
+
+  /** The page goes: whoever finds this in its sessionStorage is this tab, loaded again. */
+  leave() {
+    if (this.tab.places) this.stay({ ...this.tab, gone: true });
+  }
+
+  /** The page is there, again if it had gone into the browser's back-forward cache. */
+  stay(tab = this.tab) {
+    try {
+      sessionStorage.setItem("breezy.tab", JSON.stringify(tab));
+    } catch {}
+  }
+
+  private change(to: Partial<Tab>) {
+    const { tab, n } = this.tab;
+    this.tab = { ...this.tab, ...to };
+    if (this.tab.places) {
+      this.tab.n = n! + 1;
+      const { [tab]: _, ...others } = (this.saved.tabs ?? {}) as { [tab: string]: Tab };
+      this.keep("tabs", Object.fromEntries([...Object.entries(others).slice(1 - TABS), [tab, this.tab]]));
+    }
+    this.stay();
   }
 
   private keep(key: string, value: unknown) {
-    this.own.add(key);
     this.saved[key] = value;
-    this.save(key, value).catch(() => {});
+    this.unsaved.set(key, value);
+    this.save(key, value).then(() => this.unsaved.get(key) === value && this.unsaved.delete(key), () => {});
   }
 }

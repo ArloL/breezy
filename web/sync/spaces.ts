@@ -21,7 +21,7 @@ export interface StateStorage {
 }
 
 /** What `StateStorage` holds: `local`, `space:<id>`, `server`, `me`, `owner`, the tab that took the boards last
- * (`web/owner.ts`), `open`, `drawer` and `place:<board>` (`web/place.ts`), and `space` from before spaces. */
+ * (`web/owner.ts`), `open`, `drawer`, `place:<board>` and `tabs` (`web/place.ts`), and `space` from before spaces. */
 export interface Saved {
   local?: StoreState | null;
   space?: StoreState;
