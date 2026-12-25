@@ -65,6 +65,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     return f
   }
 
+  /// Fields, each under its label.
+  @MainActor private func form(_ fields: [(String, NSTextField)]) -> NSView {
+    let stack = NSStackView(views: fields.flatMap { label, f in
+      f.widthAnchor.constraint(equalToConstant: 320).isActive = true
+      f.setAccessibilityLabel(label)
+      return [NSTextField(labelWithString: label), f]
+    })
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 4
+    stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
+    return stack
+  }
+
+  /// Runs `alert` until `wrong` finds nothing to say of what was typed, or it is cancelled. It is the same alert again,
+  /// so what was typed stays.
+  @MainActor private func ask(_ alert: NSAlert, wrong: () -> String?) -> Bool {
+    while alert.runModal() == .alertFirstButtonReturn {
+      guard let problem = wrong() else { return true }
+      alert.informativeText = problem
+      alert.layout()
+    }
+    return false
+  }
+
   @MainActor private func tell(_ message: String, _ info: String) {
     let alert = NSAlert()
     alert.messageText = message
@@ -93,25 +118,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   }
 
   @MainActor @objc func newSpace(_ sender: Any?) {
-    let name = field("Name"), server = field("https://example.com/breezy/sync.php")
+    let name = field(""), server = field("https://example.com/breezy/sync.php")
     server.stringValue = UserDefaults.standard.string(forKey: "BreezyLastServer") ?? ""
-    for f in [name, server] { f.widthAnchor.constraint(equalToConstant: 320).isActive = true }
-    let stack = NSStackView(views: [name, server])
-    stack.orientation = .vertical
-    stack.spacing = 8
-    stack.frame = NSRect(x: 0, y: 0, width: 320, height: 56)
     let alert = NSAlert()
     alert.messageText = "New Space"
     alert.informativeText = "A name for the space and the address of your Breezy server. Boards are encrypted on this Mac; the server can’t read them."
-    alert.accessoryView = stack
-    alert.addButton(withTitle: "Create")
+    alert.accessoryView = form([("Name", name), ("Server", server)])
+    let create = alert.addButton(withTitle: "Create")
     alert.addButton(withTitle: "Cancel")
     alert.window.initialFirstResponder = name
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    let title = name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    let url = server.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !title.isEmpty else { return }
-    guard Invite.validServer(url) else { return tell("That isn’t a server address", "Use an https:// address ending in sync.php.") }
+    func trimmed(_ f: NSTextField) -> String { f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    create.isEnabled = false
+    let typed = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: name, queue: nil) { _ in
+      MainActor.assumeIsolated { create.isEnabled = !trimmed(name).isEmpty }
+    }
+    defer { NotificationCenter.default.removeObserver(typed) }
+    guard ask(alert, wrong: {
+      let url = trimmed(server)
+      if Invite.validServer(url) { return nil }
+      alert.window.initialFirstResponder = server
+      return url.isEmpty ? "Type your server’s address." : "That isn’t a server address. Use an https:// address ending in sync.php."
+    }) else { return }
+    let title = trimmed(name), url = trimmed(server)
     UserDefaults.standard.set(url, forKey: "BreezyLastServer")
     let g = Library.shared.spaces.newSpace(server: url, name: title)
     Library.shared.syncNow()
@@ -119,18 +147,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   }
 
   @MainActor @objc func joinSpace(_ sender: Any?) {
-    let input = field("Invite link")
+    let input = field("")
     let alert = NSAlert()
     alert.messageText = "Join Space"
     alert.informativeText = "Paste the invite link from another device."
-    alert.accessoryView = input
+    alert.accessoryView = form([("Invite link", input)])
     alert.addButton(withTitle: "Join")
     alert.addButton(withTitle: "Cancel")
     alert.window.initialFirstResponder = input
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    guard let invite = Invite(link: input.stringValue) else {
-      return tell("That isn’t an invite link", "Copy the whole link from Share Invite on the other device.")
-    }
+    var invite: Invite?
+    guard ask(alert, wrong: {
+      invite = Invite(link: input.stringValue)
+      return invite == nil ? "That isn’t an invite link. Copy the whole link from Share Invite on the other device." : nil
+    }), let invite else { return }
     join(invite)
   }
 
