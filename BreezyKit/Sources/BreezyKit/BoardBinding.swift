@@ -19,8 +19,8 @@ public final class BoardBinding {
   public var shown: () -> Board
   /// The card being typed in.
   public var editing: () -> String? = { nil }
-  /// Ends that edit with the board as given, as someone else has the card.
-  public var blocked: (Board) -> Void
+  /// Ends that edit with the board as given, as someone else has the card; `kept` when a copy has what was typed.
+  public var blocked: (_ board: Board, _ kept: Bool) -> Void
   /// After every change to the model, after the binding's own handling.
   public var afterEdit: (() -> Void)?
   /// After a gesture ends or is cancelled, even when the binding's owner let go of it meanwhile, as a window closed
@@ -54,7 +54,7 @@ public final class BoardBinding {
     self.schedule = schedule
     seen = model.board
     raw = store.board(id)
-    blocked = { model.cancel(to: $0) }
+    blocked = { b, _ in model.cancel(to: b) }
     shown = { model.board }
     model.onEdit = { [weak self] in
       self?.changed()
@@ -209,9 +209,11 @@ public final class BoardBinding {
 
   /// Ends the edit of card `open`, what was typed and is not in the card kept in a copy.
   private func leave(_ open: String) {
+    let mine = model.board.card(open)
     flush()
     store.setAside(open)
-    blocked(stored())
+    let b = stored()
+    blocked(b, mine.map { m in !(m.text + (m.notes ?? "")).isEmpty && b.cards.contains { $0.id != open && $0.text == m.text && $0.notes ?? "" == m.notes ?? "" } } ?? false)
   }
 
   /// The store's board, stacked, for the model to show; card `open`, being written, between the cards it is between.
@@ -249,4 +251,12 @@ public final class BoardBinding {
     b.keepPlace(of: open, raw: now, was: was, unsent: unsent, live: Dictionary(theirs.map { ($0.id, $0.y) }) { a, _ in a })
     restack?(&b)
   }
+}
+
+/// What a person is told of an end they could not know, in a title and a line, as web/app.ts and web/library.ts say it.
+public enum Told {
+  public static func editEnded(kept: Bool) -> (title: String, message: String) {
+    ("This card was changed on another device", "Your edit has ended." + (kept ? " What you typed is in a copy beside it." : ""))
+  }
+  public static let boardDeleted = (title: "A board was deleted on another device", message: "What you typed on it is on a new board, “\(Store.kept)”.")
 }

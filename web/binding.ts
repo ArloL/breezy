@@ -21,7 +21,8 @@ export interface BindingStore {
  * restacked positions stay local, as devices measure text differently and would push each other's layouts forever.
  *
  * Two people never type in one card: the edit of a card that someone else took, changed or deleted, as they can while
- * this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here.
+ * this device is offline or asleep, ends by itself. The card shows theirs, and a copy beside it what was typed here,
+ * which its person is told.
  */
 export class Binding {
   store: BindingStore;
@@ -35,7 +36,7 @@ export class Binding {
   throttled: boolean;
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
-  blocked: (b: Board) => void;
+  blocked: (b: Board, kept: boolean) => void;
   /** After others' changes came in under that card, `was` before; without what was typed, all would stand as in `began`. */
   under: (was: Card, began: R.Layout) => void = () => {};
   /** The board as drawn, others' live edits over it. */
@@ -62,7 +63,7 @@ export class Binding {
     /** The card being typed in: a key after a pause is flushed at once, the rest at most every 300 ms however fast they
      * come, as Safari on iOS loses what a page left or killed had not written. */
     this.editing = () => null;
-    /** Ends that edit with the board as `b`, as someone else has the card. */
+    /** Ends that edit with the board as `b`, as someone else has the card; `kept` when a copy has what was typed. */
     this.blocked = (b) => model.cancel(b);
     this.shown = () => model.board;
     this.raw = store.board(id);
@@ -214,9 +215,11 @@ export class Binding {
 
   /** Ends the edit of card `id`, what was typed and is not in the card kept in a copy. */
   leave(id: string) {
+    const mine = R.card(this.model.board, id);
     this.flush();
     this.store.setAside(id);
-    this.blocked(this.stored());
+    const b = this.stored();
+    this.blocked(b, !!mine && !!(mine.text || mine.notes) && b.cards.some((c) => c.id !== id && c.text === mine.text && (c.notes ?? "") === (mine.notes ?? "")));
   }
 
   /** The store's board, stacked, for the model to show; card `open`, being written, between the cards it is between. */

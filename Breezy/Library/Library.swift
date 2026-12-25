@@ -176,7 +176,22 @@ extension Notification.Name {
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
     }
+    // after the windows, as the edit a closing one ends writes what was typed last
+    if !boards.filter({ group.store.rescue($0) != nil }).isEmpty {
+      BoardsWindowController.shared.showWindow(nil)
+      tell(Told.boardDeleted, on: BoardsWindowController.shared.window)
+    }
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
+  }
+
+  /// Says what its person could not know, on `window`. Return doesn't close it: they may be typing on, not looking.
+  private func tell(_ told: (title: String, message: String), on window: NSWindow?) {
+    guard let window else { return }
+    let alert = NSAlert()
+    alert.messageText = told.title
+    alert.informativeText = told.message
+    alert.addButton(withTitle: "OK").keyEquivalent = ""
+    alert.beginSheetModal(for: window)
   }
 
   /// Board `id`'s window, made if need be; nil when there is no such board.
@@ -235,7 +250,10 @@ extension Notification.Name {
     }
     canvas.hold = { [weak doc] ids in doc?.session?.hold(ids) }
     doc.binding.editing = { [weak canvas] in canvas?.editing?.id }
-    doc.binding.blocked = { [weak canvas] in canvas?.cancelEditing(to: $0) }
+    doc.binding.blocked = { [weak self, weak canvas] b, kept in
+      canvas?.cancelEditing(to: b)
+      self?.tell(Told.editEnded(kept: kept), on: canvas?.window)
+    }
     canvas.onFloat = { [weak doc] in doc?.session?.edited() }
     if let g = spaces.group(of: id) {
       doc.session = collab(g).open(

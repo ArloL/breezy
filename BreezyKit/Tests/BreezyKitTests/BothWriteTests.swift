@@ -50,9 +50,9 @@ private func heights(_ b: Board) -> HeightOf {
     canvas.heightOf = { measured($0) }
     canvas.tallOf = height
     canvas.overlay = { [unowned self] in overlay }
-    binding.blocked = { [unowned self] in
+    binding.blocked = { [unowned self] b, _ in
       editing = nil
-      model.cancel(to: $0)
+      model.cancel(to: b)
     }
   }
 

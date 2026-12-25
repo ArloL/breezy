@@ -228,7 +228,11 @@ test("keys typed on after an edit ended by itself, as another device has the car
     (a.view as FakeView).focused!.type(" mine");
     const theirs = board();
     theirs.cards[0]!.text = "theirs";
-    a.blocked(theirs);
+    const told: string[][] = [];
+    a.tell = (...words) => told.push(words);
+    a.blocked(theirs, what !== "Escape");
+    // #534, 12: its person is told, as the keys do nothing from here
+    assert.deepEqual(told, [["This card was changed on another device", what === "Escape" ? "Your edit has ended." : "Your edit has ended. What you typed is in a copy beside it."]]);
     assert.equal((a.view as FakeView).focused, null);
     for (const k of ["Backspace", "Delete", "3", " ", "l", "Tab", "o"]) key(a, mouse, k);
     assert.equal(a.cutSelection(), null);

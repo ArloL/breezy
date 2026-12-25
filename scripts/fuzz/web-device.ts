@@ -175,9 +175,12 @@ class WebDevice {
       };
       this.spaces.onRefused = (_, ids) => this.open?.app.refused(ids);
       this.spaces.onChange = (g, boards, remote) => {
-        if (!this.open || g !== this.group || !boards.has(this.open.id)) return;
-        if (g.store.title(this.open.id) === null) return this.close();
-        if (remote) this.open.binding.pull();
+        if (this.open && g === this.group && boards.has(this.open.id)) {
+          if (g.store.title(this.open.id) === null) this.close();
+          else if (remote) this.open.binding.pull();
+        }
+        // as web/library.ts: what was typed on a board deleted elsewhere goes to one of its own
+        for (const b of boards) g.store.rescue(b);
       };
       this.spaces.flushLocal = () => this.open?.binding.flush();
       setInterval(() => this.collab?.tick(), 1000);
@@ -263,7 +266,7 @@ class WebDevice {
       session.edited();
     };
     binding.editing = () => app.state.editing?.id ?? null;
-    binding.blocked = (b) => app.blocked(b);
+    binding.blocked = (b, kept) => app.blocked(b, kept);
     binding.under = (was, began) => app.follow(was, began);
     this.open = { id, app, model, binding, session, mouse: new Mouse(app), gestures: new Gestures(app.input) };
     this.updateLive();
@@ -309,6 +312,9 @@ class WebDevice {
       }
       case "createBoard":
         return { board: g.store.createBoard(o.title) };
+      case "deleteBoard":
+        g.store.deleteBoard(o.board);
+        return null;
       case "open":
         this.openBoard(o.board);
         return { opened: this.open !== null };

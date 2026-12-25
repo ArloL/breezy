@@ -34,13 +34,16 @@ private func shown(_ b: Board, _ id: String = "a") -> [String] {
 @MainActor private final class Editing {
   let store: Store, id: String, model: BoardModel, binding: BoardBinding
   var open: String?
+  /// Whether the edit's end told of a copy.
+  var kept: Bool?
 
   init(_ contents: Board = board([card("a", 0, 0, "x")]), edit: String = "a") {
     (store, id, model, binding) = opened(contents)
     open = edit
     binding.editing = { [unowned self] in open }
-    binding.blocked = { [unowned self] b in
+    binding.blocked = { [unowned self] b, copy in
       open = nil
+      kept = copy
       model.cancel(to: b)
     }
     model.begin()
@@ -65,6 +68,7 @@ func theEditOfACardAnotherDeviceChangedOrDeletedMeanwhileEndsWhatWasTypedInOneCo
   e.binding.pull()
   let expected = (deleted ? [] : ["a x theirs| 0 0"]) + (typed ? ["copy x mine| 24 24"] : [])
   #expect(e.open == nil)
+  #expect(e.kept == typed)
   #expect(!e.model.undoManager.canUndo)
   #expect(shown(e.model.board) == expected)
   #expect(shown(e.store.board(e.id)) == expected)
@@ -83,6 +87,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   e.binding.flush()
   let expected = ["a x| 0 0"] + (typed.isEmpty ? [] : ["copy x mine| 24 24"])
   #expect(e.open == nil)
+  #expect(e.kept == !typed.isEmpty)
   #expect(shown(e.model.board) == expected)
   #expect(shown(e.store.board(e.id)) == expected)
   #expect(!e.store.pending.contains { $0.id == "a" }, "nothing to push over theirs")
@@ -94,7 +99,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   model.begin()
   model.update { $0.cards.append(card("n", 0, 0, "n")) }
   binding.editing = { "n" }
-  binding.blocked = { model.cancel(to: $0) }
+  binding.blocked = { b, _ in model.cancel(to: b) }
   binding.flush()
   settle(store, version: 2)
   model.update { $0.setText("n", "n, typed on") }

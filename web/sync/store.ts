@@ -61,6 +61,8 @@ export const withFreshIDs = (board: Board): Board => ({
 
 const empty = (): Board => ({ cards: [], lanes: [] });
 const SENT_KEPT = 16;
+/** The title of a board made for what a deleted one left behind. */
+export const KEPT = "Kept from a deleted board";
 
 export class Store {
   state: StoreState;
@@ -182,6 +184,20 @@ export class Store {
     this.state.records[id] = { ...s, current: s.base, sent: [] };
     this.onDirty();
     this.onChange(new Set([s.current.board!]), false);
+  }
+
+  /** The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
+   * typed and nothing shows it: they go to a new board; → its id, or null when there are none. */
+  rescue(board: string): string | null {
+    if (this.state.records[board]?.current.deleted !== true) return null;
+    const left = Object.entries(this.state.records).filter(([, s]) => s.current.kind === "card" && s.current.deleted !== true && s.current.board === board && textChanged(s.current, s.base ?? {}));
+    if (!left.length) return null;
+    const id = newID();
+    this.state.records[id] = { base: null, version: 0, current: boardRecord(KEPT) };
+    for (const [card, s] of left) this.state.records[card] = { ...s, current: { ...s.current, board: id } };
+    this.onDirty();
+    this.onChange(new Set([id]), false);
+    return id;
   }
 
   orders(board: string): Orders {

@@ -40,22 +40,23 @@ const shown = (b: Board, id = "a") => b.cards.map((c) => [c.id === id ? id : "co
 /** As `opened`, with card `edit` open for typing until the binding ends the edit. */
 function editing(cards: Card[], edit = "a") {
   const o = opened(cards);
-  let open: string | null = edit;
+  let open: string | null = edit, kept: boolean | null = null;
   o.binding.editing = () => open;
-  o.binding.blocked = (b) => {
+  o.binding.blocked = (b, copy) => {
     open = null;
+    kept = copy;
     o.model.cancel(b);
   };
   o.model.begin();
   const type = (text: string) => o.model.update((b) => (b.cards.find((c) => c.id === edit)!.text = text));
-  return { ...o, type, open: () => open };
+  return { ...o, type, open: () => open, kept: () => kept };
 }
 
 test("the edit of a card another device changed or deleted meanwhile ends, what was typed in one copy", () => {
   // row F4: this device was offline or asleep with the card open, so nothing held it
   for (const deleted of [false, true]) {
     for (const typed of [false, true]) {
-      const { store, id, model, binding, type, open } = editing([card("a", 0)]);
+      const { store, id, model, binding, type, open, kept } = editing([card("a", 0)]);
       if (typed) type("x mine");
       binding.flush();
       store.merge([{ id: "a", version: 2, record: deleted ? { format: 1, kind: "card", deleted: true } : { ...store.state.records.a.current, text: "x theirs" } }]);
@@ -63,6 +64,7 @@ test("the edit of a card another device changed or deleted meanwhile ends, what 
       const expected = [...(deleted ? [] : [["a", "x theirs", "", 0, 0]]), ...(typed ? [["copy", "x mine", "", 24, 24]] : [])];
       const what = `${deleted ? "deleted" : "changed"}, ${typed ? "" : "nothing "}typed`;
       assert.equal(open(), null, what);
+      assert.equal(kept(), typed, `${what}: whether it is told of a copy`);
       assert.equal(model.canUndo, false, what);
       assert.deepEqual(shown(model.board), expected, what);
       assert.deepEqual(shown(store.board(id)), expected, what);
@@ -74,7 +76,7 @@ test("the edit of a card another device holds ends, what was typed in one copy",
   // flushed before the hold was known, after, or both
   for (const typed of [[], ["x mine"], ["x mi", "x mine"]]) {
     for (const flushed of [false, true]) {
-      const { store, id, model, binding, type, open } = editing([card("a", 0)]);
+      const { store, id, model, binding, type, open, kept } = editing([card("a", 0)]);
       for (const text of typed) {
         type(text);
         if (flushed) binding.flush();
@@ -85,6 +87,7 @@ test("the edit of a card another device holds ends, what was typed in one copy",
       binding.flush();
       const expected = [["a", "x", "", 0, 0], ...(typed.length ? [["copy", "x mine", "", 24, 24]] : [])];
       assert.equal(open(), null);
+      assert.equal(kept(), typed.length > 0, "whether it is told of a copy");
       assert.deepEqual(shown(model.board), expected);
       assert.deepEqual(shown(store.board(id)), expected);
       assert.deepEqual(store.pending().map((p) => p.id).includes("a"), false, "nothing to push over theirs");

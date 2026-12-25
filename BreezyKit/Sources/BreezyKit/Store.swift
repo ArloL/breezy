@@ -216,6 +216,24 @@ public final class Store {
     onChange?(Set([mine.board].compactMap { $0 }), false)
   }
 
+  /// The title of a board made for what a deleted one left behind.
+  public static let kept = "Kept from a deleted board"
+
+  /// The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
+  /// typed and nothing shows it: they go to a new board; → its id, or nil when there are none.
+  @discardableResult
+  public func rescue(_ board: String) -> String? {
+    guard state.records[board]?.current.deleted == true else { return nil }
+    let left = state.records.filter { $1.current.kind == "card" && !$1.current.deleted && $1.current.board == board && Merge.textChanged($1.current, $1.base ?? Record([:])) }
+    if left.isEmpty { return nil }
+    let id = newID()
+    state.records[id] = StoredRecord(base: nil, version: 0, current: Records.board(title: Self.kept))
+    for card in left.keys { state.records[card]?.current["board"] = .string(id) }
+    onDirty?()
+    onChange?([id], false)
+    return id
+  }
+
   /// Whether the server's `record` is one this device sent and has not seen taken, as after a lost answer.
   public func wasSent(_ id: String, _ record: Record) -> Bool { state.records[id]?.sent?.contains(record) == true }
 

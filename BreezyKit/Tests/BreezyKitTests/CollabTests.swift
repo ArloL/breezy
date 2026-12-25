@@ -86,7 +86,7 @@ private let C1 = id(0xc1), C2 = id(0xc2), C3 = id(0xc3)
     let (model, session) = d.open(d.b1), binding = d.bindings.last!
     self.model = model
     binding.editing = { [unowned self] in ended || !model.inGesture ? nil : C1 }
-    binding.blocked = { [unowned self] b in
+    binding.blocked = { [unowned self] b, _ in
       ended = true
       model.cancel(to: b)
     }
