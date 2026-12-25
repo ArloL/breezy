@@ -21,6 +21,9 @@ const STALLS = 2;
 /** How long after a cycle that failed began the next may begin. The apps poll every 5 s, so it is the second poll after,
  * 10 s on, whether the failure came at once or after STALL_MS of silence. */
 const RETRY_MS = 7500;
+/** And how long after it failed, at the least: a cycle long in failing, as a large push on a slow line, is not sent again
+ * at once by the poll that came meanwhile. After STALL_MS of silence it is still the second poll. */
+const PAUSE_MS = 2500;
 
 /** A sealed record as the server sends it, base64 id and blob. */
 export interface Sealed {
@@ -463,7 +466,7 @@ export class SyncEngine {
       if (!(error instanceof TransportError)) console.warn("sync failed", error);
       this.failures++;
       // nothing tells of a server's return, or of a dead line's, so the wait does not grow with the failures (#507, #523)
-      const backoff = Math.max(0, this.cycleAt + RETRY_MS - this.clock());
+      const backoff = Math.max(PAUSE_MS, this.cycleAt + RETRY_MS - this.clock());
       this.retryAt = this.clock() + backoff;
       this.update(planted("outage-unsaid") ? "synced" : error?.kind === "offline" ? "offline" : "unreachable");
       this.say("failed", { kind: typeof error?.kind === "string" ? error.kind : "error", failures: this.failures, backoff, waiting: this.status.waiting });
