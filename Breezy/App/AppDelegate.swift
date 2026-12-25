@@ -150,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let input = field("")
     let alert = NSAlert()
     alert.messageText = "Join Space"
-    alert.informativeText = "Paste the invite link from another device."
+    alert.informativeText = "Paste the invite link."
     alert.accessoryView = form([("Invite link", input)])
     alert.addButton(withTitle: "Join")
     alert.addButton(withTitle: "Cancel")
