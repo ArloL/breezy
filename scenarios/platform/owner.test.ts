@@ -302,6 +302,8 @@ for (const engine of ENGINES) test(`a card being written as its tab is closed is
   await newCard(b, "written last");
   await b.waitForTimeout(500);
   await b.close();
+  // WebKit on a busy Linux frees a closed page's lock only as it kills the process, 4 s on; one gone to waits 2 s at most
+  await goTo(a);
   await owns(a);
   await shows(a, ["written last", "written older"]);
   await press(a, "Meta+z");
