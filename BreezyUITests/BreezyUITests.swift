@@ -280,6 +280,20 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-keys")
   }
 
+  /// The app's own check that Esc selects what Find shows, and Done nothing.
+  func testEscInFindSelectsWhatItShows() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [{"id": "l", "x": 288, "y": 0, "w": 264, "h": 240, "title": "Shelf"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Front", "notes": "a needle here", "color": 1},
+               {"id": "b", "x": 0, "y": 96, "w": 240, "text": "Plain", "color": 2},
+               {"id": "c", "x": 0, "y": 192, "w": 240, "text": "Another needle", "color": 3},
+               {"id": "e", "x": 0, "y": 288, "w": 240, "text": "Last needle", "color": 1}]}
+    """#, ["-BreezySelfTest", "find-esc", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-esc")
+  }
+
   /// The app's own check that ⌘Z in the Find field takes back its typing, never the board's steps (#709).
   func testUndoInFindLeavesTheBoard() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
