@@ -503,7 +503,7 @@ extension SelfTest {
   @MainActor fileprivate static func dropFollow(_ d: Driver) {
     let name = "drop-follow", sv = d.wc.scrollView
     skipUnlessVisible(name, d)
-    Spring.always = true
+    Spring.less = false
     let from = NSPoint(x: -8, y: -80)
     func look() {
       sv.stopSprings()
@@ -588,7 +588,7 @@ extension SelfTest {
   fileprivate static func dropOnTop(_ d: Driver) {
     let name = "drop-on-top"
     skipUnlessVisible(name, d)
-    Spring.always = true
+    Spring.less = false
     guard let a = d.board.card("a"), let card = d.canvas.cardLayers["a"], let cards = card.superlayer else { finish(name, "fixture missing") }
     // four times slower, for enough frames on a busy Mac
     cards.speed = 0.25
@@ -1748,12 +1748,10 @@ extension SelfTest {
     if !near(c.showing.origin, shown.origin) { finish(name, "growing moved the view from \(shown.origin) to \(c.showing.origin)") }
     if !near(screen("a"), a) { finish(name, "growing moved card a on screen from \(a) to \(screen("a"))") }
     if !near(clip.bounds.origin, NSPoint(x: at.x + grown.dx, y: at.y + grown.dy)) { finish(name, "the scroll position is \(clip.bounds.origin)") }
-    d.model.undoManager.undo()
-    if d.board.card("far") != nil { finish(name, "undo left the far card") }
+    // taken away and not undone, as an undo goes on to where the card was
+    d.model.perform("Gone") { $0.cards.removeAll { $0.id == "far" } }
     if c.bounds != corner { finish(name, "the board is \(c.bounds) once the far card went, was \(corner)") }
     if !near(c.showing.origin, shown.origin) || !near(screen("a"), a) { finish(name, "shrinking moved what shows") }
-    // the undo goes on to where the card was, which is not looked at here
-    sv.stopSprings()
     // zoomed out around the middle over the cards, the board holds all the view shows as it is, and the middle holds
     d.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 1)
     let mid = centre()

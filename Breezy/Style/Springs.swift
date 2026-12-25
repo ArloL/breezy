@@ -11,9 +11,10 @@ extension Spring {
     return a
   }
 
-  /// Moves whatever the system asks: CI's Macs ask for less motion, and a self-test may need some.
-  static var always = false
-  static var reduced: Bool { !always && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// Less motion or not whatever the system asks: CI's Macs ask for less, a developer's not, and a self-test may need
+  /// either.
+  static var less: Bool?
+  static var reduced: Bool { less ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 }
 
 extension CALayer {
