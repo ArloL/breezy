@@ -557,27 +557,41 @@ export function settle(
 export interface Match {
   id: string;
   side: "title" | "front" | "back";
-  /** The query, folded, for `startOf`. */
+  /** The query, folded, for `places`. */
   q?: string;
+  /** Which of that side's places it is, from 0. */
+  nth?: number;
 }
 
 /** Text as Find compares it, as the Mac's find does: accents composed, and case folded by the person's `locale`, upper as
  * lower case has one letter too many for ß and for a word's last Σ. */
-const folded = (s: string, locale?: string) => s.normalize("NFC").toLocaleUpperCase(locale).normalize("NFC");
+export const folded = (s: string, locale?: string) => s.normalize("NFC").toLocaleUpperCase(locale).normalize("NFC");
 
-/** Where in `text` its first `q` starts, given folded, or 0: how much of it folds to no more than what is before that. */
-export function startOf(q: string, text: string, locale?: string) {
-  const before = folded(text, locale).indexOf(q);
-  let at = 0;
-  for (let end = text.length; end - at > 1;) {
-    const mid = (at + end) >> 1;
-    if (folded(text.slice(0, mid), locale).length > before) end = mid;
-    else at = mid;
+const graphemes = new Intl.Segmenter();
+
+/** Each place `q`, given folded, stands in `text`, one after another, as where it starts and ends there; widened to whole
+ * characters, where folding changes the length. */
+export function places(q: string, text: string, locale?: string): [number, number][] {
+  const all = folded(text, locale), at: number[] = [], out: [number, number][] = [];
+  for (let i = q ? all.indexOf(q) : -1; i >= 0; i = all.indexOf(q, i + q.length)) at.push(i);
+  if (!at.length) return out;
+  let from = 0, n = 0, start = 0;
+  for (const { segment, index } of graphemes.segment(text)) {
+    const to = from + folded(segment, locale).length;
+    while (n < at.length && at[n]! < to) {
+      if (at[n]! >= from) start = index;
+      if (at[n]! + q.length > to) break;
+      // two in one character, as "s" in "ß", are one place
+      if (!out.length || start >= out.at(-1)![1]) out.push([start, index + segment.length]);
+      n++;
+    }
+    if (n === at.length) break;
+    from = to;
   }
-  return at;
+  return out;
 }
 
-/** Lane titles, card fronts and card backs containing `query`, in reading order. */
+/** Each place `query` stands in a lane's title, a card's front or its back, in reading order. */
 export function search(b: Board, query: string, locale?: string): Match[] {
   const q = folded(query.trim(), locale);
   if (!q) return [];
@@ -593,6 +607,5 @@ export function search(b: Board, query: string, locale?: string): Match[] {
   items.sort((p, q2) => p.y - q2.y || p.x - q2.x);
   return items
     .flatMap((i) => i.parts)
-    .filter((p) => folded(p.text, locale).includes(q))
-    .map(({ id, side }) => ({ id, side, q }));
+    .flatMap(({ id, side, text }) => places(q, text, locale).map((_, nth) => ({ id, side, q, nth })));
 }

@@ -33,6 +33,10 @@ export interface State {
   float: Float | null;
   marquee: Rect | null;
   found: string | null;
+  /** What Find looks for, folded, marked wherever it stands; "" is nothing. */
+  query: string;
+  /** The match on show, or last on show; it counts while `found` is its item. */
+  hit: Match | null;
   /** An edit ended by itself, and its person may be typing on. */
   blocked: boolean;
   /** What someone else holds that was asked to be edited: what its person types then goes nowhere. */
@@ -49,6 +53,8 @@ export interface Match {
   side?: string;
   /** What it is of, given folded: where in that side's text it starts is found as it shows. */
   q?: string;
+  /** Which of that side's places it is, from 0. */
+  nth?: number;
 }
 
 /** The board, what is selected, turned and being edited, and every action on them. */
@@ -96,7 +102,7 @@ export class App {
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
-    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
+    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
     this.model.restack = (b) => this.stack(b);
     this.view = ports.view(this);
@@ -884,6 +890,7 @@ export class App {
     if (!again && s.selection.size) this.select([]);
     const b = this.model.board;
     s.found = m.id;
+    s.hit = m;
     const c = this.placed(m.id);
     // the hit's own pan is the only one, counted from what one was looking at
     const before = this.beforeFind === undefined ? s.turned : this.beforeFind;
@@ -904,6 +911,7 @@ export class App {
   /** Shows no match, and turns back what Find turned. */
   unfind() {
     this.state.found = null;
+    this.state.query = "";
     if (this.beforeFind !== undefined) this.turn(this.beforeFind, false);
     this.view.invalidate();
   }
@@ -911,6 +919,7 @@ export class App {
   /** Find closed: what is turned now stays. */
   endFind() {
     this.state.found = null;
+    this.state.query = "";
     this.beforeFind = undefined;
     this.view.invalidate();
   }
@@ -921,7 +930,7 @@ export class App {
     if (r.h * to + 32 <= a.bottom - a.top) return false;
     // a coast stops, or it carries the hit off again; a spring still goes where it was going
     this.view.setCamera(goal, true);
-    const back = m.side === "back", { zoom } = this.view.cam, at = R.startOf(m.q ?? "", (back ? c.notes : c.text) ?? "");
+    const back = m.side === "back", { zoom } = this.view.cam, at = R.places(m.q ?? "", (back ? c.notes : c.text) ?? "")[m.nth ?? 0]?.[0] ?? 0;
     const line = this.view.caretRect(c.id, back, at, true), top = this.view.topOf(c.id);
     if (!line || top == null) return false;
     // of a card too wide as well, from the match on

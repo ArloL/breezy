@@ -302,6 +302,7 @@ export class UI {
   }
 
   find(q: string) {
+    this.marking(q);
     this.matches = R.search(this.app.model.board, q);
     this.index = -1;
     this.after = 0;
@@ -318,9 +319,16 @@ export class UI {
     if (bar.hidden || bar.dataset.leaving || (model.inGesture && !state.editing && !state.renaming)) return;
     const q = this.$<HTMLInputElement>("#find input").value;
     const was = this.matches, shown = was[this.index], at = shown ? this.index : this.after;
+    this.marking(q);
     this.matches = R.search(model.board, q);
-    const where = (m: Match) => this.matches.findIndex((n) => n.id === m.id && n.side === m.side);
+    // the same place on that side, or its last where one of them is gone
+    const where = (m: Match) => {
+      const same = this.matches.filter((n) => n.id === m.id && n.side === m.side);
+      const n = same[Math.min(m.nth ?? 0, same.length - 1)];
+      return n ? this.matches.indexOf(n) : -1;
+    };
     this.index = shown ? where(shown) : -1;
+    if (this.index >= 0 && state.found) state.hit = this.matches[this.index]!;
     if (this.index < 0) {
       this.after = 0;
       for (let i = at - 1; i >= 0 && !this.after; i--) this.after = where(was[i]!) + 1;
@@ -330,6 +338,11 @@ export class UI {
       }
     }
     this.say(q);
+  }
+
+  private marking(q: string) {
+    this.app.state.query = R.folded(q.trim());
+    this.app.view.invalidate();
   }
 
   /** The count, the line that nothing has `q`, and the arrows. */

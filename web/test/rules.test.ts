@@ -219,10 +219,10 @@ test("search finds fronts, backs and lane titles in reading order, ignoring case
     [{ ...lane("l", 0, 0), title: "Doing" }],
   );
   assert.deepEqual(R.search(b, "DOING"), [
-    { id: "l", side: "title", q: "DOING" },
-    { id: "c", side: "front", q: "DOING" },
-    { id: "a", side: "front", q: "DOING" },
-    { id: "b", side: "back", q: "DOING" },
+    { id: "l", side: "title", q: "DOING", nth: 0 },
+    { id: "c", side: "front", q: "DOING", nth: 0 },
+    { id: "a", side: "front", q: "DOING", nth: 0 },
+    { id: "b", side: "back", q: "DOING", nth: 0 },
   ]);
   assert.deepEqual(R.search(b, "  "), []);
 });
@@ -237,9 +237,21 @@ test("C2 Find matches an accent typed as one character or as two", () => {
   assert.deepEqual(found("\uac00"), ["jamo"]);
 });
 
-test("a search match says where in its text it is, also where the text compared is longer or shorter than the one drawn", () => {
-  const at = (text: string) => R.startOf(R.search(board([card("a", 0, 0, text)]), "hit", "en")[0]!.q!, text, "en");
-  for (const before of ["", "one\ntwo ", "\u00df\ufb03\n".repeat(9), "e\u0301\n".repeat(9), "\u{1f600} "]) assert.equal(at(`${before}Hit, hit`), before.length, JSON.stringify(before));
+test("a search stops at each place the text stands in, on fronts, backs and lane titles", () => {
+  const b = board([{ ...card("a", 0, 72, "tea, then tea"), notes: "no\nTEA" }], [{ ...lane("l", 0, 0), title: "Tea tea" }]);
+  assert.deepEqual(R.search(b, "tea", "en").map((m) => [m.id, m.side, m.nth]), [["l", "title", 0], ["l", "title", 1], ["a", "front", 0], ["a", "front", 1], ["a", "back", 0]]);
+});
+
+test("a place is where it stands in the text as drawn, also where the text compared is longer or shorter", () => {
+  const at = (text: string, q = "hit") => R.places(R.folded(q, "en"), text, "en").map(([from, to]) => text.slice(from, to));
+  for (const before of ["", "one\ntwo ", "\u00df\ufb03\n".repeat(9), "e\u0301\n".repeat(9), "\u{1f600} "]) {
+    const text = `${before}Hit, hit`;
+    assert.deepEqual(R.places("HIT", text, "en"), [[before.length, before.length + 3], [before.length + 5, before.length + 8]], JSON.stringify(before));
+  }
+  assert.deepEqual(at("cafe\u0301 caf\u00e9", "caf\u00e9"), ["cafe\u0301", "caf\u00e9"]);
+  assert.deepEqual(at("Stra\u00dfe STRASSE", "strasse"), ["Stra\u00dfe", "STRASSE"]);
+  // two in one letter are one place
+  assert.deepEqual(at("a\u00dfb", "s"), ["\u00df"]);
 });
 
 test("C3 Find folds case as Foundation does, by the person's locale", () => {
