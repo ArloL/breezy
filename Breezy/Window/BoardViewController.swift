@@ -102,6 +102,8 @@ final class BoardViewController: NSViewController {
     // a display link keeps what it draws, and without a window never gets to its end
     canvas.stopPresence()
     canvas.stopTurning()
+    canvas.stopEdgeScroll()
+    scrollView.finishZoom()
     scrollView.stopSprings()
     // the pointer may still be over the board, and others would see it there on
     canvas.onPointer?(nil)
