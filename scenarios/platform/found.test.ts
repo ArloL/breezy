@@ -385,6 +385,25 @@ for (const engine of ENGINES) test(`the card Find turned turns back when nothing
   assert.deepEqual([await turned(), await where()], [["c-offsite"], from]);
 }, MINI));
 
+for (const engine of ENGINES) test(`after Esc in Find ⌫ takes the card found, and after Cancel nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const cards = () => page.locator(".cards > .card").count(), all = await cards();
+  const find = async () => {
+    await page.click('[data-act="search"]');
+    await page.fill("#find input", "Arrows between");
+    await page.waitForSelector(`.card.found[data-id="${LOWER}"]`);
+  };
+  await find();
+  await page.click('[data-act="close-find"]');
+  await page.waitForSelector("#find", { state: "hidden" });
+  await page.keyboard.press("Backspace");
+  assert.equal(await cards(), all);
+  await find();
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#find", { state: "hidden" });
+  await page.keyboard.press("Backspace");
+  await page.waitForSelector(`.cards > .card[data-id="${LOWER}"]`, { state: "detached" });
+}));
+
 for (const engine of ENGINES) test(`Find's count, line and arrows follow the board while the view stays, in ${engine}`, () => open(engine, "?demo&pan=camera", async (page) => {
   const bar = () => page.evaluate(() => ({
     count: document.querySelector("#find .count")!.textContent,

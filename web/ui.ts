@@ -79,7 +79,7 @@ export class UI {
       if (composingKey(e)) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        return this.closeFind();
+        return this.closeFind(true);
       }
       if (e.key !== "Enter") return;
       e.preventDefault();
@@ -303,12 +303,12 @@ export class UI {
     this.step(d);
   }
 
-  closeFind() {
+  closeFind(select = false) {
     swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 });
     this.$("#find input").blur();
     this.matches = [];
     this.sayNone("");
-    this.app.endFind();
+    this.app.endFind(select);
   }
 
   find(q: string) {
