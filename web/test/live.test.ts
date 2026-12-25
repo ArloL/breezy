@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Live, initials, colourOf, PALETTE, MAX_HELD } from "../sync/live.ts";
 import { SpaceKeys, randomBytes } from "../sync/crypto.ts";
 import { encode, decode } from "../sync/base64.ts";
+import { fixture } from "./helpers/fixture.ts";
 import { LiveDecoder, LiveEncoder, isCompact } from "../sync/compact.ts";
 import { unpack } from "../sync/msgpack.ts";
 import type { Unpacked } from "../sync/msgpack.ts";
@@ -72,6 +73,16 @@ test("people see each other and what they have selected", async () => {
   assert.deepEqual([a.othersOn(B1), a.othersOn(B2)], ["Bo is on it. ", ""]);
   assert.equal(initials(" "), "?");
   assert.ok(PALETTE.includes(colourOf(device())));
+});
+
+test("white reads on each person's colour, the same ones in the Mac app", () => {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  // WCAG's AA, which Apple and Android ask too
+  assert.deepEqual(PALETTE.map((c) => `${c} ${(1.05 / (light(c) + 0.05)).toFixed(2)}`).filter((c) => Number(c.split(" ")[1]) < 4.5), []);
+  assert.deepEqual(PALETTE, fixture("palette.json"));
 });
 
 test("cursors go at most forty times a second", async () => {

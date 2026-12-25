@@ -5,7 +5,8 @@ import FoundationNetworking
 
 /// Someone in a space: a device, the name its person goes by, and the colour that device shows in.
 public struct Person: Equatable, Sendable {
-  public static let palette: [UInt32] = [0xe5484d, 0xf76b15, 0x12a594, 0x8e4ec6, 0x3e63dd, 0xe93d82, 0xad7f58, 0x00a2c7]
+  /// White reads on each, at 4.5:1 or more, as names and initials are written so; `PALETTE` on the web is the same.
+  public static let palette: [UInt32] = [0xd8373f, 0xbd5b00, 0x048565, 0x8e4ec6, 0x3e63dd, 0xd42c82, 0x8a664c, 0x007fa8]
   public var device: String
   public var name: String
 
