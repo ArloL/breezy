@@ -216,6 +216,32 @@ each("a window made narrow and wide again keeps the board, its zoom and what is 
   await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("typed on and on"));
 });
 
+each("history made in a narrow window serves a wide one, and the other way round", async (page, before) => {
+  const wide = async (is: boolean) => {
+    await page.setViewportSize(is ? WIDE : NARROW);
+    await page.waitForFunction((is) => is === "drawer" in document.body.dataset, is);
+  };
+  await wide(false);
+  await pick(page, "Sample");
+  await wide(true);
+  await add(page, "Other");
+  await go(page, -1);
+  await titled(page, "Sample");
+  // the list's own entry, which the wide window has no page for
+  await go(page, -1);
+  await page.waitForTimeout(300);
+  assert.equal(await page.title(), "Sample – Breezy");
+  await pick(page, "Other");
+  await titled(page, "Other");
+  await wide(false);
+  await toggle(page);
+  await titled(page, "");
+  await page.waitForTimeout(300);
+  assert.equal((await shows(page)).board, false);
+  await go(page, -1);
+  await page.waitForURL(before);
+});
+
 each("an invite link opened beside a board leaves it there, and the space joined shows in the drawer, though it was hidden", async (page) => {
   await pick(page, "Sample");
   await toggle(page);
