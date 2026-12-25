@@ -1382,6 +1382,8 @@ extension SelfTest {
     let name = "board-list", lib = Library.shared!, store = lib.spaces.local.store, first = d.wc.boardID!
     let card = store.board(first).cards[0].id
     func board(_ text: String) -> Board { Board(cards: [Card(id: newID(), x: 0, y: 0, text: text)]) }
+    // the UI test's board is titled by a random UUID, anywhere among the others in the list
+    store.renameBoard(first, "c0")
     let ids = ["c1", "c2", "c3", "c4"].map { store.createBoard(title: $0, contents: board($0)) }
     let titled = { (id: String) in store.title(of: id) ?? "no board" }
     var made = ""
