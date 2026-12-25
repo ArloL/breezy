@@ -127,6 +127,14 @@ for (const engine of ENGINES) {
     await page.evaluate(() => void (document.getElementById("boards")!.scrollTop = 0));
     await touch.send("Input.synthesizeTapGesture", { ...await middle(dots), gestureSourceType: "touch" });
     await page.locator(".menu.board").waitFor({ timeout: 3000 });
+    await page.keyboard.press("Escape");
+    await page.locator(".menu.board").waitFor({ state: "hidden", timeout: 3000 });
+    // a finger that slips less than Chromium takes for a scroll taps too
+    const at = await middle(dots), finger = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await finger("touchStart", at);
+    await finger("touchMove", { x: at.x, y: at.y - 13 });
+    await finger("touchEnd");
+    await page.locator(".menu.board").waitFor({ timeout: 3000 });
   }, { viewport: { width: 393, height: 760 }, hasTouch: true }));
 
   // Android often calls a double tap's second click a first
