@@ -645,7 +645,7 @@ export class Library {
     if (!r?.danger) return;
     const sure = await ask({
       title: `Delete “${title}”?`,
-      message: group.space ? `It is deleted on every device in “${group.name}”. This can’t be undone.` : "This can’t be undone.",
+      message: group.space ? `${group.live?.othersOn(id) ?? ""}It is deleted on every device in “${group.name}”. This can’t be undone.` : "This can’t be undone.",
       ok: null, danger: "Delete",
     });
     if (sure?.danger) group.store.deleteBoard(id);
@@ -657,7 +657,7 @@ export class Library {
     const target = others[r?.choice ?? -1];
     if (!target || !this.spaces.groups().includes(target)) return;
     if (group.space) {
-      const sure = await ask({ title: `Move “${title}” to “${target.name}”?`, message: `It is removed from “${group.name}” on every device.`, ok: "Move" });
+      const sure = await ask({ title: `Move “${title}” to “${target.name}”?`, message: `${group.live?.othersOn(id) ?? ""}It is removed from “${group.name}” on every device.`, ok: "Move" });
       if (!sure) return;
     }
     if (await this.spaces.move(id, target)) return;

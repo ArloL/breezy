@@ -68,6 +68,8 @@ test("people see each other and what they have selected", async () => {
   assert.equal(b.selections(B1).get(C1)!.name, "Ana Lima");
   assert.deepEqual(a.people(B1).map((p) => p.name), ["Bo"]);
   assert.deepEqual(a.people(B2), []);
+  // #551: ahead of the question whether to delete or move the board
+  assert.deepEqual([a.othersOn(B1), a.othersOn(B2)], ["Bo is on it. ", ""]);
   assert.equal(initials(" "), "?");
   assert.ok(PALETTE.includes(colourOf(device())));
 });

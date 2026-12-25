@@ -1215,6 +1215,12 @@ public struct Peer: Equatable, Sendable {
     return byDevice.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
+  /// Who else is on `board`, as a sentence ahead of a question about it, or nothing.
+  public func othersOn(_ board: String) -> String {
+    let names = people(on: board).map { $0.name.isEmpty ? "Someone" : $0.name }
+    return names.isEmpty ? "" : "\(names.joined(separator: " and ")) \(names.count > 1 ? "are" : "is") on it. "
+  }
+
   /// What the people on `board` have selected, and who.
   public func selections(on board: String) -> [String: Person] {
     var out: [String: Person] = [:]
