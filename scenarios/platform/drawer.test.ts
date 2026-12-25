@@ -106,6 +106,9 @@ for (const [how, late] of [["", []], [", its frames late", [0, 250, 90, 90, 90]]
 each("as the drawer slides, what the bars hold goes straight from where it stands to where it will stand", async (page) => {
   await pick(page, "Sample");
   await page.click('#top [data-act="search"]');
+  // Find's bar in, which grows from 0.96 of its width: Motion leaves "none" at its end, and nothing before its first frame,
+  // which CI's WebKit may be long in giving
+  await page.waitForFunction(() => document.querySelector<HTMLElement>("#find")!.style.transform === "none");
   await rested(page);
   for (const way of ["closing", "opening"]) {
     const places = page.evaluate(() => new Promise<Record<string, number[]>>((done) => {
