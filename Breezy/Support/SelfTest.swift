@@ -1579,6 +1579,12 @@ extension SelfTest {
         b = another()
         lib.delete(id, in: lib.spaces.local, from: b.wc)
         check(b.wc.boardID == other && b.window.isVisible && !a.window.isVisible && lib.documents.count == 1, "a board deleted here left \(lib.documents.count) boards, the window at \(b.wc.boardID ?? "none")")
+        // the next one, though another window shows it
+        id = store.createBoard(title: "Beside", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Beside")]))
+        a = another()
+        lib.delete(id, in: lib.spaces.local, from: a.wc)
+        check([a, b].allSatisfy { $0.window.isVisible && $0.wc.boardID == other }, "of two boards, each in its window, one deleted left the windows at \([a, b].map { $0.wc.boardID ?? "none" })")
+        a.window.performClose(nil)
       }),
       (0.5, {
         id = store.createBoard(title: "Fourth", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Fourth")]))
