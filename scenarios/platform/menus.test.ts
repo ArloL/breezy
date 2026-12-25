@@ -117,9 +117,13 @@ for (const engine of ENGINES) {
       assert.equal(await page.evaluate(() => document.body.dataset.opened ?? null), null, `a swipe of ${yDistance}`);
     };
     await swipe(-25);
-    await page.addStyleTag({ content: ".boards-groups { padding-bottom: 2000px }" });
+    await page.addStyleTag({ content: ".boards-groups { padding-bottom: 3000px }" });
+    // a swipe before the compositor has the longer list would scroll nothing
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+    assert.ok(await page.evaluate(() => document.getElementById("boards")!.scrollHeight > 2 * innerHeight), "the list is longer than the window");
     await swipe(-200);
-    assert.ok(await page.evaluate(() => document.getElementById("boards")!.scrollTop > 0), "the list scrolled");
+    // the page hears of the compositor's scroll when it can
+    await page.waitForFunction(() => document.getElementById("boards")!.scrollTop > 0, undefined, { timeout: 5000 });
     await page.evaluate(() => void (document.getElementById("boards")!.scrollTop = 0));
     await touch.send("Input.synthesizeTapGesture", { ...await middle(dots), gestureSourceType: "touch" });
     await page.locator(".menu.board").waitFor({ timeout: 3000 });
