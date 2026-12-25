@@ -27,6 +27,16 @@ test("a place kept and opened again in the same window is the same camera", () =
   assert.deepEqual(reopenAt(placeOf(cam, size), size, [{ x: 700, y: 0, w: 240, h: 96 }], all([401, 813])), cam);
 });
 
+test("a place opens with its top where it was, in a window that has grown or shrunk by a bar", () => {
+  const cam = { x: -340, y: 125, zoom: 0.5 }, size = { w: 375, h: 762 }, card = [{ x: -5000, y: -5000, w: 20000, h: 20000 }];
+  for (const h of [812, 712]) assert.deepEqual(reopenAt(placeOf(cam, size), { w: 375, h }, card, all([375, h])), cam);
+  // turned on its side, or a window drawn far taller, keeps the middle
+  for (const [w, h] of [[812, 375], [375, 1100]] as const) {
+    const at = reopenAt(placeOf(cam, size), { w, h }, card, all([w, h]))!;
+    assert.deepEqual(placeOf(at, { w, h }), { ...placeOf(cam, size), size: { w, h } });
+  }
+});
+
 const DESK = { top: 58, left: 0, right: 1200, bottom: 800 }, PHONE = { top: 58, left: 0, right: 375, bottom: 712 };
 const lanes = (n: number, x = 0, y = 0) => Array.from({ length: n }, (_, i) => r([x + i * 312, y, 288, 720]));
 const inLanes = (ls: ReturnType<typeof lanes>) => ls.map((l) => r([l.x + 24, l.y + 72, 240, 48]));
