@@ -7,14 +7,6 @@
    "pinch-pan-13"
   ]
  },
- "hold-d0d8b46-native": {
-  "curve": [
-   "pinch-pan-16"
-  ],
-  "path": [
-   "pinch-pan-13"
-  ]
- },
  "pans-2ba8656-camera": {
   "path": [
    "pan-flick-1",
@@ -23,22 +15,6 @@
    "pan-flick-4",
    "pan-flick-5",
    "pan-straight-3"
-  ]
- },
- "pans-2ba8656-native": {
-  "path": [
-   "pan-diagonal-1",
-   "pan-diagonal-3",
-   "pan-diagonal-5",
-   "pan-flick-1",
-   "pan-flick-2",
-   "pan-flick-3",
-   "pan-flick-4",
-   "pan-flick-5",
-   "pan-straight-1",
-   "pan-straight-3",
-   "pan-straight-4",
-   "pan-straight-5"
   ]
  },
  "pans-7546b2d-camera": {
@@ -71,32 +47,6 @@
    "edge-pull-back-2",
    "edge-pull-back-3",
    "edge-release-4"
-  ]
- },
- "edges-e0d4139-native": {
-  "path": [
-   "edge-corner-1",
-   "edge-corner-2",
-   "edge-corner-3",
-   "edge-corner-4",
-   "edge-flick-1",
-   "edge-flick-2",
-   "edge-flick-3",
-   "edge-flick-4",
-   "edge-flick-5",
-   "edge-hold-1",
-   "edge-hold-2",
-   "edge-hold-3",
-   "edge-hold-4",
-   "edge-hold-5",
-   "edge-pull-back-1",
-   "edge-pull-back-2",
-   "edge-pull-back-3",
-   "edge-release-1",
-   "edge-release-2",
-   "edge-release-3",
-   "edge-release-4",
-   "edge-release-5"
   ]
  }
 }

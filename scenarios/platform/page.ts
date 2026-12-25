@@ -70,16 +70,15 @@ export const middleOf = (page: Page, text: string, id = CARD) => page.evaluate((
   throw new Error(`no ${text} in ${id}`);
 }, [text, id]);
 
-/** Once the camera, and a native board's scroll, have stood still for 100 ms and through two frames drawn since it was asked, or since it last moved:
+/** Once the camera has stood still for 100 ms and through two frames drawn since it was asked, or since it last moved:
  * a camera yet to move stands still as well, and CI's Chromium drew no frame while 25 lines were typed, the caret then
  * read 527 pt under the screen (run 51385946884). Opening an edit at the sample's 75 % zooms to 100 %, at once here, as
  * the pages ask for less motion, which took the spring's second off each test. */
 let asked = 0;
 const stands = (page: Page, timeout?: number) => page.waitForFunction((ask) => {
-  // a native board's camera is its scroll, which its coast moves with the transform unchanged
-  const w = window as unknown as { shows?: () => string; cam?: string; since?: number; ask?: number; count?: number; frames?: number }, board = document.querySelector(".native");
+  const w = window as unknown as { shows?: () => string; cam?: string; since?: number; ask?: number; count?: number; frames?: number };
   // left on the window for the message of a `still` that gives up
-  const shows = w.shows = () => `${document.querySelector<HTMLElement>(".world")!.style.transform} ${board?.scrollLeft} ${board?.scrollTop}`;
+  const shows = w.shows = () => document.querySelector<HTMLElement>(".world")!.style.transform;
   const now = shows();
   if (now !== w.cam || ask !== w.ask) {
     if (now !== w.cam) [w.cam, w.since] = [now, performance.now()];

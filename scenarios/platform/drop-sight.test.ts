@@ -34,7 +34,6 @@ async function panTo(page: Page, finger: BrowserDevice, x: number, y: number) {
   for (let i = 0; i < 6; i++) {
     await still(page);
     const d = await drawn(page), by = { x: Math.max(-250, Math.min(250, x - d.last.left)), y: Math.max(-400, Math.min(400, d.shows.top + y - d.card.top)) };
-    // a native board comes to rest where its scrolling lets it
     if (Math.abs(by.x) < 16 && Math.abs(by.y) < 16) return d;
     // below the lanes where they end in sight, else between two of them
     const from = { x: by.x < 0 ? 330 : 60, y: d.lane.bottom < d.shows.bottom - 60 ? Math.max(d.lane.bottom + 30, by.y < 0 ? 600 : 200) : by.y < 0 ? 600 : 200 };
@@ -48,11 +47,8 @@ async function panTo(page: Page, finger: BrowserDevice, x: number, y: number) {
 /** Between the bars: the lane reaches past the screen's right edge, where the card was let go and rests. */
 const inside = (r: { top: number; bottom: number }, a: typeof r) => r.top >= a.top - 1 && r.bottom <= a.bottom + 1;
 
-for (const engine of ENGINES) for (const pan of ["camera", "native"]) {
-  // WebKit's and Firefox's fingers are pointer events dispatched to the page, which a browser's own panning ignores
-  if (pan === "native" && engine !== "chromium") continue;
-
-  test(`on a phone, a card let go in a lane whose cards are above the screen comes to rest in sight, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+for (const engine of ENGINES) {
+  test(`on a phone, a card let go in a lane whose cards are above the screen comes to rest in sight, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const finger = new BrowserDevice(engine, page);
     // the card reaching under the top bar, the lane beside it reaching in from the right, its cards above the screen
     const was = await panTo(page, finger, 250, -12);
@@ -73,7 +69,7 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) {
     assert.equal(Math.round(now.lane.left), Math.round(was.lane.left));
   }, PHONE));
 
-  test(`on a phone, a card let go in a lane where it rests in sight leaves the board where it is, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  test(`on a phone, a card let go in a lane where it rests in sight leaves the board where it is, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const finger = new BrowserDevice(engine, page);
     // the lane's cards in sight, and room below them
     const was = await panTo(page, finger, 250, 330);

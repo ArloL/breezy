@@ -42,7 +42,7 @@ const selection = (page: Page) => page.evaluate(() => [...document.querySelector
 const cursor = (page: Page) => page.evaluate(() => getComputedStyle(document.getElementById("board")!).cursor);
 
 for (const engine of ENGINES) {
-  for (const pan of ["camera", "native"]) test(`a click on a link opens it in a tab that knows nothing of the board, and a drag moves the card, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
+  test(`a click on a link opens it in a tab that knows nothing of the board, and a drag moves the card, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     const opened = await linked(page), at = await middleOf(page, "second-line"), other = await middleOf(page, "See");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".link")].map((l) => l.textContent)), [LINK]);
     await page.mouse.move(at.x, at.y);
@@ -121,7 +121,7 @@ for (const engine of ENGINES) {
   }));
 }
 
-for (const engine of ENGINES.filter((e) => e !== "firefox")) for (const pan of ["camera", "native"]) test(`a tap on a link opens it, panning ${pan}, in ${engine}`, () => open(engine, `?demo=edit&pan=${pan}`, async (page) => {
+for (const engine of ENGINES.filter((e) => e !== "firefox")) test(`a tap on a link opens it, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
   const opened = await linked(page), at = await middleOf(page, "second-line");
   await page.touchscreen.tap(at.x, at.y);
   assert.deepEqual(await opened(1), [{ url: LINK, opener: false, referrer: "" }]);
@@ -140,63 +140,4 @@ for (const engine of ENGINES) test(`a tap on a link opens it while the page is s
   // the board's own point for it, which on the page is beside the link
   await page.touchscreen.tap(at.x, at.y + 60);
   assert.deepEqual(await opened(), []);
-}, { hasTouch: true, viewport: { width: 402, height: 812 } }));
-
-// Chromium alone, as Playwright gives no other browser fingers that flick; a busy page may be told that the flick ended before
-// it is told of the finger that ended it
-for (const first of ["the tap", "the flick's end"]) test(`a tap that stops a native board's flick opens nothing, and the next one the link under it, the page told of ${first} first, in chromium`, () => open("chromium", "?demo=edit&pan=native", async (page) => {
-  const opened = await linked(page), finger = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number, timestamp = Date.now() / 1000) => finger.send("Input.dispatchTouchEvent", { type, timestamp, touchPoints: y === undefined ? [] : [{ x: at.x, y }] });
-  const tap = async () => {
-    await touch("touchStart", 400);
-    await touch("touchEnd");
-  };
-  await doubleClick(page, await middleOf(page, "See"));
-  // the caret's end shows: links alone above it, with no gap between their lines, so that one is under the finger wherever the board stops
-  await page.addStyleTag({ content: ".link { padding: 6px 0; }" });
-  await page.keyboard.insertText(`\n${`${LINK}\n`.repeat(100)}`);
-  await ends(page);
-  await still(page);
-  const at = await middleOf(page, "second-line");
-  await page.evaluate((endFirst) => {
-    const board = document.getElementById("board")!;
-    let runs = false, ended = -Infinity;
-    board.addEventListener("scroll", () => (runs = true));
-    board.addEventListener("scrollend", () => ([runs, ended] = [false, performance.now()]));
-    addEventListener("pointerdown", (e) => {
-      document.body.dataset.ran = String(runs || e.timeStamp < ended);
-      if (runs && endFirst) board.dispatchEvent(new Event("scrollend"));
-    }, { capture: true });
-  }, first === "the flick's end");
-  // again where the flick was over before the page got the tap
-  for (let i = 0, ran = false; !ran; i++) {
-    assert.ok(i < 5, "no tap came while the board ran");
-    // beside the card, as a selected one's drag moves it
-    await page.touchscreen.tap(380, 400);
-    // stamped for when each is meant: each waits for a frame, and at CI's 21 a second Chromium took the finger as at rest before it lifted
-    const t = Date.now() / 1000;
-    await touch("touchStart", 300, t);
-    for (let i = 1; i <= 6; i++) await touch("touchMove", 300 + 30 * i, t + 0.03 * i);
-    await touch("touchEnd", undefined, t + 0.185);
-    await page.waitForTimeout(200);
-    await tap();
-    ran = await page.evaluate(() => document.body.dataset.ran === "true");
-    if (ran) assert.deepEqual(await opened(), []);
-    else await opened();
-    await page.waitForTimeout(500);
-  }
-  await tap();
-  assert.deepEqual((await opened(1)).map((o) => o.url), [LINK]);
-}, { hasTouch: true, isMobile: true, viewport: { width: 402, height: 812 } }));
-
-// headless Firefox tells no scrollend of a wheel, and a tap on a board long still must not be taken for one that stops it
-test("a tap on a link opens it on a native board scrolled a moment ago, in firefox", () => open("firefox", "?demo=edit&pan=native", async (page) => {
-  const opened = await linked(page), from = await middleOf(page, "second-line");
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.wheel(0, 40);
-  await page.waitForTimeout(500);
-  const at = await middleOf(page, "second-line");
-  assert.notEqual(at.y, from.y, "the board did not scroll");
-  await page.touchscreen.tap(at.x, at.y);
-  assert.deepEqual((await opened(1)).map((o) => o.url), [LINK]);
 }, { hasTouch: true, viewport: { width: 402, height: 812 } }));

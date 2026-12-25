@@ -1,5 +1,4 @@
-// The owner's 41 reference strokes, replayed into Firefox on the dev server with native panning (scripts/web-fixture.ts),
-// judged by every rule over frames against AppKit's replay of each. Each build's findings are held in
+// The owner's 41 reference strokes, replayed into Firefox on the dev server (scripts/web-fixture.ts), judged by every rule over frames against AppKit's replay of each. Each build's findings are held in
 // web-pinch-known.json, a ratchet as mac-pinch.test.ts's: a finding gone is a fix, to take out; a new one a regression.
 // A pan's path counts from when its stroke was posted, where the capture keeps it: from its first delta, the first frame's
 // share of the stroke put pan-diagonal-2, pan-straight-1 and pan-straight-4 either side of their lines from one repeat

@@ -17,8 +17,8 @@ export const FEWER: Record<string, Engine[]> = {
   "replay": ["chromium"], "taken": ["chromium"], "text": ["chromium"], "undo": ["chromium"],
   "hidden": ["chromium"], "let-go": ["webkit"], "wheel": ["firefox"],
   "long-card": ["webkit"], "on-cards": ["webkit"], "scrolled": ["webkit"],
-  "lane-name": ["firefox"], "swipe": ["firefox"],
-  "back-caret": ["firefox", "webkit"], "drag": ["chromium", "firefox"], "native.e2e": ["chromium", "webkit"],
+  "lane-name": ["firefox"],
+  "back-caret": ["firefox", "webkit"], "drag": ["chromium", "firefox"],
 };
 
 /** The browsers the test file at `path` plays in. */

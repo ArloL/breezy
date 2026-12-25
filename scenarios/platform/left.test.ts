@@ -5,8 +5,8 @@ import type { Page } from "playwright-core";
 import { ENGINES } from "./page.ts";
 import { alike, each, keeping, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
 
-each("a board opens where it was left, after the list and after a reload, and the list if that was open", async (page, pan) => {
-  const first = await start(page, pan);
+each("a board opens where it was left, after the list and after a reload, and the list if that was open", async (page) => {
+  const first = await start(page);
   // its lanes' 720 pt and 48 pt around them, in the 666 between the bars
   assert.ok(Math.abs(first.w! - (240 * 666) / 816) < 1, `a first opening shows all of the board, its card ${first.w} wide`);
   const left = await move(page, 130, 90);
@@ -25,8 +25,8 @@ each("a board opens where it was left, after the list and after a reload, and th
   alike(await rested(page), left, "from the list after a reload");
 });
 
-each("in a window of another size, what was in the middle is in the middle", async (page, pan) => {
-  await start(page, pan);
+each("in a window of another size, what was in the middle is in the middle", async (page) => {
+  await start(page);
   const left = await move(page, 130, 90);
   await toList(page);
   await page.setViewportSize({ width: 900, height: 700 });
@@ -37,15 +37,15 @@ each("in a window of another size, what was in the middle is in the middle", asy
   await page.waitForFunction(() => innerWidth === 1200);
 });
 
-each("a board with nothing where it was left opens as at first", async (page, pan) => {
-  const first = await start(page, pan);
+each("a board with nothing where it was left opens as at first", async (page) => {
+  const first = await start(page);
   // left where its cards have since moved away
   await kept(page, (id) => [`place:${id}`, { x: 50000, y: 50000, zoom: 1 }]);
   alike(await rested(page), first, "nothing in sight");
 });
 
-each("a start on a board shows no list before it", async (page, pan) => {
-  await start(page, pan);
+each("a start on a board shows no list before it", async (page) => {
+  await start(page);
   await page.addInitScript(() => {
     const frames: string[] = ((window as unknown as { frames: string[] }).frames = []);
     const look = () => {
@@ -70,8 +70,8 @@ each("a start on a board shows no list before it", async (page, pan) => {
 });
 
 // what of the strip's colour (#655) a browser without that strip can show
-each("the top bar is there from the first frame, empty but on a board", async (page, pan) => {
-  await start(page, pan);
+each("the top bar is there from the first frame, empty but on a board", async (page) => {
+  await start(page);
   await page.addInitScript(() => {
     const frames: string[] = ((window as unknown as { frames: string[] }).frames = []);
     const look = () => {
@@ -95,7 +95,7 @@ each("the top bar is there from the first frame, empty but on a board", async (p
 // iOS shortens the Home Screen app by the keyboard, 812 pt to 596. Playwright's Firefox is no phone, and its WebKit phone takes no wheel
 test("a board left with a phone's keyboard up opens at the same place without it, in chromium", () => open("chromium", "?demo", async (page) => {
   site(page);
-  await start(page, "camera");
+  await start(page);
   await page.setViewportSize({ width: 402, height: 596 });
   await page.waitForFunction(() => innerHeight === 596);
   const left = await move(page, 60, 40);
@@ -108,7 +108,7 @@ test("a board left with a phone's keyboard up opens at the same place without it
 
 for (const engine of ENGINES) test(`an invite's link shows the list and its question, and a board gone the list, in ${engine}`, () => open(engine, "?demo", async (page) => {
   site(page);
-  await start(page, "camera");
+  await start(page);
   await page.goto("about:blank");
   await page.goto(`${origin}#join=nonsense`);
   await page.waitForSelector("#sheet:not([hidden])");
@@ -124,7 +124,7 @@ for (const engine of ENGINES) test(`an invite's link shows the list and its ques
 
 for (const engine of ENGINES) test(`two tabs each come back to their own board, in ${engine}`, () => open(engine, "?demo", async (page) => {
   site(page);
-  await start(page, "camera");
+  await start(page);
   const other = await page.context().newPage();
   const useHere = async (p: Page) => {
     await p.click('#sheet:not([hidden]) [data-sheet="ok"]');
@@ -147,8 +147,8 @@ for (const engine of ENGINES) test(`two tabs each come back to their own board, 
   assert.deepEqual(await rested(other), { screen: "board" }, "the other tab its own, with no card on it");
 }));
 
-each("one's cursor is taken off a board one leaves for the list", async (page, pan) => {
-  await keeping(page, pan, [[0, 0]]);
+each("one's cursor is taken off a board one leaves for the list", async (page) => {
+  await keeping(page, [[0, 0]]);
   // the list's device is in no space: a live layer that only records
   await page.evaluate(async () => {
     const { Library } = (await import("/library.js" as string)) as typeof import("../../web/library.ts");

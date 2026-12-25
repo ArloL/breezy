@@ -121,7 +121,7 @@ const editing = (page: Page) => page.evaluate(() => {
   return { left: b.left, right: b.right, w: innerWidth };
 });
 
-for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`with larger text a new board opens and a card is edited larger, no card measured otherwise, panning by the ${pan}, in ${engine}`, () => open(engine, `?demo=select&pan=${pan}`, async (page) => {
+for (const engine of ENGINES) test(`with larger text a new board opens and a card is edited larger, no card measured otherwise, in ${engine}`, () => open(engine, "?demo=select", async (page) => {
   const before = await cards(page), zoom = await zoomOf(page);
   await larger(page, 1.5);
   await still(page);
@@ -133,7 +133,6 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`with
   await zoomed(page, 328 / 240);
   await still(page);
   const open = await editing(page);
-  // a native board's scroll is in whole points
   assert.ok(open.left >= 15 && open.right <= open.w - 15, `the card being edited at ${open.left} to ${open.right} of ${open.w}`);
   await larger(page, 1.3);
   await still(page);
@@ -142,7 +141,7 @@ for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`with
   await page.waitForFunction(() => !document.querySelector(".card.editing"));
   assert.deepEqual(await cards(page), before);
 
-  await page.goto(new URL(`/?pan=${pan}`, page.url()).href);
+  await page.goto(new URL("/", page.url()).href);
   await page.locator(".boards-list .new").waitFor();
   await larger(page, 1.5);
   await page.click(".boards-list .new");

@@ -1,10 +1,10 @@
 // Plays each touch stroke (scripts/touch-strokes.ts) into the UIKit reference app (ReferenceIOS/) and into the web app in
-// Safari, camera mode and native panning, on the one booted iPhone Simulator, and keeps each one's frames:
+// Safari, on the one booted iPhone Simulator, and keeps each one's frames:
 //
-//   IPHONE="iPhone 13 mini" node scripts/ios.ts && node scripts/uikit-fixture.ts [--repeats 5] [--only <prefix>] [--in uikit,camera,native] [--out <dir>]
+//   IPHONE="iPhone 13 mini" node scripts/ios.ts && node scripts/uikit-fixture.ts [--repeats 5] [--only <prefix>] [--in uikit,camera] [--out <dir>]
 //
 // The touches go through scripts/sim-finger.m, stamped with the times they were meant for, to the same place on the
-// screen for each. They go to build/uikit/<uikit|camera|native>-<n>/<stroke>.json; one
+// screen for each. They go to build/uikit/<uikit|camera>-<n>/<stroke>.json; one
 // already there is not made again.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ function buildApp(): string {
 
 async function main() {
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-  const repeats = Number(arg("--repeats") ?? 5), only = arg("--only") ?? "", targets = (arg("--in") ?? "uikit,camera,native").split(",");
+  const repeats = Number(arg("--repeats") ?? 5), only = arg("--only") ?? "", targets = (arg("--in") ?? "uikit,camera").split(",");
   const out = arg("--out") ?? `${repo}build/uikit`;
   setTimeout(() => { console.error("the strokes ran past 60 minutes"); process.exit(1); }, 60 * 60_000).unref();
   const udid = await bootedIphoneAsync();
@@ -78,7 +78,7 @@ async function main() {
       await freshSafari(udid);
       hid = await SimHid.start(udid);
       d = new IosDevice("ios-safari", page, hid, { scene: none, editor: () => null, weights: () => null, sight: () => null });
-      await open("reference=0,0,1&wide&pan=camera");
+      await open("reference=0,0,1&wide");
       await d.calibrate();
       at = { ...d.offset, ...(await d.size()) };
       ready = Date.now();
@@ -113,9 +113,9 @@ async function main() {
       }
     };
 
-    const safari = async (pan: string, s: TouchStroke) => {
+    const safari = async (s: TouchStroke) => {
       const c = camOf(s.start);
-      await open(`reference=${c.x},${c.y},${c.zoom}&wide&pan=${pan}`);
+      await open(`reference=${c.x},${c.y},${c.zoom}&wide`);
       await page.evaluate(() => {
         const w = window as { downAt?: number; heard?: number; drawn?: number[] }, drawn: number[] = (w.drawn = []);
         w.heard = 0;
@@ -149,7 +149,7 @@ async function main() {
           for (let tries = 1; ; tries++) {
             try {
               if (Date.now() - ready > 240_000) await prepare();
-              const r = await (target === "uikit" ? uikit(name, s) : safari(target, s));
+              const r = await (target === "uikit" ? uikit(name, s) : safari(s));
               if (r.stall > STALLED && tries < 8) {
                 console.log(`${name} ${target} ${n}/${repeats}: stalled ${Math.round(r.stall)} ms, again`);
                 continue;

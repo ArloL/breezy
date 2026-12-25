@@ -21,11 +21,10 @@ const job = (name: string, yaml = main) => new RegExp(`^  ${name}:\\n(?:(?:    .
 const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", timeout: 10_000 }).split("\n").filter(Boolean);
 const sparedOf = (list: string[]) => execFileSync(script, ["--spared"], { input: list.join("\n") + "\n", encoding: "utf8", timeout: 10_000 }).split("\n").filter(Boolean);
 
-test("the set is every platform test file and native panning, each in one part, the parts about as long", () => {
+test("the set is every platform test file, each in one part, the parts about as long", () => {
   const all = files();
   assert.deepEqual(all.filter((f) => !existsSync(join(root, f))), []);
   assert.deepEqual(tracked.filter((f) => /^scenarios\/platform\/[^/]+\.test\.ts$/.test(f) && !all.includes(f)), []);
-  assert.ok(all.includes("scenarios/native.e2e.ts"));
   for (const n of [1, 2, 4, 6]) {
     const split = parts(all, n);
     assert.equal(split.length, n);
@@ -114,10 +113,10 @@ test("the desktop job plays on its Mac the cases only macOS can play, from each 
   const run = /^      run: scripts\/play-mac-only.sh (.+)$/m.exec(job("desktop"))?.[1]?.split(" ") ?? [];
   assert.deepEqual(run.sort(), marked.sort());
   assert.match(job("desktop"), /^    runs-on: macos-/m);
-  assert.doesNotMatch(job("desktop"), /scenarios\/platform\/\*|native\.e2e/);
+  assert.doesNotMatch(job("desktop"), /scenarios\/platform\/\*/);
   const night = job("desktop", nightly);
   assert.match(night, /^    runs-on: macos-/m);
-  assert.match(night, /^      timeout-minutes: \d+\n      run: node --test --test-force-exit scenarios\/platform\/\*\.test\.ts scenarios\/native\.e2e\.ts$/m);
+  assert.match(night, /^      timeout-minutes: \d+\n      run: node --test --test-force-exit scenarios\/platform\/\*\.test\.ts$/m);
 });
 
 test("the pages job plays some files in fewer browsers, each a file there is; a new file, and every file elsewhere, plays in all three", () => {
@@ -128,6 +127,6 @@ test("the pages job plays some files in fewer browsers, each a file there is; a 
   // a file with no browser plays nothing and hangs to its deadline
   assert.deepEqual(Object.keys(FEWER).filter((n) => !FEWER[n]!.length), []);
   assert.deepEqual(browsersOf("scenarios/platform/new.test.ts", true), ["chromium", "firefox", "webkit"]);
-  assert.deepEqual(browsersOf("scenarios/native.e2e.ts", true), ["chromium", "webkit"]);
-  assert.deepEqual(browsersOf("scenarios/native.e2e.ts", false), ["chromium", "firefox", "webkit"]);
+  assert.deepEqual(browsersOf("scenarios/platform/drag.test.ts", true), ["chromium", "firefox"]);
+  assert.deepEqual(browsersOf("scenarios/platform/drag.test.ts", false), ["chromium", "firefox", "webkit"]);
 });

@@ -82,9 +82,9 @@ export async function move(page: Page, x: number, y: number) {
 }
 
 /** The site itself, its sample board opened for the first time. */
-export async function start(page: Page, pan: string) {
+export async function start(page: Page) {
   await page.goto("about:blank");
-  await page.goto(new URL(`/?pan=${pan}`, site(page)).href);
+  await page.goto(new URL("/", site(page)).href);
   await loaded(page);
   assert.equal((await seen(page)).screen, "boards", "a first launch shows the list");
   await pick(page, "Sample");
@@ -92,19 +92,17 @@ export async function start(page: Page, pan: string) {
 }
 export let origin = "";
 export const site = (page: Page) => (page.url().startsWith("http") ? (origin = new URL("/", page.url()).href) : origin);
-const at = (run: (page: Page, pan: string) => Promise<void>) => (engine: (typeof ENGINES)[number], pan: string) =>
-  open(engine, "?demo", async (page) => {
+export const each = (name: string, run: (page: Page) => Promise<void>) => {
+  for (const engine of ENGINES) test(`${name}, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
-    await run(page, pan);
-  });
-export const each = (name: string, run: (page: Page, pan: string) => Promise<void>) => {
-  for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`${name}, panning by ${pan}, in ${engine}`, () => at(run)(engine, pan));
+    await run(page);
+  }));
 };
 
 export type Item = [x: number, y: number];
 /** The site opened on the list, its device holding one board, "Kept", with a card at each of `cards`, left at `place`; of
  * a space whose server does not answer when `shared`. */
-export async function keeping(page: Page, pan: string, cards: Item[], place?: { x: number; y: number; zoom: number }, shared = false) {
+export async function keeping(page: Page, cards: Item[], place?: { x: number; y: number; zoom: number }, shared = false) {
   await page.goto(new URL("/place.js", origin).href);
   await page.evaluate(() => new Promise<void>((done, no) => {
     sessionStorage.clear();
@@ -120,7 +118,7 @@ export async function keeping(page: Page, pan: string, cards: Item[], place?: { 
     await storage.save(shared ? `space:${s.state.space}` : "local", s.state);
     if (place) await storage.save(`place:${id}`, place);
   }, [cards, place, shared] as const);
-  await page.goto(`${origin}?pan=${pan}`);
+  await page.goto(origin);
   await loaded(page);
 }
 

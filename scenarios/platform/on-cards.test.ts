@@ -7,9 +7,9 @@ import { doubleClick } from "./page.ts";
 import { each, move, pick, reload, toList, keeping, slowSync, arrive, shows, lies, FAR, type Item } from "./left.ts";
 
 
-each("a board first opened, or with nothing where it was left, shows its cards wherever they are, with no server too", async (page, pan) => {
+each("a board first opened, or with nothing where it was left, shows its cards wherever they are, with no server too", async (page) => {
   for (const [place, shared] of [[undefined, false], [{ x: 50000, y: 50000, zoom: 1 }, false], [undefined, true], [{ x: 50000, y: 50000, zoom: 1 }, true]] as const) {
-    await keeping(page, pan, FAR, place, shared);
+    await keeping(page, FAR, place, shared);
     await pick(page, "Kept");
     const now = await shows(page);
     assert.deepEqual([now.shown, now.of, now.wide], [3, 3, 240], `left at ${JSON.stringify(place)}, shared ${shared}`);
@@ -39,10 +39,10 @@ const listAndBack = async (page: Page) => {
   await toList(page);
   await pick(page, "Kept");
 };
-each("a board filled where it opened empty opens there again, after the list and after a reload", async (page, pan) => {
+each("a board filled where it opened empty opens there again, after the list and after a reload", async (page) => {
   // the last was left before where its cards have since been deleted
   for (const [fill, again, place] of [[twoLanes, reload], [oneCard, listAndBack], [twoLanes, listAndBack, { x: 50000, y: 50000, zoom: 1 }]] as const) {
-    await keeping(page, pan, [], place);
+    await keeping(page, [], place);
     await pick(page, "Kept");
     await fill(page);
     const left = await lies(page);
@@ -52,8 +52,8 @@ each("a board filled where it opened empty opens there again, after the list and
   }
 });
 
-each("a board opened empty and left before its cards came opens on all of them", async (page, pan) => {
-  await keeping(page, pan, []);
+each("a board opened empty and left before its cards came opens on all of them", async (page) => {
+  await keeping(page, []);
   await slowSync(page, [[0, 0], [3000, 0]]);
   await pick(page, "Kept");
   await shows(page);
@@ -96,15 +96,15 @@ const push = async (page: Page, lanes: Item[], cards: Item[]) => {
   await page.evaluate(([lanes, cards]) => (window as unknown as { push: (l: Item[], c: Item[]) => void }).push(lanes!, cards!), [lanes, cards]);
 };
 /** An empty shared board, opened, its first sync in. */
-async function emptyShared(page: Page, pan: string) {
-  await keeping(page, pan, [], undefined, true);
+async function emptyShared(page: Page) {
+  await keeping(page, [], undefined, true);
   await emptySync(page);
   await pick(page, "Kept");
   await page.waitForFunction(() => "push" in window);
 }
 
-each("the first things of the other on a board opened empty are gone to, once", async (page, pan) => {
-  await emptyShared(page, pan);
+each("the first things of the other on a board opened empty are gone to, once", async (page) => {
+  await emptyShared(page);
   await push(page, [[6000, -4000]], []);
   await page.waitForSelector(".lanes > .lane");
   const lane = await lies(page);
@@ -119,7 +119,7 @@ each("the first things of the other on a board opened empty are gone to, once", 
   assert.deepEqual((await lies(page)).slice(0, 2), was, "a second thing of theirs");
 });
 
-each("a board opened empty stays where its person panned, or writes their first card", async (page, pan) => {
+each("a board opened empty stays where its person panned, or writes their first card", async (page) => {
   const touches = {
     panned: () => page.mouse.wheel(0, 60),
     writing: async () => {
@@ -128,7 +128,7 @@ each("a board opened empty stays where its person panned, or writes their first 
     },
   };
   for (const [what, touch] of Object.entries(touches)) {
-    await emptyShared(page, pan);
+    await emptyShared(page);
     await page.mouse.move(600, 400);
     await touch();
     const before = await lies(page);
@@ -139,8 +139,8 @@ each("a board opened empty stays where its person panned, or writes their first 
   }
 });
 
-each("a board opened empty, left and opened again still goes to the first things, and keeps that place", async (page, pan) => {
-  await emptyShared(page, pan);
+each("a board opened empty, left and opened again still goes to the first things, and keeps that place", async (page) => {
+  await emptyShared(page);
   await toList(page);
   await pick(page, "Kept");
   await push(page, [], FAR);

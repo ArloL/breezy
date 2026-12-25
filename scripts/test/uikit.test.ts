@@ -1,5 +1,5 @@
-// The touch strokes of scripts/touch-strokes.ts in Safari on the iPhone Simulator, camera mode and native panning, judged
-// by every rule over frames against the same touches in UIKit's scroll view (ReferenceIOS/). Each mode's findings are held
+// The touch strokes of scripts/touch-strokes.ts in Safari on the iPhone Simulator, judged by every rule over
+// frames against the same touches in UIKit's scroll view (ReferenceIOS/). Each build's findings are held
 // in uikit-known.json, a ratchet as web-pinch.test.ts's: a finding gone is a fix, to take out; a new one a regression.
 // scripts/uikit-fixture.ts records them and scripts/uikit-score.ts --keep keeps them, with what UIKit's own repeats part by.
 import { test } from "node:test";
