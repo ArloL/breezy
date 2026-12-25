@@ -276,7 +276,7 @@ extension Notification.Name {
     } else {
       guard let group = spaces.group(of: id) else { return nil }
       let window = window ?? boardless
-      doc = BoardDocument(boardID: id, store: group.store)
+      doc = BoardDocument(boardID: id, store: group.store, history: spaces.history(of: id))
       NSDocumentController.shared.addDocument(doc)
       if let window {
         if window === boardless { boardless = nil }

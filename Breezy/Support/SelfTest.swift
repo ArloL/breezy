@@ -1192,7 +1192,8 @@ extension SelfTest {
   /// One window shows one board after another, each where it was left. What is typed in the board left is saved, and all
   /// that belongs to a board follows the one shown: Undo, Find, the zoom, the title, the others' badges, the sign for a
   /// server out of reach, what others are told, a deletion elsewhere, a move, a quit and what brings the window back. A
-  /// board that has a window of its own comes forward there.
+  /// board's steps wait for it to be shown again, but not past a move. A board that has a window of its own comes forward
+  /// there.
   @MainActor fileprivate static func boardSwap(_ d: Driver) {
     let name = "board-swap", lib = Library.shared!, store = lib.spaces.local.store
     skipUnlessVisible(name, d)
@@ -1224,6 +1225,7 @@ extension SelfTest {
     func at(_ what: String, _ want: Place) {
       if !o.wc.board!.here.isNear(want) { done("\(what): the board is at \(o.wc.board!.here), not \(want)") }
     }
+    func undoes(_ what: String, _ want: String...) { if o.undoes() != want { done("\(what): Edit has \(o.undoes()), not \(want)") } }
     func titled(_ want: String) { if o.window.title != want { done("the window's title is “\(o.window.title)”, not “\(want)”") } }
     /// The live layer's `label`: what others are told once connected.
     func live(_ label: String) -> String {
@@ -1272,11 +1274,12 @@ extension SelfTest {
         swap(first, "back")
         at("back", was)
         if sign(.offline) || sign(.people) { done("back on this Mac's board, the shared one's sign shows: its server's \(sign(.offline)), the others' \(sign(.people))") }
+        undoes("back", "Undo Edit Card", "-")
         o.key("z", code: 6, mods: .command)
-        if o.board.card(mine)?.text != "Needle typed" || space.store.board(shared).card(theirs)?.color != 3 { done("⌘Z changed a board on which nothing was done since") }
-        o.model.perform("Colour") { $0.cards[0].color = 4 }
-        o.key("z", code: 6, mods: .command)
-        if o.board.card(mine)?.color == 4 { done("⌘Z did not undo on the board shown") }
+        if o.board.card(mine)?.text != "Needle" { done("⌘Z back on a board left “\(o.board.card(mine)?.text ?? "")”") }
+        undoes("after ⌘Z", "-", "Redo Edit Card")
+        o.key("z", code: 6, mods: [.command, .shift])
+        if o.board.card(mine)?.text != "Needle typed" { done("⇧⌘Z back on a board left “\(o.board.card(mine)?.text ?? "")”") }
         if space.store.board(shared).card(theirs)?.color != 3 { done("⌘Z went to the board left") }
       }),
       (0.5, {
@@ -1288,6 +1291,7 @@ extension SelfTest {
         gone("a board left at rest")
         (left, canvas) = (o.wc.board, o.canvas)
         swap(shared, "with Find open")
+        undoes("with Find open", "Undo Colour", "-")
         if o.wc.scrollView.isFindBarVisible { done("the board gone to has the other's find bar") }
         find("theirs")
       }),
@@ -1312,8 +1316,13 @@ extension SelfTest {
         guard let second = lib.open(copy), second !== o.wc else { done("a board opened as today has no window of its own") }
         if lib.open(copy, in: o.wc) !== second || o.wc.boardID != first || lib.documents.count != 2 { done("a board with a window was taken into another") }
         if NSApp.orderedWindows.first(where: \.isVisible) !== second.window { done("a board with a window did not come forward") }
-        second.close()
+        second.canvas.model.perform("Colour") { $0.cards[0].color = 5 }
+        second.window?.performClose(nil)
+        if lib.documents.count != 1 { done("a window closed left \(lib.documents.count) boards open") }
         swap(copy, "once its own window is closed")
+        undoes("once its own window is closed", "Undo Colour", "-")
+        o.key("z", code: 6, mods: .command)
+        if o.board.cards[0].color != 1 { done("⌘Z left colour \(o.board.cards[0].color), once the board's own window was closed") }
         // as this Mac's quit and start do
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         o.wc.place(origin: NSPoint(x: -120, y: -60), zoom: 1.5)
@@ -1334,7 +1343,9 @@ extension SelfTest {
       (0.5, {
         let p = o.canvas.showing.origin
         if abs(p.x + 120) > 1 || abs(p.y + 60) > 1 || o.wc.scrollView.magnification != 1.5 { done("brought back at \(p), \(o.wc.scrollView.magnification)") }
+        undoes("the last window closed and brought back", "-", "Redo Colour")
         swap(first, "in a window brought back")
+        undoes("in a window brought back", "Undo Edit Card", "-")
         elsewhere(lib.spaces.local, copy) { store.deleteBoard(copy) }
         if o.wc.document == nil || !o.window.isVisible { done("a board left, deleted elsewhere, closed the window") }
         lib.move(first, to: space)
@@ -1343,9 +1354,11 @@ extension SelfTest {
           done("moved, the board shown has \(lib.documents.count) windows")
         }
         o = Driver(wc)
+        undoes("after a move", "-", "-")
       }),
       (0.5, {
         swap(shared, "after a move")
+        undoes("after a move", "Undo Colour", "-")
         elsewhere(space, shared) { space.store.deleteBoard(shared) }
         if !lib.documents.isEmpty { done("the board shown, deleted elsewhere, stays open") }
         if !o.window.isVisible || o.wc.boardID != nil { done("the last board, deleted elsewhere, left no window") }
@@ -1376,8 +1389,9 @@ extension SelfTest {
   /// The list in the board's window. Open or closed, it leaves the zoom and what is at the board's left edge, also on the
   /// way. A click and the arrows show a board, save what was typed on the one left and leave the keyboard in the list; run
   /// through fast, they show only the last. A board with a window of its own comes forward there, once no second click can
-  /// follow. A space's name marked is where ⌘N makes a board. ⌘Z in a rename changes no board, and the board of a second
-  /// window, deleted, takes that window along.
+  /// follow. After a double-click, ⌘Z takes back the last step on the board in either window. A space's name marked is
+  /// where ⌘N makes a board. ⌘Z in a rename changes no board, and the board of a second window, deleted, takes that
+  /// window along.
   @MainActor fileprivate static func boardList(_ d: Driver) {
     let name = "board-list", lib = Library.shared!, store = lib.spaces.local.store, first = d.wc.boardID!
     let card = store.board(first).cards[0].id
@@ -1390,11 +1404,13 @@ extension SelfTest {
     var list: BoardsDriver!
     func fail(_ what: String) -> Never { finish(name, what) }
     func row(_ id: String) -> Int { (0..<list.outline.numberOfRows).first { (list.outline.item(atRow: $0) as? BoardsViewController.Row)?.board?.id == id } ?? -1 }
-    func click(_ id: String) {
+    func click(_ id: String, times: Int = 1) {
       let p = list.outline.convert(NSPoint(x: list.outline.bounds.midX, y: list.outline.rect(ofRow: row(id)).midY), to: nil)
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-          windowNumber: d.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false)
+      for i in 1...times {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+          NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: d.window.windowNumber, context: nil, eventNumber: 0, clickCount: i, pressure: 1)!, atStart: false)
+        }
       }
     }
     func shows(_ what: String, _ id: String) {
@@ -1471,6 +1487,20 @@ extension SelfTest {
       }),
       (0.5, {
         shows("↓ held down", ids[3])
+        d.model.perform("Colour") { $0.cards[0].color = 5 }
+        click(first, times: 2)
+      }),
+      (1, {
+        guard d.wc.boardID == ids[3], let own = lib.documents.first(where: { $0.boardID == first })?.windowController, own !== d.wc else {
+          fail("a double-click left the window with \(d.wc.boardID.map(titled) ?? "no board"), and \(lib.documents.count) windows")
+        }
+        for (o, name) in [(d, "Colour"), (Driver(own), "Edit Card")] {
+          if o.undoes() != ["Undo \(name)", "-"] { fail("after a double-click Edit has \(o.undoes()) on \(titled(o.wc.boardID!)), not Undo \(name)") }
+          o.key("z", code: 6, mods: .command)
+        }
+        if d.board.cards[0].color != 1 { fail("⌘Z after a double-click left the window’s own board as it was") }
+        if own.canvas.board.card(card)?.text.hasSuffix(" typed") != false { fail("⌘Z in the double-clicked board’s own window left “\(own.canvas.board.card(card)?.text ?? "")”") }
+        own.window?.performClose(nil)
         guard let wc = lib.open(ids[2]), wc !== d.wc else { fail("no window of its own") }
         second = wc
         d.window.orderFront(nil)
@@ -2778,6 +2808,11 @@ final class Driver {
     var r = window.firstResponder
     while let x = r, !x.responds(to: action) { r = x.nextResponder }
     return (r as? NSMenuItemValidation)?.validateMenuItem(item) ?? (r as? NSUserInterfaceValidations)?.validateUserInterfaceItem(item) ?? false
+  }
+
+  /// What Edit's Undo and Redo read with this window in front, "-" for one that is off.
+  func undoes() -> [String] {
+    [NSEvent.ModifierFlags.command, [.command, .shift]].map { enabled("z", mods: $0) ? menuItem("z", $0, in: NSApp.mainMenu!)!.title : "-" }
   }
 
   /// Types into whatever text view or field editor has focus.
