@@ -417,6 +417,8 @@ export class Spaces {
   stop(): Promise<void[]> {
     return Promise.all(this.groups().map((g) => {
       g.engine.abort?.abort();
+      // a cycle that the last edit's end has just begun may push these yet: the tab that goes on is to know them for its own
+      if (g.space) g.store.sending(new Map(g.store.pending().map(({ id, record }) => [id, record])));
       const written = g.saver.flush();
       this.pauseGroup(g);
       return written;
