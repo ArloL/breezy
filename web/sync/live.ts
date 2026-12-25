@@ -78,7 +78,8 @@ interface LastLive {
 /** A body off the wire, unchecked. */
 type Body = { [k: string]: unknown };
 
-export const PALETTE = ["#e5484d", "#f76b15", "#12a594", "#8e4ec6", "#3e63dd", "#e93d82", "#ad7f58", "#00a2c7"];
+/** White reads on each, at 4.5:1 or more, as names and initials are written so; `Person.palette` in the Mac app is the same. */
+export const PALETTE = ["#d8373f", "#bd5b00", "#048565", "#8e4ec6", "#3e63dd", "#d42c82", "#8a664c", "#007fa8"];
 export const SEND_MS = 25;
 export const DIRECT_SEND_MS = 8;
 export const HEARTBEAT_MS = 5_000;

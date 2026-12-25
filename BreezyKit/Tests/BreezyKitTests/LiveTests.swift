@@ -81,6 +81,10 @@ private func colour(_ device: String) -> UInt32 { Person(device: device, name: "
   #expect(Person.palette.contains(colour(newID())))
 }
 
+@Test func thePeoplesColoursAreTheWebs() throws {
+  #expect(Person.palette.map { String(format: "#%06x", $0) } == (try JSONDecoder().decode([String].self, from: fixture("palette.json"))))
+}
+
 @MainActor @Test func cursorsGoAtMostFortyTimesASecond() {
   let (relay, clock, a, b) = two()
   let sent = { fast(sentBy(relay, a.id)).count }
