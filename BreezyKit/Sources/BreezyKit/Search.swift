@@ -46,3 +46,13 @@ public struct SearchIndex: Sendable {
     return (e, NSRange(location: range.location - e.range.location, length: range.length))
   }
 }
+
+extension String {
+  /// Where `r`, a UTF-16 range of this string, lies in `uppercased()`, which may be longer: ß reads SS.
+  public func uppercasedRange(_ r: NSRange) -> NSRange {
+    let s = self as NSString
+    func upper(_ end: Int) -> Int { s.substring(to: min(end, s.length)).uppercased().utf16.count }
+    let from = upper(r.location)
+    return NSRange(location: from, length: upper(NSMaxRange(r)) - from)
+  }
+}

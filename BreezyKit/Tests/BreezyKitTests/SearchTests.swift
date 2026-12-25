@@ -35,3 +35,9 @@ import Testing
   let strasse = index.locate(s.range(of: "Straße"))!
   #expect(strasse.entry.side == .front && strasse.local == ("😀 Straße" as NSString).range(of: "Straße"))
 }
+
+@Test func aRangeOfATitleLiesWhereItsCapitalsDo() {
+  #expect("Dachboden".uppercasedRange(NSRange(location: 1, length: 4)) == NSRange(location: 1, length: 4))
+  #expect("Straße Dach".uppercasedRange(NSRange(location: 7, length: 4)) == NSRange(location: 8, length: 4))
+  #expect("Straße".uppercasedRange(NSRange(location: 4, length: 2)) == NSRange(location: 4, length: 3))
+}

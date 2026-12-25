@@ -44,13 +44,20 @@ extension CanvasView {
       guard let l = board.lane(e.id) else { return nil }
       let r = doc(l.rect)
       let t = LaneView.headerTextRect(width: r.width)
-      return (NSAttributedString(string: l.title, attributes: Typo.attrs(Typo.laneFont, Theme.ink2)), t.width,
+      return (Typo.laneTitle(l.title), t.width,
               NSPoint(x: r.minX + t.minX, y: r.minY + t.minY))
     }
   }
 
+  /// `local`, a range of an entry's text, in the text as drawn: a lane's title is in capitals.
+  private func drawn(_ e: SearchIndex.Entry, _ local: NSRange) -> NSRange {
+    guard e.side == .title, let l = board.lane(e.id) else { return local }
+    return l.title.uppercasedRange(local)
+  }
+
   func textRects(_ e: SearchIndex.Entry, _ local: NSRange) -> [NSRect] {
     guard let (s, width, origin) = textLayout(e) else { return [] }
+    let local = drawn(e, local)
     let (storage, manager, container) = TextMetrics.layout(s, width: width)
     let glyphs = manager.glyphRange(forCharacterRange: local, actualCharacterRange: nil)
     var rects: [NSRect] = []
@@ -64,6 +71,7 @@ extension CanvasView {
   func drawText(_ e: SearchIndex.Entry, _ local: NSRange) {
     guard let (s, width, origin) = textLayout(e) else { return }
     let (storage, manager, _) = TextMetrics.layout(s, width: width)
+    let local = drawn(e, local)
     manager.drawGlyphs(forGlyphRange: manager.glyphRange(forCharacterRange: local, actualCharacterRange: nil), at: origin)
     withExtendedLifetime(storage) {}
   }

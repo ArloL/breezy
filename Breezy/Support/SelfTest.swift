@@ -39,6 +39,7 @@ enum SelfTest {
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
+    case "find-lane-title": MainActor.assumeIsolated { findLaneTitle(d) }
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "find-keys": findKeys(d)
@@ -281,6 +282,22 @@ enum SelfTest {
     RunLoop.main.add(timer, forMode: .common)
     RunLoop.main.add(timer, forMode: .modalPanel)
     RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
+  }
+
+  /// Find marks a lane's title where it is drawn, in spaced capitals.
+  @MainActor private static func findLaneTitle(_ d: Driver) {
+    let title = d.board.lanes[0].title, index = SearchIndex(d.board)
+    let origin = d.canvas.textLayout(index.entries[0])!.2.x
+    for word in [title, "Dach"] {
+      let at = (title as NSString).range(of: word)
+      let mark = d.canvas.textRects(index.entries[0], at).reduce(NSRect.null) { $0.union($1) }
+      let from = Typo.laneTitle((title as NSString).substring(to: at.location)).size().width
+      let width = Typo.laneTitle(word).size().width
+      if abs(mark.minX - origin - from) > 2 || abs(mark.width - width) > 2 {
+        finish("find-lane-title", "“\(word)” is marked \(mark.width) wide from \(mark.minX - origin), drawn \(width) wide from \(from)")
+      }
+    }
+    finish("find-lane-title", nil)
   }
 
   /// The sheet for an edit ended from outside waits for its window while another board's is in front.

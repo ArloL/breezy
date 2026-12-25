@@ -171,6 +171,13 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS space-dialogs")
   }
 
+  func testFindMarksALaneTitleWhereItIsDrawn() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 480, "h": 240, "title": "Straße Dachboden"}], "cards": []}"#, ["-BreezySelfTest", "find-lane-title", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-lane-title")
+  }
+
   func testAnEndedEditsSheetWaitsForItsWindow() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(empty, ["-BreezySelfTest", "edit-ended-behind", "-BreezySelfTestOut", out.path])
