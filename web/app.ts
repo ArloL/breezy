@@ -923,8 +923,9 @@ export class App {
     this.view.invalidate();
   }
 
-  /** Find closed: what is turned now stays. */
-  endFind() {
+  /** Find closed: what is turned now stays. `select` selects the hit on show, for the next key to act on. */
+  endFind(select = false) {
+    if (select && this.state.found) this.select([this.state.found]);
     this.state.found = null;
     this.state.query = "";
     this.beforeFind = undefined;

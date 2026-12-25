@@ -34,6 +34,19 @@ test("a card selected while the hit shows stays selected when the hit is shown a
   assert.deepEqual(app.selectedCards().map((c) => c.id), ["a"]);
 });
 
+test("Find closed by Esc selects the card or lane it shows, and else leaves the selection", () => {
+  const app = new App({ ...board(), lanes: [{ id: "l", x: 600, y: 0, w: 288, h: 240, title: "Garden" }] }, fakePorts);
+  for (const id of ["b", "l"]) {
+    app.reveal({ id, side: "front" } as never);
+    app.endFind(true);
+    assert.deepEqual([...app.state.selection], [id]);
+  }
+  app.select(["a"]);
+  app.unfind();
+  app.endFind(true);
+  assert.deepEqual([...app.state.selection], ["a"]);
+});
+
 test("a card turned by hand does not turn again for a search after Find closed", () => {
   const app = new App({ cards: board().cards.map((c) => ({ ...c, notes: "" })), lanes: [] }, fakePorts);
   app.turn("a");
