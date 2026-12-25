@@ -1533,7 +1533,7 @@ export class RealWorld {
 
   private async serve() {
     installed();
-    await free(WEB, SERVER, RELAY);
+    await free([WEB, SERVER, RELAY]);
     const site = join(root, "build", "web-scenarios");
     buildSite(site);
     this.web = serveStatic(site, WEB, this.agent);
@@ -1813,15 +1813,16 @@ function installed() {
   }
 }
 
-/** Until nothing listens on `ports` on this machine, for at most 10 s, else what does. */
-async function free(...ports: number[]) {
-  const end = Date.now() + 10_000;
+/** Until nothing listens on `ports` on this machine, for at most `ms`, else what does. */
+export async function free(ports: number[], ms = 10_000) {
+  const end = Date.now() + ms;
   for (const port of ports) {
     // the relay's workerd listens on localhost, which may be IPv6's alone
+    // a server on `::` or 0.0.0.0 leaves both loopbacks free to bind, but not 0.0.0.0
     const open = (host: string) => new Promise<boolean>((resolve) => {
       const probe = createServer().once("error", (e: NodeJS.ErrnoException) => resolve(e.code !== "EADDRINUSE")).listen(port, host, () => probe.close(() => resolve(true)));
     });
-    while (!await open("127.0.0.1") || !await open("::1")) {
+    while (!await open("127.0.0.1") || !await open("::1") || !await open("0.0.0.0")) {
       if (Date.now() > end) {
         // a connection whose own port it is takes it as surely as a server
         const who = [["lsof", "-nP", `-iTCP:${port}`], ["ss", "-tanp", `sport = :${port}`]].map(([cmd, ...args]) => {
