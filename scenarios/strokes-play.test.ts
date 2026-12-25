@@ -55,12 +55,11 @@ test("a track's frame is the median time between its rows, as a browser at 60 Hz
   assert.equal(frameMs({ fields: ["t"], rows: [[0], [17], [33], [50], [67]] }), 17);
 });
 
-test("a pan's camera travels as far as its wheel deltas, AppKit's way round: a camera read 5 % short of the scroll does not", () => {
+test("a pan's camera travels as far as its wheel deltas, AppKit's way round: a camera 5 % short does not", () => {
   // pinch-pan-13 as synthetic input played it in Firefox: 130 by −117 pt of deltas moved the view −130 by 116.5
   const f = ["t", "zoom", "camX", "camY", "wheelDX", "wheelDY"];
   const played = { fields: f, rows: [[0, 1, -756, -474.5, 0, 0], [8, 1, -800, -430, 50, -40], [16, 1, -886, -358, 80, -77]] };
   assert.ok(travelGap(played) < 1, `${travelGap(played)}`);
-  // native-scroll-scale: the camera at 0.95 of where the scroll is
   const short = { fields: f, rows: played.rows.map((r) => [r[0]!, r[1]!, r[2]! * 0.95, r[3]! * 0.95, r[4]!, r[5]!]) };
   assert.ok(travelGap(short) > 2, `${travelGap(short)}`);
 });
