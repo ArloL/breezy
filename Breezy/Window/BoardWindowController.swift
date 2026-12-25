@@ -65,6 +65,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
     NotificationCenter.default.addObserver(self, selector: #selector(showOffline), name: .syncStatusChanged, object: nil)
     window.onTouch = { [weak self] in if self?.inList($0) == false { self?.board?.touched = true } }
+    window.canvas = { [weak self] in self?.board?.canvas }
     window.beforeKey = { [weak self] in self?.board?.beforeKey($0) }
     window.beforePress = { [weak self] in
       self?.board?.canvas.aim($0)
@@ -210,6 +211,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   func windowDidBecomeKey(_ notification: Notification) {
     if let boardID { Library.shared.shownLast = boardID }
+    (document as? BoardDocument)?.front = self
     for show in whenKey { show() }
     whenKey = []
   }
@@ -393,6 +395,38 @@ final class BoardWindow: NSWindow {
     if event.type == .keyDown { beforeKey?(event) }
     if event.type == .leftMouseDown { beforePress?(event) }
     super.sendEvent(event)
+  }
+
+  /// The board shown here.
+  var canvas: (() -> CanvasView?)?
+
+  /// The board, when ⌘Z here goes to its steps, not to what is typed.
+  private var stepping: CanvasView? {
+    guard let c = canvas?(), firstResponder?.undoManager === c.model.undoManager else { return nil }
+    return c
+  }
+
+  @objc(undo:) func undo(_ sender: Any?) { step(#selector(undo(_:)), sender) }
+  @objc(redo:) func redo(_ sender: Any?) { step(#selector(redo(_:)), sender) }
+
+  /// AppKit's own `action`, once what goes on in another window on the board has made its step.
+  private func step(_ action: Selector, _ sender: Any?) {
+    if let c = stepping { c.model.act(c.core.view) }
+    typealias Action = @convention(c) (AnyObject, Selector, Any?) -> Void
+    unsafeBitCast(class_getMethodImplementation(NSWindow.self, action), to: Action.self)(self, action, sender)
+  }
+
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    let on = super.validateMenuItem(item)
+    guard let c = stepping, let name = c.model.unfinished(besides: c.core.view) else { return on }
+    switch item.action {
+    case #selector(undo(_:)): item.title = c.model.undoManager.undoMenuTitle(forUndoActionName: name)
+    case #selector(redo(_:)):
+      item.title = c.model.undoManager.redoMenuTitle(forUndoActionName: "")
+      return false
+    default: return on
+    }
+    return true
   }
 
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {

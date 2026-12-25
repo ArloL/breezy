@@ -39,6 +39,7 @@ enum SelfTest {
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
+    case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
     case "board-list": MainActor.assumeIsolated { boardList(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
@@ -1377,6 +1378,219 @@ extension SelfTest {
         lib.quit()
         if store.board(copy).cards.first?.text != "Third at the quit" { done("a quit saved “\(store.board(copy).cards.first?.text ?? "")” of the board shown") }
         if lib.places[copy]?.isNear(there) != true { done("a quit kept the board shown at \(String(describing: lib.places[copy]))") }
+        done(nil)
+      }),
+    ]
+    func next(_ i: Int) {
+      d.later(steps[i].0) { MainActor.assumeIsolated { steps[i].1(); if i + 1 < steps.count { next(i + 1) } } }
+    }
+    next(0)
+  }
+
+  /// One board in two windows. What is typed or dragged in one shows in the other at once, which keeps its place, zoom,
+  /// selection and Find. Writing goes on as the other window gets the keys and a click selects there, and is finished
+  /// before anything else is written, dragged or undone there; the same card goes on there with its text. Undo is the
+  /// board's in both windows and moves only the one it was asked in. A window closed or gone to another board, though
+  /// written in, leaves the other whole. Others see one pointer, and the notice of an edit they ended comes to the window
+  /// written in. A move takes both windows along, a deletion leaves one at the least, and sleep and a quit lose nothing.
+  @MainActor fileprivate static func twoWindows(_ d: Driver) {
+    let name = "two-windows", lib = Library.shared!, store = lib.spaces.local.store
+    skipUnlessVisible(name, d)
+    func done(_ failure: String?) -> Never { finish(name, failure) }
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { done(what()) } }
+    var id = d.wc.boardID!, a = d, b = d
+    let card = store.board(id).cards[0].id, beside = store.board(id).cards[1].id, lane = store.board(id).lanes[0].id
+    var doc: BoardDocument { a.wc.document as! BoardDocument }
+    func text(_ o: Driver) -> String { o.board.card(card)?.text ?? "none" }
+    func another() -> Driver {
+      guard let wc = lib.show(id, in: nil) else { done("no second window") }
+      wc.window!.layoutIfNeeded()
+      return Driver(wc)
+    }
+    /// An app not in front has no key window to make.
+    func goTo(_ o: Driver) {
+      o.window.makeKeyAndOrderFront(nil)
+      if !o.window.isKeyWindow { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: o.window) }
+    }
+    func undoes(_ o: Driver, _ what: String, _ want: String...) { check(o.undoes() == want, "\(what): Edit has \(o.undoes()), not \(want)") }
+    func undo(_ o: Driver) { o.key("z", code: 6, mods: .command) }
+    func write(_ o: Driver, _ text: String) {
+      o.canvas.beginEdit(card)
+      o.type(text)
+    }
+    let ground = NSPoint(x: 700, y: 300)
+    var space: Spaces.Group!, other = ""
+    let steps: [(Double, @MainActor () -> Void)] = [
+      (0.5, {
+        b = another()
+        check(b.wc !== a.wc && b.wc.boardID == id && lib.documents.count == 1 && doc.boardWindows.count == 2, "the board has \(doc.boardWindows.count) windows, \(lib.documents.count) boards are open")
+        check(a.model === b.model && a.window.undoManager === b.window.undoManager && a.window.title == b.window.title, "the windows are not on one board")
+      }),
+      (0.5, {
+        a.wc.place(origin: NSPoint(x: -100, y: -100), zoom: 1)
+        b.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.5)
+        let at = (a.wc.board!.here, b.wc.board!.here)
+        a.canvas.selection = [beside]
+        goTo(a)
+        write(a, " typed\nand more")
+        check(b.canvas.selection.isEmpty && b.canvas.heights == a.canvas.heights, "the other window measures or selects otherwise")
+        check(b.canvas.cardLayers[card]?.rect == b.canvas.doc(b.canvas.drawnRect(b.board.card(card)!)), "the other window draws the card at \(String(describing: b.canvas.cardLayers[card]?.rect))")
+        goTo(b)
+        b.click(ground)
+        b.click(NSPoint(x: 500, y: 10))
+        check(a.canvas.editingID == card && b.canvas.selection == [beside], "a click in the other window ended the writing, or selected \(b.canvas.selection)")
+        b.click(NSPoint(x: 10, y: 10))
+        check(a.canvas.editingID == card && b.canvas.selection == [card] && b.canvas.drag == nil, "a click on the card written in ended the writing")
+        check(a.wc.board!.here == at.0 && b.wc.board!.here == at.1, "a window moved")
+        undoes(b, "beside the writing", "Undo Edit Card", "-")
+        b.doubleClick(NSPoint(x: 10, y: 10))
+        check(a.canvas.editing == nil && b.canvas.editingID == card && b.canvas.editing?.view.string == "Needle typed\nand more", "the card did not go on in the other window")
+        check(a.window.firstResponder === a.canvas, "the window written in left its keys with \(String(describing: a.window.firstResponder))")
+        b.type(" on")
+        check(text(a) == "Needle typed\nand more on", "the card reads “\(text(a))”")
+      }),
+      (0.5, {
+        shot(a, "two-windows-beside")
+        shot(b, "two-windows-writing")
+        undo(b)
+        check(b.canvas.editingID == card && text(b) == "Needle typed\nand more", "⌘Z in the window written in left “\(text(b))”")
+        b.key("z", code: 6, mods: [.command, .shift])
+        check(text(b) == "Needle typed\nand more on", "⇧⌘Z in the window written in left “\(text(b))”")
+        // out of its sight: the undo in the other goes nowhere here
+        b.wc.place(origin: NSPoint(x: 4000, y: 3000), zoom: 1)
+        let there = b.wc.board!.here
+        goTo(a)
+        undo(a)
+        check(b.canvas.editing == nil && text(a) == "Needle typed\nand more", "⌘Z in the other window left “\(text(a))”")
+        undoes(a, "after ⌘Z", "Undo Edit Card", "Redo Edit Card")
+        undoes(b, "after ⌘Z", "Undo Edit Card", "Redo Edit Card")
+        undo(a)
+        check(text(a) == "Needle", "a second ⌘Z left “\(text(a))”")
+        check(b.wc.board!.here == there && b.canvas.showing.minX == 4000, "⌘Z in one window moved the other")
+        b.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.5)
+        goTo(b)
+        b.key("z", code: 6, mods: [.command, .shift])
+        check(text(a) == "Needle typed\nand more", "⇧⌘Z in the other window left “\(text(a))”")
+      }),
+      (0.5, {
+        write(a, "!")
+        let from = NSPoint(x: 500, y: 10)
+        b.mouse(.leftMouseDown, from)
+        for x in stride(from: 500.0, through: 605, by: 15) { b.mouse(.leftMouseDragged, NSPoint(x: x, y: 170)) }
+        check(a.canvas.editing == nil && text(a).hasSuffix("!"), "the drag did not finish the writing")
+        for o in [a, b] {
+          guard let r = o.canvas.cardLayers[beside]?.rect else { done("the card dragged is not drawn") }
+          check(abs(r.minX - 585) < 1 && abs(r.minY - 160) < 1, "the card dragged is drawn at \(r.origin)")
+        }
+        b.mouse(.leftMouseUp, NSPoint(x: 605, y: 170))
+        for o in [a, b] { check(o.canvas.cardLayers[beside]?.rect?.origin == NSPoint(x: 576, y: 168), "the card let go is drawn at \(String(describing: o.canvas.cardLayers[beside]?.rect))") }
+        undoes(a, "after a drag in the other window", "Undo Move", "-")
+        a.canvas.beginRename(lane)
+        a.type("Named")
+        undoes(b, "beside a lane's name", "Undo Rename Lane", "-")
+        b.doubleClick(NSPoint(x: 0, y: 400))
+        check(a.board.lane(lane)?.title == "Named" && a.canvas.renaming == nil && b.canvas.editing != nil, "a new card did not finish the lane's name")
+        // left blank, it goes, and with it nothing to undo
+        undoes(a, "beside a blank card", "Undo Rename Lane", "-")
+        undo(a)
+        check(a.board.lane(lane)?.title == "Doing" && a.board.cards.count == 2, "⌘Z beside a blank card left \(a.board.cards.count) cards and “\(a.board.lane(lane)?.title ?? "")”")
+        b.key("f", code: 3, mods: .command)
+      }),
+      (0.5, {
+        check(b.wc.scrollView.isFindBarVisible && !a.wc.scrollView.isFindBarVisible, "Find is not the one window's own")
+        b.window.makeFirstResponder(b.canvas)
+        write(a, " closed")
+        a.window.performClose(nil)
+        a = b
+        check(lib.documents.count == 1 && doc.boardWindows.map(\.window) == [b.window], "a window closed left \(doc.boardWindows.count)")
+        check(text(b).hasSuffix("! closed"), "a window closed left “\(text(b))”")
+        undoes(b, "a window closed", "Undo Edit Card", "-")
+        // stacked as the window left measures
+        b.model.perform("Lane") { $0.cards[1].x = 984; $0.cards[1].y = 400 }
+        check(b.board.card(beside)?.y == 72, "a window closed left the lane unstacked, the card at \(b.board.card(beside)?.y ?? -1)")
+        undo(b)
+        undo(b)
+        check(text(b).hasSuffix("!"), "⌘Z once a window closed left “\(text(b))”")
+        a = another()
+      }),
+      (0.5, {
+        check(store.board(id).card(card)?.text == text(b), "stored is “\(store.board(id).card(card)?.text ?? "")”, not “\(text(b))”")
+        other = store.createBoard(title: "Other", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Other")]))
+        write(b, " gone")
+        check(lib.show(other, in: b.wc) === b.wc && b.wc.boardID == other && lib.documents.count == 2, "one window did not go to another board")
+        check(text(a).hasSuffix("! gone") && a.canvas.editing == nil && !a.model.inGesture && a.window.undoManager === a.model.undoManager, "the window that stayed has “\(text(a))”")
+        undoes(a, "the other window gone", "Undo Edit Card", "-")
+        undoes(b, "gone to another board", "-", "-")
+        check(lib.show(id, in: b.wc) === b.wc && lib.documents.count == 1 && doc.boardWindows.count == 2, "the window did not come back")
+        // asleep and awake, the writing goes on
+        write(a, " asleep")
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.post(name: NSWorkspace.willSleepNotification, object: nil)
+        check(a.canvas.editingID == card && store.board(id).card(card)?.text == text(a), "asleep, “\(store.board(id).card(card)?.text ?? "")” is stored")
+        nc.post(name: NSWorkspace.didWakeNotification, object: nil)
+        HeldServer.answers = true
+        HeldServer.relay = "wss://held.invalid/"
+        space = HeldServer.space()
+        a.wc.place(origin: NSPoint(x: -100, y: -100), zoom: 1)
+        b.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.5)
+        let at = [a, b].map { $0.wc.board!.here }
+        lib.move(id, to: space)
+        id = a.wc.boardID ?? ""
+        check(space.store.title(of: id) != nil && b.wc.boardID == id && lib.documents.count == 1 && doc.boardWindows.count == 2, "a move left a window behind")
+        check(zip([a, b], at).allSatisfy { $0.wc.board!.here.isNear($1) }, "a move left the windows at \([a, b].map { $0.wc.board!.here }), not \(at)")
+        check(a.board.cards.contains { $0.text.hasSuffix(" asleep") }, "a move lost what was typed")
+      }),
+      (1.5, {
+        guard let live = space.live else { done("no live layer") }
+        func cursor() -> String { Mirror(reflecting: live).children.first { $0.label == "cursor" }.map { "\($0.value)" } ?? "none" }
+        @MainActor func point(_ o: Driver, _ x: Double) {
+          o.canvas.core.hover(at: Point(x: x, y: 0))
+          o.canvas.onPointer?(NSPoint(x: x, y: 0))
+        }
+        goTo(a)
+        point(a, 11)
+        point(b, 22)
+        check(cursor().contains("11.0"), "others see the pointer \(cursor()), not the front window's")
+        goTo(b)
+        check(cursor().contains("22.0"), "others see the pointer \(cursor()), not that of the window gone to")
+        // theirs reaches both windows, the notice the one written in
+        let mine = a.board.cards.first { $0.text.hasSuffix(" asleep") }!.id
+        goTo(a)
+        a.canvas.beginEdit(mine)
+        a.type(" and more")
+        doc.binding.flush()
+        elsewhere(space, id) { space.store.apply([mine: .fields(["text": .string("Theirs")])]) }
+        check(a.canvas.editing == nil && b.board.card(mine)?.text == "Theirs", "an edit others ended left “\(b.board.card(mine)?.text ?? "")”")
+        check(b.window.attachedSheet == nil && b.wc.whenKey.isEmpty, "the notice came to the window not written in")
+        goTo(a)
+      }),
+      (0.7, {
+        check(a.window.attachedSheet != nil, "no notice in the window written in")
+        a.window.endSheet(a.window.attachedSheet!)
+        elsewhere(space, id) { space.store.deleteBoard(id) }
+        let shown = [a, b].filter { $0.window.isVisible }
+        check(lib.documents.isEmpty && shown.count == 1 && shown[0].wc.boardID == nil, "a board deleted elsewhere left \(shown.count) windows and \(lib.documents.count) boards")
+        a = shown[0]
+        // deleted here, the window it was asked in goes on to the next
+        id = store.createBoard(title: "Third", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Third")]))
+        lib.show(id, in: a.wc)
+        b = another()
+        lib.delete(id, in: lib.spaces.local, from: b.wc)
+        check(b.wc.boardID == other && b.window.isVisible && !a.window.isVisible && lib.documents.count == 1, "a board deleted here left \(lib.documents.count) boards, the window at \(b.wc.boardID ?? "none")")
+      }),
+      (0.5, {
+        id = store.createBoard(title: "Fourth", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Fourth")]))
+        lib.show(id, in: b.wc)
+        a = another()
+      }),
+      (0.5, {
+        a.wc.place(origin: NSPoint(x: -100, y: -100), zoom: 1)
+        b.wc.place(origin: NSPoint(x: -300, y: -200), zoom: 0.5)
+        goTo(a)
+        write(b, " at the quit")
+        lib.quit()
+        check(store.board(id).card(card)?.text == "Fourth at the quit", "a quit saved “\(store.board(id).card(card)?.text ?? "")”")
+        check(lib.places[id]?.isNear(a.wc.board!.here) == true, "a quit kept the board at \(String(describing: lib.places[id]))")
         done(nil)
       }),
     ]
