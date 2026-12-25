@@ -6,6 +6,7 @@ import { animate, motionValue } from "./motion.ts";
 import { DomField, fillFront, frontPoint } from "./field.ts";
 import { forgetMarks, markItem } from "./marks.ts";
 import { drawLinks } from "./links.ts";
+import { drawerWidth } from "./drawer.ts";
 import { Grid } from "./grid.ts";
 import { CameraSurface } from "./surface.ts";
 import { WheelPan } from "./wheel.ts";
@@ -194,9 +195,9 @@ export class View {
     return h;
   }
 
-  /** A turned card is 480 wide, or the screen less 32 pt if that is narrower, but never narrower than its front. */
+  /** A turned card is 480 wide, or what of the screen the board has less 32 pt if that is narrower, but never narrower than its front. */
   backWidth() {
-    return Math.max(R.CARD_W, Math.min(R.BACK_W, (innerWidth - 32) / this.cam.zoom));
+    return Math.max(R.CARD_W, Math.min(R.BACK_W, (innerWidth - drawerWidth() - 32) / this.cam.zoom));
   }
 
   rectOf(c: Card): Rect {
@@ -254,7 +255,7 @@ export class View {
     return this.surface.gridShort();
   }
 
-  /** The board's element, under the bars too, which the board's edge stops at. */
+  /** The board's element right of the drawer, under the bars too, which the board's edge stops at. */
   stage(): Area {
     return this.surface.stage();
   }

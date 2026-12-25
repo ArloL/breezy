@@ -16,6 +16,7 @@ import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
+import { BESIDE, drawerWidth, setDrawer } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
 import type { Person } from "./presence.ts";
@@ -62,10 +63,11 @@ export class Library {
     lib.invite = (saved as { invite?: string | null }).invite ?? null;
     const link = linked();
     if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
-    if (link) left.open = null;
-    lib.showList();
+    if (link && !lib.beside) left.open = null;
+    lib.renderList();
+    if (left.open) lib.open(left.open);
+    else lib.close();
     if (link) lib.join(link);
-    else if (left.open) lib.open(left.open);
     lib.going = false;
     lib.enter();
     spaces.syncAll();
@@ -91,13 +93,19 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
-  /** The open board's camera and window as opened or last kept, and whether that is its place in `left`. */
+  /** The open board's camera and size, right of the drawer, as opened or last kept, and whether that is its place in `left`. */
   kept?: { cam: Cam; size: Size; saved: boolean };
   /** Until the open board's first sync is in, or, of one that opened empty, its first things, or its person touches anything:
    * the camera it opened with, whether that showed any of it, and when its space had last synced. */
   private opened: { cam: Cam; empty: boolean; seen: boolean; synced: number } | null = null;
   /** While the page starts, or the app itself goes back: what shows is not the history's to say. */
   private going = true;
+  /** Which of the history's entries shows, counted from the app's first. */
+  private at = 0;
+  /** Whether the list stands beside the board, in the drawer, or is a page of its own. */
+  private readonly wide = matchMedia(BESIDE);
+  /** What the list shows as drawn. */
+  private listed = "";
   /** An invite link the open page was sent to, asked about once its entry is left. */
   private link: string | null = null;
   /** An opened invite link not yet joined or refused, offered on the list. */
@@ -160,6 +168,7 @@ export class Library {
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
+    this.wide.addEventListener("change", () => this.fit(), { signal });
     addEventListener("popstate", () => this.wentTo(), { signal });
     for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, () => this.enter(), { signal, capture: true, passive: true });
     const change = app.model.onChange;
@@ -237,7 +246,7 @@ export class Library {
 
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
     if (this.id && group === this.group && boards.has(this.id)) {
-      if (group.store.title(this.id) === null) this.showList();
+      if (group.store.title(this.id) === null) this.close();
       else if (remote) {
         this.binding!.pull();
         // records pushed through the relay come with no status
@@ -247,20 +256,27 @@ export class Library {
     }
     // after the list, as the edit it ends writes what was typed last
     if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
-    if (!this.id) this.renderList();
+    if (this.listShows) this.renderList();
     this.app.ui.updateSync();
   }
 
-  /** Makes the history say what shows: the list's entry and, on it, the open board's. A browser's Back skips what a page
-   * adds with nothing pressed, so an app that starts on a board adds its entry at the first press. */
+  /** Makes the history say what shows: the list's entry and, on it, the open board's; beside the drawer each board shown,
+   * the first in the place of the list's, which `n` 0 tells. A browser's Back skips what a page adds with nothing pressed,
+   * so an app that starts on a board adds its entry at the first press. */
   private enter() {
     if (this.going) return;
-    const at = history.state?.board;
-    if (!this.id && at) {
+    // one from before `n` has the list's under it
+    const { id, beside } = this, at = history.state?.board, n = history.state ? (history.state.n ?? 1) : 0;
+    const pressed = navigator.userActivation?.hasBeenActive !== false;
+    this.at = n;
+    if (at === id) return;
+    if (!id) {
+      if (beside || !at) return;
+      if (!n) return history.replaceState(null, "");
       this.going = true;
       history.back();
-    } else if (this.id && at && at !== this.id) history.replaceState({ board: this.id }, "");
-    else if (this.id && !at && navigator.userActivation?.hasBeenActive !== false) history.pushState({ board: this.id }, "");
+    } else if (beside ? !at : at) history.replaceState({ board: id, n }, "");
+    else if (pressed) history.pushState({ board: id, n: (this.at = n + 1) }, "");
   }
 
   /** The browser went to another entry: its Back or Forward, the app's own way back to the list, or an invite link. */
@@ -273,32 +289,94 @@ export class Library {
     this.going = false;
     this.link = null;
     if (going) this.enter();
+    else if (this.beside) this.wentBeside(id);
     else if (id) this.open(id);
-    else this.showList();
+    else this.close();
     if (link) void this.join(link);
   }
 
+  /** To another board's entry beside the drawer, past those of boards since deleted; with none left to go to, or at the
+   * list's entry, from when the window was narrow, the board stays. */
+  private wentBeside(id: string | undefined) {
+    const back = (history.state?.n ?? 0) < this.at;
+    if (id && this.spaces.groupOf(id)) this.open(id);
+    else if (id && !(back && !history.state.n)) {
+      this.at = history.state.n ?? 1;
+      history.go(back ? -1 : 1);
+    } else if (this.id) history.replaceState({ board: this.id, n: 0 }, "");
+    this.at = history.state?.n ?? 0;
+  }
+
+  /** Whether the window has room for the list beside the board. */
+  get beside() {
+    return this.wide.matches;
+  }
+
+  /** Whether the list is in sight, on its page or in the drawer. */
+  private get listShows() {
+    return !this.id || drawerWidth() > 0;
+  }
+
+  /** The window has room for both now, or no more: what shows stays open where it is, or with no board open, the list. */
+  private fit() {
+    this.app.ui.closeMenu();
+    this.placeDrawer();
+    this.enter();
+  }
+
+  /** The button at the top left: the drawer, or the list's page. */
+  toggleList() {
+    if (!this.beside) return this.close();
+    this.left.drawer = !this.left.drawer;
+    this.placeDrawer(true);
+  }
+
+  /** Has the drawer as it was left, or open with no board to show, and what of the board begins at its edge go along. */
+  private placeDrawer(slide = false) {
+    const by = setDrawer(this.beside ? !this.id || this.left.drawer : null, slide), { view } = this.app;
+    if (this.id && by) {
+      const goal = view.camera.goal(), to = { ...goal, x: goal.x + by };
+      if (slide) {
+        view.takeIn(to);
+        view.setCamera(to, true);
+        this.app.revealEditing();
+      } else view.openAt(to);
+      // where it is going, as a page loaded again at once may save nothing more
+      this.keepPlace(to);
+      // a turned card is as wide as the board has room
+      view.invalidate();
+    }
+    if (this.listShows) this.renderList();
+    this.updateLive();
+  }
+
   open(id: string) {
+    // clicked in the drawer
+    if (id === this.id && this.beside) return;
     this.app.ui.closeMenu();
     this.keepPlace();
     // off the board being left, where the others would see it stay
     if (id !== this.id) this.pointerAt(null);
+    // while the board it is typed on is still the one shown
+    if (this.id) this.app.endEditing();
     this.binding?.flush();
     this.binding = null;
     this.session?.close();
     this.session = null;
     const group = this.spaces.groupOf(id);
-    if (!group) return this.showList();
+    if (!group) return this.close();
     this.id = id;
     this.group = group;
     const b = group.store.board(id);
     this.restack(b);
     document.body.dataset.screen = "board";
     this.left.open = id;
-    const size = this.size(), left = this.left.place(id), at = left && reopenAt(left, size, this.items(b), this.app.view.area());
-    this.app.load(b, at);
+    setDrawer(this.beside ? this.left.drawer : null);
+    const size = this.size(), edge = drawerWidth(), area = this.app.view.area(), left = this.left.place(id);
+    const at = left && reopenAt(left, size, this.items(b), { ...area, left: area.left - edge, right: area.right - edge });
+    this.app.load(b, at && { ...at, x: at.x + edge });
     const cam = { ...this.app.view.cam };
-    this.kept = { cam, size, saved: Boolean(at) };
+    this.kept = { cam: { ...cam, x: cam.x - edge }, size, saved: Boolean(at) };
     this.opened = { cam, empty: !this.items(b).length, seen: inSight(this.items(b), cam, this.app.view.area()), synced: group.engine.lastCycle };
     this.keepPlace();
     this.binding = new Binding(group.store, this.app.model, id, this.restack);
@@ -315,6 +393,7 @@ export class Library {
     this.updateLive();
     this.showPresence(true);
     this.nameTab();
+    this.markOpen(true);
     this.enter();
   }
 
@@ -336,29 +415,39 @@ export class Library {
     return [...b.cards.map((c) => this.app.view.rectOf(c)), ...b.lanes];
   }
 
-  /** The board's size on screen. A phone's keyboard shortens the page in the Home Screen app, and hides the board's end
+  /** The board's size on screen, right of the drawer. A phone's keyboard shortens the page in the Home Screen app, and hides the board's end
    * rather than moving it: there, the tallest seen at this width. */
   private size(): Size {
-    const { clientWidth: w, clientHeight: h } = document.getElementById("board")!, was = this.kept?.size;
+    const { clientWidth, clientHeight: h } = document.getElementById("board")!, was = this.kept?.size, w = clientWidth - drawerWidth();
     return was?.w === w && was.h > h && matchMedia("(pointer: coarse)").matches ? was : { w, h };
   }
 
-  /** Keeps where the open board is, if it moved, or opened at no kept place and shows something by now: as it is left, and
+  /** Keeps where the open board is, at camera `at`, if it moved, or opened at no kept place and shows something by now: as it is left, and
    * each second, as an app may be killed unasked. */
-  private keepPlace() {
+  private keepPlace(at: Cam = this.app.view.cam) {
     if (!this.id || !this.kept) return;
-    const cam = { ...this.app.view.cam }, size = this.size(), was = this.kept;
+    const cam = { ...at, x: at.x - drawerWidth() }, size = this.size(), was = this.kept;
     const moved = !same(cam, was.cam) || size.w !== was.size.w || size.h !== was.size.h;
-    if (!moved && (was.saved || !inSight(this.items(this.app.model.board), cam, this.app.view.area()))) return;
+    if (!moved && (was.saved || !inSight(this.items(this.app.model.board), at, this.app.view.area()))) return;
     this.kept = { cam, size, saved: true };
     this.left.keepPlace(this.id, placeOf(cam, size));
   }
 
-  showList() {
+  /** The list, in the drawer beside the open board, or on its page. */
+  private showList() {
+    if (!this.beside || !this.id) return this.close();
+    this.left.drawer = true;
+    this.placeDrawer(true);
+  }
+
+  /** No board: the list's page, or the drawer and beside it nothing. */
+  private close() {
     this.app.ui.closeMenu();
     this.keepPlace();
     this.pointerAt(null);
     if (this.id) this.left.open = null;
+    // open from here on, as with nothing beside it none could open it
+    if (this.beside) this.left.drawer = true;
     this.app.endEditing();
     this.binding?.flush();
     this.binding = null;
@@ -367,9 +456,8 @@ export class Library {
     this.id = null;
     this.group = null;
     document.body.dataset.screen = "boards";
-    this.renderList();
+    this.placeDrawer();
     this.app.ui.updateSync();
-    this.updateLive();
     this.showPresence(true);
     this.nameTab();
     this.enter();
@@ -379,9 +467,22 @@ export class Library {
   renderList() {
     const { spaces } = this;
     const shown = spaces.groups().filter((g) => g.space || !spaces.spaces.length || g.store.boards().length);
-    document.querySelector(".boards-groups")!.replaceChildren(...this.renderInvite(), ...shown.map((g) => this.renderGroup(g)));
+    // only when it reads otherwise: beside a board it is told of every edit, and a press on what is drawn anew is lost
+    const says = JSON.stringify([this.invite, shown.map((g) => [g.key, g.name, g.store.boards().map((b) => [b.id, b.title])])]);
+    if (says !== this.listed) document.querySelector(".boards-groups")!.replaceChildren(...this.renderInvite(), ...shown.map((g) => this.renderGroup(g)));
+    this.listed = says;
+    this.markOpen();
     this.renderStatus();
     this.renderPeople();
+  }
+
+  /** Marks the open board's row; `show` scrolls to it. */
+  private markOpen(show = false) {
+    for (const row of document.querySelectorAll<HTMLElement>(".boards-list li[data-board]")) {
+      const open = row.dataset.board === this.id;
+      row.querySelector(".open")!.ariaCurrent = open ? "page" : null;
+      if (open && show && drawerWidth()) row.scrollIntoView({ block: "nearest" });
+    }
   }
 
   private renderInvite(): HTMLElement[] {
@@ -402,7 +503,7 @@ export class Library {
   private keepInvite(link: string | null) {
     this.invite = link;
     if (!this.spaces.readOnly) void storage.save("invite", link);
-    if (!this.id) this.renderList();
+    if (this.listShows) this.renderList();
   }
 
   renderGroup(g: Group) {
@@ -444,7 +545,11 @@ export class Library {
     const open = document.createElement("button");
     open.className = "open";
     open.textContent = title || "Untitled";
-    open.addEventListener("click", () => this.open(id));
+    open.addEventListener("click", (e) => {
+      // after a click, not a key's, which says 0, the keys are the board's
+      if (e.detail) open.blur();
+      this.open(id);
+    });
     const edit = document.createElement("button");
     edit.className = "edit";
     edit.setAttribute("aria-label", `Rename, move or delete ${title || "Untitled"}`);
@@ -465,11 +570,11 @@ export class Library {
     return this.group?.live ?? null;
   }
 
-  /** Connects each space's live layer while the app shows it, its board or the list, and says what is open. */
+  /** Connects each space's live layer while the app shows it, its board or the list, and says which board is open. */
   updateLive() {
     for (const g of this.spaces.spaces) {
       if (!g.live) continue;
-      if (!document.hidden && (!this.id || this.group === g)) g.live.connect();
+      if (!document.hidden && (this.listShows || this.group === g)) g.live.connect();
       else if (document.hidden) this.collab(g).hidden();
       else g.live.close();
       const here = this.group === g;
@@ -520,7 +625,7 @@ export class Library {
         this.liveDirty = false;
         this.updateLive();
         this.app.ui.updateSync();
-        if (!this.id) this.renderPeople();
+        if (this.listShows) this.renderPeople();
       }
       if (!this.live || !this.id) return;
       this.showPresence(false, true);
@@ -670,7 +775,9 @@ export class Library {
       message: group.space ? `${group.live?.othersOn(id) ?? ""}It is deleted on every device in “${group.name}”. This can’t be undone.` : "This can’t be undone.",
       ok: null, danger: "Delete",
     });
-    if (sure?.danger) group.store.deleteBoard(id);
+    if (!sure?.danger) return;
+    this.settle(id);
+    group.store.deleteBoard(id);
   }
 
   async moveBoard(id = this.menuBoard) {
@@ -685,8 +792,23 @@ export class Library {
       const sure = await ask({ title: `Move “${title}” to “${target.name}”?`, message: `${group.live?.othersOn(id) ?? ""}It is removed from “${group.name}” on every device.`, ok: "Move" });
       if (!sure) return;
     }
-    if (await this.spaces.move(id, target)) return;
+    const open = this.id === id;
+    this.settle(id);
+    const moved = await this.spaces.move(id, target);
+    if (moved && open && !this.id) {
+      const place = this.left.place(id);
+      if (place) this.left.keepPlace(moved, place);
+      this.open(moved);
+    }
+    if (moved) return;
     await ask({ title: "Boards can’t be saved on this device", message: `“${title}” stays in “${group.name}”.`, cancel: null });
+  }
+
+  /** Writes what is still to be written of board `id`, open beside the list, before it goes from where it is. */
+  private settle(id: string) {
+    if (id !== this.id) return;
+    this.app.endEditing();
+    this.binding?.flush();
   }
 
   /** The ⋯ menu's lines: whether boards can be saved, and the open board's space status. */
@@ -762,7 +884,7 @@ export class Library {
     const lost = n ? `, but ${n === 1 ? "1 change that hasn’t" : `${n} changes that haven’t`} reached the server yet ${n === 1 ? "is" : "are"} lost` : "";
     const sure = await ask({ title: `Leave “${g.name}”?`, message: `Its boards are removed from this device. Others in the space keep them${lost}.`, ok: null, danger: "Leave" });
     if (!sure?.danger) return;
-    if (this.group === g) this.showList();
+    if (this.group === g) this.close();
     try {
       await this.spaces.leave(g);
     } finally {

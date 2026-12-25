@@ -91,6 +91,15 @@ export class Left {
     } catch {}
   }
 
+  /** Whether the drawer is open, where there is one: until it was first closed, too. */
+  get drawer(): boolean {
+    return this.saved.drawer !== false;
+  }
+
+  set drawer(open: boolean) {
+    if (open !== this.drawer) this.keep("drawer", open);
+  }
+
   place(id: string) {
     return this.saved[`place:${id}`] as Place | undefined;
   }

@@ -7,6 +7,7 @@ import { phoneText } from "./text-size.ts";
 import { animate } from "./motion.ts";
 import { clampZoom } from "./view.ts";
 import { composingKey } from "./ime.ts";
+import { drawerWidth } from "./drawer.ts";
 import type { App, Match } from "./app.ts";
 
 const KEYS_H = 44;
@@ -55,7 +56,7 @@ export class UI {
     this.matches = [];
     this.index = -1;
     this.$ = <E extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<E>(sel)!;
-    this.menus = new Menus({ pick: (b) => (haptic(), this.act(b.dataset.act, b)), hover: haptic });
+    this.menus = new Menus({ pick: (b) => (haptic(), this.act(b.dataset.act, b)), hover: haptic, place: (opener, menu) => this.placeMore(opener, menu) });
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-act]")) {
       const menu = MENUS[b.dataset.act!];
       if (menu) this.menus.attach(b, this.$(menu));
@@ -118,7 +119,7 @@ export class UI {
   act(name: string | undefined, b?: HTMLElement) {
     const app = this.app;
     switch (name) {
-      case "boards": return app.library?.showList();
+      case "boards": return app.library?.toggleList();
       case "undo": return app.undo();
       case "redo": return app.redo();
       case "search": return this.openFind();
@@ -235,7 +236,7 @@ export class UI {
     scrollTo(0, 0);
   }
 
-  /** The part of the screen the board shows through: below the bars, above the keyboard, the keys bar and the bottom bar. */
+  /** The part of the screen the board shows through: right of the drawer, below the bars, above the keyboard, the keys bar and the bottom bar. */
   area() {
     const vv = visualViewport!;
     const above = this.$("#find").hidden ? this.$("#top") : this.$("#find");
@@ -246,7 +247,7 @@ export class UI {
     const top = vv.pageTop - scrollY - origin;
     const visible = top + vv.height - (this.app.state.editing ? KEYS_H : 0);
     const bottom = bar.hidden ? visible : Math.min(visible, bar.getBoundingClientRect().top - origin);
-    return { top: Math.max(above.getBoundingClientRect().bottom - origin, top), bottom, left: 0, right: innerWidth };
+    return { top: Math.max(above.getBoundingClientRect().bottom - origin, top), bottom, left: drawerWidth(), right: innerWidth };
   }
 
   /** A light tap on an iPhone or Android phone. */
@@ -270,6 +271,13 @@ export class UI {
   closeMenu() {
     this.menus.close();
     this.$('[data-act="version"]').textContent = "Version";
+  }
+
+  /** More opens under the drawer's button where that asked for it, else at the window's right, as style.css has it. */
+  private placeMore(opener: HTMLElement, menu: HTMLElement) {
+    if (menu !== this.$(MENUS.more!)) return;
+    const r = drawerWidth() && opener.closest("#boards") ? opener.getBoundingClientRect() : null;
+    Object.assign(menu.style, r ? { top: `${r.bottom + 6}px`, left: "12px", right: "auto", transformOrigin: `${r.x + r.width / 2 - 12}px 0` } : { top: "", left: "", right: "", transformOrigin: "" });
   }
 
   /** Opens the find bar, with `text` to find if given. */

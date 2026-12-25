@@ -120,7 +120,7 @@ export class App {
     const v = this.view;
     this.frames = new FrameRecorder(this.flight, {
       cam: () => v.cam,
-      stage: () => { const a = v.stage(); return { w: a.right - a.left, h: a.bottom - a.top }; },
+      stage: () => { const a = v.stage(); return { w: a.right - a.left, h: a.bottom - a.top, left: a.left }; },
       board: () => v.board(),
       gridShort: () => v.gridShort(),
       step: (t) => v.camera.stepNow(t),
