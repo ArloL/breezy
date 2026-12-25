@@ -32,7 +32,7 @@ A card held a food order; someone else wanted the same. Making a second card mea
 
 The clipboard carries each card's id and where it stood, and the board pasted to tells "its board" by finding an original's id, or, after a cut, the lane under where it stood.
 
-**Phones.** The selection bar gets Copy, beside Turn over, Colour and Delete, for any selection with cards; Cut stays a key (my call). The + menu gets Paste after Card and Lane (my call). Paste reads the clipboard with `navigator.clipboard.read()`, which on iOS shows its own Paste callout to tap, and on Android may ask once; if the read is refused or holds no cards, it pastes what this page last copied, if anything (my call). Copy writes with `navigator.clipboard.write()`, from the tap itself, as both require.
+**Phones.** The selection bar gets Copy, beside Notes (Front on a turned card), Colour and Delete, for any selection with cards; Cut stays a key (my call). The + menu gets Paste after Card and Lane (my call). Paste reads the clipboard with `navigator.clipboard.read()`, which on iOS shows its own Paste callout to tap, and on Android may ask once; if the read is refused or holds no cards, it pastes what this page last copied, if anything (my call). Copy writes with `navigator.clipboard.write()`, from the tap itself, as both require.
 
 **Plain text.** The selected cards' fronts in reading order, separated by a blank line, for pasting into a message.
 

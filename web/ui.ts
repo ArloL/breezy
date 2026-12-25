@@ -199,6 +199,9 @@ export class UI {
     if (!selecting && this.menus.menu === this.$(".colours .menu")) this.menus.close(true);
     const one = cards.length === 1 && !lanes.length ? cards[0] : null;
     this.$('[data-act="turn"]').hidden = !one;
+    // each names the side the card would turn to
+    this.$('[data-act="turn"]').setAttribute("aria-label", one && s.turned === one.id ? "Front" : "Notes");
+    this.$('[data-act="key-turn"]').textContent = s.editing?.back ? "Front" : "Notes";
     this.$('[data-act="duplicate"]').hidden = !cards.length;
     this.$("#keys").hidden = !s.editing;
     this.place();
