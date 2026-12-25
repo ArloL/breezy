@@ -205,7 +205,7 @@ import BreezyKit
     let alert = NSAlert()
     alert.messageText = "Delete “\(b.title)”?"
     alert.informativeText = row.group.space == nil
-      ? "This can’t be undone." : "It is deleted on every device in “\(row.group.name)”. This can’t be undone."
+      ? "This can’t be undone." : "\(row.group.live?.othersOn(b.id) ?? "")It is deleted on every device in “\(row.group.name)”. This can’t be undone."
     alert.addButton(withTitle: "Delete").hasDestructiveAction = true
     alert.addButton(withTitle: "Cancel")
     alert.beginSheetModal(for: window) { response in

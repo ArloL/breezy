@@ -1094,6 +1094,12 @@ export class Live {
     return [...byDevice.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** Who else is on `board`, as a sentence ahead of a question about it, or nothing. */
+  othersOn(board: string): string {
+    const names = this.people(board).map((p) => p.name || "Someone");
+    return names.length ? `${names.join(" and ")} ${names.length > 1 ? "are" : "is"} on it. ` : "";
+  }
+
   /** What the people on `board` have selected, and who. */
   selections(board: string): Map<string, Person> {
     const out = new Map<string, Person>();

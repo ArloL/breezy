@@ -74,6 +74,8 @@ private func colour(_ device: String) -> UInt32 { Person(device: device, name: "
   #expect(b.people(on: B1).first?.colour == colour(a.me.device))
   #expect(b.selections(on: B1)[C1]?.name == "Ana Lima")
   #expect(a.people(on: B1).map(\.name) == ["Bo"])
+  // #551: ahead of the question whether to delete the board
+  #expect([a.othersOn(B1), a.othersOn(B2)] == ["Bo is on it. ", ""])
   #expect(a.people(on: B2).isEmpty)
   #expect(Person(device: newID(), name: " ").initials == "?")
   #expect(Person.palette.contains(colour(newID())))
