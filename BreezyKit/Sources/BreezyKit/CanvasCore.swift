@@ -519,8 +519,9 @@ public struct Hit: Sendable {
     turn(id == turned ? nil : id)
   }
 
+  /// Nothing during a drag, whose step it would end.
   public func deleteSelection() {
-    guard !selection.isEmpty else { return }
+    guard drag == nil, !selection.isEmpty else { return }
     let ids = selection
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()

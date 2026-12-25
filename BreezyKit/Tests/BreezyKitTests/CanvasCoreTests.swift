@@ -301,6 +301,19 @@ func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bo
   #expect(c.turned == nil)
 }
 
+@MainActor @Test func deleteDuringADragDoesNothing() {
+  let c = canvas(board([card("a", 0, 0)], [lane("l", 960, 0, 288)]))
+  // a card pressed and then moved, a lane's header and its corner
+  for (p, to) in [(Point(x: 10, y: 10), Point(x: 300, y: 10)), (Point(x: 1000, y: 10), Point(x: 1300, y: 10)), (Point(x: 1240, y: 710), Point(x: 1300, y: 760))] {
+    c.press(at: p)
+    c.key(code: 51, chars: "\u{7f}")
+    c.dragged(to: to)
+    c.deleteSelection()
+    #expect(c.drag != nil && c.model.inGesture && c.board.card("a") != nil && c.board.lane("l") != nil)
+    c.cancel()
+  }
+}
+
 @MainActor @Test func aPressMovingExactlyThreePointsStaysAClick() {
   let c = canvas(board([card("a", 0, 0)]))
   c.press(at: Point(x: 10, y: 10))
