@@ -302,6 +302,23 @@ test("keys typed after a refused edit do nothing until a press, Esc, an arrow, o
   }
 });
 
+test("keys typed after a double-click on a card or lane the other has only just made, which this board has not yet, do nothing (#608)", () => {
+  for (const made of ["card", "lane"]) {
+    const { app: a, mouse } = app();
+    a.state.taken = new Map([["new", { device: "b", name: "B", colour: "#000" }]]);
+    if (made === "card") a.beginEdit("new");
+    else a.beginRename("new");
+    assert.equal(a.state.refused, "new");
+    let t = Math.ceil(performance.now());
+    for (const key of ["a", "b", "c", " ", "3", " ", "l", " ", "x", "Backspace"]) {
+      a.keyed((t += 300));
+      const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+      if (cmd) perform(a, cmd, mouse);
+    }
+    assert.deepEqual(a.model.board, board(), made);
+  }
+});
+
 test("a sentence typed on while the other lets go of the card runs no shortcuts", () => {
   const { app: a } = app();
   a.state.taken = new Map([["l", { device: "b", name: "B", colour: "#000" }]]);

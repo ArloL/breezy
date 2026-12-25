@@ -82,6 +82,24 @@ import Testing
   #expect(c.refused == nil)
 }
 
+/// #608: a card or lane the other has only just made shows before this board has it.
+@MainActor @Test(arguments: [false, true])
+func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bool) {
+  let c = canvas(board([card("a", 0, 0)]))
+  var made: [Point] = []
+  c.onDoubleClick = { made.append($0) }
+  let theirs = aLane ? board([card("a", 0, 0)], [lane("new", 480, 0, 288)]) : board([card("a", 0, 0), card("new", 480, 0)])
+  c.shown = { theirs }
+  c.taken = { ["new"] }
+  let p = Point(x: 490, y: 10)
+  c.press(at: p)
+  #expect(c.selection.isEmpty)
+  #expect(c.drag == nil)
+  c.press(at: p, clickCount: 2)
+  #expect(c.refused == "new")
+  #expect(made.isEmpty)
+}
+
 @MainActor @Test func keysTypedAfterARefusedEditGoNowhere() {
   let c = canvas(board([card("a", 0, 0)]))
   c.taken = { ["a"] }
