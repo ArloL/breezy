@@ -28,6 +28,17 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT.replace("dates", "days"));
   }));
 
+  test(`a right or middle click on a button presses nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const card = (await page.locator('[data-id="c-offsite"]').boundingBox())!;
+    await page.mouse.click(card.x + 5, card.y + 5);
+    for (const button of ["right", "middle"] as const) {
+      await page.click('[data-act="delete"]', { button });
+      await page.click('#top [data-act="more"]', { button });
+    }
+    assert.equal(await page.locator('[data-id="c-offsite"]').count(), 1);
+    assert.equal(await page.locator(".menu.more").isHidden(), true);
+  }));
+
   // Chromium alone counts taps as clicks, and only CDP's touches are the browser's own gesture
   if (engine === "chromium") test(`a third quick tap on a card selects no text, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const at = await middleOf(page, "dates"), touch = await page.context().newCDPSession(page);

@@ -47,7 +47,7 @@ export function track(
   const glass = el.closest(".pill, .selection, .plus");
   let tracker: PressTracker | null = null;
   el.addEventListener("pointerdown", (e) => {
-    if (el.disabled || tracker) return;
+    if (el.disabled || tracker || e.button !== 0) return;
     tracker = new PressTracker(el.getBoundingClientRect());
     el.classList.add("hot");
     if (glass) {
