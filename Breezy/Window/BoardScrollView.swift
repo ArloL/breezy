@@ -1,6 +1,16 @@
 import AppKit
 import BreezyKit
 
+extension NSTextView {
+  /// The undo manager of a field in a board's window goes on to the board's: ⌘Z with no typing left, and ⇧⌘Z even with
+  /// some to bring back, changed the board unseen (#709). That link is cut before `selector` gets to the window.
+  func keepUndo(from selector: Selector!) {
+    let cut = NSSelectorFromString("setNextUndoManager:")
+    guard selector == Selector(("undo:")) || selector == Selector(("redo:")), let typing = undoManager, typing.responds(to: cut) else { return }
+    typing.perform(cut, with: nil)
+  }
+}
+
 /// ⌘-scroll zooms around the pointer; pinch is the scroll view's own. Zoom commands spring, and a
 /// scroll or pinch catches the spring where it is. Springs hold their points in the document's own coordinates, the
 /// board's, which stay put as the board grows at its left or top, where the clip view's move.
@@ -58,14 +68,9 @@ final class BoardScrollView: NSScrollView {
     return editor
   }
 
-  /// The Find field's undo manager goes on to the board's: ⌘Z with no typing left, and ⇧⌘Z even with some to bring back,
-  /// changed the board unseen (#709). AppKit asks here on its way to the window's `undo:`, so that link is cut first.
+  /// AppKit asks here on its way from the Find field to the window's `undo:`.
   override func responds(to selector: Selector!) -> Bool {
-    let cut = NSSelectorFromString("setNextUndoManager:")
-    if selector == Selector(("undo:")) || selector == Selector(("redo:")),
-       let typing = findEditor?.undoManager, typing.responds(to: cut) {
-      typing.perform(cut, with: nil)
-    }
+    findEditor?.keepUndo(from: selector)
     return super.responds(to: selector)
   }
 
@@ -212,6 +217,16 @@ final class BoardScrollView: NSScrollView {
     let at = contentView.bounds.origin
     contentView.scroll(to: NSPoint(x: at.x + d.dx, y: at.y + d.dy))
     reflectScrolledClipView(contentView)
+  }
+
+  /// Has a spring's zoom at its end at once.
+  func finishZoom() {
+    guard let s = spring else { return }
+    stopSpring()
+    let zoom = exp(s.to), by = zoom / magnification, c = clip(s.centre)
+    guard by != 1 else { return }
+    let now = onScreen(c), k = (1 - by) * magnification
+    setMagnification(zoom, centeredAt: NSPoint(x: c.x + (s.at.dx - now.dx) / k, y: c.y + (s.at.dy - now.dy) / k))
   }
 
   /// Ends a spring's zoom or pan where it is.
