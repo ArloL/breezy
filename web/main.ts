@@ -4,7 +4,7 @@ import { readSight, SightWatch, toldOf } from "./sight.ts";
 import { Gestures, HOLD_MS, holdCheck } from "./gestures.ts";
 import { referenceBoard, referenceStart, sampleBoard, stressBoard } from "./sample.ts";
 import { startUpdates } from "./update.ts";
-import { Mouse } from "./mouse.ts";
+import { DOUBLE_MS, Mouse } from "./mouse.ts";
 import { DoubleTap, doubleTapZoom, wheelAction, wheelOnCamera } from "./wheel.ts";
 import { command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
@@ -157,6 +157,8 @@ const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
 /** A mouse press that began on the board, not in an editor, though its double-click may have opened one under it. */
 let boardClick = false;
+/** When a press that counts on from one on the board last came. */
+let pressedBoard = -Infinity;
 // what the frames keep of the pointers: every finger, and where a mouse is; on a native board the fingers come as touches
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
 const framed = (e: PointerEvent, x: number | null, y: number | null) => pan === "native" && touch(e) || app.frames.pointer(e.pointerId, x, y, touch(e));
@@ -172,6 +174,7 @@ addEventListener("pointerdown", (e) => { app.touching = touch(e); }, { capture: 
 board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;
+  pressedBoard = e.timeStamp;
   app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
     if (e.button !== 0) return;
@@ -186,7 +189,12 @@ board.addEventListener("pointerdown", (e) => {
 });
 // A touch's compatibility mousedown comes after pointerup and would take focus from an editor that tap just opened. The
 // mousedown of a double-click that opened an editor would select the word under the pointer, which typing replaces.
-board.addEventListener("mousedown", (e) => (editor(e) && !boardClick) || e.preventDefault());
+// So would a third quick tap, or a fourth, select all the text of the card the second opened.
+board.addEventListener("mousedown", (e) => {
+  const on = e.detail > 1 && !boardClick && e.timeStamp - pressedBoard < DOUBLE_MS;
+  if (on) pressedBoard = e.timeStamp;
+  if (!editor(e) || boardClick || on) e.preventDefault();
+});
 // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
 // Prevented, it would stop every native pan, and the magnifier showed only where the owner expected it without.
 board.addEventListener("touchstart", (e) => editor(e) || pan === "native" || e.preventDefault(), { passive: false });
