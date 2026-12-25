@@ -871,6 +871,7 @@ extension SelfTest {
 extension SelfTest {
   /// ⌘0, ⌘+ and ⌘− hold the selected card's middle still on the screen, all through the zoom and pressed again amid it;
   /// one at the window's edge ends wholly in view, Find open or not; with none selected the window's middle holds (#648).
+  /// What scrolls the view amid the zoom is not undone.
   @MainActor fileprivate static func zoomKeys(_ d: Driver) {
     let name = "zoom-keys", sv = d.wc.scrollView
     let card = d.canvas.frontRect(d.board.card("a")!)
@@ -909,6 +910,29 @@ extension SelfTest {
         }
       }
     }
+    /// A card the zoom leaves half out, double-clicked before the zoom is done, comes into view and stays there.
+    func editedAmid(then: @escaping @MainActor () -> Void) {
+      let b = d.canvas.doc(d.canvas.frontRect(d.board.card("b")!)), size = d.canvas.showing.size
+      d.wc.place(origin: NSPoint(x: b.midX - size.width / 2 - size.width / 0.4 / 2, y: b.midY - size.height / 0.4 / 2), zoom: 0.4)
+      d.key("0", code: 29, mods: .command)
+      d.later(0.6) {
+        MainActor.assumeIsolated {
+          let v = d.canvas.showing
+          if v.contains(b) || !v.intersects(b) || !sv.animating { finish(name, "amid ⌘0: the card at \(b) is not half out of \(v), or the zoom is done") }
+          d.doubleClick(NSPoint(x: b.minX + 20, y: b.midY))
+          d.later(1.5) {
+            MainActor.assumeIsolated {
+              if d.canvas.editingID != "b" { finish(name, "amid ⌘0: a double-click edited \(d.canvas.editingID ?? "nothing")") }
+              if abs(sv.magnification - 1) > 0.001 { finish(name, "amid ⌘0: the zoom is \(sv.magnification)") }
+              if !d.canvas.showing.contains(b) { finish(name, "edited amid ⌘0, the card at \(b) is partly out of \(d.canvas.showing)") }
+              d.canvas.endEditing()
+              d.canvas.selection = []
+              then()
+            }
+          }
+        }
+      }
+    }
     d.wc.place(origin: NSPoint(x: -1400, y: -900), zoom: 0.4)
     d.click(NSPoint(x: 30, y: 20))
     let middle = { @MainActor in NSPoint(x: rect().midX, y: rect().midY) }
@@ -923,11 +947,13 @@ extension SelfTest {
                 d.wc.place(origin: NSPoint(x: -700, y: -500), zoom: 0.5)
                 let mid = NSPoint(x: d.canvas.showing.midX, y: d.canvas.showing.midY)
                 still("⌘0, none selected", [("0", 29)], to: 1, of: { d.canvas.convert(mid, to: nil) }) {
-                  d.key("f", code: 3, mods: .command)
-                  d.later(0.6) {
-                    MainActor.assumeIsolated {
-                      d.canvas.selection = ["a"]
-                      whole("at the edge with Find open") { finish(name, nil) }
+                  editedAmid {
+                    d.key("f", code: 3, mods: .command)
+                    d.later(0.6) {
+                      MainActor.assumeIsolated {
+                        d.canvas.selection = ["a"]
+                        whole("at the edge with Find open") { finish(name, nil) }
+                      }
                     }
                   }
                 }

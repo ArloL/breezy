@@ -5,8 +5,9 @@ import BreezyKit
 /// scroll or pinch catches the spring where it is. Springs hold their points in the document's own coordinates, the
 /// board's, which stay put as the board grows at its left or top, where the clip view's move.
 final class BoardScrollView: NSScrollView {
-  /// `at`: where on screen the zoom holds `centre`, from the clip view's origin.
-  private var spring: (value: Double, v: Double, to: Double, centre: NSPoint, at: CGVector, last: CFTimeInterval)?
+  /// `at`: where on screen the zoom holds `centre`, from the clip view's origin; `left`: where its last frame left that
+  /// origin, in the document's points.
+  private var spring: (value: Double, v: Double, to: Double, centre: NSPoint, at: CGVector, left: NSPoint, last: CFTimeInterval)?
   private var link: CADisplayLink?
   /// A pan the app makes, each axis on the camera's spring, as the web app's camera pans.
   private var pan: (x: Double, vx: Double, y: Double, vy: Double, to: NSPoint, last: CFTimeInterval, link: CADisplayLink)?
@@ -159,11 +160,17 @@ final class BoardScrollView: NSScrollView {
       return setMagnification(z, centeredAt: centre)
     }
     let o = offset
-    spring = (log(magnification), spring?.v ?? 0, log(z), NSPoint(x: centre.x + o.dx, y: centre.y + o.dy), onScreen(centre), CACurrentMediaTime())
+    spring = (log(magnification), spring?.v ?? 0, log(z), NSPoint(x: centre.x + o.dx, y: centre.y + o.dy), onScreen(centre), docOrigin, CACurrentMediaTime())
     guard link == nil else { return }
     let l = displayLink(target: self, selector: #selector(tick(_:)))
     l.add(to: .main, forMode: .common)
     link = l
+  }
+
+  /// The clip view's origin, in the document's points.
+  private var docOrigin: NSPoint {
+    let o = contentView.bounds.origin
+    return NSPoint(x: o.x + offset.dx, y: o.y + offset.dy)
   }
 
   /// Where on screen the clip view's point `p` is, from its origin.
@@ -234,6 +241,9 @@ final class BoardScrollView: NSScrollView {
     guard var s = spring else { return stopSpring() }
     Spring.camera.step(&s.value, &s.v, to: s.to, dt: min(0.064, max(0, link.timestamp - s.last)))
     s.last = link.timestamp
+    // what something else scrolled since the last frame stays: the zoom goes on from there
+    let o = docOrigin
+    if abs(o.x - s.left.x) > 0.01 || abs(o.y - s.left.y) > 0.01 { s.at = onScreen(clip(s.centre)) }
     let done = abs(s.value - s.to) < 1e-5 && abs(s.v) < 1e-4
     if done { stopSpring() } else { spring = s }
     let zoom = exp(done ? s.to : s.value), by = zoom / magnification, c = clip(s.centre)
@@ -242,6 +252,7 @@ final class BoardScrollView: NSScrollView {
     // about the point from which it lands where it belongs
     let now = onScreen(c), slip = CGVector(dx: s.at.dx - now.dx, dy: s.at.dy - now.dy), k = (1 - by) * magnification
     setMagnification(zoom, centeredAt: NSPoint(x: c.x + slip.dx / k, y: c.y + slip.dy / k))
+    spring?.left = docOrigin
   }
 }
 
