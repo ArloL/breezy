@@ -11,6 +11,7 @@ import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
 import { Library } from "./library.ts";
+import type { Goods } from "./library.ts";
 import { ownBoards } from "./owner.ts";
 import { loadState, saveState, takeBoards } from "./sync/idb.ts";
 import { ask, putAway } from "./sheet.ts";
@@ -363,38 +364,59 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
-  let waited = false, opened: Promise<Library>;
+  let waits = 0, waited = false, opened: Promise<Library> | undefined, ending: Promise<unknown> | undefined, gave: Goods | undefined;
+  const phone = matchMedia("(pointer: coarse)").matches;
   const owned = () => {
     if (waited) putAway();
     waited = false;
+    waits++;
   };
-  await ownBoards({
+  const goods = await ownBoards<Goods>({
     locks: globalThis.BroadcastChannel && navigator.locks,
     channel: globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards"),
     page: globalThis,
+    inPlace: !phone,
     // no phone checks it: a page iOS froze as it read first would keep every other from the store
-    stamp: { write: (id) => (matchMedia("(pointer: coarse)").matches ? saveState("owner", id) : takeBoards(id)).catch(() => {}), read: () => loadState("owner").catch(() => null) },
+    stamp: { write: (id) => (phone ? saveState("owner", id) : takeBoards(id)).catch(() => {}), read: () => loadState("owner").catch(() => null) },
     waiting: async (useHere) => {
+      const wait = ++waits;
       waited = true;
+      // 1 s, should storage not answer
+      await Promise.race([ending, new Promise((r) => setTimeout(r, 1000))]);
+      const unsaved = (await opened)?.unsaved;
+      const message = unsaved ? `Not saved here: “${unsaved}”` : unsaved === "" ? "The last change here wasn’t saved." : "";
       // shown again until the boards come, as the other tab may not answer
-      for (;;) {
-        await ask({ title: "Breezy is open in another tab", ok: "Use Here", cancel: null });
+      while (wait === waits) {
+        await ask({ title: "Breezy is open in another tab", message, ok: "Use Here", cancel: null });
         useHere();
       }
     },
-    handOver: () => opened.then((library) => library.handOver()),
+    handOver: async (stays) => {
+      const library = (await opened)!;
+      if (!stays) return void (await library.handOver());
+      app.flight.note("decision", "boards given");
+      const given = (ending = library.give());
+      return (gave = await given);
+    },
     handedOver: () => location.reload(),
+    lost: () => {
+      app.flight.note("decision", "boards lost");
+      ending = opened!.then((library) => (library.pause(), library.lose()));
+    },
     away: () => {
       app.flight.note("decision", "boards paused");
-      void opened.then((library) => library.pause());
+      void opened!.then((library) => library.pause());
     },
-    back: (changed) => {
+    back: (changed, goods) => {
       app.flight.note("decision", "boards back", { changed });
       owned();
-      opened = opened.then((library) => (changed ? library.reopen() : library.resume()));
+      // not taken after all, or by a tab that is gone: this one's steps are the last ones only if none had them since
+      if (!changed) goods ??= gave;
+      gave = undefined;
+      opened = opened!.then((library) => (changed || library.ended.signal.aborted ? library.reopen(goods) : library.resume()));
     },
   });
   owned();
-  opened = Library.open(app);
+  opened = Library.open(app, goods);
   await opened;
 }

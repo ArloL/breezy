@@ -70,3 +70,86 @@ for (const engine of ENGINES.filter((e) => e !== "webkit")) test(`what was typed
     await shows(page, Array.from({ length: i + 1 }, (_, n) => `written ${n}`));
   }
 }));
+
+const useHere = async (page: Page) => {
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Use Here" }).click();
+  await page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));
+};
+for (const engine of ENGINES) test(`the boards go to and fro between two tabs with no reload, what was written in either there once, and undone from either, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const site = new URL("/", a.url()).href, b = await a.context().newPage(), thrown: string[] = [];
+  b.on("pageerror", (e) => thrown.push(e.message));
+  b.setDefaultTimeout(10_000);
+  await a.goto(site);
+  await a.locator(".boards-list .open").first().click();
+  await a.waitForSelector(".cards .card");
+  await b.goto(site);
+  for (const page of [a, b]) await page.evaluate(() => void ((window as unknown as { loaded: string }).loaded = "once"));
+  const written: string[] = [];
+  let here = a, there = b;
+  for (let i = 0; i < 20; i++) {
+    [here, there] = [there, here];
+    await useHere(here);
+    await shows(here, written, `round ${i}`);
+    // a waiting tab shows no board, and its keys do nothing
+    assert.equal(await there.evaluate(() => document.body.dataset.screen), "opening");
+    await here.click('[data-act="add"]');
+    await here.click('[data-act="new-card"]');
+    await here.waitForSelector(".card.editing");
+    const text = `written ${String(i).padStart(2, "0")}`;
+    await here.keyboard.type(text);
+    // its edit left open every other time
+    if (i % 2) await here.keyboard.press("Escape");
+    written.push(text);
+    await there.getByRole("button", { name: "Use Here" }).waitFor();
+    assert.equal(await there.locator("#sheet .sheet-message").textContent(), "", "all was saved");
+  }
+  [here, there] = [there, here];
+  await useHere(here);
+  await shows(here, written);
+  // the last two steps, one made in each tab
+  await press(here, "Meta+z", "Meta+z");
+  await shows(here, written.slice(0, -2));
+  await useHere(there);
+  await shows(there, written.slice(0, -2));
+  await press(there, "Meta+Shift+z", "Meta+Shift+z");
+  await shows(there, written);
+  for (const page of [a, b]) assert.equal(await page.evaluate(() => (window as unknown as { loaded: string }).loaded), "once");
+  // the tab that waits has them now
+  await there.reload();
+  await useHere(there);
+  await shows(there, written);
+  assert.deepEqual(thrown, []);
+}));
+
+for (const engine of ENGINES) test(`a tab that stood still as another took the boards writes nothing over them, and says what it could not save, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const site = new URL("/", a.url()).href, b = await a.context().newPage();
+  b.setDefaultTimeout(10_000);
+  await a.goto(site);
+  await a.locator(".boards-list .open").first().click();
+  await a.waitForSelector(".cards .card");
+  await b.goto(site);
+  await b.getByRole("button", { name: "Use Here" }).waitFor();
+  await a.bringToFront();
+  await a.click('[data-act="add"]');
+  await a.click('[data-act="new-card"]');
+  await a.waitForSelector(".card.editing");
+  await a.keyboard.type("written kept");
+  await a.waitForTimeout(700);
+  // no write is made before its task ends
+  const still = a.evaluate(() => {
+    document.execCommand("insertText", false, " unsaved");
+    for (const until = performance.now() + 4000; performance.now() < until;);
+  });
+  await b.waitForTimeout(100);
+  await useHere(b);
+  await shows(b, ["written kept"]);
+  await b.click('[data-act="add"]');
+  await b.click('[data-act="new-card"]');
+  await b.waitForSelector(".card.editing");
+  await b.keyboard.type("written by b");
+  await still;
+  await a.getByText("“written kept unsaved”").waitFor();
+  await useHere(a);
+  await shows(a, ["written by b", "written kept"]);
+}));

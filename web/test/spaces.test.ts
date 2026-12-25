@@ -8,6 +8,7 @@ import { FakeServer, FakeTransport, SERVER, device, mulberry } from "./helpers/f
 import { TransportError } from "../sync/engine.ts";
 import { FakeRelay } from "./helpers/fake-relay.ts";
 import { newID } from "../rules.ts";
+import { changes } from "../sync/records.ts";
 import * as R from "../rules.ts";
 import type { Card } from "../types.ts";
 import type { StoreState } from "../sync/store.ts";
@@ -596,4 +597,63 @@ test("an announced push with its records is taken without a request, and with a 
   assert.equal(gb.store.title(id2), "More");
   assert.equal(gb.store.title(id3), "Later");
   assert.ok(seen.length > 0);
+});
+
+for (const arrived of [true, false]) test(`a push under way as another tab gets the boards is neither lost nor doubled, ${arrived ? "its answer lost" : "never having arrived"}`, async () => {
+  const srv = servers(), storage = new MemoryStorage();
+  const [c1, c2] = [newID(), newID()];
+  let hang = false, pushing = () => {};
+  const under = new Promise<void>((r) => (pushing = r));
+  const a = await Spaces.open(storage, { transport: (s) => {
+    const t = srv.transport(s), push = t.push.bind(t);
+    t.push = async (...args) => {
+      if (!hang) return push(...args);
+      if (arrived) await push(...args);
+      pushing();
+      return new Promise(() => {});
+    };
+    return t;
+  } });
+  const ga = a.newSpace(SERVER, "Work"), id = ga.store.createBoard("Plans", { cards: [card(c1, "one")], lanes: [] });
+  await ga.engine.sync();
+  hang = true;
+  ga.store.apply(changes(ga.store.board(id), { cards: [card(c1, "two"), card(c2, "new")], lanes: [] }, id, ga.store.orders(id)));
+  void ga.engine.sync();
+  await under;
+  await a.stop();
+  // what the tab left does after is kept nowhere
+  ga.store.deleteBoard(id);
+  await new Promise((r) => setTimeout(r, 10));
+
+  const b = await Spaces.open(storage, { transport: srv.transport }), gb = b.spaces[0];
+  await gb.engine.sync();
+  assert.deepEqual([gb.engine.status.state, gb.store.pending()], ["synced", []]);
+  const other = (await Spaces.open(new MemoryStorage(), { transport: srv.transport })).join(gb.store.invite!);
+  await other.engine.sync();
+  for (const g of [gb, other]) assert.deepEqual(g.store.board(id).cards.map((c) => c.text).sort(), ["new", "two"]);
+});
+
+test("the tab that goes on with the boards takes the place of the one before at the relay, its holds let go", async () => {
+  const srv = servers(), relay = new FakeRelay(), storage = new MemoryStorage();
+  const a = await liveSpaces(srv, relay, storage), other = await liveSpaces(srv, relay);
+  const ga = a.newSpace(SERVER, "Work");
+  srv.server(ga.space).relay = "wss://relay.example/";
+  await ga.engine.sync();
+  const theirs = other.join(ga.store.invite!);
+  await theirs.engine.sync();
+  await settleLive(ga, theirs);
+  ga.live!.connect();
+  theirs.live!.connect();
+  await relay.run();
+  const before = ga.live!.id!, relays = a.connections();
+  assert.deepEqual(relays, { [ga.space!]: before });
+  // the relay doesn't hear that it closed
+  Object.assign(relay.sockets.find((s) => s.id === before)!, { halfOpen: true, close() {} });
+  await a.stop();
+
+  const b = await Spaces.open(storage, { transport: srv.transport, socket: () => relay.connect(), relays }), gb = b.spaces[0];
+  await settleLive(gb);
+  gb.live!.connect();
+  await relay.run();
+  assert.deepEqual([...theirs.live!.roster.keys()], [gb.live!.id]);
 });
