@@ -60,6 +60,25 @@ for (const engine of ENGINES) {
     for (const { part, sheet, ratio } of read) assert.ok(ratio >= (part === ".headline" ? 7 : 4.3), `${part} on ${sheet} is at ${ratio.toFixed(2)}`);
   }, { colorScheme }));
 
+  for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: the list's dots stand out 3:1, as WCAG asks of an icon, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(new URL("/", page.url()).href);
+    const ratio = await page.locator(".boards-list li .edit").first().evaluate((dots) => {
+      const light = (...colours: string[]) => {
+        const x = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+        for (const c of colours) {
+          x.fillStyle = c;
+          x.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const paper = getComputedStyle(dots.closest("ul")!).backgroundColor;
+      const [hi, lo] = [light(paper), light(paper, getComputedStyle(dots).color)].sort((a, b) => b - a);
+      return (hi! + 0.05) / (lo! + 0.05);
+    });
+    assert.ok(ratio >= 3, ratio.toFixed(2));
+  }, { colorScheme }));
+
   test(`a faint icon is one even grey, where its strokes cross too, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await press(page, "Meta+f");
     for (const icon of ['[data-act="undo"]:disabled svg', '[data-act="redo"]:disabled svg', "#find .field > svg"]) {
