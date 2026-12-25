@@ -38,7 +38,10 @@ export const MACOS = process.platform === "darwin";
 
 /** `keys`, written as a Mac's (⌘ Meta, ⌥ Alt), as this machine's browser edits and as its page takes a command
  * (`chord`): on Linux Ctrl, Home and End, and ⌘ only where the page says it is on a Mac, as Playwright's WebKit does. */
-export const keysHere = async (page: Page, keys: string) => chordOf(keys, { macOS: MACOS, pageMac: onMac(await page.evaluate(() => navigator.userAgent)) });
+export const keysHere = async (page: Page, keys: string) => {
+  const { ua, board } = await page.evaluate(() => ({ ua: navigator.userAgent, board: !document.activeElement?.closest("input, textarea, [contenteditable=plaintext-only]") }));
+  return chordOf(keys, { macOS: MACOS, pageMac: onMac(ua), board });
+};
 
 /** Presses each of `keys`, written as a Mac's, as `keysHere` has them. */
 export async function press(page: Page, ...keys: string[]) {

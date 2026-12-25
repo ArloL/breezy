@@ -20,6 +20,13 @@ for (const [name, macOS, ua] of [["WebKit off the Mac", false, WEBKIT], ["Chromi
   });
 }
 
+test("⌘A selects every card while the board has the keyboard, on and off the Mac", () => {
+  for (const [macOS, ua] of [[false, WEBKIT], [false, CHROMIUM_LINUX], [true, WEBKIT]] as const) {
+    const mac = onMac(ua);
+    assert.equal(command(pressed(chordOf("Meta+a", { macOS, pageMac: mac, board: true })), { mac, typing: null }), "select-all");
+  }
+});
+
 test("off the Mac, ⌘A in a field and ⌘↑ are the OS's own Ctrl+A and Ctrl+Home, whatever the page says it is on", () => {
   assert.equal(chord("a", { meta: true }, { macOS: false, pageMac: true }), "Control+a");
   assert.equal(chord("ArrowUp", { meta: true, shift: true }, { macOS: false, pageMac: true }), "Shift+Control+Home");
