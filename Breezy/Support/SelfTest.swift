@@ -2785,11 +2785,17 @@ extension SelfTest {
       finish(name, failure)
     }
     func button(_ v: NSView) -> NSButton? { (v as? NSButton).flatMap { $0.title == "Done" ? $0 : nil } ?? v.subviews.lazy.compactMap(button).first }
-    // what is typed, with ⌘G going on to the next hit, how Find is closed, and what is then selected, "b" having been
+    // posted, so that it is the app's current event; ⇧ goes on as Return does, sent this way
+    func enter(_ mods: NSEvent.ModifierFlags) {
+      NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: d.window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!, atStart: false)
+    }
+    // what is typed, then ⌘G, Return (⏎), ⇧Return (⇧) or a change on the board (✎), how Find is closed, and what is then selected, "b" having been
     var ways: [(word: String, esc: Bool, selected: Set<String>)] = [
       ("needle", true, ["a"]), ("needle⌘G", true, ["c"]), ("needle", false, ["b"]), ("zzz", true, ["b"]), ("Shelf", true, ["l"]), ("Shelf", false, ["b"]), ("", true, ["b"]),
       // the finder goes on from where it was, the lane
       ("needle", true, ["c"]),
+      ("needle⏎", true, ["e"]), ("needle⇧", true, ["a"]), ("needle⏎", false, ["b"]), ("needle✎", true, ["c"]),
     ]
     func next() {
       guard !ways.isEmpty else {
@@ -2806,18 +2812,27 @@ extension SelfTest {
       d.later(0.5) {
         guard let field = d.window.firstResponder as? NSTextView else { done("\(what): ⌘F did not focus a find field") }
         field.selectAll(nil)
-        let typed = word.replacingOccurrences(of: "⌘G", with: "")
+        let typed = String(word.prefix { $0.isLetter })
+        let then = word.dropFirst(typed.count)
         if typed.isEmpty { field.delete(nil) } else { d.type(typed) }
         d.later(0.8) {
-          if typed != word { d.key("g", code: 5, mods: .command) }
-          if esc { d.key("\u{1b}", code: 53) } else {
-            guard let b = d.wc.scrollView.findBarView.flatMap(button) else { done("no Done in the find bar") }
-            b.performClick(nil)
+          switch then {
+          case "⌘G": d.key("g", code: 5, mods: .command)
+          case "⏎": enter([])
+          case "⇧": enter(.shift)
+          case "✎": d.model.perform("Colour") { $0.cards[1].color = 4 }
+          default: break
           }
           d.later(0.5) {
-            if d.wc.scrollView.isFindBarVisible { done("\(what): Find is still open") }
-            if d.canvas.selection != selected { done("\(what): \(d.canvas.selection) is selected, not \(selected)") }
-            next()
+            if esc { d.key("\u{1b}", code: 53) } else {
+              guard let b = d.wc.scrollView.findBarView.flatMap(button) else { done("no Done in the find bar") }
+              b.performClick(nil)
+            }
+            d.later(0.5) {
+              if d.wc.scrollView.isFindBarVisible { done("\(what): Find is still open") }
+              if d.canvas.selection != selected { done("\(what): \(d.canvas.selection) is selected, not \(selected)") }
+              next()
+            }
           }
         }
       }
