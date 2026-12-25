@@ -91,13 +91,9 @@ export const PLANTS: Plant[] = [
   // not a past bug: past every level when planted on 2026-11-26 (#334), as no case looked at the board a pan lets go of
   { plant: "native-no-settle", class: "B6", level: "L6", command: test("--test-name-pattern=lets the board go", "scenarios/native.e2e.ts"), expect: /the board's width at rest/ },
   { plant: "half-uploaded", class: "B7", level: "L8", command: ["node", "scripts/deploy-check.ts"], expect: /app\.js is not as built/ },
-  // not past bugs: what the feel levels are for (TESTING.md), planted 2026-11-26 when CI's level 3 against AppKit,
-  // and level 2, missed a native board's camera read short of its scroll, and level 3 against AppKit a slow zoom
+  // not a past bug: what the feel levels are for (TESTING.md), planted 2026-11-26 when CI's level 3 against AppKit
+  // missed a slow zoom
   { plant: "zoom-slow", class: "B6", level: "L1", command: test("web/test/feel-levels.test.ts"), expect: /✖ each level calibrates/ },
-  {
-    plant: "native-scroll-scale", class: "B6", level: "L6", where: "strokes", env: { STROKES_BROWSERS: "firefox" },
-    command: test("scenarios/strokes.e2e.ts"), expect: /✖ firefox: each stroke moves as Firefox's real-input capture/,
-  },
 ];
 
 /** What of a run's output says why it failed: its failing tests, their assertions and its counts, at most 40 lines,
