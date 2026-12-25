@@ -66,7 +66,7 @@ func theEditOfACardAnotherDeviceChangedOrDeletedMeanwhileEndsWhatWasTypedInOneCo
   e.binding.flush()
   e.theirs(deleted ? nil : "x theirs")
   e.binding.pull()
-  let expected = (deleted ? [] : ["a x theirs| 0 0"]) + (typed ? ["copy x mine| 24 24"] : [])
+  let expected = (deleted ? [] : ["a x theirs| 0 0"]) + (typed ? ["copy x mine| \(deleted ? 0 : 264) 0"] : [])
   #expect(e.open == nil)
   #expect(e.kept == typed)
   #expect(!e.model.undoManager.canUndo)
@@ -85,7 +85,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   e.binding.taken = { ["a"] }
   e.binding.held()
   e.binding.flush()
-  let expected = ["a x| 0 0"] + (typed.isEmpty ? [] : ["copy x mine| 24 24"])
+  let expected = ["a x| 0 0"] + (typed.isEmpty ? [] : ["copy x mine| 264 0"])
   #expect(e.open == nil)
   #expect(e.kept == !typed.isEmpty)
   #expect(shown(e.model.board) == expected)
@@ -106,7 +106,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   binding.taken = { ["n"] }
   binding.held()
   binding.flush()
-  for b in [store.board(id), model.board] { #expect(shown(b, "n") == ["copy n, typed on| 24 24", "n n| 0 0"]) }
+  for b in [store.board(id), model.board] { #expect(shown(b, "n") == ["copy n, typed on| 264 0", "n n| 0 0"]) }
 }
 
 @MainActor @Test func undoAndRedoLeaveACardSomeoneElseHoldsAsItIsInTheStoreAndOnTheBoard() {
@@ -130,7 +130,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   e.binding.taken = { ["a"] }
   e.theirs("x theirs")
   e.binding.pull()
-  for b in [e.store.board(e.id), e.model.board] { #expect(shown(b) == ["a x theirs| 0 0", "copy x mine|mine 24 24"]) }
+  for b in [e.store.board(e.id), e.model.board] { #expect(shown(b) == ["a x theirs| 0 0", "copy x mine|mine 264 0"]) }
 }
 
 @MainActor @Test func thePushOfACardSetAsideItsAnswerLostIsNotTakenBackOnceTheServerNamesIt() {
@@ -143,7 +143,7 @@ func theEditOfACardAnotherDeviceHoldsEndsWhatWasTypedInOneCopy(typed: [String], 
   e.binding.taken = { ["a"] }
   e.binding.held()
   e.store.merge([Incoming(id: "a", version: 2, record: sent)])
-  #expect(shown(e.store.board(e.id)) == ["a x mi| 0 0", "copy x mine| 24 24"])
+  #expect(shown(e.store.board(e.id)) == ["a x mi| 0 0", "copy x mine| 264 0"])
   #expect(!e.store.pending.contains { $0.id == "a" })
 }
 

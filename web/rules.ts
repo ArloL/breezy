@@ -304,6 +304,19 @@ export const rects = (b: Board, heightOf: HeightOf): Rect[] => [...b.cards.map((
 /** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of every card and lane, and of `also`. */
 export const openSpot = (b: Board, w: number, h: number, x: number, y: number, heightOf: HeightOf, also: Rect[] = []) => clearSpot([...rects(b, heightOf), ...also], w, h, x, y);
 
+/** Where card `copy`, which keeps what was typed into card `id`, goes, so that both can be read: in a lane right below it;
+ * else beside it, or where it stood if it is gone, or the clear place nearest to there. As the board may not be the one
+ * shown, heights are estimates, rather too tall. */
+export function copySpot(b: Board, id: string, copy: Card): Point {
+  // 26 letters of a usual text fill a line, wrapped fewer
+  const tall = (c: Card) => GRID + c.text.split("\n").reduce((h, line) => h + GRID * Math.max(1, Math.ceil(line.length / 20)), 0);
+  const o = card(b, id), r = cardRect(o ?? copy, tall(o ?? copy)), l = b.lanes.find((l) => inLane(l, r));
+  // its top just after that one's: the lane stacks it next
+  if (l) return { x: r.x, y: Math.min(r.y + GRID, l.y + l.h - GRID) };
+  const rest = { ...b, cards: b.cards.filter((c) => c.id !== copy.id) };
+  return openSpot(rest, copy.w, tall(copy), o ? r.x + r.w + GRID : r.x, r.y, (id) => tall(card(b, id)!));
+}
+
 /** The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of all `taken`; of two as near, the one further left, then up. */
 function clearSpot(taken: Rect[], w: number, h: number, x: number, y: number) {
   const g = GRID;

@@ -132,6 +132,21 @@ extension Board {
     Board.clearSpot(of: rects(heightOf) + also, w: w, h: h, near: x, y)
   }
 
+  /// Where card `copy`, which keeps what was typed into card `id`, goes, so that both can be read: in a lane right below
+  /// it; else beside it, or where it stood if it is gone, or the clear place nearest to there. As the board may not be
+  /// the one shown, heights are estimates, rather too tall.
+  func copySpot(of id: String, _ copy: Card) -> (x: Double, y: Double) {
+    // 26 letters of a usual text fill a line, wrapped fewer
+    func tall(_ c: Card) -> Double {
+      c.text.utf16.split(separator: 10, omittingEmptySubsequences: false).reduce(Metrics.grid) { $0 + Metrics.grid * max(1, (Double($1.count) / 20).rounded(.up)) }
+    }
+    let o = card(id), r = (o ?? copy).rect(height: tall(o ?? copy))
+    // its top just after that one's: the lane stacks it next
+    if let l = lanes.first(where: { $0.rect.takes(r) }) { return (r.x, min(r.y + Metrics.grid, l.y + l.h - Metrics.grid)) }
+    let rest = Board(cards: cards.filter { $0.id != copy.id }, lanes: lanes)
+    return rest.openSpot(w: copy.w, h: tall(copy), near: o == nil ? r.x : r.x + r.w + Metrics.grid, r.y) { tall(rest.card($0)!) }
+  }
+
   /// The grid point nearest (`x`, `y`) where a `w` × `h` rect stays a grid clear of all `taken`; of two as near, the one
   /// further left, then up.
   static func clearSpot(of taken: [Rect], w: Double, h: Double, near x: Double, _ y: Double) -> (x: Double, y: Double) {

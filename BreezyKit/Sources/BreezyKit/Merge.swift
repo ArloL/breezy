@@ -32,17 +32,11 @@ public enum Merge {
     return MergeResult(record: Record(out), copy: conflict ? copy(of: local) : nil)
   }
 
-  /// How far right of and below the original a copy stands.
-  static let copyOffset = 24.0
-
   /// Whether text or notes differ.
   static func textChanged(_ a: Record, _ b: Record) -> Bool { texts.contains { a[$0]?.string ?? "" != b[$0]?.string ?? "" } }
 
-  /// What was typed into `r`, as a card beside it; nil when that is nothing.
+  /// What was typed into `r`, as a card of its own, which the store finds a place for; nil when that is nothing.
   static func copy(of r: Record) -> Record? {
-    guard texts.contains(where: { r[$0]?.string ?? "" != "" }) else { return nil }
-    var c = r
-    if let p = Records.unpair(r["pos"]) { c["pos"] = Records.pair(p.0 + copyOffset, p.1 + copyOffset) }
-    return c
+    texts.contains { r[$0]?.string ?? "" != "" } ? r : nil
   }
 }
