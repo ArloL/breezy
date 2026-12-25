@@ -169,24 +169,22 @@ for (const engine of ENGINES) test(`two tabs each come back to their own board, 
   site(page);
   await start(page);
   const other = await page.context().newPage();
-  const useHere = async (p: Page) => {
-    await p.click('#sheet:not([hidden]) [data-sheet="ok"]');
+  // its window gets the focus, which headless pages all have
+  const goTo = async (p: Page) => {
+    await p.evaluate(() => void dispatchEvent(new Event("focus")));
     await loaded(p);
   };
   await other.goto(origin);
-  await useHere(other);
+  await loaded(other);
   assert.equal((await rested(other)).screen, "board", "a new tab opens on the board open last");
   await toList(other);
   await other.click("button.new");
   await other.locator("#sheet input").fill("Other");
   await other.keyboard.press("Enter");
   await other.waitForFunction(() => document.body.dataset.screen === "board");
-  // the first tab has loaded again, to ask for the boards back
-  await page.waitForSelector('#sheet:not([hidden]) [data-sheet="ok"]');
-  await useHere(page);
+  await goTo(page);
   assert.ok((await rested(page)).x !== undefined, "the first tab shows the sample again");
-  await other.waitForSelector('#sheet:not([hidden]) [data-sheet="ok"]');
-  await useHere(other);
+  await goTo(other);
   assert.deepEqual(await rested(other), { screen: "board" }, "the other tab its own, with no card on it");
 }, NARROW));
 

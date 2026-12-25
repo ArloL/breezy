@@ -117,136 +117,198 @@ for (const engine of ENGINES.filter((e) => e !== "webkit")) test(`what was typed
   }
 }));
 
-const useHere = async (page: Page) => {
-  await page.bringToFront();
-  await page.getByRole("button", { name: "Use Here" }).click();
-  await page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));
+/** The person goes to `page`'s window: headless pages are all in front and in focus, and none hears of it. */
+const goTo = (page: Page) => page.evaluate(() => void dispatchEvent(new Event("focus")));
+const boardIn = (page: Page) => page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));
+const newCard = async (page: Page, text: string) => {
+  // the + is there once no card is selected
+  await page.keyboard.press("Escape");
+  await page.click('[data-act="add"]');
+  await page.click('[data-act="new-card"]');
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.type(text);
 };
-for (const engine of ENGINES) test(`the boards go to and fro between two tabs with no reload, what was written in either there once, and undone from either, in ${engine}`, () => open(engine, "?demo", async (a) => {
+const writeCard = async (page: Page, text: string) => {
+  await newCard(page, text);
+  await page.keyboard.press("Escape");
+};
+/** Whether `page` has the boards: its flight says so last. */
+const has = (page: Page) => page.evaluate(() => (window as unknown as { breezyFlight: { recording(): { entries: [number, string, string][] } } }).breezyFlight.recording().entries.map((e) => e[2]).filter((w) => /^boards (given|lost|back|not taken)$/.test(w)).at(-1) ?? "none");
+const owns = async (page: Page) => {
+  for (let tries = 0; tries < 60 && await has(page) !== "boards back"; tries++) await page.waitForTimeout(50);
+  assert.equal(await has(page), "boards back");
+};
+
+/** Two tabs on the sample board, the second opened last, and so with the boards; what either threw. */
+async function two(a: Page) {
   const site = new URL("/", a.url()).href, b = await a.context().newPage(), thrown: string[] = [];
-  b.on("pageerror", (e) => thrown.push(e.message));
-  b.setDefaultTimeout(10_000);
+  for (const page of [a, b]) {
+    page.on("pageerror", (e) => thrown.push(e.message));
+    page.setDefaultTimeout(10_000);
+  }
   await a.goto(site);
   await a.locator(".boards-list .open").first().click();
   await a.waitForSelector(".cards .card");
   await b.goto(site);
+  await boardIn(b);
+  for (let tries = 0; tries < 60 && await has(a) !== "boards given"; tries++) await a.waitForTimeout(50);
+  assert.equal(await has(a), "boards given");
   for (const page of [a, b]) await page.evaluate(() => void ((window as unknown as { loaded: string }).loaded = "once"));
-  const written: string[] = [];
-  let here = a, there = b;
+  return { b, thrown, site };
+}
+const unloaded = (page: Page) => page.evaluate(() => (window as unknown as { loaded: string }).loaded);
+
+for (const engine of ENGINES) test(`the tab gone to has the boards at once, the other shows what is written, and either undoes it, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a), written: string[] = [];
+  let here = b, there = a;
   for (let i = 0; i < 20; i++) {
     [here, there] = [there, here];
-    await useHere(here);
-    await shows(here, written, `round ${i}`);
-    // a waiting tab shows no board, and its keys do nothing
-    assert.equal(await there.evaluate(() => document.body.dataset.screen), "opening");
-    await here.click('[data-act="add"]');
-    await here.click('[data-act="new-card"]');
-    await here.waitForSelector(".card.editing");
+    // pressed at once, before the boards can have come
+    await goTo(here);
     const text = `written ${String(i).padStart(2, "0")}`;
-    await here.keyboard.type(text);
-    // its edit left open every other time
+    await newCard(here, text);
+    // its edit left open every other time, and still seen
     if (i % 2) await here.keyboard.press("Escape");
     written.push(text);
-    await there.getByRole("button", { name: "Use Here" }).waitFor();
-    assert.equal(await there.locator("#sheet .sheet-message").textContent(), "", "all was saved");
+    await shows(there, written, `round ${i}, there`);
+    await shows(here, written, `round ${i}, here`);
   }
-  [here, there] = [there, here];
-  await useHere(here);
-  await shows(here, written);
   // the last two steps, one made in each tab
+  [here, there] = [there, here];
+  await goTo(here);
   await press(here, "Meta+z", "Meta+z");
-  await shows(here, written.slice(0, -2));
-  await useHere(there);
-  await shows(there, written.slice(0, -2));
+  for (const page of [here, there]) await shows(page, written.slice(0, -2), "undone");
+  await goTo(there);
   await press(there, "Meta+Shift+z", "Meta+Shift+z");
-  await shows(there, written);
-  for (const page of [a, b]) assert.equal(await page.evaluate(() => (window as unknown as { loaded: string }).loaded), "once");
-  // the tab that waits has them now
-  await there.reload();
-  await useHere(there);
-  await shows(there, written);
+  for (const page of [here, there]) await shows(page, written, "redone");
+  for (const page of [a, b]) assert.equal(await unloaded(page), "once");
+  // saved, too
+  await here.reload();
+  await shows(here, written, "loaded again");
+  assert.deepEqual(thrown, []);
+}));
+
+for (const engine of ENGINES) test(`the tab left keeps its place and selection, and what was typed in its sheet, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a);
+  await goTo(a);
+  await owns(a);
+  await a.mouse.move(700, 400);
+  await a.mouse.wheel(120, 90);
+  await a.waitForTimeout(400);
+  const cam = () => a.evaluate(() => document.querySelector<HTMLElement>(".world")!.style.transform);
+  await press(a, "Meta+a");
+  const at = await cam();
+  await a.waitForFunction(() => document.querySelectorAll(".card.selected").length > 1);
+  const chosen = await a.locator(".card.selected").count();
+  await a.locator(".boards-list li[data-board]").first().hover();
+  await a.locator(".boards-list li[data-board] .edit").first().click();
+  await a.locator('[data-act="rename-board"]').click();
+  await a.locator("#sheet input").fill("Renamed");
+  await goTo(b);
+  await owns(b);
+  await writeCard(b, "written by b");
+  await shows(a, ["written by b"]);
+  assert.equal(await cam(), at);
+  assert.equal(await a.locator(".card.selected").count(), chosen);
+  assert.equal(await a.locator("#sheet input").inputValue(), "Renamed");
+  // the press on the sheet's button is what goes to the tab
+  await a.locator('[data-sheet="ok"]').click();
+  for (const page of [a, b]) await page.locator(".boards-list .open", { hasText: "Renamed" }).waitFor();
+  assert.deepEqual(thrown, []);
+}));
+
+for (const engine of ENGINES) test(`tabs on different boards each keep theirs, the list follows, and a board deleted in one shows no more in the other, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a);
+  await b.locator(".boards-group .new", { hasText: "New Board" }).first().click();
+  await b.locator("#sheet input").fill("Second");
+  await b.keyboard.press("Enter");
+  await b.waitForFunction(() => document.title.startsWith("Second"));
+  await a.locator(".boards-list .open", { hasText: "Second" }).waitFor();
+  assert.match(await a.title(), /^Sample/);
+  await writeCard(b, "written second");
+  await goTo(a);
+  await writeCard(a, "written first");
+  await shows(b, ["written second"]);
+  await shows(a, ["written first"]);
+  await a.locator(".boards-list .open", { hasText: "Second" }).click();
+  await shows(a, ["written second"]);
+  await a.locator(".boards-list li[data-board]", { hasText: "Second" }).hover();
+  await a.locator(".boards-list li[data-board]", { hasText: "Second" }).locator(".edit").click();
+  await a.locator('[data-act="delete-board"]').click();
+  await a.locator('[data-sheet="danger"]').click();
+  await a.waitForFunction(() => document.title.startsWith("Sample"));
+  await b.waitForFunction(() => document.body.dataset.screen === "boards" && document.title === "Breezy");
+  assert.equal(await b.locator(".boards-list .open", { hasText: "Second" }).count(), 0);
+  assert.deepEqual(thrown, []);
+}));
+
+for (const engine of ENGINES) test(`undo outlives the tab the step was made in, closed or loaded again, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown, site } = await two(a);
+  await writeCard(b, "written in b");
+  await shows(a, ["written in b"]);
+  await b.reload();
+  await boardIn(b);
+  await writeCard(b, "written later");
+  await shows(a, ["written in b", "written later"]);
+  await b.close();
+  // the tab left is not even gone to
+  await owns(a);
+  await press(a, "Meta+z");
+  await shows(a, ["written in b"]);
+  await press(a, "Meta+z");
+  await shows(a, []);
+  await press(a, "Meta+Shift+z");
+  await shows(a, ["written in b"]);
+  await a.goto(site);
+  await shows(a, ["written in b"]);
   assert.deepEqual(thrown, []);
 }));
 
 for (const engine of ENGINES) test(`a tab that stood still as another took the boards writes nothing over them, and says what it could not save, in ${engine}`, () => open(engine, "?demo", async (a) => {
-  const site = new URL("/", a.url()).href, b = await a.context().newPage();
-  b.setDefaultTimeout(10_000);
-  await a.goto(site);
-  await a.locator(".boards-list .open").first().click();
-  await a.waitForSelector(".cards .card");
-  await b.goto(site);
-  await b.getByRole("button", { name: "Use Here" }).waitFor();
-  await a.bringToFront();
-  await a.click('[data-act="add"]');
-  await a.click('[data-act="new-card"]');
-  await a.waitForSelector(".card.editing");
-  await a.keyboard.type("written kept");
+  const { b } = await two(a);
+  await goTo(a);
+  await owns(a);
+  await newCard(a, "written kept");
   await a.waitForTimeout(700);
+  await shows(b, ["written kept"]);
   // no write is made before its task ends
   const still = a.evaluate(() => {
     document.execCommand("insertText", false, " unsaved");
     for (const until = performance.now() + 4000; performance.now() < until;);
   });
   await b.waitForTimeout(100);
-  await useHere(b);
-  await shows(b, ["written kept"]);
-  await b.click('[data-act="add"]');
-  await b.click('[data-act="new-card"]');
-  await b.waitForSelector(".card.editing");
-  await b.keyboard.type("written by b");
+  // pressed long before it has the boards
+  await goTo(b);
+  await newCard(b, "written by b");
   await still;
   await a.getByText("“written kept unsaved”").waitFor();
-  await useHere(a);
+  await a.getByRole("button", { name: "OK" }).click();
+  for (const page of [a, b]) await shows(page, ["written by b", "written kept"]);
+  await a.reload();
   await shows(a, ["written by b", "written kept"]);
 }));
 
-const writeCard = async (page: Page, text: string) => {
-  await page.click('[data-act="add"]');
-  await page.click('[data-act="new-card"]');
-  await page.waitForSelector(".card.editing");
-  await page.keyboard.type(text);
-  await page.keyboard.press("Escape");
-  // the + is back once no card is selected
-  await page.mouse.click(1100, 700);
-};
-const boardIn = (page: Page) => page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));
-
-for (const engine of ENGINES) test(`a tab that can't take the boards says so and leaves them to the tab before, until it is asked again, in ${engine}`, () => open(engine, "?demo", async (a) => {
-  const site = new URL("/", a.url()).href, b = await a.context().newPage();
-  b.setDefaultTimeout(10_000);
-  await a.goto(site);
-  await a.locator(".boards-list .open").first().click();
-  await a.waitForSelector(".cards .card");
+for (const engine of ENGINES) test(`a tab that can't take the boards says so and leaves them to the tab before, until it is asked again, in ${engine}`, () => open(engine, "?demo", async (b) => {
+  const { b: a } = await two(b);
   await writeCard(a, "written first");
-  await b.goto(site);
-  await b.getByRole("button", { name: "Use Here" }).waitFor();
   await breakTakes(b);
-  await b.bringToFront();
-  await b.getByRole("button", { name: "Use Here" }).click();
+  await goTo(b);
   await b.getByText("Boards can’t be opened").waitFor();
-  assert.equal(await b.evaluate(() => document.body.dataset.screen), "opening");
-  await a.bringToFront();
-  await boardIn(a);
+  await owns(a);
   await mend(b);
   // a second try, had there been one
   await a.waitForTimeout(1500);
   await writeCard(a, "written later");
   await shows(a, ["written first", "written later"]);
-  await b.bringToFront();
   await b.getByRole("button", { name: "Try Again" }).click();
+  await owns(b);
   await boardIn(b);
   await shows(b, ["written first", "written later"]);
-  assert.equal(await a.locator("#sheet .sheet-message").textContent(), "", "all was saved");
+  assert.equal(await a.evaluate(() => document.getElementById("sheet")!.hidden), true, "all was saved");
 }));
 
-for (const engine of ENGINES) test(`a tab that stood still as it got the boards, and was stolen from, leaves them to the tab that stole, in ${engine}`, () => open(engine, "?demo", async (a) => {
-  const site = new URL("/", a.url()).href, b = await a.context().newPage();
-  b.setDefaultTimeout(10_000);
-  await a.goto(site);
-  await a.locator(".boards-list .open").first().click();
-  await a.waitForSelector(".cards .card");
-  await b.goto(site);
-  await b.getByRole("button", { name: "Use Here" }).waitFor();
+for (const engine of ENGINES) test(`a tab that stood still as it got the boards, and was stolen from, leaves them to the tab that stole, in ${engine}`, () => open(engine, "?demo", async (b) => {
+  const { b: a } = await two(b);
   await b.evaluate(() => {
     const locks = navigator.locks, request = locks.request.bind(locks) as (name: string, options: LockOptions, then: (lock: Lock | null) => unknown) => Promise<unknown>;
     let stood = false;
@@ -255,17 +317,18 @@ for (const engine of ENGINES) test(`a tab that stood still as it got the boards,
       return then(lock);
     })) as typeof locks.request;
   });
-  await b.bringToFront();
-  await b.getByRole("button", { name: "Use Here" }).click({ noWaitAfter: true });
-  await a.getByRole("button", { name: "Use Here" }).waitFor();
-  await useHere(a);
+  await goTo(b);
+  for (let tries = 0; tries < 60 && await has(a) !== "boards given"; tries++) await a.waitForTimeout(20);
+  await goTo(a);
   await writeCard(a, "written first");
+  await owns(a);
   // b awake again, and told
   await b.waitForTimeout(3000);
-  await b.getByRole("button", { name: "Use Here" }).waitFor();
-  await a.bringToFront();
+  assert.notEqual(await has(b), "boards back");
   await writeCard(a, "written later");
-  await useHere(b);
   await shows(b, ["written first", "written later"]);
-  assert.equal(await a.locator("#sheet .sheet-message").textContent(), "", "all was saved");
+  await goTo(b);
+  await owns(b);
+  await shows(b, ["written first", "written later"]);
+  assert.equal(await a.evaluate(() => document.getElementById("sheet")!.hidden), true, "all was saved");
 }));

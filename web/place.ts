@@ -65,9 +65,11 @@ export function fitted(cards: Rect[], lanes: Rect[], area: Area, text = 1): Cam 
 export class Left {
   private saved: { [key: string]: unknown };
   private save: StateStorage["save"];
+  /** What this tab kept itself, by key. */
+  private own = new Set<string>();
   private tab: { tab: string; open: string | null } | null = null;
 
-  /** `saved` as `loadAll` gave it. */
+  /** `saved` as `loadAll` gave it; `save` may keep nothing, while another tab has the boards. */
   constructor(saved: { [key: string]: unknown }, save: StateStorage["save"]) {
     this.saved = saved;
     this.save = save;
@@ -91,6 +93,12 @@ export class Left {
     } catch {}
   }
 
+  /** Goes on with `saved`, what other tabs kept, but for what this one did. */
+  join(saved: { [key: string]: unknown }) {
+    this.saved = { ...saved, ...Object.fromEntries(Object.entries(this.saved).filter(([key]) => this.own.has(key))) };
+    for (const key of this.own) if (key !== "open") this.save(key, this.saved[key]).catch(() => {});
+  }
+
   /** Whether the drawer is open, where there is one: until it was first closed, too. */
   get drawer(): boolean {
     return this.saved.drawer !== false;
@@ -109,6 +117,7 @@ export class Left {
   }
 
   private keep(key: string, value: unknown) {
+    this.own.add(key);
     this.saved[key] = value;
     this.save(key, value).catch(() => {});
   }

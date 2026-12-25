@@ -10,7 +10,7 @@ type Tab = {
   page: EventTarget;
 };
 type Want = { tab: Tab; name: string; cb: Grant; resolve: (value: unknown) => void; reject: (reason: unknown) => void; stolen?: boolean };
-type Seen = { tab: Tab; owns: boolean; waited: boolean; failed: boolean; goods?: string; events: string[]; useHere: () => void; saved: () => void };
+type Seen = { tab: Tab; owns: boolean; waited: boolean; failed: boolean; goods?: string; events: string[]; idle: boolean; useHere: (soft?: boolean) => void; saved: () => void };
 
 const aborted = () => new DOMException("aborted", "AbortError");
 
@@ -149,9 +149,10 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 function open(device: Device, { slow = false, inPlace = false, name = "", broken = false } = {}) {
   const tab = device.tab();
   if (broken) device.broken.add(tab);
-  const seen = { tab, owns: false, waited: false, events: [] } as Partial<Seen> as Seen;
+  const seen = { tab, owns: false, waited: false, idle: true, events: [] } as Partial<Seen> as Seen;
   ownBoards<string>({
     inPlace,
+    idle: () => seen.idle,
     locks: tab.locks,
     channel: tab.channel,
     page: tab.page,
@@ -401,18 +402,76 @@ test("the boards go to and fro in place, each tab giving along what the other go
   assert.deepEqual(b.events, ["given", "back, changed, with a's"]);
 });
 
-test("of two tabs that ask at once in place, one gets the boards, the other waits on and gets them as it asks again", async () => {
+test("of two tabs that ask at once in place, one gets the boards, then the other, which asks on until it had them", async () => {
   const { device, a, b } = await two(), c = open(device, { inPlace: true, name: "c" });
   await settle();
   b.useHere();
   c.useHere();
   await settled();
   assert.deepEqual([b.owns, c.owns, a.events], [true, false, ["given"]]);
-  await new Promise((r) => setTimeout(r, 2300));
-  assert.deepEqual([c.owns, b.events], [false, []]);
-  c.useHere();
-  await settled();
+  await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual([c.owns, c.goods, b.events], [true, "b", ["given"]]);
+  // neither asks on
+  await new Promise((r) => setTimeout(r, 2300));
+  assert.deepEqual([a.events, b.events, c.events], [["given"], ["given"], []]);
+});
+
+test("a tab only shown is given the boards by an idle tab alone, and takes them from none", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { inPlace: true, name: "a" });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" });
+  await pass(t, 10);
+  a.idle = false;
+  b.useHere(true);
+  await pass(t, 3000);
+  assert.deepEqual([a.events, b.owns], [[], false]);
+  a.idle = true;
+  b.useHere(true);
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns, b.goods], [["given"], true, "a"]);
+});
+
+test("a tab asked for the boards as it is still taking them gives them once it has them", async () => {
+  const { device, a, b } = await two(), { take } = device;
+  let write = () => {};
+  device.take = (tab, id, held) => new Promise<void>((r) => (write = r)).then(() => take.call(device, tab, id, held));
+  b.useHere();
+  await settled();
+  a.useHere();
+  await settled();
+  device.take = take;
+  write();
+  await settled();
+  assert.deepEqual([b.owns, b.events, a.events], [true, ["given"], ["given", "back, changed, with b's"]]);
+});
+
+test("a stamp read for a steal and answered after the owner gave the boards takes them from nobody", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { inPlace: true, name: "a", slow: true });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" });
+  await pass(t, 10);
+  b.useHere();
+  await pass(t, 1900);
+  let answer = () => {};
+  const { read } = device.stamp;
+  device.stamp.read = () => new Promise((r) => (answer = () => r(device.stamped)));
+  await pass(t, 105);
+  device.stamp.read = read;
+  // the lock is asked for, and the stamp's answer comes before it is given
+  const { request } = b.tab.locks;
+  let grant = () => {};
+  b.tab.locks.request = ((...args: Parameters<LockManager["request"]>) => new Promise((resolve, reject) => (grant = () => void (request as (...a: unknown[]) => Promise<unknown>)(...args).then(resolve as (v: unknown) => void, reject)))) as typeof request;
+  a.saved();
+  await pass(t, 10);
+  const first = grant;
+  answer();
+  await pass(t, 10);
+  assert.equal(grant, first, "asked once");
+  first();
+  await pass(t, 50);
+  assert.deepEqual([b.owns, b.goods, b.events], [true, "a", []]);
 });
 
 test("an owner that doesn't answer for 2 s is stolen from; on waking it is told, and waits", async (t) => {
@@ -492,9 +551,9 @@ test("a tab with another protocol gets the boards as before too", async () => {
   await settle();
   const b = device.tab(), heard: unknown[] = [];
   b.channel.onmessage = ({ data }) => heard.push(data);
-  b.channel.postMessage({ want: "2:b" });
+  b.channel.postMessage({ want: "1:b" });
   await settled();
-  assert.deepEqual([a.events, heard], [["saved"], [{ take: "2:b" }]]);
+  assert.deepEqual([a.events, heard], [["saved"], [{ take: "1:b" }]]);
 });
 
 test("a tab of the version before gives the boards as before, and is not stolen from however long it takes", async (t) => {

@@ -836,7 +836,7 @@ export class App {
 
   /** After typing, ends a rename first; when that recorded nothing, the undo is spent on it, not on an earlier step. */
   undo() {
-    if (this.typingStep("undo")) return;
+    if (this.typingStep("undo") || this.space?.later?.("undo")) return;
     const top = this.model.undos.at(-1);
     // a refused edit has nothing to undo
     const editing = !this.state.refused && this.typing;
@@ -848,7 +848,7 @@ export class App {
   }
 
   redo() {
-    if (this.typingStep("redo")) return;
+    if (this.typingStep("redo") || this.space?.later?.("redo")) return;
     this.endEditing();
     const was = this.model.board;
     this.model.redo();

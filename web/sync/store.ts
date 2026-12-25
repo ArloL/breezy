@@ -54,6 +54,12 @@ export const emptyState = (): StoreState => ({
   server: null, space: null, secret: null, relay: null, cursor: 0, records: {}, held: {}, unreadable: 0, epoch: null, resync: false, invitedName: null,
 });
 
+/** `s` as a tab has it that follows the one with the boards: no more than what shows, that tab for its server. */
+export const followed = ({ server, space, secret, invitedName, records }: StoreState): StoreState => ({
+  ...emptyState(), server, space, secret, invitedName,
+  records: Object.fromEntries(Object.entries(records).map(([id, { current }]) => [id, { base: current, version: 1, current }])),
+});
+
 export const withFreshIDs = (board: Board): Board => ({
   cards: board.cards.map((c) => ({ ...c, id: newID() })),
   lanes: board.lanes.map((l) => ({ ...l, id: newID() })),
@@ -250,7 +256,7 @@ export class Store {
 
   pending(): { id: string; base: number; record: SyncRecord }[] {
     return Object.entries(this.state.records)
-      .filter(([, s]) => !equalRecords(s.current, s.base))
+      .filter(([, s]) => s.current !== s.base && !equalRecords(s.current, s.base))
       .map(([id, s]) => ({ id, base: s.version, record: s.current }))
       .sort((a, b) => (a.id < b.id ? -1 : 1));
   }
@@ -315,6 +321,34 @@ export class Store {
     for (const [id, copy] of copies) this.addCopy(id, copy);
     this.onDirty();
     if (boards.size) this.onChange(boards, true);
+  }
+
+  /** Records as the tab with the boards has them, in one that follows it; `all` there are, when the rest go. */
+  heard(records: { [id: string]: SyncRecord }, all = false): void {
+    const mine = this.state.records, gone = new Set<string>();
+    if (all) for (const [id, { base, current }] of Object.entries(mine)) if (!records[id] && equalRecords(base, current)) {
+      gone.add(current.board ?? id);
+      delete mine[id];
+    }
+    this.merge(Object.entries(records).filter(([id, r]) => !equalRecords(mine[id]?.base, r)).map(([id, record]) => ({ id, version: (mine[id]?.version ?? 0) + 1, record })));
+    if (gone.size) this.onChange(gone, true);
+  }
+
+  /** What was changed in `mine`, these boards in a tab that only followed, changed here, merged as a pull is where these
+   * have changed since. */
+  adopt(mine: Store): void {
+    const boards = new Set<string>(), copies: [string, SyncRecord][] = [];
+    for (const { id, record } of mine.pending()) {
+      const { base } = mine.state.records[id]!, s = this.state.records[id];
+      const m = !s || equalRecords(base, s.current) ? { record, copy: null } : mergeRecord(base, record, s.current);
+      this.state.records[id] = { ...(s ?? { base: null, version: 0 }), current: m.record };
+      if (m.copy) copies.push([id, m.copy]);
+      boards.add(record.board ?? id);
+    }
+    for (const [id, copy] of copies) this.addCopy(id, copy);
+    if (!boards.size) return;
+    this.onDirty();
+    this.onChange(boards, false);
   }
 
   advance(cursor: number): void {

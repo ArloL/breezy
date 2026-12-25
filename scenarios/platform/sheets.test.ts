@@ -145,6 +145,8 @@ for (const engine of ENGINES) {
     const site = new URL("/", page.url()).href;
     await page.goto(site);
     await loaded(page);
+    // as one of the version before has them, which is asked with a sheet
+    await page.evaluate(async () => ((await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts")).saveState("owner", "1:before"));
     const other = await page.context().newPage();
     await other.goto(site);
     await asks(other, "Breezy is open in another tab");

@@ -4,14 +4,21 @@ const LOCK = "breezy-boards";
 /** How long a tab that handed the boards over waits for the asking tab to take the lock before letting it go anyway. */
 const TAKE_MS = 2000;
 
-/** How the tabs of this version hand over, at the start of a tab's id and so in the stamp and in what it asks. A tab with
- * another, or none, as on a phone and in the versions before, is not stolen from, and the tab it asks loads again. */
-const PROTOCOL = "1:";
+/** How the tabs of this version hand over and follow, at the start of a tab's id and so in the stamp and in what it asks.
+ * A tab with another, or none, as on a phone and in the versions before, is not stolen from, and the tab it asks loads
+ * again. */
+const PROTOCOL = "2:";
+/** Whether `stamp` is of a tab of this version, on a computer. */
+export const speaks = (stamp: unknown) => typeof stamp === "string" && stamp.startsWith(PROTOCOL);
 /** How often a tab asks within TAKE_MS; the owner still silent then, it takes the boards all the same. */
 const ASKS = 4;
+/** When a tab that asked asks again after another got them: that one has them open by then, as a rule. */
+const AGAIN_MS = 50;
 
 interface Message<Goods> {
   want?: string;
+  /** Asked by a tab only shown: one in sight keeps them. */
+  soft?: boolean;
   take?: string;
   /** What a tab of this PROTOCOL gives along with the boards. */
   goods?: Goods;
@@ -25,7 +32,8 @@ interface Message<Goods> {
  *
  * `inPlace`, and with a tab that is as well, `handOver` is told that the page `stays`: it waits, through `waiting`, and
  * gets the boards back through `back`, also when the tab that asked is gone before it took them. An owner that doesn't
- * answer is stolen from; on waking it is told by `lost`, and waits too.
+ * answer is stolen from; on waking it is told by `lost`, and waits too. A tab that asked asks on until it had them,
+ * whoever else gets them first; `soft`, it asks once, and is given them only by a tab that is `idle`.
  *
  * A tab opens the boards only once its `stamp` is written. If that fails it lets the lock go, for a tab that waits, and
  * waits itself, `failed`; it tries again only as it is asked to, or two such tabs would pass the lock to and fro.
@@ -42,6 +50,7 @@ export function ownBoards<Goods = never>({
   page,
   stamp,
   inPlace = false,
+  idle = () => true,
   waiting,
   handOver,
   handedOver,
@@ -56,7 +65,9 @@ export function ownBoards<Goods = never>({
    * still has the lock, and to fail if it wrote nothing. */
   stamp: { write: (id: string, held: () => Promise<boolean>) => unknown; read: () => Promise<unknown> };
   inPlace?: boolean;
-  waiting: (useHere: () => void, failed: boolean) => unknown;
+  /** Whether this tab may give the boards to one that asks `soft`. */
+  idle?: () => boolean;
+  waiting: (useHere: (soft?: boolean) => void, failed: boolean) => unknown;
   handOver: (stays: boolean) => Promise<Goods | void>;
   handedOver: () => void;
   lost?: () => void;
@@ -65,7 +76,7 @@ export function ownBoards<Goods = never>({
 }): Promise<Goods | undefined> {
   if (!locks) return Promise.resolve(undefined);
   const me = (inPlace ? PROTOCOL : "") + crypto.randomUUID();
-  const speaks = (id: unknown) => inPlace && typeof id === "string" && id.startsWith(PROTOCOL);
+  const alike = (id: unknown) => inPlace && speaks(id);
   return new Promise<Goods | undefined>((owned) => {
     /** Whether this tab had the boards `ever`, and has them `open` now. */
     let left = false, ever = false, open = false, shows = 0, asking: ReturnType<typeof setInterval> | undefined;
@@ -92,22 +103,31 @@ export function ownBoards<Goods = never>({
           request({ signal: queued.signal });
         };
         if (!failed) queue();
-        let asked = -Infinity;
+        let asked = -Infinity, stole = false;
         const steal = (goods?: Goods) => {
           clearInterval(asking);
+          // the stamp read for one steal may be answered after another: the second would take the lock from the first
+          if (stole) return;
+          stole = true;
           queued?.abort();
           // ahead of any tab that waited longer
           request({ steal: true }, goods);
         };
         channel.onmessage = ({ data }: MessageEvent<Message<Goods>>) => {
           if (!data.take) return;
-          // another tab gets them: not from it, too
-          if (data.take !== me) return clearInterval(asking);
+          if (data.take !== me) {
+            // another tab gets them: not from it, too, but once it has them, with 2 s to answer
+            clearInterval(asking);
+            if (inPlace && wants) setTimeout(() => show === shows && !holding && !stole && wants && askOn(), AGAIN_MS);
+            return;
+          }
           // this tab slept, and the owner went on: it is asked again
           if (data.goods && performance.now() - asked > TAKE_MS) return;
           steal(data.goods);
         };
-        waiting(() => {
+        /** Whether it asks until it has them. */
+        let wants = false;
+        const askOn = () => {
           clearInterval(asking);
           let n = 0;
           const want = () => {
@@ -116,11 +136,19 @@ export function ownBoards<Goods = never>({
               return channel.postMessage({ want: me });
             }
             clearInterval(asking);
-            void stamp.read().then((owner) => show === shows && !holding && speaks(owner) && steal());
+            void stamp.read().then((owner) => show === shows && !holding && alike(owner) && steal());
           };
           if (inPlace) asking = setInterval(want, TAKE_MS / ASKS);
           want();
           queue();
+        };
+        waiting((soft = false) => {
+          if (soft && inPlace) {
+            asked = performance.now();
+            return channel.postMessage({ want: me, soft });
+          }
+          wants = true;
+          askOn();
         }, failed);
       };
       const hold = (mine: object, show: number, goods?: Goods) => {
@@ -137,11 +165,14 @@ export function ownBoards<Goods = never>({
           if (open && !handing) lost();
           ask();
         };
-        channel.onmessage = async ({ data }: MessageEvent<Message<Goods>>) => {
-          // a tab that `stays` asks again; there is nothing to hand over before the first boards are open
-          if (!data.want || handing || (!open && (!ever || speaks(data.want)))) return;
+        /** Who asked before the boards were open here. */
+        let early: Message<Goods> | undefined;
+        const asks = async (data: Message<Goods>) => {
+          if (!data.want || handing || (data.soft && !idle())) return;
+          // there is nothing to hand over before the first boards are open
+          if (!open && (!ever || alike(data.want))) return void (alike(data.want) && (early = data));
           handing = true;
-          stays = speaks(data.want);
+          stays = alike(data.want);
           const given = await handOver(stays);
           if (holding !== mine) return;
           channel.postMessage({ take: data.want, ...(stays && { goods: given }) });
@@ -152,6 +183,7 @@ export function ownBoards<Goods = never>({
             back(false);
           }, TAKE_MS);
         };
+        channel.onmessage = ({ data }: MessageEvent<Message<Goods>>) => void asks(data);
         // a steal before the question is told before its answer
         const held = () => locks.query().then(() => holding === mine);
         const take = async () => {
@@ -168,9 +200,10 @@ export function ownBoards<Goods = never>({
           }
           if (holding !== mine || handing) return;
           open = true;
-          if (ever) return back(last !== me, goods);
+          if (ever) back(last !== me, goods);
+          else owned(goods);
           ever = true;
-          owned(goods);
+          if (early) void asks(early);
         };
         void take();
         return until;

@@ -89,7 +89,11 @@ function change(d: IDBDatabase, apply: (s: IDBObjectStore) => void, { commit = t
  */
 const TURN = "turn:";
 const turnOf = (id: string, n: number) => `${TURN}${id}:${n % 2}`;
-let me: string | null = null, turns = 0;
+let me: string | null = null, turns = 0, barred = false;
+
+/** This tab saves nothing before it takes the boards: no tab that takes them could leave a turn for one that never had
+ * them. */
+export const bar = () => void (barred = true);
 
 /** Another tab has the boards: nothing was written. */
 export class NotOwner extends Error {
@@ -121,11 +125,13 @@ export async function takeBoards(id: string, held: () => Promise<boolean>): Prom
     };
   }, { commit: false }));
   if (!has) throw new NotOwner();
+  barred = false;
 }
 
 /** `apply` by this tab as the boards' owner; by any, where none was named. */
 async function asOwner(apply: (s: IDBObjectStore) => void): Promise<void> {
   const id = me;
+  if (barred) throw new NotOwner();
   try {
     return await attempt((d) => change(d, (s) => {
       apply(s);
