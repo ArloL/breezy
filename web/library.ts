@@ -46,23 +46,25 @@ function linked(): string | null {
   return link;
 }
 
+/** `answer`, storage's; while it stays out, a sheet says so, which `unsay` puts away. */
+export const answered = <T>(app: App, answer: Promise<T>, unsay = putAway) => orSilent(answer, {
+  flight: app.flight,
+  opened: isOpen,
+  again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
+  reload: () => {
+    console.warn("storage silent: the page loads again");
+    location.reload();
+  },
+  say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
+  unsay,
+});
+
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
-  /** Opens them once `taken`, if given; until then it is as if storage were silent. */
-  static async open(app: App, goods?: Goods, taken?: Promise<void>) {
+  static async open(app: App, goods?: Goods) {
     let spaces: Spaces, saved = {};
     try {
-      spaces = await orSilent(Spaces.open({ ...storage, loadAll: () => (taken ?? Promise.resolve()).then(async () => (saved = await storage.loadAll())) }, { relays: goods?.relays }), {
-        flight: app.flight,
-        opened: isOpen,
-        again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
-        reload: () => {
-          console.warn("storage silent: the page loads again");
-          location.reload();
-        },
-        say: () => void ask({ title: "Boards haven’t loaded yet", message: "This device’s storage isn’t answering. Reload, or if that doesn’t help, quit the browser and open Breezy again.", ok: "Reload", cancel: null }).then(() => location.reload()),
-        unsay: putAway,
-      });
+      spaces = await answered(app, Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }, { relays: goods?.relays }));
     } catch (error) {
       // saving now could overwrite boards that failed to load
       console.warn("boards not loaded", error);
@@ -281,9 +283,9 @@ export class Library {
 
   /** A Library read again from storage, as another tab had the boards and may have written, showing the board this one
    * showed, where it was; this one ends. */
-  reopen(goods?: Goods, taken?: Promise<void>): Promise<Library> {
+  reopen(goods?: Goods): Promise<Library> {
     if (!this.ended.signal.aborted) this.end();
-    return Library.open(this.app, goods, taken);
+    return Library.open(this.app, goods);
   }
 
   /** Stops for good: saves, syncs and draws nothing more. */
