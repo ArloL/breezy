@@ -88,6 +88,15 @@ class Device {
     for (const [name, w] of this.held) if (w.tab === tab) this.release(name);
   }
 
+  /** As `freeze` in Chromium, which lets a cached tab's lock be: it is still held when the tab is shown again. */
+  cache(tab: Tab) {
+    tab.page.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    return async () => {
+      await settle();
+      tab.page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    };
+  }
+
   /** Returns a function that shows the tab again. */
   freeze(tab: Tab) {
     tab.page.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
@@ -299,3 +308,24 @@ test("a tab stamps the boards as it takes them", async () => {
   assert.equal(b.owns, true);
 });
 
+
+test("a tab back from Chromium's cache has the boards again", async () => {
+  const device = new Device();
+  const a = open(device);
+  await settle();
+  const restore = device.cache(a.tab);
+  await restore();
+  await settle(), await settle();
+  assert.deepEqual([a.waited, a.events], [false, ["away", "back"]]);
+});
+
+test("a tab in Chromium's cache lets another take the boards", async () => {
+  const device = new Device();
+  const a = open(device);
+  await settle();
+  const restore = device.cache(a.tab);
+  await settle();
+  const b = open(device);
+  await settle();
+  assert.deepEqual([b.owns, b.waited], [true, false]);
+});

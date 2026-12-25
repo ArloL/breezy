@@ -14,9 +14,9 @@ interface Message {
  * `handOver` saves what is pending and stops, the other tab takes the lock, and `handedOver` follows. If another tab
  * owns them, calls `waiting` first with a function that asks it for them. Without Web Locks every tab owns them.
  *
- * Safari lets a tab's lock go while the tab sits in the back-forward cache, and another tab may take the boards and
- * write meanwhile. A tab going into the cache calls `away`, to save what is pending and then save and sync nothing;
- * shown again on Back, it asks for the lock again, through `waiting` if another tab holds it, and once it holds it
+ * A tab going into the back-forward cache calls `away`, to save what is pending and then save and sync nothing, and
+ * lets its lock go, as Safari does anyway and Chromium does not: there the tab, shown again, waited for itself. Another
+ * tab may take the boards and write meanwhile. Shown again on Back or Forward, it asks for the lock again, through `waiting` if another tab holds it, and once it holds it
  * `back` follows, `changed` if another tab took the boards since this one last held them, as the `stamp` each tab
  * writes on taking them says.
  */
@@ -46,8 +46,8 @@ export function ownBoards({
   const me = crypto.randomUUID();
   return new Promise<void>((owned) => {
     let left = false, ever = false, shows = 0;
-    /** The request whose lock this tab holds. */
-    let holding: object | null = null;
+    /** The request whose lock this tab holds, and what lets that lock go. */
+    let holding: object | null = null, release = () => {};
     const leave = () => {
       if (!left) handedOver();
       left = true;
@@ -97,10 +97,16 @@ export function ownBoards({
           back(last !== me);
         });
       }
-      return new Promise(() => {});
+      return new Promise<void>((resolve) => (release = resolve));
     };
     // still holding the lock; the page shows visible again before its pageshow, which would sync
-    page.addEventListener("pagehide", (e) => (e as PageTransitionEvent).persisted && holding && !left && away());
+    page.addEventListener("pagehide", (e) => {
+      if (!(e as PageTransitionEvent).persisted || !holding || left) return;
+      away();
+      holding = null;
+      channel.onmessage = null;
+      release();
+    });
     page.addEventListener("pageshow", (e) => {
       if (!(e as PageTransitionEvent).persisted || left) return;
       shows++;
