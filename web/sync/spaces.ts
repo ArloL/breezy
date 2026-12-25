@@ -3,7 +3,7 @@
 import { Store, withFreshIDs } from "./store.ts";
 import type { StoreState } from "./store.ts";
 import { Saver } from "./saver.ts";
-import { SyncEngine } from "./engine.ts";
+import { SyncEngine, unreached } from "./engine.ts";
 import type { Transport } from "./engine.ts";
 import { Live } from "./live.ts";
 import type { Me, Socket } from "./live.ts";
@@ -161,7 +161,7 @@ export class Spaces {
     engine.onStatus = ({ state }) => {
       // the server answers again, so the network is back: the relay is tried now, not at its back-off's end (#523)
       if (failing && state === "synced") g.live?.check();
-      failing = state === "offline" || state === "unreachable";
+      failing = unreached(state);
       this.onStatus(g);
     };
     engine.note = (what, data) => this.onSyncNote(g, what, data);

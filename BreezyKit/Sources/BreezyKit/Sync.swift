@@ -148,6 +148,9 @@ public struct SyncStatus: Equatable, Sendable {
   public var held = 0
   public var tooLong = 0
 
+  /// Whether the server is out of reach, as the last request found it.
+  public var unreached: Bool { state == .offline || state == .unreachable }
+
   /// As the menus show it, a line each.
   public func lines(now: Date = Date()) -> [String] {
     func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }

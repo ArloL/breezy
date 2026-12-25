@@ -217,6 +217,13 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 }
 #top > * { pointer-events: auto; }
 .pill { display: flex; padding: 2px; border-radius: 999px; }
+/* the server out of reach: beside Find and More, out of the row, which it would move, and out of taps' way */
+#top .offline {
+  position: absolute; right: 110px; width: 24px; height: 24px; box-sizing: border-box; display: grid; place-items: center; border-radius: 12px;
+  color: var(--ink2); background: var(--glass); border: 1px solid var(--glass-edge); pointer-events: none;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+}
+.offline svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* under the top bar, whose middle the others' initials take */
 #zoom-level {
   position: fixed; left: 50%; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;

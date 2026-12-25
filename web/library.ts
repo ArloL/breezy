@@ -7,7 +7,7 @@ import { sampleBoard } from "./sample.ts";
 import { ask, putAway } from "./sheet.ts";
 import { chip } from "./presence.ts";
 import { floated, liveFields } from "./sync/overlay.ts";
-import { statusLines } from "./sync/engine.ts";
+import { statusLines, unreached } from "./sync/engine.ts";
 import { tell } from "./sheet.ts";
 import { encode } from "./sync/base64.ts";
 import { Reporter } from "./diag.ts";
@@ -693,6 +693,12 @@ export class Library {
   statusLines() {
     const unsaved = this.spaces.readOnly || this.spaces.saveFailed;
     return [...(unsaved ? ["Boards can’t be saved on this device"] : []), ...(this.group?.space ? statusLines(this.group.engine.status) : []), ...(this.group?.live?.directStatus() ? [this.group.live.directStatus()] : [])];
+  }
+
+  /** That the open board's server is out of reach, as the boards list says it; null while it is not. */
+  unreached(): string | null {
+    const s = this.group?.space ? this.group.engine.status : null;
+    return s && unreached(s.state) ? statusLines(s)[0] : null;
   }
 
   async newSpace() {

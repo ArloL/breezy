@@ -339,6 +339,14 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-long")
   }
 
+  /// The app's own check of the sign for a server out of reach (F21), against a server of its own.
+  func testABoardShowsThatItsServerIsOutOfReach() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(empty, ["-BreezySelfTest", "offline", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS offline")
+  }
+
   /// The app's own check of the others' badges in the toolbar (#591), as drawn, which nobody else has to be here for.
   func testTheOthersBadgesAreWholeCirclesAndGoWithThem() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
