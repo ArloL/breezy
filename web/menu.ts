@@ -13,7 +13,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Item = (item: HTMLElement) => void;
 
 /** How far a finger may move and still tap a list's button: a list too short to scroll cancels no pointer. */
-const TAP = 10;
+const TAP = 15;
 
 /** Keeps the next click from what lies under what just closed, up to another press or key. */
 export function eatClicks() {
