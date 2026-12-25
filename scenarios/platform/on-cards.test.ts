@@ -39,19 +39,22 @@ const listAndBack = async (page: Page) => {
   await toList(page);
   await pick(page, "Kept");
 };
-each("a board filled where it opened empty opens there again, after the list and after a reload", async (page) => {
-  // the last was left before where its cards have since been deleted
-  for (const [fill, again, place] of [[twoLanes, reload], [oneCard, listAndBack], [twoLanes, listAndBack, { x: 50000, y: 50000, zoom: 1 }]] as const) {
-    await keeping(page, [], place);
-    await pick(page, "Kept");
-    await fill(page);
-    const left = await lies(page);
-    assert.ok(left.length);
-    // its place is kept each second: WebKit loses one written only as the page goes
-    if (again === reload) await page.waitForTimeout(1100);
-    await again(page);
-    assert.deepEqual(await lies(page), left, `${fill.name}, ${again.name}, left before at ${JSON.stringify(place)}`);
-  }
+async function filled(page: Page, fill: (page: Page) => Promise<void>, again: (page: Page) => Promise<void>, place?: { x: number; y: number; zoom: number }) {
+  await keeping(page, [], place);
+  await pick(page, "Kept");
+  await fill(page);
+  const left = await lies(page);
+  assert.ok(left.length);
+  await again(page);
+  assert.deepEqual(await lies(page), left, `${fill.name}, ${again.name}, left before at ${JSON.stringify(place)}`);
+}
+// at once, so its place is to be kept with its first thing. In a window its two lanes fit: for the second, a narrower one moves the board
+each("a board filled where it opened empty opens there again after a reload", (page) => filled(page, twoLanes, reload));
+
+each("a board filled where it opened empty opens there again after the list", async (page) => {
+  await filled(page, oneCard, listAndBack);
+  // left before where its cards have since been deleted
+  await filled(page, twoLanes, listAndBack, { x: 50000, y: 50000, zoom: 1 });
 }, NARROW);
 
 each("a board opened empty and left before its cards came opens on all of them", async (page) => {
