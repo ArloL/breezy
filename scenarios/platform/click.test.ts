@@ -28,6 +28,19 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT.replace("dates", "days"));
   }));
 
+  // Chromium alone counts taps as clicks, and only CDP's touches are the browser's own gesture
+  if (engine === "chromium") test(`a third quick tap on a card selects no text, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const at = await middleOf(page, "dates"), touch = await page.context().newCDPSession(page);
+    for (let i = 0; i < 3; i++) {
+      await touch.send("Input.synthesizeTapGesture", { x: at.x, y: at.y, tapCount: 1, gestureSourceType: "touch" });
+      await page.waitForTimeout(80);
+    }
+    await page.waitForSelector(".card.editing");
+    assert.equal(await selected(page), "");
+    await page.keyboard.type("!");
+    assert.equal((await editor(page)).text, `${TEXT}!`);
+  }, { hasTouch: true }));
+
   // as iOS scrolls the page to keep an edited card above its keyboard, which no headless browser has
   test(`a tap on another card selects it while the page is scrolled up under an edit, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
     await page.evaluate(() => void (document.body.style.top = "-60px"));
