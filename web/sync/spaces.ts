@@ -157,7 +157,13 @@ export class Spaces {
       if (!remote) engine.changed();
       this.onChange(g, boards, remote);
     };
-    engine.onStatus = () => this.onStatus(g);
+    let failing = false;
+    engine.onStatus = ({ state }) => {
+      // the server answers again, so the network is back: the relay is tried now, not at its back-off's end (#523)
+      if (failing && state === "synced") g.live?.check();
+      failing = state === "offline" || state === "unreachable";
+      this.onStatus(g);
+    };
     engine.note = (what, data) => this.onSyncNote(g, what, data);
     engine.flushLocal = () => this.flushLocal();
     engine.onRelay = (relay) => this.setRelay(g, relay);
