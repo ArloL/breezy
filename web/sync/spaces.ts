@@ -36,6 +36,8 @@ export interface SpacesOptions {
   socket?: (url: string) => Socket;
   now?: () => number;
   peerTransport?: (() => PeerTransport) | null;
+  /** Each space's connection to its relay in the tab the boards came from, which this one's replaces. */
+  relays?: Record<string, string>;
 }
 
 export const LOCAL_NAME = "On this device";
@@ -72,6 +74,7 @@ export class Spaces {
   socket: SpacesOptions["socket"];
   peerTransport: SpacesOptions["peerTransport"];
   now: SpacesOptions["now"];
+  relays: NonNullable<SpacesOptions["relays"]>;
   readOnly: boolean;
   fresh: boolean;
   lastServer: string | null;
@@ -116,12 +119,13 @@ export class Spaces {
     return spaces;
   }
 
-  constructor(storage: StateStorage, states: Saved = {}, { transport, readOnly = false, socket, now, peerTransport }: SpacesOptions = {}) {
+  constructor(storage: StateStorage, states: Saved = {}, { transport, readOnly = false, socket, now, peerTransport, relays = {} }: SpacesOptions = {}) {
     this.storage = storage;
     this.transport = transport;
     this.socket = socket;
     this.peerTransport = peerTransport;
     this.now = now;
+    this.relays = { ...relays };
     this.readOnly = readOnly;
     this.fresh = false;
     this.paused = [];
@@ -185,6 +189,8 @@ export class Spaces {
       const keys = await g.engine.keysOf(g.store.state);
       if (g.engine.relay !== relay || g.live || !this.spaces.includes(g)) return;
       const live = new Live({ relay, space: g.space, keys, me: this.me, ...(this.socket ? { socket: this.socket } : {}), ...(this.peerTransport !== undefined ? { peerTransport: this.peerTransport } : {}) });
+      live.lastId = this.relays[g.space] ?? null;
+      delete this.relays[g.space];
       live.onPushed = async (version, extra) => {
         // a repeat of what this device has already
         if (!extra && version <= g.store.state.cursor) return;
@@ -300,6 +306,14 @@ export class Spaces {
 
   flushAll(): Promise<void[]> {
     return Promise.all(this.groups().map((g) => g.saver.flush()));
+  }
+
+  /** The `relays` for the tab that goes on with the boards. */
+  connections(): Record<string, string> {
+    return Object.fromEntries(this.spaces.flatMap((g) => {
+      const id = g.live?.id ?? g.live?.lastId;
+      return id ? [[g.space!, id]] : [];
+    }));
   }
 
   /** Saves what is pending, then nothing more, and stops syncing, as when another tab takes the boards over. */

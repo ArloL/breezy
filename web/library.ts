@@ -17,6 +17,7 @@ import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
+import type { Steps } from "./model.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
@@ -26,6 +27,12 @@ import type { Board, Cam, Point, Rect } from "./types.ts";
 
 type Group = ReturnType<Spaces["groups"]>[number];
 type Session = ReturnType<Collab["open"]>;
+
+/** What one tab gives another along with the boards: the steps made on each, and `Spaces`' `relays`. */
+export interface Goods {
+  steps: Map<string, Steps>;
+  relays: Record<string, string>;
+}
 
 const MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
 
@@ -41,10 +48,10 @@ function linked(): string | null {
 
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
-  static async open(app: App) {
+  static async open(app: App, goods?: Goods) {
     let spaces: Spaces, saved = {};
     try {
-      spaces = await orSilent(Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }), {
+      spaces = await orSilent(Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }, { relays: goods?.relays }), {
         flight: app.flight,
         opened: isOpen,
         again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
@@ -60,7 +67,7 @@ export class Library {
       console.warn("boards not loaded", error);
       spaces = new Spaces(storage, {}, { readOnly: true });
     }
-    const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left);
+    const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left, goods?.steps);
     lib.invite = (saved as { invite?: string | null }).invite ?? null;
     const link = linked();
     if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
@@ -94,8 +101,8 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
-  /** Not kept by `reopen`: another tab's steps may be the last ones. */
-  private readonly histories = new Histories();
+  /** Not kept by `reopen` unless given along: another tab's steps may be the last ones. */
+  private readonly histories: Histories;
   /** The open board's camera and size, right of the drawer, as opened or last kept, and whether that is its place in `left`. */
   kept?: { cam: Cam; size: Size; saved: boolean };
   /** Until the open board's first sync is in, or, of one that opened empty, its first things, or its person touches anything:
@@ -113,11 +120,14 @@ export class Library {
   private link: string | null = null;
   /** An opened invite link not yet joined or refused, offered on the list. */
   private invite: string | null = null;
+  /** As another tab has the boards and this one couldn't save its last change: the card then written, or "". */
+  unsaved: string | null = null;
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
-  constructor(app: App, spaces: Spaces, left: Left) {
+  constructor(app: App, spaces: Spaces, left: Left, steps?: Map<string, Steps>) {
     this.app = app;
+    this.histories = new Histories(steps);
     this.left = left;
     this.spaces = spaces;
     this.ended = new AbortController();
@@ -206,6 +216,53 @@ export class Library {
     return this.spaces.stop();
   }
 
+  /** Saves what is pending and ends, for another tab to go on with the boards and what this returns; the page waits then,
+   * showing none. */
+  async give(): Promise<Goods> {
+    const typed = this.typed();
+    this.endGesture();
+    this.binding?.flush();
+    const goods = { steps: this.histories.boards, relays: this.spaces.connections() }, saved = this.spaces.stop();
+    this.clear();
+    await saved;
+    this.miss(typed);
+    return goods;
+  }
+
+  /** Ends, paused as another tab took the boards from this one unasked. */
+  async lose() {
+    const typed = this.typed();
+    await this.spaces.flushAll();
+    this.miss(typed);
+    this.clear();
+  }
+
+  /** The text of the card side being written. */
+  private typed() {
+    const { editing } = this.app.state, c = editing && R.card(this.app.model.board, editing.id);
+    return (editing?.back ? c?.notes : c?.text) ?? "";
+  }
+
+  /** Keeps `typed` as `unsaved` if something wasn't saved. */
+  private miss(typed: string) {
+    if (this.spaces.groups().some((g) => g.saver.dirty || g.saver.failed)) this.unsaved = typed;
+  }
+
+  /** Ends, and has the page as it was before it opened any board. */
+  private clear() {
+    const { app } = this;
+    putAway();
+    app.ui.closeMenu();
+    this.end();
+    app.library = app.space = undefined;
+    app.onSelect = () => {};
+    app.others(new Map(), new Map());
+    app.presence.show({ cursors: [], carets: [], people: [] });
+    app.load({ cards: [], lanes: [] });
+    document.body.dataset.screen = "opening";
+    setDrawer(null);
+  }
+
   /** Saves what is pending, then saves and syncs nothing, keeping what changes, while this tab doesn't hold the
    * boards. */
   pause() {
@@ -223,9 +280,9 @@ export class Library {
 
   /** A Library read again from storage, as another tab had the boards and may have written, showing the board this one
    * showed, where it was; this one ends. */
-  reopen(): Promise<Library> {
-    this.end();
-    return Library.open(this.app);
+  reopen(goods?: Goods): Promise<Library> {
+    if (!this.ended.signal.aborted) this.end();
+    return Library.open(this.app, goods);
   }
 
   /** Stops for good: saves, syncs and draws nothing more. */
@@ -361,6 +418,8 @@ export class Library {
   }
 
   open(id: string) {
+    // a move that ended after another tab got the boards
+    if (this.ended.signal.aborted) return;
     // clicked in the drawer
     if (id === this.id && this.beside) return;
     this.app.ui.closeMenu();

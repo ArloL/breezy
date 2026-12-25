@@ -20,7 +20,12 @@ const noSteps = (): Steps => ({ undos: [], redos: [] });
 
 /** The steps made on each board shown since the page loaded, by board id: they outlast a change of boards. */
 export class Histories {
-  private boards = new Map<string, Steps>();
+  readonly boards: Map<string, Steps>;
+
+  /** `boards`: those a tab before had. */
+  constructor(boards = new Map<string, Steps>()) {
+    this.boards = boards;
+  }
 
   /** Board `id`'s, for the model that shows it to go on with. */
   of(id: string): Steps {
