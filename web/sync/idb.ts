@@ -29,9 +29,10 @@ function forget(d: IDBDatabase): void {
   if (connection === d) connection = opened = null;
 }
 
-/** `request` in a transaction of the database; a failure lets the next call reopen it. */
+/** `request` in a transaction of the database, before this returns where it is open; a failure lets the next call reopen
+ * it. */
 async function attempt<T>(request: (d: IDBDatabase) => Promise<T>): Promise<T> {
-  const d = await db();
+  const d = connection ?? await db();
   try {
     return await request(d);
   } catch (error) {
@@ -90,6 +91,9 @@ function change(d: IDBDatabase, apply: (s: IDBObjectStore) => void, { commit = t
 const TURN = "turn:";
 const turnOf = (id: string, n: number) => `${TURN}${id}:${n % 2}`;
 let me: string | null = null, turns = 0, barred = false;
+/** The save being issued, there afterwards only where Firefox aborted the script that issued it (`web/sync/saver.ts`). */
+let begun: Issuing | null = null;
+interface Issuing { t: IDBTransaction; turned: boolean }
 
 /** This tab saves nothing before it takes the boards: no tab that takes them could leave a turn for one that never had
  * them. */
@@ -133,12 +137,25 @@ async function asOwner(apply: (s: IDBObjectStore) => void): Promise<void> {
   const id = me;
   if (barred) throw new NotOwner();
   try {
-    return await attempt((d) => change(d, (s) => {
-      apply(s);
-      if (!id) return;
-      s.delete(turnOf(id, turns++));
-      s.add(true, turnOf(id, turns));
-    }));
+    return await attempt((d) => {
+      try {
+        begun?.t.abort();
+      } catch {
+        // it ended by itself, with its turn if that was issued
+        if (begun!.turned) turns++;
+      }
+      const n = turns, written = change(d, (s) => {
+        const now: Issuing = begun = { t: s.transaction, turned: false };
+        apply(s);
+        if (!id) return;
+        s.delete(turnOf(id, n));
+        s.add(true, turnOf(id, n + 1));
+        now.turned = true;
+      });
+      turns = n + 1;
+      begun = null;
+      return written;
+    });
   } catch {
     // once more on a reopened database; what failed may have been written all the same, its turn too, so `owner` says
     let refused = false;
