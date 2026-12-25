@@ -100,28 +100,32 @@ for (const engine of ENGINES) {
     await page.locator(".menu.more").waitFor({ state: "hidden", timeout: 3000 });
   }));
 
-  // CDP's gestures are the browser's own, which scroll and cancel the pointer
+  // CDP's touches are the browser's own gesture, which scrolls and cancels the pointer; its synthesizeScrollGesture is so on
+  // a Mac, and on Linux scrolls no page, not even a plain one (run 51701422294)
   if (engine === "chromium") test(`a scroll that starts on a board's dots opens no menu, and a tap there does, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
     await start(page, "camera");
     await toList(page);
     const touch = await page.context().newCDPSession(page), dots = page.locator(".boards-list li .edit").first();
+    const finger = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
     await page.evaluate(() => {
       const menu = document.querySelector<HTMLElement>(".menu.board")!;
       new MutationObserver(() => menu.hidden || (document.body.dataset.opened = "yes")).observe(menu, { attributeFilter: ["hidden"] });
     });
     const swipe = async (yDistance: number) => {
-      const at = await middle(dots);
-      await touch.send("Input.synthesizeScrollGesture", { ...at, yDistance, gestureSourceType: "touch" });
+      const { x, y } = await middle(dots);
+      await finger("touchStart", { x, y });
+      for (let i = 1; i <= 10; i++) {
+        await finger("touchMove", { x, y: y + yDistance * i / 10 });
+        await page.waitForTimeout(16);
+      }
+      await finger("touchEnd");
       await page.waitForTimeout(200);
       assert.equal(await page.evaluate(() => document.body.dataset.opened ?? null), null, `a swipe of ${yDistance}`);
     };
     await swipe(-25);
     await page.addStyleTag({ content: ".boards-groups { padding-bottom: 3000px }" });
-    // a swipe before the compositor has the longer list would scroll nothing
-    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-    assert.ok(await page.evaluate(() => document.getElementById("boards")!.scrollHeight > 2 * innerHeight), "the list is longer than the window");
-    await swipe(-200);
+    await swipe(-140);
     // the page hears of the compositor's scroll when it can
     await page.waitForFunction(() => document.getElementById("boards")!.scrollTop > 0, undefined, { timeout: 5000 });
     await page.evaluate(() => void (document.getElementById("boards")!.scrollTop = 0));
@@ -130,7 +134,7 @@ for (const engine of ENGINES) {
     await page.keyboard.press("Escape");
     await page.locator(".menu.board").waitFor({ state: "hidden", timeout: 3000 });
     // a finger that slips less than Chromium takes for a scroll taps too
-    const at = await middle(dots), finger = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const at = await middle(dots);
     await finger("touchStart", at);
     await finger("touchMove", { x: at.x, y: at.y - 13 });
     await finger("touchEnd");
