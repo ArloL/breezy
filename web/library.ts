@@ -147,7 +147,7 @@ export class Library {
     signal.addEventListener("abort", () => timers.forEach(clearInterval));
     spaces.onLive = () => this.liveChanged();
     app.onSelect = () => this.updateLive();
-    app.tell = (title, message) => void tell(title, message);
+    app.tell = tell;
     document.addEventListener("visibilitychange", () => {
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {
