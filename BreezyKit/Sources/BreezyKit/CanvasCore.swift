@@ -249,7 +249,8 @@ public struct Hit: Sendable {
     pointer = p
     let seen = seen ?? hit(at: p)
     let hit = seen.card.flatMap(board.card), handle = seen.lane.flatMap(board.lane)
-    if let id = hit?.id ?? handle?.id, taken().contains(id) {
+    // as seen, not as the board has it: what the other has only just made is theirs before it is on this board
+    if let id = seen.card ?? seen.lane, taken().contains(id) {
       if clickCount > 1 { refuse(id, at: ProcessInfo.processInfo.systemUptime) }
       // or ⌫ and the colour keys would go on to what was selected before
       if !shift { selection = [] }

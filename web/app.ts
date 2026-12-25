@@ -447,8 +447,9 @@ export class App {
   /** Edits the side of card `id` facing up; focus stays synchronous so iOS shows the keyboard.
    * `tap` is where a finger opened it. */
   beginEdit(id: string, name = "Edit Card", tap?: Point) {
-    if (!R.card(this.model.board, id)) return;
+    // first: what the other has only just made is theirs before this board has it
     if (this.state.taken.has(id)) return this.refuse(id);
+    if (!R.card(this.model.board, id)) return;
     this.endEditing();
     // the edit's end takes a blank card away, this one too, and lets in what waited for it
     const c = R.card(this.model.board, id);
@@ -600,8 +601,8 @@ export class App {
   }
 
   beginRename(id: string) {
-    if (!R.lane(this.model.board, id)) return;
     if (this.state.taken.has(id)) return this.refuse(id);
+    if (!R.lane(this.model.board, id)) return;
     this.endEditing();
     // the edit's end lets in what waited for it, this lane's deletion too
     const l = R.lane(this.model.board, id);
