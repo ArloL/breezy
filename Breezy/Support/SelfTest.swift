@@ -26,6 +26,7 @@ enum SelfTest {
     case "press-ends-edit": MainActor.assumeIsolated { pressEndsEdit(d) }
     case "boards-rename": MainActor.assumeIsolated { boardsRename(d) }
     case "boards-rename-stays": MainActor.assumeIsolated { boardsRenameStays(d) }
+    case "space-dialogs": MainActor.assumeIsolated { spaceDialogs(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
@@ -211,6 +212,74 @@ enum SelfTest {
       d.later(0.3) { MainActor.assumeIsolated { step(); next() } }
     }
     next()
+  }
+
+  /// New Space has no Create without a name, and both dialogs label their fields; after a wrong entry the same one is
+  /// there again with what was typed, saying what is wrong.
+  @MainActor private static func spaceDialogs(_ d: Driver) {
+    let name = "space-dialogs"
+    let last = UserDefaults.standard.string(forKey: "BreezyLastServer")
+    var failures: [String] = []
+    func views(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
+    func shown() -> [NSView] { NSApp.modalWindow.map { views($0.contentView!) } ?? [] }
+    func texts() -> [String] { shown().compactMap { ($0 as? NSTextField).flatMap { $0.isEditable ? nil : $0.stringValue } } }
+    func fields() -> [NSTextField] { shown().compactMap { ($0 as? NSTextField).flatMap { $0.isEditable ? $0 : nil } } }
+    func button(_ title: String) -> NSButton? { shown().lazy.compactMap { $0 as? NSButton }.first { $0.title == title } }
+    func type(_ i: Int, _ text: String) {
+      guard fields().indices.contains(i), let window = NSApp.modalWindow else { return failures.append("no field \(i)") }
+      window.makeFirstResponder(fields()[i])
+      let editor = window.firstResponder as? NSTextView
+      editor?.selectAll(nil)
+      editor?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+    func says(_ what: String, _ expected: [String]) {
+      for e in expected where !texts().contains(where: { $0.contains(e) }) { failures.append("\(what): no “\(e)” in \(texts())") }
+    }
+    func kept(_ what: String, _ typed: [String]) {
+      if fields().map(\.stringValue) != typed { failures.append("\(what): the fields hold \(fields().map(\.stringValue)), not \(typed)") }
+    }
+    let spaces = { Library.shared.spaces.spaces.map(\.name) }
+    var steps: [@MainActor () -> Void] = [
+      {
+        says("New Space", ["Name", "Server"])
+        if button("Create")?.isEnabled != false { failures.append("Create is on without a name") }
+        type(0, "  ")
+        if button("Create")?.isEnabled != false { failures.append("Create is on for a name of spaces") }
+        type(0, "Home")
+        type(1, "example.com")
+        button("Create")?.performClick(nil)
+      },
+      {
+        says("after a wrong address", ["That isn’t a server address"])
+        kept("after a wrong address", ["Home", "example.com"])
+        type(1, "http://localhost:9/sync.php")
+        button("Create")?.performClick(nil)
+      },
+      {
+        if spaces() != ["Home"] { failures.append("Create made \(spaces()), not Home") }
+        RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).joinSpace(nil) } }
+      },
+      {
+        says("Join Space", ["Invite link"])
+        type(0, "not a link")
+        button("Join")?.performClick(nil)
+      },
+      {
+        says("after a wrong link", ["That isn’t an invite link"])
+        kept("after a wrong link", ["not a link"])
+        button("Cancel")?.performClick(nil)
+      },
+      {
+        if NSApp.modalWindow != nil { failures.append("Cancel left a dialog") }
+        UserDefaults.standard.set(last, forKey: "BreezyLastServer")
+        finish(name, failures.isEmpty ? nil : failures.joined(separator: "; "))
+      },
+    ]
+    // a timer of the run loop, as the main queue waits for the block that opened a dialog
+    let timer = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { if !steps.isEmpty { steps.removeFirst()() } } }
+    RunLoop.main.add(timer, forMode: .common)
+    RunLoop.main.add(timer, forMode: .modalPanel)
+    RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
   }
 
   /// A check of pixels needs the window on screen; behind a locked or sleeping screen nothing is drawn to compare.
