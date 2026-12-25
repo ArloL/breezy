@@ -7,9 +7,13 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /**
  * Pull-down menus as UIKit has them: a menu opens on touch-down and grows out of its button; the finger that opened
  * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it. `pick(item)` runs an item;
- * `hover(item)` hears each item the finger slides onto.
+ * `hover(item)` hears each item the finger slides onto. A list's menu opens to a finger only as it lifts, which one that
+ * scrolls the list does not.
  */
 type Item = (item: HTMLElement) => void;
+
+/** How far a finger may move and still tap a list's button: a list too short to scroll cancels no pointer. */
+const TAP = 10;
 
 /** Keeps the next click from what lies under what just closed, up to another press or key. */
 export function eatClicks() {
@@ -49,19 +53,33 @@ export class Menus {
     );
   }
 
-  /** Wires `opener` to open `menu` on touch-down and to pick by sliding while that finger stays down. */
-  attach(opener: HTMLButtonElement, menu: HTMLElement) {
+  /** Wires `opener` to open `menu` on touch-down and to pick by sliding while that finger stays down. With `aim`, for a
+   * button in a list, called as the menu opens. */
+  attach(opener: HTMLButtonElement, menu: HTMLElement, aim?: () => void) {
     let sliding: number | null = null;
+    let tap: { id: number; x: number; y: number } | null = null;
+    const show = () => {
+      aim?.();
+      this.open(opener, menu);
+    };
+    const toggle = () => (this.menu === menu ? this.close() : show());
     opener.addEventListener("pointerdown", (e) => {
       if (opener.disabled || e.button !== 0) return;
-      if (this.menu === menu) return this.close();
-      this.open(opener, menu);
-      sliding = e.pointerId;
+      if (aim && e.pointerType !== "mouse") {
+        tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        return;
+      }
+      toggle();
+      if (this.menu === menu) sliding = e.pointerId;
     });
     opener.addEventListener("pointermove", (e) => {
       if (e.pointerId === sliding) this.slide(e.clientX, e.clientY);
     });
     const end = (e: PointerEvent) => {
+      if (e.pointerId === tap?.id) {
+        if (e.type === "pointerup" && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= TAP) toggle();
+        tap = null;
+      }
       if (e.pointerId !== sliding) return;
       sliding = null;
       const item = this.hot;
