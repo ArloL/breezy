@@ -22,7 +22,8 @@ const STALLS = 2;
  * 10 s on, whether the failure came at once or after STALL_MS of silence. */
 const RETRY_MS = 7500;
 /** And how long after it failed, at the least: a cycle long in failing, as a large push on a slow line, is not sent again
- * at once by the poll that came meanwhile. After STALL_MS of silence it is still the second poll. */
+ * at once by the poll that came meanwhile. After STALL_MS of silence it is still the second
+ * poll, up to some 50 kB sent. */
 const PAUSE_MS = 2500;
 
 /** A sealed record as the server sends it, base64 id and blob. */
