@@ -359,7 +359,7 @@ export class Library {
     // off the board being left, where the others would see it stay
     if (id !== this.id) this.pointerAt(null);
     // while the board it is typed on is still the one shown
-    if (this.id) this.app.endEditing();
+    if (this.id) this.endGesture();
     this.binding?.flush();
     this.binding = null;
     this.session?.close();
@@ -396,6 +396,13 @@ export class Library {
     this.nameTab();
     this.markOpen(true);
     this.enter();
+  }
+
+  /** As the board is left: an edit is done, a drag is as if never begun, or the store kept it half done with no step. */
+  private endGesture() {
+    const { input } = this.app;
+    if (input.drag && input.drag.action !== "pan") input.dragCancel();
+    this.app.endEditing();
   }
 
   /** The open board's space has synced, or failed to, or records came: with its first sync in, a board that opened on
@@ -449,7 +456,7 @@ export class Library {
     if (this.id) this.left.open = null;
     // open from here on, as with nothing beside it none could open it
     if (this.beside) this.left.drawer = true;
-    this.app.endEditing();
+    this.endGesture();
     this.binding?.flush();
     this.binding = null;
     this.session?.close();
