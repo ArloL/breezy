@@ -65,8 +65,9 @@ const at = (page: Page, selector: string, dx: number, dy: number) => page.$eval(
   return document.elementFromPoint(r.x + r.width / 2 + dx!, r.y + r.height / 2 + dy!)?.closest<HTMLElement>("button")?.dataset.act ?? null;
 }, [dx, dy]);
 
-/** How far the 48 px around Find's arrows and Clear reach: each name's own target, probed at its corners. */
-async function targets(page: Page, larger: boolean) {
+/** The targets of Find's arrows and Clear, 48 px high, each name's own probed at its corners: Clear's ends 1 px inside
+ * its right edge, the arrows' meet 1 px outside theirs and are `prev` and `next` px wide. */
+async function targets(page: Page, larger: boolean, prev: number, next: number) {
   await page.tap('[data-act="search"]');
   await page.keyboard.type("a");
   if (larger) await page.evaluate(() => {
@@ -74,23 +75,49 @@ async function targets(page: Page, larger: boolean) {
     document.documentElement.toggleAttribute("data-larger", true);
   });
   await still(page);
-  // each target's middle from its button's: the arrows' reach outwards, Clear's leftwards
-  const middles = await page.evaluate(() => ["prev", "next", "clear-find"].map((act) => {
-    const b = document.querySelector(`#find [data-act="${act}"]`)!, w = b.getBoundingClientRect().width;
-    return [act, act === "prev" ? w / 2 + 1 - 24 : act === "next" ? 24 - w / 2 - 1 : w / 2 - 1 - 24] as const;
-  }));
-  for (const [act, middle] of middles) for (const x of [-23, 0, 23]) for (const y of [-23, 0, 23]) {
+  // each target's middle from its button's
+  const claimed = await page.evaluate(([prev, next]) => ([["prev", prev], ["next", next], ["clear-find", 48]] as const).map(([act, wide]) => {
+    const w = document.querySelector(`#find [data-act="${act}"]`)!.getBoundingClientRect().width;
+    return [act, act === "next" ? wide / 2 - w / 2 - 1 : w / 2 + (act === "prev" ? 1 : -1) - wide / 2, wide / 2 - 1] as const;
+  }), [prev, next] as const);
+  for (const [act, middle, half] of claimed) for (const x of [-half, 0, half]) for (const y of [-23, 0, 23]) {
     assert.equal(await at(page, `#find [data-act="${act}"]`, middle + x, y), act, `${act} at ${x}, ${y}`);
   }
   return page.$eval("#find", (e) => e.getBoundingClientRect().height);
 }
 
-for (const engine of ENGINES) test(`on a phone Find's arrows and Clear take a finger over 48 px, the bar no taller, in ${engine}`, () => open(engine, "?demo", async (page) => {
+/** Every px but the outermost, which engines round, across the arrows, Clear and Cancel that another button takes, or at mid-height is not the button's own:
+ * above and below, a rounded corner is nobody's. */
+const taken = (page: Page) => page.evaluate(() => ["prev", "next", "clear-find", "close-find"].flatMap((act) => {
+  const r = document.querySelector(`#find [data-act="${act}"]`)!.getBoundingClientRect(), wrong: string[] = [];
+  for (let x = r.left + 1; x <= r.right - 1; x++) for (const y of [r.top + 1, r.top + r.height / 2, r.bottom - 1]) {
+    const hit = document.elementFromPoint(x, y)?.closest("button")?.dataset.act;
+    if (hit !== act && (hit || y === r.top + r.height / 2)) wrong.push(`${act} +${x - r.left}, ${y - r.top}: ${hit}`);
+  }
+  return wrong;
+}));
+
+for (const engine of ENGINES) test(`on a phone Find's arrows and Clear take a finger over 48 px high, the bar no taller, in ${engine}`, () => open(engine, "?demo", async (page) => {
   assert.ok(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "a finger's page");
-  const height = await targets(page, false);
+  const height = await targets(page, false, 47, 39);
   assert.ok(height <= 56, `the bar is ${height} high`);
 }, PHONE));
 
 for (const engine of ENGINES) test(`with the phone's larger text Find's targets stay clear of one another, in ${engine}`, () => open(engine, "?demo", async (page) => {
-  await targets(page, true);
+  await targets(page, true, 48, 47);
+}, PHONE));
+
+for (const engine of ENGINES) for (const scale of [1, 1.5]) test(`no target of Find's takes a tap from another's box, text at ${scale}x, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await page.tap('[data-act="search"]');
+  if (scale > 1) await page.evaluate((scale) => {
+    document.documentElement.style.setProperty("--text", `${scale}`);
+    document.documentElement.toggleAttribute("data-larger", true);
+  }, scale);
+  for (const width of [360, 375]) for (const [query, hits] of [["a", /^1\/[2-9]|^1\/\d\d/], ["venue", /^1\/1$/]] as const) {
+    await page.setViewportSize({ width, height: 664 });
+    await page.fill("#find input", query);
+    await still(page);
+    assert.match((await page.textContent("#find .count"))!, hits);
+    assert.deepEqual(await taken(page), [], `${width} px wide, ${query}`);
+  }
 }, PHONE));
