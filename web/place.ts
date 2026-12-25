@@ -30,22 +30,34 @@ export function inSight(items: Rect[], cam: Cam, area: Area): boolean {
 /** A phone, either way up, by the shorter side its board shows through; below READABLE its cards are too small to read. */
 const PHONE = 450, READABLE = 0.5;
 
-/** The camera at which `r` begins 16 pt inside `area`, at 75 %. */
-export const cornerOn = (r: { x: number; y: number }, area: Area): Cam => ({ x: area.left + 16 - r.x * 0.75, y: area.top + 16 - r.y * 0.75, zoom: 0.75 });
+/** The zoom a board first opens at where it does not show whole, `text` the phone's text size as a factor. */
+const CORNER = 0.75;
+
+/** The camera at which `r` begins 16 pt inside `area`, at 75 % times `text`. */
+export const cornerOn = (r: { x: number; y: number }, area: Area, text = 1): Cam => {
+  const zoom = CORNER * text;
+  return { x: area.left + 16 - r.x * zoom, y: area.top + 16 - r.y * zoom, zoom };
+};
+
+/** The zoom an edit of a card `w` wide begins at on a touch screen, at least: 100 % times `text`, as far as the card, with
+ * 16 pt beside it, shows across `area`, 100 % at least. */
+export const editZoom = (w: number, area: Area, text: number) => Math.max(1, Math.min(text, (area.right - area.left - 32) / w));
 
 /** The camera a board opens with that was not left anywhere: all of it at no more than 100 %, 48 pt around it, as the Mac
  * app's `fit`. Where a phone could not read that, or 25 % does not show it all, the first card from the top left, with the
- * lane it is in. Null when the board is empty. */
-export function fitted(cards: Rect[], lanes: Rect[], area: Area): Cam | null {
+ * lane it is in. With larger text, all of it only where that shows it at 75 % times `text` or more. Null when the board is
+ * empty. */
+export function fitted(cards: Rect[], lanes: Rect[], area: Area, text = 1): Cam | null {
   const items = cards.length ? cards : lanes;
   if (!items.length) return null;
   const all = extent([...cards, ...lanes]), w = area.right - area.left, h = area.bottom - area.top;
   const fit = Math.min(1, w / (all.w + 96), h / (all.h + 96)), zoom = Math.max(MIN_ZOOM, fit);
   const cam = { x: area.left + w / 2 - (all.x + all.w / 2) * zoom, y: area.top + h / 2 - (all.y + all.h / 2) * zoom, zoom };
-  if (Math.min(w, h) < PHONE ? fit >= READABLE : all.w * zoom <= w && all.h * zoom <= h) return cam;
+  const large = text === 1 || fit >= CORNER * text;
+  if (large && (Math.min(w, h) < PHONE ? fit >= READABLE : all.w * zoom <= w && all.h * zoom <= h)) return cam;
   const first = items.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a)), lane = lanes.find((l) => inLane(l, first));
-  const whole = lane && cornerOn(lane, area);
-  return whole && inSight([first], whole, area) ? whole : cornerOn(first, area);
+  const whole = lane && cornerOn(lane, area, text);
+  return whole && inSight([first], whole, area) ? whole : cornerOn(first, area, text);
 }
 
 /** What was open and where, beside the boards in IndexedDB: localStorage lost what was written half a second before

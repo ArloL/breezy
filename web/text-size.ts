@@ -7,13 +7,16 @@ export function textSize(width: number): number {
   return Math.min(Math.max(Math.round(width) / 100, 1), MOST);
 }
 
+/** The phone's text size as it is now. */
+export const phoneText = () => textSize(document.querySelector(".text-size")!.getBoundingClientRect().width);
+
 /** Has the controls' text follow the phone's text size, also as it changes: `--text` is the factor, and `data-larger` is
  * there while it is above 1, for what then needs another layout. Cards keep theirs, as their heights place others on
- * every device. */
+ * every device: they grow by the zoom alone (place.ts). */
 export function followTextSize(root: HTMLElement = document.documentElement) {
   const told = document.querySelector<HTMLElement>(".text-size")!;
   const follow = () => {
-    const factor = textSize(told.getBoundingClientRect().width);
+    const factor = phoneText();
     root.style.setProperty("--text", `${factor}`);
     root.toggleAttribute("data-larger", factor > 1);
   };

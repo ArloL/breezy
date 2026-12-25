@@ -75,6 +75,18 @@ test("a board too large for 25 % opens on its first card from the top left with 
   assert.equal(tall(2969).zoom, 0.75);
 });
 
+test("with larger text a board first opened shows at 75 % times it: its corner, or all of it where that is as large", () => {
+  const two = lanes(2), at = (text: number) => fitted(inLanes(two), two, PHONE, text)!;
+  // all of it at 54 %, as at the default text size
+  assert.deepEqual(at(1), fitted(inLanes(two), two, PHONE));
+  assert.deepEqual(at(1.3), { x: 16, y: 74, zoom: 0.75 * 1.3 });
+  assert.equal(at(1.5).zoom, 1.125);
+  // one card shows whole at 100 %, which is as large as 75 % times 1.3 but not times 1.5
+  const card = [r([0, 0, 240, 48])];
+  assert.equal(fitted(card, [], PHONE, 1.3)!.zoom, 1);
+  assert.deepEqual(fitted(card, [], PHONE, 1.5), { x: 16, y: 74, zoom: 1.125 });
+});
+
 function memory() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;

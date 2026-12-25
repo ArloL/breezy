@@ -3,6 +3,7 @@ import { track } from "./press.ts";
 import { Menus } from "./menu.ts";
 import { keepPressesFromSheets } from "./sheet.ts";
 import { haptic } from "./haptics.ts";
+import { phoneText } from "./text-size.ts";
 import { animate } from "./motion.ts";
 import { clampZoom } from "./view.ts";
 import { composingKey } from "./ime.ts";
@@ -262,6 +263,10 @@ export class UI {
   /** A light tap on an iPhone or Android phone. */
   haptic() {
     haptic();
+  }
+
+  textSize() {
+    return phoneText();
   }
 
   /** Whether fingers are the main pointer, as on a phone; a mouse or trackpad elsewhere, a laptop with a touchscreen too. */
