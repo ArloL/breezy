@@ -1,7 +1,7 @@
 // The boards of one space as this device has them, as BreezyKit's Store. Records are never changed in place: a
 // change makes a new object, so a record sent to the server can serve as the base afterwards.
 import type { Board } from "../types.ts";
-import { newID } from "../rules.ts";
+import { card, copySpot, newID } from "../rules.ts";
 import { boardFrom, boardRecord, changes, deletedRecord, spaceRecord } from "./records.ts";
 import type { Edits, SyncRecord } from "./records.ts";
 import type { Orders } from "./order-key.ts";
@@ -190,10 +190,20 @@ export class Store {
     const s = this.state.records[id];
     if (!s?.base || !textChanged(s.current, s.base)) return;
     const copy = copyOf(s.current);
-    if (copy) this.state.records[newID()] = { base: null, version: 0, current: copy };
     this.state.records[id] = { ...s, current: s.base, sent: [] };
+    if (copy) this.addCopy(id, copy);
     this.onDirty();
     this.onChange(new Set([s.current.board!]), false);
+  }
+
+  /** Adds `copy`, of what was typed into card `id`, by where the cards are now. */
+  private addCopy(id: string, copy: SyncRecord): void {
+    const at = newID();
+    this.state.records[at] = { base: null, version: 0, current: copy };
+    const b = this.board(copy.board!), c = card(b, at);
+    if (!c) return;
+    const { x, y } = copySpot(b, id, c);
+    copy.pos = [x, y];
   }
 
   /** The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
@@ -277,7 +287,7 @@ export class Store {
    */
   merge(items: Item[]): void {
     if (!items.length) return;
-    const boards = new Set<string>();
+    const boards = new Set<string>(), copies: [string, SyncRecord][] = [];
     for (const { id, version, record, stale } of items) {
       const old = this.state.records[id];
       if (old && this.state.resync && stale && version <= (old.prior ?? 0)) {
@@ -295,13 +305,14 @@ export class Store {
         const m = kept ? { record: old.current, copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
         if (kept && record.deleted === true) this.held.set(id, this.held.get(id) ?? old.base ?? {});
         current = m.record;
-        if (m.copy) this.state.records[newID()] = { base: null, version: 0, current: m.copy };
+        if (m.copy) copies.push([id, m.copy]);
       }
       for (const b of [old?.current.board, current.board, record.board]) if (b) boards.add(b);
       if (record.kind === "board" || record.kind === "space") boards.add(id);
       this.state.records[id] = { base: record, version, current };
       this.own.delete(id);
     }
+    for (const [id, copy] of copies) this.addCopy(id, copy);
     this.onDirty();
     if (boards.size) this.onChange(boards, true);
   }

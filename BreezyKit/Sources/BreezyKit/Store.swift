@@ -219,12 +219,21 @@ public final class Store {
   func setAside(_ id: String) {
     guard var s = state.records[id], let base = s.base, Merge.textChanged(s.current, base) else { return }
     let mine = s.current
-    if let copy = Merge.copy(of: mine) { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
     s.current = base
     s.sent = nil
     state.records[id] = s
+    if let copy = Merge.copy(of: mine) { add(copy, of: id) }
     onDirty?()
     onChange?(Set([mine.board].compactMap { $0 }), false)
+  }
+
+  /// Adds `copy`, of what was typed into card `id`, by where the cards are now.
+  private func add(_ copy: Record, of id: String) {
+    let at = newID()
+    state.records[at] = StoredRecord(base: nil, version: 0, current: copy)
+    guard let b = copy.board.map(board), let c = b.card(at) else { return }
+    let p = b.copySpot(of: id, c)
+    state.records[at]!.current["pos"] = Records.pair(p.x, p.y)
   }
 
   /// The title of a board made for what a deleted one left behind.
@@ -274,7 +283,7 @@ public final class Store {
   /// since is pushed.
   public func merge(_ items: [Incoming]) {
     guard !items.isEmpty else { return }
-    var boards = Set<String>()
+    var boards = Set<String>(), copies: [(String, Record)] = []
     for item in items {
       let old = state.records[item.id]
       if let old, state.resync, item.stale, item.version <= old.prior ?? 0 {
@@ -292,13 +301,14 @@ public final class Store {
         let m = kept ? MergeResult(record: old.current, copy: Merge.copy(of: item.record)) : Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
         if kept, item.record.deleted, held[item.id] == nil { held[item.id] = old.base ?? Record([:]) }
-        if let copy = m.copy { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
+        if let copy = m.copy { copies.append((item.id, copy)) }
       }
       boards.formUnion([old?.current.board, current.board, item.record.board].compactMap { $0 })
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }
       state.records[item.id] = StoredRecord(base: item.record, version: item.version, current: current)
       own.remove(item.id)
     }
+    for (id, copy) in copies { add(copy, of: id) }
     onDirty?()
     if !boards.isEmpty { onChange?(boards, true) }
   }

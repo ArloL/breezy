@@ -17,12 +17,9 @@ export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | n
 /** Whether text or notes differ. */
 export const textChanged = (a: SyncRecord, b: SyncRecord) => TEXTS.some((k) => (a[k] ?? "") !== (b[k] ?? ""));
 
-/** What was typed into `r`, as a card beside it; null when that is nothing. */
+/** What was typed into `r`, as a card of its own, which the store finds a place for; null when that is nothing. */
 export function copyOf(r: SyncRecord): SyncRecord | null {
-  if (!TEXTS.some((k) => r[k])) return null;
-  const c = structuredClone(r);
-  if (Array.isArray(r.pos) && r.pos.length === 2) c.pos = [r.pos[0] + 24, r.pos[1] + 24];
-  return c;
+  return TEXTS.some((k) => r[k]) ? structuredClone(r) : null;
 }
 
 export function mergeRecord(base: SyncRecord | null | undefined, local: SyncRecord, incoming: SyncRecord): { record: SyncRecord; copy: SyncRecord | null } {

@@ -1,0 +1,12 @@
+[
+  { "name": "loose: right of it, a grid between", "cards": { "a": [48, 96, "x"] }, "want": [312, 96] },
+  { "name": "loose, a card there: the nearest clear place", "cards": { "a": [0, 0, "x"], "b": [264, 0, "b"] }, "want": [264, -72] },
+  { "name": "loose, a long card reaching there: clear of all its lines", "cards": { "a": [0, 120, "x"], "b": [264, 0, "Ask the campsite whether the tent may stand by the water, whether dogs may come along, and what a night costs in June\nand in July"] }, "want": [264, 216] },
+  { "name": "loose, a lane there: clear of the lane", "cards": { "a": [0, 0, "x"] }, "lanes": [[264, -240, 288, 720]], "want": [0, -72] },
+  { "name": "moved by the other: beside where it is now", "cards": { "a": [0, 0, "x"] }, "theirs": { "text": "theirs", "pos": [960, 480] }, "want": [1224, 480] },
+  { "name": "loose and deleted there: where it was", "cards": { "a": [48, 96, "x"] }, "theirs": { "deleted": true }, "want": [48, 96] },
+  { "name": "loose and deleted there, a card put in its place: the nearest clear place", "cards": { "a": [0, 0, "x"] }, "theirs": { "deleted": true }, "others": { "b": [0, 0, "b"] }, "want": [0, -72] },
+  { "name": "in a lane: the next below it", "cards": { "a": [24, 72, "x"], "b": [24, 144, "b"] }, "lanes": [[0, 0, 288, 720]], "want": [24, 96], "column": ["theirs", "mine", "b"] },
+  { "name": "in a lane, the last at its end: still in the lane", "cards": { "b": [24, 72, "b"], "a": [24, 144, "x"] }, "lanes": [[0, 0, 288, 180]], "want": [24, 156], "column": ["b", "theirs", "mine"] },
+  { "name": "in a lane two columns wide: in its own column", "cards": { "a": [18, 72, "x"], "b": [294, 72, "b"] }, "lanes": [[0, 0, 552, 720]], "want": [18, 96] }
+]

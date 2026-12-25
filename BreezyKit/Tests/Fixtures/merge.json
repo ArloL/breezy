@@ -37,7 +37,7 @@
     "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 2, "pos": [0, 0], "w": 240, "order": "V" },
     "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 2, "pos": [0, 0], "w": 240, "order": "V" },
-    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 2, "pos": [24, 24], "w": 240, "order": "V" }
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 2, "pos": [0, 0], "w": 240, "order": "V" }
   },
   {
     "name": "notes changed on both sides make a copy",
@@ -45,7 +45,7 @@
     "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "x", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "y", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "y", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
-    "copy": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "x", "color": 1, "pos": [24, 24], "w": 240, "order": "V" }
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "x", "color": 1, "pos": [0, 0], "w": 240, "order": "V" }
   },
   {
     "name": "other fields changed on both sides take the server's",
@@ -69,7 +69,7 @@
     "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "incoming": { "format": 1, "kind": "card", "deleted": true },
     "record": { "format": 1, "kind": "card", "deleted": true },
-    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [24, 24], "w": 240, "order": "V" }
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" }
   },
   {
     "name": "a delete here keeps text changed there as a copy",
@@ -77,7 +77,7 @@
     "local": { "format": 1, "kind": "card", "deleted": true },
     "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "record": { "format": 1, "kind": "card", "deleted": true },
-    "copy": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [24, 24], "w": 240, "order": "V" }
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" }
   },
   {
     "name": "fields this version does not know are kept",
@@ -109,7 +109,7 @@
     "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "x", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
-    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "x", "color": 1, "pos": [24, 24], "w": 240, "order": "V" }
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "x", "color": 1, "pos": [0, 0], "w": 240, "order": "V" }
   },
   {
     "name": "text cleared here and changed there leaves no empty copy",

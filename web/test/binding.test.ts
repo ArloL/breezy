@@ -61,7 +61,7 @@ test("the edit of a card another device changed or deleted meanwhile ends, what 
       binding.flush();
       store.merge([{ id: "a", version: 2, record: deleted ? { format: 1, kind: "card", deleted: true } : { ...store.state.records.a.current, text: "x theirs" } }]);
       binding.pull();
-      const expected = [...(deleted ? [] : [["a", "x theirs", "", 0, 0]]), ...(typed ? [["copy", "x mine", "", 24, 24]] : [])];
+      const expected = [...(deleted ? [] : [["a", "x theirs", "", 0, 0]]), ...(typed ? [["copy", "x mine", "", deleted ? 0 : 264, 0]] : [])];
       const what = `${deleted ? "deleted" : "changed"}, ${typed ? "" : "nothing "}typed`;
       assert.equal(open(), null, what);
       assert.equal(kept(), typed, `${what}: whether it is told of a copy`);
@@ -85,7 +85,7 @@ test("the edit of a card another device holds ends, what was typed in one copy",
       binding.taken = () => new Set(["a"]);
       binding.held();
       binding.flush();
-      const expected = [["a", "x", "", 0, 0], ...(typed.length ? [["copy", "x mine", "", 24, 24]] : [])];
+      const expected = [["a", "x", "", 0, 0], ...(typed.length ? [["copy", "x mine", "", 264, 0]] : [])];
       assert.equal(open(), null);
       assert.equal(kept(), typed.length > 0, "whether it is told of a copy");
       assert.deepEqual(shown(model.board), expected);
@@ -108,7 +108,7 @@ test("a new card pushed as it was typed into, then taken by another device, keep
   binding.taken = () => new Set(["n"]);
   binding.held();
   binding.flush();
-  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b, "n"), [["copy", "n, typed on", "", 24, 24], ["n", "n", "", 0, 0]]);
+  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b, "n"), [["copy", "n, typed on", "", 264, 0], ["n", "n", "", 0, 0]]);
 });
 
 test("undo and redo leave a card someone else holds as it is, in the store and on the board", () => {
@@ -132,7 +132,7 @@ test("both sides typed while another device changed the front and holds the card
   binding.taken = () => new Set(["a"]);
   store.merge([{ id: "a", version: 2, record: { ...store.state.records.a.base!, text: "x theirs" } }]);
   binding.pull();
-  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b), [["a", "x theirs", "", 0, 0], ["copy", "x mine", "mine", 24, 24]]);
+  for (const b of [store.board(id), model.board]) assert.deepEqual(shown(b), [["a", "x theirs", "", 0, 0], ["copy", "x mine", "mine", 264, 0]]);
 });
 
 test("the push of a card set aside, its answer lost, is not taken back once the server names it", () => {
@@ -145,7 +145,7 @@ test("the push of a card set aside, its answer lost, is not taken back once the 
   binding.taken = () => new Set(["a"]);
   binding.held();
   store.merge([{ id: "a", version: 2, record: sent }]);
-  assert.deepEqual(shown(store.board(id)), [["a", "x mi", "", 0, 0], ["copy", "x mine", "", 24, 24]]);
+  assert.deepEqual(shown(store.board(id)), [["a", "x mi", "", 0, 0], ["copy", "x mine", "", 264, 0]]);
   assert.equal(store.pending().some((p) => p.id === "a"), false);
 });
 
