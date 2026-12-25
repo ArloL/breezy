@@ -48,6 +48,9 @@ enum MainMenu {
       ]),
     ]))
     main.addItem(submenu("View", [
+      // its window's list; "Hide Boards" while that shows
+      item("Show Boards", #selector(BoardWindowController.toggleBoards(_:)), "b", [.command, .shift]),
+      .separator(),
       item("Zoom In", #selector(BoardWindowController.zoomIn(_:)), "+"),
       item("Zoom Out", #selector(BoardWindowController.zoomOut(_:)), "-"),
       item("Actual Size", #selector(BoardWindowController.actualSize(_:)), "0"),
@@ -58,8 +61,6 @@ enum MainMenu {
     let window = submenu("Window", [
       item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
       item("Zoom", #selector(NSWindow.performZoom(_:))),
-      .separator(),
-      item("Boards", #selector(AppDelegate.showBoards(_:)), "b", [.command, .shift]),
       .separator(),
       item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
     ])

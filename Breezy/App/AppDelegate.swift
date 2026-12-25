@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     DebugLaunch.start()
-    if !DebugLaunch.active && Library.shared.documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
+    if !DebugLaunch.active && Library.shared.documents.isEmpty { Library.shared.showWindow() }
     let unreadable = Library.shared.spaces.unreadable
     if !DebugLaunch.active && !unreadable.isEmpty {
       let alert = NSAlert()
@@ -35,26 +35,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    if !flag { BoardsWindowController.shared.showWindow(nil) }
+    if !flag { Library.shared.showWindow() }
     return false
   }
 
   func applicationWillTerminate(_ notification: Notification) { Library.shared.quit() }
 
   @objc func newBoard(_ sender: Any?) {
-    MainActor.assumeIsolated {
-      let group = Library.shared.currentGroup, id = group.store.createBoard(title: "New Board")
-      BoardsWindowController.shared.select(group, board: id)
-      Library.shared.open(id)
-    }
+    MainActor.assumeIsolated { Library.shared.newBoard(in: Library.shared.currentGroup) }
   }
 
-  @objc func showBoards(_ sender: Any?) { MainActor.assumeIsolated { BoardsWindowController.shared.showWindow(nil) } }
+  /// ⇧⌘B with no board window in front, which would take it (`BoardWindowController.toggleBoards`).
+  @objc func toggleBoards(_ sender: Any?) { MainActor.assumeIsolated { Library.shared.showWindow().listShown = true } }
 
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(shareInvite(_:)), #selector(renameSpace(_:)), #selector(leaveSpace(_:)):
       return MainActor.assumeIsolated { group(item).space != nil }
+    case #selector(toggleBoards(_:)):
+      item.title = "Show Boards"
+      return true
     default: return true
     }
   }
@@ -112,9 +112,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   }
 
   @MainActor private func show(_ group: Spaces.Group) {
-    BoardsWindowController.shared.showWindow(nil)
-    BoardsWindowController.shared.reload()
-    BoardsWindowController.shared.select(group)
+    let wc = Library.shared.showWindow()
+    wc.listShown = true
+    wc.list.reload()
+    wc.list.select(group)
   }
 
   @MainActor @objc func newSpace(_ sender: Any?) {
@@ -163,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     join(invite)
   }
 
-  /// Joins as Join Space does: the Boards window shows the space, which keeps its relay connected and polls it.
+  /// Joins as Join Space does: the list shows the space, which keeps its relay connected and polls it.
   @MainActor func join(_ invite: Invite) {
     let g = Library.shared.spaces.join(invite)
     Library.shared.syncNow()

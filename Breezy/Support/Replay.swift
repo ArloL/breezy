@@ -58,7 +58,7 @@ import BreezyKit
       exit(1)
     }
     Timer.scheduledTimer(withTimeInterval: 120, repeats: false) { _ in exit(2) }
-    wc.window?.setContentSize(stage)
+    wc.resize(board: stage)
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
       start(s, wc)
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {

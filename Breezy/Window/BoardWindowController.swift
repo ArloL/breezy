@@ -7,25 +7,45 @@ extension NSToolbarItem.Identifier {
   static let offline = Self("offline")
 }
 
-/// One board window: its toolbar, and the board it shows, which can change (`Library.open(_:in:)`).
-final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
-  private(set) var board: BoardViewController
-  var boardID: String { board.boardID }
-  var canvas: CanvasView { board.canvas }
-  var scrollView: BoardScrollView { board.scrollView }
-  var grid: GridView { board.grid }
-  var finder: BoardFinder { board.finder }
+/// One board window: its toolbar, the list of boards in its sidebar, and the board it shows, which can change
+/// (`Library.open(_:in:)`) or be missing (`Library.boardless`).
+final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
+  private(set) var board: BoardViewController?
+  var boardID: String? { board?.boardID }
+  // the board's, for who comes by its document or has asked whether there is one
+  var canvas: CanvasView { board!.canvas }
+  var scrollView: BoardScrollView { board!.scrollView }
+  var grid: GridView { board!.grid }
+  var finder: BoardFinder { board!.finder }
+  private(set) lazy var list = BoardsViewController(owner: self)
+  private let split = NSSplitViewController()
+  private let pane = BoardPane()
+  private var sidebar: NSSplitViewItem!
+  private var collapsing: NSKeyValueObservation?
+  /// Whether the window has its size, by which a board is placed.
+  private var sized = false
   private let people = NSStackView()
   private var shownPeople: [Person]?
 
-  init(model: BoardModel, boardID: String) {
-    board = BoardViewController(model: model, boardID: boardID)
+  init() {
     let window = BoardWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      // the sidebar goes up to the window's top; the board begins below the toolbar
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered, defer: false)
     window.minSize = NSSize(width: 480, height: 320)
     super.init(window: window)
+    sidebar = NSSplitViewItem(sidebarWithViewController: list)
+    sidebar.minimumThickness = 200
+    sidebar.maximumThickness = 400
+    let shown = NSSplitViewItem(viewController: NSViewController())
+    shown.viewController.view = pane
+    shown.minimumThickness = 300
+    split.splitViewItems = [sidebar, shown]
+    // scripted checks have the board alone, whatever was left
+    sidebar.isCollapsed = DebugLaunch.active
+    if !DebugLaunch.active { split.splitView.autosaveName = "Boards" }
+    window.contentViewController = split
     window.delegate = self
     let toolbar = NSToolbar(identifier: "board")
     toolbar.delegate = self
@@ -37,45 +57,108 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if !DebugLaunch.active, let screen = NSScreen.main {
       shouldCascadeWindows = false
       window.setFrame(screen.visibleFrame, display: false)
+    } else {
+      resize(board: NSSize(width: 1200, height: 800))
     }
-    window.contentView = board.view
-    board.fill()
+    window.initialFirstResponder = list.outline
     NotificationCenter.default.addObserver(
       self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
     NotificationCenter.default.addObserver(self, selector: #selector(showOffline), name: .syncStatusChanged, object: nil)
-    window.onTouch = { [weak self] in self?.board.touched = true }
-    window.beforeKey = { [weak self] in self?.board.beforeKey($0) }
-    window.beforePress = { [weak self] in self?.canvas.aim($0) }
+    window.onTouch = { [weak self] in if self?.inList($0) == false { self?.board?.touched = true } }
+    window.beforeKey = { [weak self] in self?.board?.beforeKey($0) }
+    window.beforePress = { [weak self] in
+      self?.board?.canvas.aim($0)
+      self?.list.aim($0)
+    }
+    collapsing = sidebar.observe(\.isCollapsed) { [weak self] _, _ in MainActor.assumeIsolated { self?.listToggled() } }
+    NotificationCenter.default.addObserver(self, selector: #selector(closes), name: NSWindow.willCloseNotification, object: window)
+    NotificationCenter.default.addObserver(self, selector: #selector(sayNoBoard), name: .boardsChanged, object: nil)
+    sayNoBoard()
     // a restored window gets its size and place first
-    DispatchQueue.main.async { [weak self, weak board] in
-      if let board, board === self?.board { board.start() }
+    DispatchQueue.main.async { [weak self] in
+      self?.sized = true
+      self?.board?.start()
     }
   }
 
   required init?(coder: NSCoder) { fatalError() }
 
-  /// Shows another board in place of the one here, which has been left (`BoardViewController.leave`), where it was left.
-  func show(_ new: BoardViewController) {
+  /// Shows board `new`, where it was left, or none, in place of the one here, which has been left
+  /// (`BoardViewController.leave`).
+  func show(_ new: BoardViewController?) {
     guard let window else { return }
     let old = board
     board = new
-    window.contentView = new.view
-    new.fill()
-    new.start()
-    old.canvas.releaseCards()
+    pane.board = new?.view
+    if let new {
+      new.fill()
+      if sized { new.start() }
+    }
+    old?.canvas.releaseCards()
     // with the keyboard in the old board, it goes to the new one; elsewhere in the window it stays
-    if window.firstResponder === window { window.makeFirstResponder(new.canvas) }
+    if window.firstResponder === window { window.makeFirstResponder(new?.canvas ?? list.outline) }
+    if new == nil {
+      window.title = "Breezy"
+      showPeople([])
+      listShown = true
+    }
+    window.toolbar?.validateVisibleItems()
     window.invalidateRestorableState()
     showOffline()
+    list.follow()
   }
 
-  @objc private func occlusionChanged() { board.occlusionChanged() }
+  /// Says how to come by a board, for as long as none is shown.
+  @objc private func sayNoBoard() {
+    let any = Library.shared.spaces.groups.contains { !$0.store.boards.isEmpty }
+    pane.none.stringValue = any ? "Choose a board, or press ⌘N for a new one" : "Press ⌘N for a new board"
+  }
 
-  func place(origin: NSPoint, zoom: CGFloat) { board.place(origin: origin, zoom: zoom) }
+  var listShown: Bool {
+    get { !sidebar.isCollapsed }
+    set { if sidebar.isCollapsed == newValue { sidebar.isCollapsed = !newValue } }
+  }
+
+  /// ⇧⌘B and View ▸ Show Boards: the list gets the keyboard with it, unless something is being written.
+  @objc func toggleBoards(_ sender: Any?) {
+    toggleSidebar(sender)
+    if listShown, !(window?.firstResponder is NSTextView) { window?.makeFirstResponder(list.outline) }
+  }
+
+  /// The toolbar's button.
+  @objc func toggleSidebar(_ sender: Any?) { split.toggleSidebar(sender) }
+
+  private func listToggled() {
+    if !listShown {
+      list.endRename()
+      if list.outline.focused { window?.makeFirstResponder(board?.canvas) }
+    }
+    Library.shared.updateLive()
+  }
+
+  /// Whether `event` goes to the list rather than the board.
+  private func inList(_ event: NSEvent) -> Bool {
+    if event.type == .keyDown { return list.outline.focused }
+    return listShown && list.view.convert(list.view.bounds, to: nil).contains(event.locationInWindow)
+  }
+
+  /// Gives the window the size at which the board has `size`, the list closed.
+  func resize(board size: NSSize) {
+    guard let window else { return }
+    window.setContentSize(NSSize(width: size.width, height: size.height + window.frame.height - window.contentLayoutRect.height))
+  }
+
+  @objc private func occlusionChanged() { board?.occlusionChanged() }
+
+  // by a name of its own: AppKit's controller has a windowWillClose of its own, which closes the document
+  @objc private func closes() { Library.shared.closed(self) }
+
+  func place(origin: NSPoint, zoom: CGFloat) { board?.place(origin: origin, zoom: zoom) }
 
   /// Help ▸ That Looked Off: keeps the board's recording, with its last 30 s of frames, in
   /// ~/Library/Application Support/Breezy/looked-off, and sends it to its space's diag.php when it is in one.
   @objc func thatLookedOff(_ sender: Any?) {
+    guard board != nil else { return }
     let flight = canvas.core.flight, r = flight.recording()
     let dir = DebugLaunch.lookedOffDirectory
     let file = try? LookedOff.keep(r, in: dir)
@@ -93,21 +176,23 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
   }
 
-  @objc func zoomIn(_ sender: Any?) { board.zoom(to: scrollView.magnification * 1.25) }
-  @objc func zoomOut(_ sender: Any?) { board.zoom(to: scrollView.magnification / 1.25) }
-  @objc func actualSize(_ sender: Any?) { board.zoom(to: 1) }
+  @objc func zoomIn(_ sender: Any?) { board?.zoom(to: scrollView.magnification * 1.25) }
+  @objc func zoomOut(_ sender: Any?) { board?.zoom(to: scrollView.magnification / 1.25) }
+  @objc func actualSize(_ sender: Any?) { board?.zoom(to: 1) }
 
-  @objc func newLane(_ sender: Any?) { canvas.addLaneAtCentre() }
+  @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
 
   /// What waits for this window to be gone to.
   var whenKey: [() -> Void] = []
 
   func windowDidBecomeKey(_ notification: Notification) {
+    if let boardID { Library.shared.shownLast = boardID }
     for show in whenKey { show() }
     whenKey = []
   }
 
   func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
+    guard let boardID else { return }
     // in world points, as the clip view's move as the board grows; under keys of their own, which a build from before
     // the board was bounded does not read as its fixed document's points
     let o = canvas.showing.origin
@@ -119,7 +204,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
     guard state.containsValue(forKey: "worldX") else { return }
-    board.restore(origin: NSPoint(x: state.decodeDouble(forKey: "worldX"), y: state.decodeDouble(forKey: "worldY")),
+    board?.restore(origin: NSPoint(x: state.decodeDouble(forKey: "worldX"), y: state.decodeDouble(forKey: "worldY")),
                   zoom: state.decodeDouble(forKey: "worldZoom"))
   }
 
@@ -129,10 +214,18 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   override func performTextFinderAction(_ sender: Any?) {
     guard let tag = (sender as? NSValidatedUserInterfaceItem)?.tag, let action = NSTextFinder.Action(rawValue: tag) else { return }
-    board.find(action)
+    board?.find(action)
   }
 
+  func validateToolbarItem(_ item: NSToolbarItem) -> Bool { item.itemIdentifier != .newLane || board != nil }
+
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    if item.action == #selector(toggleBoards(_:)) {
+      item.title = listShown ? "Hide Boards" : "Show Boards"
+      return true
+    }
+    // all else is done to the board
+    guard board != nil else { return false }
     if item.action == #selector(findOnBoard(_:)) || item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
       return finder.validateAction(action)
     }
@@ -140,7 +233,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   }
 
   // the space keeps New Lane from moving 2 pt as People beside it comes and goes; what comes left of both moves neither
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .offline, .people, .space, .newLane] }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .offline, .people, .space, .newLane] }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -178,13 +271,13 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     }
   }
 
-  /// The sign for a server out of reach, as the Boards window's bar and the Breezy menu say it.
+  /// The sign for a server out of reach, as the list's bar and the Breezy menu say it.
   @objc private func showOffline() {
     if let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == .offline }) { show(offline: item) }
   }
 
   private func show(offline item: NSToolbarItem) {
-    let status = Library.shared.spaces.group(of: boardID)?.engine.status
+    let status = boardID.flatMap { Library.shared.spaces.group(of: $0) }?.engine.status
     let away = status?.unreached == true ? status?.lines().first : nil
     item.isHidden = away == nil
     guard let away, let sign = item.view as? NSImageView else { return }
@@ -220,10 +313,48 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   }
 }
 
+/// Right of the sidebar and below the toolbar: the board, or a line saying that there is none.
+final class BoardPane: NSView {
+  var board: NSView? {
+    didSet {
+      oldValue?.removeFromSuperview()
+      none.isHidden = board != nil
+      guard let board else { return }
+      // the window has its size at once, not only after its next layout
+      window?.layoutIfNeeded()
+      board.frame = safeAreaRect
+      addSubview(board)
+    }
+  }
+  let none = NSTextField(labelWithString: "")
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    none.textColor = .secondaryLabelColor
+    none.font = .systemFont(ofSize: NSFont.systemFontSize)
+    none.lineBreakMode = .byTruncatingTail
+    none.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    none.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(none)
+    NSLayoutConstraint.activate([
+      none.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
+      none.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
+      none.widthAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.widthAnchor, constant: -40),
+    ])
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  override func layout() {
+    super.layout()
+    if let board, board.frame != safeAreaRect { board.frame = safeAreaRect }
+  }
+}
+
 /// Scenarios keep their size on a screen smaller than it, so that what a case points at shows.
 final class BoardWindow: NSWindow {
   /// Called with each event by which a person acts on the board, rather than passes over it.
-  var onTouch: (() -> Void)?
+  var onTouch: ((NSEvent) -> Void)?
   private static let touches: Set<NSEvent.EventType> = [
     .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel, .magnify, .smartMagnify,
   ]
@@ -235,7 +366,7 @@ final class BoardWindow: NSWindow {
   var beforePress: ((NSEvent) -> Void)?
 
   override func sendEvent(_ event: NSEvent) {
-    if Self.touches.contains(event.type) { onTouch?() }
+    if Self.touches.contains(event.type) { onTouch?(event) }
     if event.type == .keyDown { beforeKey?(event) }
     if event.type == .leftMouseDown { beforePress?(event) }
     super.sendEvent(event)
