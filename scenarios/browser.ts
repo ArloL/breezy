@@ -1847,10 +1847,15 @@ async function createBoard(page: Page) {
   await press(page, '#sheet [data-sheet="ok"]');
 }
 
-/** Opens the space's board from the board list, once it is drawn: opening draws it on the next frame. */
+/** Opens the space's board from the board list, alone in the window, once it is drawn: opening draws it on the next frame. */
 async function openBoard(page: Page) {
   await press(page, '.boards-group[data-group^="space:"] li[data-board] .open');
   await page.waitForSelector('body[data-screen="board"]');
+  // a desk's drawer, open at first, is hidden, for the board to have the window as on the other device
+  if (await page.evaluate(() => document.body.dataset.drawer === "open")) {
+    await page.click('#top [data-act="boards"]');
+    await page.waitForSelector('body[data-drawer="closed"]:not([data-sliding])');
+  }
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 

@@ -322,16 +322,37 @@ async function joinSpace(b: Browser, name: string) {
   })()`));
 }
 
+/** The row of the space's board `title` in the list, in the page. */
+const ROW = (title: string) => `[...document.querySelectorAll('.boards-group[data-group^="space:"] li[data-board] .open')].find((e) => e.textContent === "${title}")`;
+/** Clicks the element at `selector` with the mouse. */
+const press = async (br: Browser, selector: string) => {
+  const at = await br.run<Point>(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await br.mouse("mousePressed", at.x, at.y, { clickCount: 1 });
+  await br.mouse("mouseReleased", at.x, at.y, { clickCount: 1 });
+};
+/** Hides the drawer, where the app has one, for the board to have the window; its list is clicked by scripts all the same. */
+const alone = async (br: Browser) => {
+  if (!await br.run(`document.body.dataset.drawer === "open"`)) return;
+  await press(br, '#top [data-act="boards"]');
+  await waitFor("the drawer gone", () => br.run(`document.body.dataset.drawer === "closed" && !("sliding" in document.body.dataset)`));
+};
+/** Makes the space's board `title` on `br`, which then shows it. */
+const make = async (br: Browser, title: string) => {
+  await waitFor("New Board", () => br.click("section.boards-group:has(header .edit) button.new"));
+  await waitFor("the board name prompt", () => br.run(`!document.querySelector("#sheet").hidden`));
+  await br.run(`document.querySelector("#sheet input").value = "${title}"`);
+  await br.click('#sheet [data-sheet="ok"]');
+};
+
 const a = await browser("a"), b = await browser("b");
 await joinSpace(a, "Ana");
-await waitFor("New Board", () => a.click("section.boards-group:has(header .edit) button.new"));
-await waitFor("the board name prompt", () => a.run(`!document.querySelector("#sheet").hidden`));
-await a.run(`document.querySelector("#sheet input").value = "Feel"`);
-await a.click('#sheet [data-sheet="ok"]');
-await waitFor("the board on a", () => a.click(".boards-group[data-group^=\"space:\"] li[data-board] .open"));
+await make(a, "Feel");
+await waitFor("the board on a", () => a.run(`${ROW("Feel")} ? (${ROW("Feel")}.click(), true) : false`));
+await alone(a);
 await joinSpace(b, "Bo");
-await waitFor("the board on b", () => b.click(".boards-group[data-group^=\"space:\"] li[data-board] .open"));
+await waitFor("the board on b", () => b.run(`${ROW("Feel")} ? (${ROW("Feel")}.click(), true) : false`));
 await waitFor("the board open on b", () => b.run(`document.body.dataset.screen === "board"`));
+await alone(b);
 // one camera on both screens, which the measures take them to share: a board first opened is fitted to its cards, and one
 // opened empty again as its first sync brings some, unless its camera has moved. So both open it empty and zoom to
 // 100 % about the same middle, ⇧0, before it has a card
@@ -570,13 +591,19 @@ if (only.has("open")) {
   group = "open";
   const seesA = [], seenByB = [];
   for (let r = 0; r < RUNS; r++) {
-    const back = await b.run<Point>(`(() => { const r = document.querySelector('[data-act="boards"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-    await b.mouse("mousePressed", back.x, back.y, { clickCount: 1 }); await b.mouse("mouseReleased", back.x, back.y, { clickCount: 1 });
-    await waitFor("b's board list", () => b.run(`document.body.dataset.screen === "boards"`));
+    if (await b.run(`"drawer" in document.body.dataset`)) {
+      // beside the drawer one leaves a board for another
+      if (await b.run(`!!${ROW("Elsewhere")}`)) await b.run(`${ROW("Elsewhere")}.click()`);
+      else await make(b, "Elsewhere");
+      await waitFor("b's other board", () => b.run(`document.title.startsWith("Elsewhere")`));
+    } else {
+      await press(b, '[data-act="boards"]');
+      await waitFor("b's board list", () => b.run(`document.body.dataset.screen === "boards"`));
+    }
     await sleep(1500);
     await a.run(`window.__seen = null; new MutationObserver(() => { if (!__seen && document.querySelector("#top .people")?.children.length) __seen = __now(); }).observe(document.querySelector("#top .people"), { childList: true })`);
     await a.run(`document.querySelector("#top .people").replaceChildren()`).catch(() => {});
-    const t = await b.run<number>(`(() => { const t = __now(); document.querySelector('.boards-group[data-group^="space:"] li[data-board] .open').click(); return t; })()`);
+    const t = await b.run<number>(`(() => { const t = __now(); ${ROW("Feel")}.click(); return t; })()`);
     await b.run("__frames.length = 0");
     let cx = null;
     for (const end = Date.now() + 10_000; Date.now() < end && cx === null;) {
@@ -606,14 +633,15 @@ if (only.has("launch")) {
     // a missed presence counts as 20 s, as outages count as the time given up after, rather than ending the run
     let shown = null;
     for (const end = Date.now() + 20_000; Date.now() < end && shown === null; await sleep(50))
-      if (await b.run(`!!document.querySelector('.boards-group[data-group^="space:"] li[data-board] .people')?.children.length`)) shown = (await b.run<number>("__now()")) - t;
+      if (await b.run(`!!document.querySelector('.boards-group[data-group^="space:"] li[data-board] .people > *')`)) shown = (await b.run<number>("__now()")) - t;
     if (shown === null) {
       console.log(`  launch ${r}: b did not show a on the board list within 20 s`);
       console.log(`    b: ${await b.run<string>(`JSON.stringify({ url: location.href, sheet: document.querySelector("#sheet:not([hidden]) .sheet-title")?.textContent ?? null, rows: [...document.querySelectorAll(".boards-list li[data-board]")].map((li) => li.outerHTML.slice(0, 300)) })`)}`);
       console.log(`    a: ${await a.run<string>(`JSON.stringify({ url: location.href, people: document.querySelector("#top .people")?.outerHTML ?? null })`)}`);
     }
     known.push(shown ?? 20_000);
-    await waitFor("the board on b", () => b.click('.boards-group[data-group^="space:"] li[data-board] .open'));
+    await waitFor("the board on b", () => b.run(`${ROW("Feel")} ? (${ROW("Feel")}.click(), true) : false`));
+    await alone(b);
     await sleep(1500);
   }
   report("b starts: shows a on the board list", known);

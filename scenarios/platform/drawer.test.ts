@@ -3,10 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BrowserContextOptions, Page } from "playwright-core";
-import { demo, doubleClick, ENGINES } from "./page.ts";
-import { alike, CARD, loaded, pick, reload, rested } from "./left.ts";
+import { doubleClick, ENGINES } from "./page.ts";
+import { alike, CARD, loaded, open, pick, reload, rested } from "./left.ts";
 
-const open = demo();
 const WIDTH = 260, WIDE = { width: 1200, height: 800 }, NARROW = { width: 600, height: 800 };
 const CONTROL = "Control";
 
@@ -267,4 +266,61 @@ each("the drawer's More, and a rename there by keys, work beside a board", async
   await page.keyboard.press("Enter");
   await titled(page, "Errands");
   assert.equal((await shows(page)).marked, "Errands");
+});
+
+each("with the drawer open every space's people are asked for, hidden the open board's alone, and one is said to be on that board", async (page) => {
+  // two spaces, whose live layers only record
+  await page.evaluate(async () => {
+    const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
+    const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
+    for (const name of ["Home", "Work"]) {
+      const s = new Store();
+      s.createBoard(`${name} board`);
+      s.startSyncing("http://localhost:1/sync.php");
+      s.rename(name);
+      await storage.save(`space:${s.state.space}`, s.state);
+    }
+  });
+  await reload(page);
+  await page.evaluate(async () => {
+    const { Library } = (await import("/library.js" as string)) as typeof import("../../web/library.ts");
+    const heard: Record<string, { on: boolean; board: string | null; cursor: boolean }> = {}, update = Library.prototype.updateLive;
+    Object.assign(window, { heard });
+    Library.prototype.updateLive = function () {
+      for (const g of this.spaces.spaces) {
+        const h = (heard[g.name] ??= { on: false, board: null, cursor: false });
+        const known: Record<string, unknown> = {
+          connect: () => (h.on = true), close: () => (h.on = false), selections: () => new Map(), overlay: () => new Map(), animating: () => false, directStatus: () => null,
+          sendCursor: (_: string, x: number | null) => (h.cursor = x !== null), setPresence: ({ board }: { board: string | null }) => (h.board = board && g.store.title(board)),
+          people: (id: string) => (h.on && g.store.title(id) ? [{ device: `d${g.name}`, name: g.name, colour: "#c33" }] : []),
+        };
+        g.live ??= new Proxy({}, { get: (_, k) => known[k as string] ?? (() => []) }) as never;
+      }
+      update.call(this);
+    };
+  });
+  // told of the layers as of a page shown again
+  await page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+  const heard = () => page.evaluate(() => (window as unknown as { heard: object }).heard);
+  const chips = () => page.locator("#boards .person").allTextContents();
+  assert.deepEqual(await heard(), { Home: { on: true, board: null, cursor: false }, Work: { on: true, board: null, cursor: false } });
+  await pick(page, "Home board");
+  await titled(page, "Home board");
+  await page.mouse.move(700, 400);
+  assert.deepEqual(await heard(), { Home: { on: true, board: "Home board", cursor: true }, Work: { on: true, board: null, cursor: false } });
+  await page.mouse.move(100, 400);
+  assert.deepEqual(await heard(), { Home: { on: true, board: "Home board", cursor: false }, Work: { on: true, board: null, cursor: false } });
+  await toggle(page);
+  assert.deepEqual(await heard(), { Home: { on: true, board: "Home board", cursor: true }, Work: { on: false, board: null, cursor: false } });
+  await toggle(page);
+  assert.deepEqual([(await heard() as { Work: { on: boolean } }).Work.on, await chips()], [true, ["H", "W"]]);
+});
+
+each("a start by an invite link keeps the board last open beside its question", async (page) => {
+  await pick(page, "Sample");
+  const site = page.url();
+  await page.goto("about:blank");
+  await page.goto(`${site}#join=nonsense`);
+  await page.waitForSelector("#sheet:not([hidden])");
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "Sample", board: true, title: "Sample – Breezy" });
 });

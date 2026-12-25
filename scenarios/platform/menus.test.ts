@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
-import { ENGINES, MACOS, press } from "./page.ts";
+import { ENGINES, MACOS, press, NARROW } from "./page.ts";
 import { keeping, open, site, start, toList } from "./left.ts";
 
 /** Whether all of `menu` is in the window, and each of its buttons is what a press on it hits, once scrolled to. */
@@ -105,7 +105,7 @@ for (const engine of ENGINES) {
     assert.equal(await screen(page), "boards");
     await press(row);
     await page.waitForFunction(() => document.body.dataset.screen === "board");
-  }, { hasTouch: touch }));
+  }, { ...NARROW, hasTouch: touch }));
 
   test(`Esc closes a menu on the list, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await start(page);
@@ -114,7 +114,7 @@ for (const engine of ENGINES) {
     await page.locator(".menu.more").waitFor();
     await page.keyboard.press("Escape");
     await page.locator(".menu.more").waitFor({ state: "hidden", timeout: 3000 });
-  }));
+  }, NARROW));
 
   if (engine === "chromium") test(`a scroll that starts on a board's dots opens no menu, and a tap there does, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
@@ -247,5 +247,5 @@ for (const engine of ENGINES) {
     await page.waitForTimeout(600);
     await page.mouse.click(at.x, at.y);
     await page.waitForFunction(() => document.body.dataset.screen === "board");
-  }));
+  }, NARROW));
 }
