@@ -4,6 +4,7 @@ import { CAMERA_SPRING, Camera, revealing } from "./camera.ts";
 import { BoardCamera } from "./board-camera.ts";
 import { animate, motionValue } from "./motion.ts";
 import { DomField, fillFront, frontPoint } from "./field.ts";
+import { forgetMarks, markItem } from "./marks.ts";
 import { drawLinks } from "./links.ts";
 import { Grid } from "./grid.ts";
 import { CameraSurface } from "./surface.ts";
@@ -145,6 +146,12 @@ export class View {
     this.wheel = this.core.wheel;
     this.els = new Map();
     this.turns = new Map();
+    // a turned card's back reflows as its width eases wider, and its marks were measured before that
+    this.cardsEl.addEventListener("transitionend", (ev) => {
+      if (ev.propertyName !== "width") return;
+      forgetMarks(ev.target as HTMLElement);
+      this.invalidate();
+    });
     this.sizes = new Map();
     this.frame = 0;
     this.ready = false;
@@ -409,6 +416,8 @@ export class View {
       this.els.delete(id);
       this.vanish(e);
     }
+    // after all that is written, so that measuring the places lays the board out once
+    for (const [id, e] of this.els) markItem(id, e.el, this.state, e.key);
     const m = this.state.marquee;
     this.marqueeEl.hidden = !m;
     if (m) Object.assign(this.marqueeEl.style, { transform: `translate(${m.x}px, ${m.y}px)`, width: `${m.w}px`, height: `${m.h}px` });
@@ -599,7 +608,10 @@ export class View {
         // drawn as it changes, not a frame later, to move with the camera
         p.on("change", () => {
           const c = R.card(this.shown(), id);
-          if (c) this.renderCard(c, 0);
+          if (!c) return;
+          this.renderCard(c, 0);
+          const e = this.els.get(id)!;
+          markItem(id, e.el, this.state, e.key);
         });
         t = { p, fade };
         this.turns.set(id, t);
