@@ -77,7 +77,8 @@ enum SelfTest {
   /// leaves its name alone; on the board shown it does nothing. A slow click on the selected name,
   /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
   /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
-  /// event it is handling. The context menu's Rename names the row clicked, the window keeping its board. Each new window lies clear of those there, in sight as a whole.
+  /// event it is handling. The context menu's Rename names the row clicked, the window keeping its board; a window closed
+  /// during a rename keeps what was typed. Each new window lies clear of those there, in sight as a whole.
   @MainActor private static func boardsRename(_ d: Driver) {
     let name = "boards-rename", boards = BoardsDriver(d), w = boards.window, o = boards.outline
     let editing = boards.editing, stroke = boards.stroke, enter = boards.enter
@@ -198,6 +199,13 @@ enum SelfTest {
     steps.append((0.3, {
       if store.title(of: third) != "From the menu" { finish(name, "the menu’s Rename stored “\(store.title(of: third) ?? "")”") }
       if d.wc.boardID != mine || o.selectedRow != row(mine) { finish(name, "the menu’s Rename left \(d.window.title) shown and row \(o.selectedRow) marked") }
+      stroke("\r", 36)
+    }))
+    steps.append((0.3, {
+      enter("Typed at the close")
+      w.performClose(nil)
+      if w.isVisible { finish(name, "the window does not close during a rename") }
+      if title() != "Typed at the close" { finish(name, "a window closed during a rename stored “\(title())”") }
     }))
     steps.append((0.3, { finish(name, nil) }))
     func next() {
