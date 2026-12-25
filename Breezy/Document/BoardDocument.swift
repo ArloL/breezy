@@ -27,7 +27,7 @@ final class BoardDocument: NSDocument {
   override func makeWindowControllers() {
     let wc = BoardWindowController(model: model, boardID: boardID)
     addWindowController(wc)
-    binding.restack = { [weak wc] b in wc?.canvas.restack(&b) }
+    binding.restack = { [weak canvas = wc.canvas] b in canvas?.restack(&b) }
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
     wc.window?.restorationClass = BoardRestorer.self
   }
@@ -48,12 +48,7 @@ final class BoardDocument: NSDocument {
 
   /// A closing window leaves the document before `close()`, so its edit ends and its place is kept here.
   override func removeWindowController(_ windowController: NSWindowController) {
-    (windowController as? BoardWindowController)?.canvas.endEditing()
-    // a display link keeps what it draws, and without a window never gets to its end
-    (windowController as? BoardWindowController)?.canvas.stopPresence()
-    (windowController as? BoardWindowController)?.canvas.stopTurning()
-    (windowController as? BoardWindowController)?.scrollView.stopSprings()
-    (windowController as? BoardWindowController)?.keepPlace()
+    (windowController as? BoardWindowController)?.board.leave()
     super.removeWindowController(windowController)
   }
 
