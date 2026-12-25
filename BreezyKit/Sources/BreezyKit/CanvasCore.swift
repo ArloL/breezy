@@ -48,6 +48,8 @@ public struct Drag {
   /// What its click opens.
   public var link: String?
   public var moved = false
+  /// While another window is in a gesture: what the press took, for the drag to begin on once it moves.
+  var waits: Hit?
 }
 
 /// What shows under a point: a card, else a lane's corner or header, else the board.
@@ -64,6 +66,8 @@ public struct Hit: Sendable {
 /// are in the world; the app turns events into calls here and draws what this holds.
 @MainActor public final class CanvasCore {
   public let model: BoardModel
+  /// This canvas among the board's.
+  public let view = BoardModel.View()
   public var board: Board { model.board }
 
   /// What someone else holds, which can't be selected, moved or edited.
@@ -118,9 +122,12 @@ public struct Hit: Sendable {
   /// What it saw and decided, for whoever debugs it, as the web app's App keeps it.
   public let flight = Flight()
   /// Cards lifted by a drag: above the others, a little larger.
-  public var raised: Set<String> = []
+  public var raised: Set<String> = [] { didSet { view.raised = raised } }
   /// What the pointer holds, which follows it exactly; the board keeps it on the grid, where it lands on release.
-  public var held = Grip()
+  public var held = Grip() { didSet { view.grip = held } }
+  /// What the pointer holds, here or in another window on the board, for drawing.
+  public var gripped: Grip { held.ids.isEmpty ? model.acting?.grip ?? held : held }
+  public var lifted: Set<String> { raised.isEmpty ? model.acting?.raised ?? raised : raised }
   public var drag: Drag?
   /// The selection box being drawn.
   public private(set) var marquee: Rect?
@@ -148,6 +155,8 @@ public struct Hit: Sendable {
       return Rect(x: c.x, y: c.y, w: Metrics.backWidth, h: max(Metrics.backMinHeight, Double(lines + 2) * Metrics.grid))
     }
     turn = { [unowned self] in turned = $0 }
+    model.add(view)
+    view.finish = { [weak self] in self?.release() }
     shown = { [unowned self] in drawn() }
   }
 
@@ -157,7 +166,7 @@ public struct Hit: Sendable {
   public func drawn() -> Board {
     let o = overlay(), tall = board.tall(o, measure: tallOf)
     var b = board.overlaid(o)
-    if !tall.isEmpty { b.makeRoom(tall, heightOf: heightOf, held: held.ids, was: board) }
+    if !tall.isEmpty { b.makeRoom(tall, heightOf: heightOf, held: gripped.ids, was: board) }
     return b
   }
 
@@ -254,7 +263,21 @@ public struct Hit: Sendable {
     flight.note(.input, "press", ["x": .number((p.x * cam.zoom + cam.x).rounded()), "y": .number((p.y * cam.zoom + cam.y).rounded()),
                                   "clicks": .number(Double(clickCount))])
     pointer = p
-    let seen = seen ?? hit(at: p)
+    take(seen ?? hit(at: p), at: p, clickCount: clickCount, shift: shift, option: option)
+  }
+
+  /// With another window in a gesture a press only selects: its drag begins once it moves, as only that ends what goes on
+  /// there.
+  private func waits(_ kind: Drag.Kind, _ id: String, at p: Point, on seen: Hit, link: String? = nil) -> Bool {
+    guard model.elsewhere(view) else {
+      model.act(view)
+      return false
+    }
+    drag = Drag(kind: kind, id: id, start: p, link: link, waits: seen)
+    return true
+  }
+
+  private func take(_ seen: Hit, at p: Point, clickCount: Int = 1, shift: Bool = false, option: Bool = false) {
     let hit = seen.card.flatMap(board.card), handle = seen.lane.flatMap(board.lane)
     // as seen, not as the board has it: what the other has only just made is theirs before it is on this board
     if let id = seen.card ?? seen.lane, taken().contains(id) {
@@ -279,6 +302,7 @@ public struct Hit: Sendable {
       } else if !selection.contains(c.id) {
         selection = [c.id]
       }
+      if waits(.cards, c.id, at: p, on: seen, link: option ? nil : seen.link) { return }
       let held = board.cards.filter { selection.contains($0.id) }
       model.begin { [weak self] b in
         guard let self, let d = drag, let p = pointer else { return }
@@ -293,6 +317,7 @@ public struct Hit: Sendable {
     if let l = handle {
       if seen.corner {
         selection = [l.id]
+        if waits(.resize, l.id, at: p, on: seen) { return }
         // with its cards, which go along as it widens: others see them go, and take none meanwhile
         let carried = carried(l.id, w: l.w, on: board).cards
         model.begin()
@@ -307,6 +332,7 @@ public struct Hit: Sendable {
       selection = [l.id]
       let carried = board.cardsInLane(l.id, heightOf: heightOf).map { Origin(id: $0.id, x: $0.x, y: $0.y) }
       if carried.contains(where: { taken().contains($0.id) }) { return }
+      if waits(.lane, l.id, at: p, on: seen) { return }
       model.begin()
       hold(Set([l.id] + carried.map(\.id)))
       drag = Drag(kind: .lane, id: l.id, start: p, origins: carried, laneOrigin: Origin(id: l.id, x: l.x, y: l.y))
@@ -319,7 +345,11 @@ public struct Hit: Sendable {
   /// Carries the drag to world point `p`.
   public func dragged(to p: Point) {
     if !planted("stale-hover") { pointer = p }
-    guard var d = drag else { return }
+    if let d = drag, let seen = d.waits, hypot(p.x - d.start.x, p.y - d.start.y) * zoom() > 3 {
+      model.act(view)
+      take(seen, at: d.start)
+    }
+    guard var d = drag, d.waits == nil else { return }
     let dx = p.x - d.start.x
     let dy = p.y - d.start.y
     // a box starts on any move, as the web app draws one there
@@ -380,7 +410,10 @@ public struct Hit: Sendable {
       }
     case .marquee: break
     }
-    if board == before.0 && held != before.1 { onFloat() }
+    if board == before.0 && held != before.1 {
+      onFloat()
+      model.gripped(view)
+    }
   }
 
   /// The cards lane `id`, `w` wide as the drag of its corner began, had on `start`, the board that drag began on, others'
@@ -401,7 +434,11 @@ public struct Hit: Sendable {
     // what was held springs from the pointer to its place on the grid
     raised = []
     held = Grip()
+    defer { if d.moved { model.gripped(view) } }
     switch d.kind {
+    case _ where d.waits != nil:
+      if d.kind == .cards, let id = d.id { selection = [id] }
+      open(d.link)
     case .cards:
       if d.moved, let room = roomNow(d) {
         let ids = Set(d.origins.map(\.id)), start = model.start, at = landing(ids)
@@ -416,10 +453,7 @@ public struct Hit: Sendable {
         if let id = d.id { selection = [id] }
         model.end("Move")
       }
-      if !d.moved, let link = d.link {
-        flight.note(.input, "link")
-        openLink(link)
-      }
+      if !d.moved { open(d.link) }
     case .lane:
       let at = d.laneOrigin.flatMap { board.lane($0.id) }
       // let go on another lane it moves clear of it, but not let go where it was: lanes that overlap already stay
@@ -445,6 +479,12 @@ public struct Hit: Sendable {
       model.end("Resize Lane")
     case .marquee: break
     }
+  }
+
+  private func open(_ link: String?) {
+    guard let link else { return }
+    flight.note(.input, "link")
+    openLink(link)
   }
 
   /// How far the view goes after cards, or a lane, let go at `was`, as the web app's `followDrop`, in screen points:
@@ -567,6 +607,7 @@ public struct Hit: Sendable {
   /// Nothing during a drag, whose step it would end.
   public func deleteSelection() {
     guard drag == nil, !selection.isEmpty else { return }
+    model.act(view)
     let ids = selection
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
@@ -584,6 +625,8 @@ public struct Hit: Sendable {
 
   /// Copies the selected cards and removes them, lanes staying.
   public func cutSelection(board id: String) -> Clip? {
+    guard selection.contains(where: { board.card($0) != nil }) else { return nil }
+    model.act(view)
     guard !model.inGesture, let c = copySelection(board: id) else { return nil }
     let ids = Set(c.cards.map(\.id))
     if let t = turned, ids.contains(t) { turned = nil }
@@ -598,6 +641,7 @@ public struct Hit: Sendable {
   /// Puts `clip` on the board near `centre` and selects the copies; nothing during a drag. A loose copy keeps clear of
   /// what others have not finished too, where it is drawn, and stays there whatever becomes of that.
   public func paste(_ clip: Clip, board id: String, centre: Point) {
+    model.act(view)
     guard !model.inGesture else { return }
     turned = nil
     var ids: [String] = []
@@ -616,6 +660,8 @@ public struct Hit: Sendable {
   }
 
   public func setColor(_ color: Int) {
+    guard !selection.isEmpty else { return }
+    model.act(view)
     let ids = selection
     model.perform("Colour") { $0.setColor(ids, color) }
   }
@@ -636,7 +682,8 @@ public struct Hit: Sendable {
     marquee = nil
     raised = []
     held = Grip()
-    if d.kind == .marquee { selection = d.base } else { model.cancel() }
+    if d.kind == .marquee { selection = d.base } else if d.waits == nil { model.cancel() }
+    if d.moved { model.gripped(view) }
   }
 }
 

@@ -127,10 +127,14 @@ extension CanvasView {
 
   override func mouseUp(with event: NSEvent) {
     guard drag != nil else { return }
+    droppedAside = onBoard(event.locationInWindow) != event.locationInWindow
+    letGo()
+  }
+
+  func letGo() {
     dragPoint = nil
     stopEdgeScroll()
     marquee.isHidden = true
-    droppedAside = onBoard(event.locationInWindow) != event.locationInWindow
     core.release()
     droppedAside = false
     placeLanes()

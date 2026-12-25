@@ -40,7 +40,7 @@ extension CanvasView: NSMenuItemValidation {
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(copy(_:)), #selector(cut(_:)): selection.contains { board.card($0) != nil }
-    case #selector(paste(_:)): boardID != nil && !model.inGesture && pasted != nil
+    case #selector(paste(_:)): boardID != nil && (!model.inGesture || model.elsewhere(core.view)) && pasted != nil
     default: true
     }
   }

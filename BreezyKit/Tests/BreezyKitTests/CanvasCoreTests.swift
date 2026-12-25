@@ -305,7 +305,7 @@ func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bo
   let c = canvas(board([card("a", 0, 0), card("b", 2400, 0)]))
   let area = Rect(x: -100, y: -100, w: 1000, h: 600)
   var went: [Vector] = []
-  c.model.onStep = { went.append(c.stepShift(from: $0, in: area, zoom: 1)) }
+  c.view.onStep = { went.append(c.stepShift(from: $0, in: area, zoom: 1)) }
   c.model.perform("Colour") { $0.setColor(["b"], 2) }
   c.model.undoManager.undo()
   c.model.undoManager.redo()
