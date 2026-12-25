@@ -29,3 +29,9 @@ for (const engine of ENGINES) test(`the buttons that turn a card name the side i
   await page.waitForSelector(".cards > .card.turned", { state: "detached" });
   assert.equal(await page.textContent(KEYS), "Notes");
 }, PHONE));
+
+for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as const) test(`${colorScheme}: the selection bar's Delete is red as Delete Board is, in ${engine}`, () => open(engine, "?demo=select", async (page) => {
+  const colour = (selector: string) => page.$eval(selector, (e) => getComputedStyle(e).color);
+  assert.equal(await colour('.selection [data-act="delete"]'), await colour('[data-act="delete-board"]'));
+  assert.notEqual(await colour('.selection [data-act="delete"]'), await colour('[data-act="duplicate"]'));
+}, { ...PHONE, colorScheme }));

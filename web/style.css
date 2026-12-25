@@ -379,8 +379,8 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .sheet-buttons { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-buttons button { flex: 1; height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .sheet-buttons .strong { background: var(--accent); color: #fff; }
-.sheet-buttons .danger, .menu button.danger { color: #d93a2b; }
-@media (prefers-color-scheme: dark) { .sheet-buttons .danger, .menu button.danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
+.sheet-buttons .danger, .menu button.danger, .selection button.danger { color: #d93a2b; }
+@media (prefers-color-scheme: dark) { .sheet-buttons .danger, .menu button.danger, .selection button.danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-choices button { height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); white-space: pre-line; }
