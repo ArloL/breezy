@@ -218,3 +218,39 @@ for (const kind of ["web", "swift"] as const) {
     }
   }
 }
+
+for (const kind of ["web", "swift"] as const) {
+  test(`back from being cut off, the copy of the last card of a full lane stays in it, the other also having added cards above (web → ${kind})`, async () => {
+    // on a line so slow that the live layer brings the cards added no sooner than the refusal
+    const w = await World.start(["web", kind]);
+    try {
+      const [a, b] = w.devices as [SimDevice, SimDevice];
+      const type = async (d: SimDevice, was: string, text: string) => {
+        const cards = (await d.scene()).cards.sort((p, q) => (p.id < q.id ? -1 : 1));
+        await d.op({ op: "type", n: cards.findIndex((c) => c.text === was), text });
+      };
+      const add = async (y: number, text: string) => {
+        await a.op({ op: "newCard", x: 24, y, text });
+        await w.wait(1500);
+      };
+      await a.op({ op: "addLane", x: 0, y: 0 });
+      for (let i = 0; i < 8; i++) await add(650, `${i}`);
+      await add(680, "x");
+      await w.settle();
+      for (const d of [a, b]) Object.assign(d.d.link, { state: "degraded", until: Infinity });
+      await away(w, b, async () => {
+        await type(b, "x", "mine");
+        for (let i = 0; i < 3; i++) await add(72, `new ${i}`);
+        await type(a, "x", "theirs");
+      });
+      await w.wait(30_000);
+      for (const d of [a, b]) {
+        const { cards, lanes: [l] } = await d.scene(), [theirs, mine] = cards.sort((p, q) => p.y - q.y).slice(-2);
+        assert.deepEqual([theirs, mine].map((c) => [c!.text, c!.x]), [["theirs", 24], ["mine", 24]]);
+        assert.ok(mine!.y + mine!.h < l!.y + l!.h, "within the lane");
+      }
+    } finally {
+      w.stop();
+    }
+  });
+}

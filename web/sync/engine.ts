@@ -423,7 +423,10 @@ export class SyncEngine {
           if (!same()) return;
           // sent before, its answer lost: no one was told of it
           const own = new Set(decoded.items.filter((i) => this.store.wasSent(i.id, i.record)).map((i) => i.id));
-          this.apply(decoded);
+          // one that the page holds too is merged with it, so that a copy finds its place among all that came; not before a
+          // third refusal, which gives up without the page
+          const page = new Set(combined && refusals < 2 ? result.records?.map((r) => `${r.id} ${r.version}`) : []);
+          this.apply({ ...decoded, items: decoded.items.filter((i) => own.has(i.id) || !page.has(`${i.id} ${i.version}`)) });
           if (own.size) {
             const records = result.refused.filter((r) => own.has(r.id)).map(({ id, version, blob }) => ({ id, version, blob }));
             this.onPushed({ version: Math.max(...records.map((r) => r.version)), epoch: result.epoch, records });

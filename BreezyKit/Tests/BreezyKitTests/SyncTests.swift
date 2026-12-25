@@ -38,6 +38,82 @@ import Testing
   for d in [a, b] { #expect(d.store.board(id).cards.map(\.text).sorted() == ["from a", "from b"]) }
 }
 
+/// Two devices with a card changed by both, `b` also having changed what is around it, and synced.
+@MainActor private func parted(_ x: Double, _ y: Double, _ lanes: [Lane] = [], _ around: (inout Board) -> Void = { _ in }) async -> (FakeServer, Device, Device, String) {
+  let (server, a, b, id) = await pair()
+  let c = a.store.board(id).cards[0].id
+  a.edit(id) { ($0.cards[0].x, $0.cards[0].y, $0.lanes) = (x, y, lanes) }
+  await a.engine.sync()
+  await b.engine.sync()
+  a.edit(id) { $0.setText(c, "mine") }
+  b.edit(id) {
+    around(&$0)
+    $0.setText(c, "theirs")
+  }
+  await b.engine.sync()
+  return (server, a, b, id)
+}
+
+/// The other adds a card above one near the end of its lane.
+@MainActor private func added() async -> (FakeServer, Device, Device, String) {
+  await parted(24, 168, [Lane(id: newID(), x: 0, y: 0, w: 288, h: 240, title: "")]) {
+    $0.cards[0].y = 240
+    $0.lanes[0].h = 312
+    $0.cards.append(card(newID(), 24, 72, "new"))
+  }
+}
+
+@MainActor @Test func theCopyOfARefusedCardIsPlacedAmongAllThatCameWithIt() async {
+  let lane = await added(), loose = await parted(0, 0) { $0.cards.append(card(newID(), 264, 0, "new")) }
+  for ((_, a, _, id), want) in [(lane, [24.0, 264.0]), (loose, [264.0, -72.0])] {
+    await a.engine.sync()
+    #expect(a.store.board(id).cards.filter { $0.text == "mine" }.map { [$0.x, $0.y] } == [want])
+    #expect(a.store.pending.isEmpty)
+  }
+}
+
+@MainActor @Test func aDeviceEndedAtAnyPointOfAPushRefusedKeepsBothTextsOnceEach() async {
+  let (server, a, _, id) = await added()
+  let (records, written, version) = (server.records, server.written, server.version)
+  var ends: [SpaceState] = []
+  a.engine.flushLocal = { ends.append(a.store.state) }
+  a.engine.persist = { ends.append(a.store.state) }
+  await a.engine.sync()
+  #expect(ends.count > 4)
+  for state in ends where state.cursor <= version {
+    // as if nothing sent after that had come
+    (server.records, server.written, server.version) = (records, written, version)
+    let again = Device(server, state: state)
+    await again.engine.sync()
+    #expect(again.store.board(id).cards.map(\.text).sorted() == ["mine", "new", "theirs"])
+    #expect(again.store.pending.isEmpty)
+  }
+}
+
+@MainActor @Test func aRefusedCardBeyondThePageThatCameWithTheRefusalIsMergedOnce() async {
+  let (server, a, b, id) = await parted(0, 0)
+  _ = b.store.createBoard(title: "Big", contents: board((0..<600).map { card(newID(), 0, Double($0) * 24, "t") }))
+  await b.engine.sync()
+  b.edit(id) { $0.cards[0].text = "theirs still" }
+  await b.engine.sync()
+  await a.engine.sync()
+  #expect(a.store.board(id).cards.map(\.text).sorted() == ["mine", "theirs still"])
+  #expect(a.store.state.cursor == server.version)
+}
+
+@MainActor @Test func aCardRefusedThreeTimesIsMergedBeforeTheEngineBacksOff() async {
+  let (_, a, b, id) = await pair()
+  a.transport.beforePush = {
+    b.edit(id) { $0.cards[0].x += 24 }
+    await b.engine.sync()
+  }
+  a.edit(id) { $0.cards[0].color = 3 }
+  await a.engine.sync()
+  #expect(a.engine.status.state == .unreachable)
+  #expect(a.store.board(id).cards.map { [$0.x, Double($0.color)] } == [[72, 3]])
+  #expect(a.store.pending.count == 1)
+}
+
 @MainActor @Test func offlineChangesWaitAndAreCounted() async {
   let (_, a, _, id) = await pair()
   a.transport.online = false

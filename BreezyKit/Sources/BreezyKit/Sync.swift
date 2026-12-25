@@ -359,7 +359,10 @@ public struct SyncStatus: Equatable, Sendable {
           }
           // sent before, its answer lost: no one was told of it
           let own = Set(items.filter { store.wasSent($0.id, $0.record) }.map(\.id))
-          store.merge(items)
+          // one that the page holds too is merged with it, so that a copy finds its place among all that came; not before
+          // a third refusal, which gives up without the page
+          let page = combined && refusals < 2 ? result.records ?? [] : []
+          store.merge(items.filter { i in own.contains(i.id) || !page.contains { $0.id == i.id && $0.version == i.version } })
           let announced = result.refused.filter { own.contains($0.id) }.map { Pulled(id: $0.id, version: $0.version, blob: $0.blob) }
           if let top = announced.map(\.version).max() { onPushed?(Pushed(version: top, epoch: result.epoch, records: announced)) }
           if mergeable { refusals += 1 }
