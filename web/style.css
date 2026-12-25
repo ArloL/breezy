@@ -7,6 +7,9 @@
   --dot: rgb(43 42 39 / 0.16);
   --outside: #e3e0d9;
   --accent: #e8620a;
+  /* behind Find's places, and the one on show */
+  --mark: color-mix(in srgb, var(--accent) 32%, transparent);
+  --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
   --lane: rgb(255 255 255 / 0.45);
   --bar: rgb(241 239 234 / 0.85);
   --glass: rgb(255 255 255 / 0.72);
@@ -37,6 +40,8 @@
     --dot: rgb(233 230 223 / 0.16);
     --outside: #2c2b28;
     --accent: #ff8a3d;
+    --mark: color-mix(in srgb, var(--accent) 35%, transparent);
+    --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
     --lane: rgb(255 255 255 / 0.04);
     --bar: rgb(31 30 28 / 0.85);
     --glass: rgb(52 50 47 / 0.72);

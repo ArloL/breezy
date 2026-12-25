@@ -436,3 +436,74 @@ for (const engine of ENGINES) test(`Find's count, line and arrows follow the boa
   assert.equal((await bar()).count, "3/3", "the match on show stays it, the deleted one before it");
   assert.equal(await found(), next);
 }));
+
+/** What is marked on the faces that show: each mark's card and the text over it, and whether it is the one on show. */
+const marks = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".front, .heading, .notes, .title")].flatMap((el) => {
+  const box = el.getBoundingClientRect(), by = box.width / el.offsetWidth, { backgroundImage: image, backgroundPosition: at, backgroundSize: size } = el.style;
+  if (!image || !box.width) return [];
+  const chars: { c: string; r: DOMRect }[] = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) for (let i = 0; i < n.length; i++) {
+    range.setStart(n, i);
+    range.setEnd(n, i + 1);
+    chars.push({ c: n.data[i]!, r: range.getBoundingClientRect() });
+  }
+  return image.split(/,\s*(?=linear-gradient)/).map((layer, i) => {
+    const [x, y] = at.split(", ")[i]!.split(" ").map(parseFloat), [w, h] = size.split(", ")[i]!.split(" ").map(parseFloat);
+    const under = chars.filter(({ r }) => {
+      const cx = (r.x + r.width / 2 - box.x) / by, cy = (r.y + r.height / 2 - box.y) / by;
+      return cx > x! && cx < x! + w! && cy > y! && cy < y! + h!;
+    }).map(({ c }) => c).join("");
+    return `${el.closest<HTMLElement>("[data-id]")!.dataset.id} ${under}${layer.includes("shown") ? " shown" : ""}`;
+  });
+}).sort());
+
+for (const engine of ENGINES) test(`Find marks each place its text stands in, the one on show apart, and goes place by place, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const count = () => page.textContent("#find .count"), card = page.locator(`[data-id="${LOWER}"]`);
+  const heights = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".cards > .card")].map((e) => [e.offsetHeight, e.querySelector<HTMLElement>(".front")!.scrollHeight]));
+  await doubleClick(page, await middleOf(page, "Arrows", LOWER));
+  await page.waitForSelector(".card.editing");
+  await press(page, "Meta+a");
+  await page.keyboard.insertText("Zebra, zebra\nand a ZEBRA");
+  await ends(page, LOWER);
+  await still(page);
+  const before = await heights();
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("zebra");
+  await page.waitForSelector(".card.found");
+  await still(page);
+  assert.equal(await count(), "1/3");
+  assert.deepEqual(await marks(page), [`${LOWER} ZEBRA`, `${LOWER} Zebra shown`, `${LOWER} zebra`]);
+  assert.deepEqual(await heights(), before);
+  const painted = await card.screenshot();
+  await page.keyboard.press("Enter");
+  assert.equal(await count(), "2/3");
+  await still(page);
+  assert.deepEqual(await marks(page), [`${LOWER} ZEBRA`, `${LOWER} Zebra`, `${LOWER} zebra shown`]);
+  assert.notDeepEqual(await card.screenshot(), painted, "the mark on show is drawn elsewhere");
+  // what is being written is not marked
+  await doubleClick(page, await middleOf(page, "and", LOWER));
+  await page.waitForSelector(".card.editing");
+  await still(page);
+  assert.deepEqual(await marks(page), []);
+  await ends(page, LOWER);
+  await page.click('[data-act="close-find"]');
+  await page.waitForSelector("#find", { state: "hidden" });
+  await still(page);
+  assert.deepEqual(await marks(page), []);
+}));
+
+for (const engine of ENGINES) test(`a mark on a card's back stays on its word as the back widens, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await press(page, "Meta+0");
+  await still(page);
+  await page.click('[data-act="search"]');
+  await page.keyboard.type("possible");
+  await page.waitForSelector(".card.turned");
+  await still(page);
+  await page.waitForFunction(() => !document.querySelector(".turning"));
+  // the width eases, and the text wraps only on the way
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 600, height: 700 });
+  await page.waitForFunction(() => parseFloat(document.querySelector<HTMLElement>(".card.turned")!.style.width) > 400 && document.getAnimations().length === 0);
+  await still(page);
+  assert.deepEqual(await marks(page), ["c-rams possible shown"]);
+}, { viewport: { width: 320, height: 700 } }));
