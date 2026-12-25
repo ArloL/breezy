@@ -129,6 +129,33 @@ for (const kind of ["web", "swift"] as const) {
   });
 }
 
+for (const kind of ["web", "swift"] as const) {
+  test(`a card finished on a board that the other, cut off and knowing nothing of it, has deleted shows on both, on a board of its own (${kind} → web)`, async () => {
+    const w = await World.start([kind, "web"]);
+    try {
+      const [a, b] = w.devices as [SimDevice, SimDevice];
+      const write = (card: string, text: string, among: string[]) => kind === "swift" ? a.op({ op: "type", n: among.sort().indexOf(card), text, back: false }) : a.typeInto(card, text);
+      const id = await a.addCard(96, 96);
+      await write(id, "x", [id]);
+      await w.settle();
+      await away(w, b, async () => {
+        const made = await a.addCard(480, 96);
+        await write(made, "new", [id, made]);
+        await b.op({ op: "deleteBoard", board: w.boardID });
+      });
+      // the deletion may come through the relay: the next pull shows that no more of it follows
+      await a.wait(35_000);
+      await w.settle();
+      for (const d of [a, b]) {
+        const { boards } = await w.hub.command(d.d, { cmd: "state" });
+        assert.deepEqual(Object.values(boards).map((x) => [x.title, x.cards.map((c) => c.text)]), [["Kept from a deleted board", ["new"]]]);
+      }
+    } finally {
+      w.stop();
+    }
+  });
+}
+
 test("back from being cut off, a device goes on typing in a card nobody touched", async () => {
   const w = await World.start(["web", "web"]);
   try {

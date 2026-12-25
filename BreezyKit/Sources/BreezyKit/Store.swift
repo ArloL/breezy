@@ -86,6 +86,9 @@ public final class Store {
   /// The records whose version the server took from this device, until it tells of another: of a card made while cut
   /// off, the pull that follows its push may tell that its board was deleted before.
   private var own: Set<String> = []
+  /// The cursor at which a pull last reached the server's end. A push is taken whole, so by then a deleted board's
+  /// marker at or below it has come with the marker of every card its deleter knew of.
+  private var whole = 0
   /// What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that.
   private var held: [String: Record] = [:]
 
@@ -227,13 +230,14 @@ public final class Store {
 
   /// The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
   /// typed and nothing shows it: they go to a new board; → its id, or nil when there are none. So do cards with text
-  /// that the server took from this device after the board's end, which no device shows either.
+  /// that the server took from this device and the board's deleter did not know of, which no device shows either: taken
+  /// after the board's end, or still there once a pull has reached the server's end past it.
   @discardableResult
   public func rescue(_ board: String) -> String? {
     guard let gone = state.records[board], gone.current.deleted else { return nil }
     let left = state.records.filter { id, s in
       guard s.current.kind == "card", !s.current.deleted, s.current.board == board else { return false }
-      return Merge.textChanged(s.current, held[id] ?? s.base ?? Record([:])) || (own.contains(id) && s.version > gone.version && Merge.copy(of: s.current) != nil)
+      return Merge.textChanged(s.current, held[id] ?? s.base ?? Record([:])) || (own.contains(id) && (s.version > gone.version || gone.version <= whole) && Merge.copy(of: s.current) != nil)
     }
     if left.isEmpty { return nil }
     let id = newID()
@@ -245,6 +249,19 @@ public final class Store {
     onDirty?()
     onChange?([id], false)
     return id
+  }
+
+  /// A pull reached the server's end: the deleted boards that may now be seen to have left a card of this device's
+  /// behind are told of again, for `rescue`.
+  public func caughtUp() {
+    whole = state.cursor
+    var boards = Set<String>()
+    for id in own {
+      guard let r = state.records[id]?.current, r.kind == "card", !r.deleted, let b = r.board,
+            state.records[b]?.current.deleted == true, Merge.copy(of: r) != nil else { continue }
+      boards.insert(b)
+    }
+    if !boards.isEmpty { onChange?(boards, true) }
   }
 
   /// Whether the server's `record` is one this device sent and has not seen taken, as after a lost answer.

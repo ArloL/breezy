@@ -392,6 +392,33 @@ func whatWasTypedIntoACardShowsOnABoardOfItsOwnOnceAnotherDeviceDeletedItsBoard(
   #expect(s.boards.map(\.id) == [kept].compactMap { $0 })
 }
 
+/// A card finished here before its board was deleted by a device that knew nothing of it shows on a board of its own
+/// once a pull has reached the server's end, and none that was deleted with the board.
+@Test(arguments: [false, true])
+func aCardTheBoardsDeleterDidNotKnowShowsOnABoardOfItsOwnOnceAPullHasReachedTheEnd(known: Bool) {
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0, "x")]))
+  settle(s)
+  s.apply(Records.changes(from: Board(), to: board([card("n", 240, 0, "new")]), board: id, orders: [:]))
+  settle(s, version: 2)
+  var heard: [Set<String>] = []
+  s.onChange = { boards, _ in heard.append(boards) }
+  // a full page ends on the board's marker: its cards' own may follow
+  s.merge([Incoming(id: id, version: 3, record: .marker("board"))])
+  s.advance(to: 3)
+  #expect(s.rescue(id) == nil, "before the end")
+  s.merge([Incoming(id: "c", version: 4, record: .marker("card"))] + (known ? [Incoming(id: "n", version: 5, record: .marker("card"))] : []))
+  s.advance(to: 5)
+  heard = []
+  s.caughtUp()
+  #expect(heard == (known ? [] : [[id]]))
+  let kept = s.rescue(id)
+  #expect((kept != nil) == !known)
+  #expect(texts(s) == (known ? [] : ["new"]))
+  s.caughtUp()
+  #expect(heard.count == (known ? 0 : 2), "told once, and of the new board")
+}
+
 @Test(arguments: [false, true])
 func aCardOnlyHeldOpenAsAnotherDeviceDeletedItsBoardMakesNoBoardUnlessTypedInto(typed: Bool) {
   let s = Store()
