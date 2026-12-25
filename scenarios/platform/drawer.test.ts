@@ -231,21 +231,59 @@ each("what is dragged over the drawer is held at the board's edge and let go bes
   };
   await drag(".cards > .card", CARD, 130, 0);
   await drag(".cards > .card", CARD, 130, 500);
-  await page.keyboard.press("Escape");
-  await drag(".lanes > .lane", await page.locator(".lanes > .lane").last().textContent() ?? "", 150, 0);
-  // the pointer has not moved since the drop
-  const lanes = await page.locator(".lanes > .lane").count();
-  await page.keyboard.press("l");
-  await page.waitForFunction((n) => document.querySelectorAll(".lanes > .lane").length > n, lanes);
-  await page.keyboard.type("Placed");
-  await page.keyboard.press("Enter");
-  assert.ok((await settled(".lanes > .lane", "Placed")).x >= WIDTH, "a lane by a key");
+  await add(page, "Other");
+  const lane = async (title: string) => {
+    await page.keyboard.press("l");
+    await page.waitForFunction(() => document.querySelector('.lanes [contenteditable="plaintext-only"]'));
+    await page.keyboard.type(title);
+    await page.keyboard.press("Enter");
+    return settled(".lanes > .lane", title);
+  };
+  await page.mouse.move(600, 300);
+  await lane("First");
+  await drag(".lanes > .lane", "First", 100, 0);
+  // the pointer has not moved since the drop: off the board, it has the lane come at the middle
+  const placed = await lane("Placed");
+  assert.ok(placed.x > WIDTH + 200, `a lane by a key at ${JSON.stringify(placed)}`);
 });
 
-each("with the open board deleted here, or by the other with the drawer hidden, the drawer is open and the rest empty", async (page) => {
+each("the open board deleted here, the next in the list shows, or the one before the last, and Back goes past it", async (page) => {
   await pick(page, "Sample");
   await add(page, "Other");
-  await act(page, "Other", "delete-board");
+  await add(page, "Third");
+  const listed = await page.locator(".boards-list [data-board] .open").allTextContents();
+  const remove = async (title: string) => {
+    await act(page, title, "delete-board");
+    await page.click('#sheet [data-sheet="danger"]');
+    await page.locator(".boards-list .open", { hasText: title }).waitFor({ state: "detached" });
+  };
+  await pick(page, listed[0]!);
+  await titled(page, listed[0]!);
+  await pick(page, listed[1]!);
+  await titled(page, listed[1]!);
+  await remove(listed[1]!);
+  await titled(page, listed[2]!);
+  await go(page, -1);
+  await titled(page, listed[0]!);
+  await go(page, 1);
+  await titled(page, listed[2]!);
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: listed[2], board: true, title: `${listed[2]} – Breezy` });
+  await remove(listed[2]!);
+  await titled(page, listed[0]!);
+  await reload(page);
+  assert.equal((await shows(page)).marked, listed[0]);
+  // another than the open one leaves that be
+  await add(page, "Fourth");
+  await remove(listed[0]!);
+  assert.equal((await shows(page)).marked, "Fourth");
+});
+
+each("with the last board deleted here, or the open one by the other with the drawer hidden, the drawer is open and the rest empty", async (page) => {
+  await act(page, "Sample", "delete-board");
+  await page.click('#sheet [data-sheet="danger"]');
+  await page.locator(".boards-list [data-board]").waitFor({ state: "detached" });
+  await add(page, "Only");
+  await act(page, "Only", "delete-board");
   await page.click('#sheet [data-sheet="danger"]');
   await titled(page, "");
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
@@ -255,10 +293,11 @@ each("with the open board deleted here, or by the other with the drawer hidden, 
     SyncEngine.prototype.cycle = async function () {
       SyncEngine.prototype.cycle = async () => {};
       await new Promise((r) => setTimeout(r, 1500));
-      this.store.deleteBoard(this.store.boards()[0]!.id);
+      this.store.deleteBoard(this.store.boards().find((b) => b.title === "Theirs")!.id);
     };
   });
-  await pick(page, "Sample");
+  await add(page, "Mine");
+  await add(page, "Theirs");
   await toggle(page);
   assert.equal((await shows(page)).drawer, null);
   await titled(page, "");
@@ -347,6 +386,42 @@ each("an invite link opened beside a board leaves it there, and the space joined
   await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("budget typed"));
   alike(await rested(page), was, "moved");
   assert.ok(await cards(page) > 5);
+});
+
+each("a right-click on a board's row or a space's name opens the menu of its dots, and a name cut off shows whole as its tooltip", async (page) => {
+  const long = "Holiday in Portugal: things to sort out before we fly in May", space = "The two of us and all who come along on holidays";
+  await page.evaluate(async ([long, space]) => {
+    const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
+    const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
+    const s = new Store();
+    s.createBoard(long!);
+    s.startSyncing("http://localhost:1/sync.php");
+    s.rename(space!);
+    await storage.save(`space:${s.state.space}`, s.state);
+  }, [long, space]);
+  await reload(page);
+  // whether the browser's own menu was kept away
+  await page.evaluate(() => addEventListener("contextmenu", (e) => Object.assign(window, { kept: e.defaultPrevented })));
+  const kept = () => page.evaluate(() => (window as unknown as { kept: boolean }).kept);
+  await pick(page, "Sample");
+  await page.locator(".boards-list .open", { hasText: long }).click({ button: "right" });
+  await page.locator(".menu.board").waitFor();
+  assert.ok(await kept(), "a row's");
+  assert.equal((await shows(page)).title, "Sample – Breezy", "a right-click opens no board");
+  await page.click('.menu.board [data-act="rename-board"]');
+  assert.equal(await page.locator("#sheet input").inputValue(), long);
+  await page.keyboard.press("Escape");
+  await page.locator("#sheet").waitFor({ state: "hidden" });
+  await page.locator(".boards-group h2", { hasText: space }).click({ button: "right" });
+  await page.locator(".menu.space").waitFor();
+  assert.ok(await kept(), "a space's");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu.space").waitFor({ state: "hidden" });
+  const tip = async (what: string, name: string) => {
+    await page.locator(what, { hasText: name }).hover();
+    return page.locator(what, { hasText: name }).evaluate((e) => (e as HTMLElement).title);
+  };
+  assert.deepEqual([await tip(".boards-list .open", long), await tip(".boards-list .open", "Sample"), await tip(".boards-group h2", space)], [long, "", space]);
 });
 
 each("the drawer's More, and a rename there by keys, work beside a board", async (page) => {

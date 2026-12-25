@@ -515,6 +515,7 @@ export class Library {
     const titles = document.createElement("div");
     const h2 = document.createElement("h2");
     h2.textContent = g.name;
+    this.tip(h2);
     const status = document.createElement("p");
     status.className = "status";
     titles.append(h2, status);
@@ -524,7 +525,7 @@ export class Library {
       more.className = "edit";
       more.setAttribute("aria-label", `${g.name} options`);
       more.innerHTML = MORE;
-      this.attachMenu(more, ".menu.space", () => (this.menuGroup = g));
+      this.attachMenu(header, more, ".menu.space", () => (this.menuGroup = g));
       header.append(more);
     }
     const ul = document.createElement("ul");
@@ -546,6 +547,7 @@ export class Library {
     const open = document.createElement("button");
     open.className = "open";
     open.textContent = title || "Untitled";
+    this.tip(open);
     open.addEventListener("click", (e) => {
       // after a click, not a key's, which says 0, the keys are the board's
       if (e.detail) open.blur();
@@ -555,7 +557,7 @@ export class Library {
     edit.className = "edit";
     edit.setAttribute("aria-label", `Rename, move or delete ${title || "Untitled"}`);
     edit.innerHTML = MORE;
-    this.attachMenu(edit, ".menu.board", () => {
+    this.attachMenu(li, edit, ".menu.board", () => {
       this.menuBoard = id;
       document.querySelector<HTMLElement>('[data-act="move-board"]')!.hidden = this.spaces.groups().length < 2;
     });
@@ -723,12 +725,25 @@ export class Library {
   }
 
   /** Makes `button` open the menu at `selector` beside it, `aim` saying first what the menu is for. */
-  private attachMenu(button: HTMLButtonElement, selector: string, aim: () => void) {
-    const menu = document.querySelector<HTMLElement>(selector)!;
-    this.app.ui.menus.attach(button, menu, () => {
+  /** Has `button` open a menu, and in the drawer a right-click on `row`, whose menu it is. */
+  private attachMenu(row: HTMLElement, button: HTMLButtonElement, selector: string, aim: () => void) {
+    const menu = document.querySelector<HTMLElement>(selector)!, { menus } = this.app.ui;
+    const point = () => {
       aim();
       this.pointMenu(button, menu);
+    };
+    menus.attach(button, menu, point);
+    row.addEventListener("contextmenu", (e) => {
+      if (!this.beside) return;
+      e.preventDefault();
+      point();
+      menus.open(button, menu);
     });
+  }
+
+  /** Has name `e` show whole as its tooltip, where it is cut off. */
+  private tip(e: HTMLElement) {
+    e.addEventListener("pointerenter", () => (e.title = e.scrollWidth > e.clientWidth ? e.textContent! : ""));
   }
 
   /** Puts `menu` under `button`; where the screen ends too soon, above it, or as near as it is whole. */
@@ -778,6 +793,12 @@ export class Library {
     });
     if (!sure?.danger) return;
     this.settle(id);
+    // the next in the list comes first, in the deleted one's place in the history too, so that no empty rest shows between
+    const listed = this.spaces.groups().flatMap((g) => g.store.boards()), i = listed.findIndex((b) => b.id === id), next = listed[i + 1] ?? listed[i - 1];
+    if (this.beside && this.id === id && next) {
+      history.replaceState({ n: this.at }, "");
+      this.open(next.id);
+    }
     group.store.deleteBoard(id);
   }
 
