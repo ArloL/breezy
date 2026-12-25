@@ -100,6 +100,31 @@ for (const engine of ENGINES) {
     await page.locator(".menu.more").waitFor({ state: "hidden", timeout: 3000 });
   }));
 
+  // CDP's gestures are the browser's own, which scroll and cancel the pointer
+  if (engine === "chromium") test(`a scroll that starts on a board's dots opens no menu, and a tap there does, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    site(page);
+    await start(page, "camera");
+    await toList(page);
+    const touch = await page.context().newCDPSession(page), dots = page.locator(".boards-list li .edit").first();
+    await page.evaluate(() => {
+      const menu = document.querySelector<HTMLElement>(".menu.board")!;
+      new MutationObserver(() => menu.hidden || (document.body.dataset.opened = "yes")).observe(menu, { attributeFilter: ["hidden"] });
+    });
+    const swipe = async (yDistance: number) => {
+      const at = await middle(dots);
+      await touch.send("Input.synthesizeScrollGesture", { ...at, yDistance, gestureSourceType: "touch" });
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => document.body.dataset.opened ?? null), null, `a swipe of ${yDistance}`);
+    };
+    await swipe(-25);
+    await page.addStyleTag({ content: ".boards-groups { padding-bottom: 2000px }" });
+    await swipe(-200);
+    assert.ok(await page.evaluate(() => document.getElementById("boards")!.scrollTop > 0), "the list scrolled");
+    await page.evaluate(() => void (document.getElementById("boards")!.scrollTop = 0));
+    await touch.send("Input.synthesizeTapGesture", { ...await middle(dots), gestureSourceType: "touch" });
+    await page.locator(".menu.board").waitFor({ timeout: 3000 });
+  }, { viewport: { width: 393, height: 760 }, hasTouch: true }));
+
   // Android often calls a double tap's second click a first
   for (const button of ["cancel", "ok"]) for (const counted of [true, false]) test(`a double ${counted ? "click" : "tap, uncounted,"} on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await start(page, "camera");

@@ -607,11 +607,10 @@ export class Library {
   /** Makes `button` open the menu at `selector` beside it, `aim` saying first what the menu is for. */
   private attachMenu(button: HTMLButtonElement, selector: string, aim: () => void) {
     const menu = document.querySelector<HTMLElement>(selector)!;
-    button.addEventListener("pointerdown", () => {
+    this.app.ui.menus.attach(button, menu, () => {
       aim();
       this.pointMenu(button, menu);
     });
-    this.app.ui.menus.attach(button, menu);
   }
 
   /** Puts `menu` under `button`; where the screen ends too soon, above it, or as near as it is whole. */
