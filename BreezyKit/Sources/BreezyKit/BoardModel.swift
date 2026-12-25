@@ -1,5 +1,17 @@
 import Foundation
 
+/// One board's undo steps. They act on the model that shows it now, not on the one they were made on, so they outlast a
+/// window that goes on to another board or closes (`Spaces.history`).
+public final class BoardHistory {
+  public let undoManager = UndoManager()
+  fileprivate weak var model: BoardModel?
+
+  public init() {
+    undoManager.groupsByEvent = false
+    undoManager.levelsOfUndo = Metrics.undoLimit
+  }
+}
+
 /// The board being edited, with undo. A change goes through `perform`, or through a gesture
 /// (`begin`, `update`…, `end`) such as a drag or an edit session; either registers one undo
 /// step, and only when the board changed. A step undoes field by field, so changes from another device made since stay.
@@ -7,7 +19,8 @@ import Foundation
 /// operations that had to remember to left lanes as no other device showed them (#528, #560, #586).
 public final class BoardModel {
   public private(set) var board: Board
-  public let undoManager: UndoManager
+  private let history: BoardHistory
+  public var undoManager: UndoManager { history.undoManager }
   /// What others had not finished when a card was made here: it keeps clear of that until they have.
   public var beside = Beside()
   /// Called after every change, undo and redo included, with the board before it.
@@ -34,11 +47,10 @@ public final class BoardModel {
   private var layouts: [Int: Layout] = [:]
   private var began: Layout?
 
-  public init(board: Board = Board(), undoManager: UndoManager = UndoManager()) {
+  public init(board: Board = Board(), history: BoardHistory = BoardHistory()) {
     self.board = board
-    self.undoManager = undoManager
-    undoManager.groupsByEvent = false
-    undoManager.levelsOfUndo = Metrics.undoLimit
+    self.history = history
+    history.model = self
   }
 
   public var inGesture: Bool { gestureStart != nil }
@@ -191,7 +203,7 @@ public final class BoardModel {
     guard board != before else { return }
     let after = board
     undoManager.beginUndoGrouping()
-    undoManager.registerUndo(withTarget: self) { $0.restore(from: after, to: before, name) }
+    undoManager.registerUndo(withTarget: history) { $0.model?.restore(from: after, to: before, name) }
     undoManager.setActionName(name)
     undoManager.endUndoGrouping()
   }
@@ -207,7 +219,7 @@ public final class BoardModel {
     // since, which it was not stacked around then
     if settled != from || !beside.ids.isEmpty { restack?(&b) }
     // back again to what shows now, others' cards in their order
-    undoManager.registerUndo(withTarget: self) { [b] in $0.restore(from: b, to: settled, name) }
+    undoManager.registerUndo(withTarget: history) { [b] in $0.model?.restore(from: b, to: settled, name) }
     undoManager.setActionName(name)
     board = b
     notify(now)

@@ -43,6 +43,7 @@ import Foundation
   public var onLive: ((Group) -> Void)?
   /// The relay refused holds the group's live layer asked for.
   public var onRefused: ((Group, Set<String>) -> Void)?
+  private var histories: [String: BoardHistory] = [:]
   private let transport: ((SpaceState, SpaceKeys) -> Transport?)?
   private let socket: (@MainActor (URL) -> LiveSocket)?
   private let peerTransport: (@MainActor () -> PeerTransport)?
@@ -105,6 +106,7 @@ import Foundation
     }
     store.onChange = { [weak self, weak g] boards, remote in
       guard let self, let g else { return }
+      for b in boards where g.store.title(of: b) == nil { histories[b] = nil }
       if !remote { g.engine.changed() }
       onChange?(g, boards, remote)
     }
@@ -182,6 +184,15 @@ import Foundation
   }
 
   public func group(of board: String) -> Group? { groups.first { $0.store.title(of: board) != nil } }
+
+  /// Board `id`'s undo steps, kept until it is deleted, moved or gone with its space.
+  public func history(of id: String) -> BoardHistory {
+    if let h = histories[id] { return h }
+    let h = BoardHistory()
+    histories[id] = h
+    return h
+  }
+
   public func group(space: String) -> Group? { spaces.first { $0.space == space } }
 
   /// A new empty space on `server` named `name`.
@@ -213,6 +224,7 @@ import Foundation
   public func leave(_ group: Group) {
     guard group !== local else { return }
     spaces.removeAll { $0 === group }
+    for b in group.store.boards { histories[b.id] = nil }
     group.store.onDirty = nil
     group.store.onChange = nil
     group.engine.onStatus = nil
