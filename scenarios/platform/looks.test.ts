@@ -40,14 +40,13 @@ const contrast = (page: Page) => page.evaluate(() => {
     const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   };
-  const of = (el: Element, name: "color" | "backgroundColor") => getComputedStyle(el)[name];
-  return [...document.querySelectorAll(".cards > .card")].flatMap((card) => {
-    const sheet = of(card.querySelector(".sheet")!, "backgroundColor");
-    return [".headline", ".front", ".notes:not(.placeholder)"].filter((part) => card.querySelector(part)).map((part) => {
+  const of = (el: Element, name: "color") => getComputedStyle(el)[name];
+  const root = getComputedStyle(document.documentElement), sheets = [1, 2, 3, 4, 5].map((n) => root.getPropertyValue(`--c${n}`));
+  return [...document.querySelectorAll(".cards > .card")].flatMap((card) =>
+    [".headline", ".front", ".notes:not(.placeholder)"].filter((part) => card.querySelector(part)).flatMap((part) => sheets.map((sheet) => {
       const [hi, lo] = [over(sheet), over(sheet, of(card.querySelector(part)!, "color"))].sort((a, b) => b - a);
       return { part, sheet, ratio: (hi! + 0.05) / (lo! + 0.05) };
-    });
-  });
+    })));
 });
 
 for (const engine of ENGINES) {
@@ -55,9 +54,10 @@ for (const engine of ENGINES) {
     const paper = await page.evaluate(() => getComputedStyle(document.querySelector("#board")!).backgroundColor);
     assert.equal(paper, colorScheme === "light" ? "rgb(241, 239, 234)" : "rgb(31, 30, 28)");
     const read = await contrast(page);
-    assert.ok(new Set(read.map((r) => r.sheet)).size > 2, "the sample has cards of several colours");
-    // WCAG's AA is 4.5: the body of a pink, blue, green or grey card is at 4.3 to 4.5 in light, a yellow one's in dark
-    for (const { part, sheet, ratio } of read) assert.ok(ratio >= (part === ".headline" ? 7 : 4.3), `${part} on ${sheet} is at ${ratio.toFixed(2)}`);
+    assert.deepEqual([...new Set(read.map((r) => r.part))].sort(), [".front", ".headline", ".notes:not(.placeholder)"]);
+    // WCAG's AA, which Apple and Android ask too, is 4.5
+    const low = read.filter(({ part, ratio }) => ratio < (part === ".headline" ? 7 : 4.5));
+    assert.deepEqual([...new Set(low.map((r) => `${r.part} on ${r.sheet} is at ${r.ratio.toFixed(2)}`))], []);
   }, { colorScheme }));
 
   test(`a faint icon is one even grey, where its strokes cross too, in ${engine}`, () => open(engine, "?demo", async (page) => {
