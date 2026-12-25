@@ -168,6 +168,53 @@ for (const engine of ENGINES) test(`tabs on different boards each keep theirs, t
   assert.deepEqual(thrown, []);
 }));
 
+/** `page` goes out of sight, as another tab is chosen in its window, or comes back into it, not gone to: a headless page is
+ * always in sight and in focus. */
+const sight = (page: Page, seen: boolean) => page.evaluate((seen) => {
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => !seen });
+  document.hasFocus = () => false;
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (seen ? "visible" : "hidden") });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, seen);
+/** How often `page` had the boards given to it or gave them. */
+const changes = (page: Page) => page.evaluate(() => (window as unknown as { breezyFlight: { recording(): { entries: [number, string, string][] } } }).breezyFlight.recording().entries.filter((e) => /^boards (given|lost|back)$/.test(e[2])).length);
+
+for (const engine of ENGINES) test(`a tab in sight takes the boards from one that goes out of sight, not clicked, and they stay there, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown, site } = await two(a), c = await a.context().newPage();
+  c.setDefaultTimeout(10_000);
+  c.on("pageerror", (e) => thrown.push(e.message));
+  await c.goto(site);
+  await boardIn(c);
+  for (let tries = 0; tries < 60 && await has(b) !== "boards given"; tries++) await b.waitForTimeout(50);
+  await goTo(b);
+  await owns(b);
+  // c follows out of sight all along, and a does in sight
+  await sight(c, false);
+  await newCard(b, "written as b went");
+  const quiet = await changes(c);
+  await sight(b, false);
+  await owns(a);
+  for (const page of [a, b, c]) await shows(page, ["written as b went"]);
+  const had = await Promise.all([a, b, c].map(changes));
+  await a.waitForTimeout(3000);
+  assert.deepEqual(await Promise.all([a, b, c].map(changes)), had, "to and fro");
+  assert.equal(had[2], quiet, "a hidden tab asked");
+  // what was being written is one step
+  await press(a, "Meta+z");
+  for (const page of [a, b]) await shows(page, []);
+  // all out of sight: they stay; then the one shown has them
+  await sight(a, false);
+  await a.waitForTimeout(2500);
+  assert.deepEqual([await has(a), await has(b)], ["boards back", "boards given"]);
+  await sight(c, true);
+  await owns(c);
+  // shown again beside it, not gone to, a tab leaves them there
+  await sight(b, true);
+  await b.waitForTimeout(2500);
+  assert.deepEqual([await has(b), await has(c)], ["boards given", "boards back"]);
+  assert.deepEqual(thrown, []);
+}));
+
 for (const engine of ENGINES) test(`Undo is on in the other tab while a board's first change is typed, and takes it back at the first click, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a), undo = a.locator('[data-act="undo"]');
   assert.equal(await undo.isEnabled(), false);
