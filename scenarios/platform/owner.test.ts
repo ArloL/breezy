@@ -117,6 +117,38 @@ for (const engine of ENGINES.filter((e) => e !== "webkit")) test(`what was typed
   }
 }));
 
+// Firefox alone aborts the script that runs as a process's last tab closes. On a busy machine that hit a listener of
+// `pagehide` in the midst of its save, 19 closes of 1,275 on CI (run 51853531725); here it hits typing's own save, held up
+for (const at of ["transaction", "put", "add", "commit"] as const) for (const on of [false, true]) test(`what was typed is there though the save under way as the tab closes is cut short, at ${at}${on ? ", and typed on meanwhile" : ""}, in firefox`, () => open("firefox", "?demo", async (a) => {
+  const site = new URL("/", a.url()).href, context = a.context();
+  await a.goto(site);
+  await a.locator(".boards-list .open").first().click();
+  await a.waitForSelector(".cards .card");
+  await a.goto("about:blank");
+  const page = await context.newPage(), next = await context.newPage();
+  for (const p of [page, next]) p.setDefaultTimeout(10_000);
+  await page.goto(site);
+  await newCard(page, "writte");
+  // the save held up is that of the last letter, or that of those before it, 300 ms after the first
+  if (!on) await page.waitForTimeout(700);
+  await page.evaluate((at) => {
+    const has = (at === "transaction" ? IDBDatabase : at === "commit" ? IDBTransaction : IDBObjectStore).prototype as unknown as { [at: string]: (...args: unknown[]) => unknown };
+    const was = has[at]!;
+    has[at] = function (...args) {
+      has[at] = was;
+      for (const t = performance.now(); performance.now() - t < 5000;);
+      return was.apply(this, args);
+    };
+  }, at);
+  if (on) await a.waitForTimeout(400);
+  const typed = page.keyboard.type("n").catch(() => {});
+  await a.waitForTimeout(300);
+  await page.close();
+  await typed;
+  await next.goto(site);
+  await shows(next, ["written"]);
+}));
+
 /** The person goes to `page`'s window: headless pages are all in front and in focus, and none hears of it. */
 const goTo = (page: Page) => page.evaluate(() => void dispatchEvent(new Event("focus")));
 const boardIn = (page: Page) => page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));

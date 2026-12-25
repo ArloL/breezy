@@ -217,6 +217,11 @@ export class Library {
     };
     app.onSelect = () => this.updateLive();
     app.tell = tell;
+    // before every other listener: Firefox aborts the script that runs as a tab closes, one of these too, and goes on with
+    // the next, which writes what that one didn't
+    const resume = () => this.binding?.resume();
+    addEventListener("pagehide", resume, { signal, capture: true });
+    document.addEventListener("visibilitychange", resume, { signal, capture: true });
     document.addEventListener("visibilitychange", () => {
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {

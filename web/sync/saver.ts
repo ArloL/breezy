@@ -2,6 +2,9 @@
  * under way, as a page that goes would take what waited for it: `save` writes in the order called, as IndexedDB's
  * transactions do. A failed write is tried again on the next.
  *
+ * Until a write is issued, what it saves counts as `dirty`: Firefox aborts the script that runs as the last tab of a
+ * process closes, wherever it is, and runs the listeners after it, which can then save it.
+ *
  * Not on a timer: Safari on iOS loses a write the page leaves before, and one issued from `pagehide` never lands. */
 export class Saver {
   save: () => unknown;
@@ -42,14 +45,15 @@ export class Saver {
 
   flush(): Promise<void> {
     if (!this.dirty || !this.enabled) return this.writing;
-    this.dirty = false;
     const n = ++this.issued;
     const settle = (failed: boolean) => {
       if (n < this.settled) return;
       this.settled = n;
       this.failed = failed;
     };
-    const write = new Promise((done) => done(this.save())).then(() => settle(false), (error) => {
+    const saved = new Promise((done) => done(this.save()));
+    this.dirty = false;
+    const write = saved.then(() => settle(false), (error) => {
       this.dirty = true;
       settle(true);
       this.onError(error);

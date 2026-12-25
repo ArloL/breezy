@@ -34,6 +34,20 @@ test("a merge during a gesture waits and keeps the typed text", () => {
   assert.deepEqual(model.board.cards.map((c) => c.text), ["x", "new"]);
 });
 
+test("a flush cut short, as Firefox does as a tab closes, is written by the next once told", () => {
+  const { store, id, model, binding } = opened([card("a", 0)]), { apply } = store;
+  store.apply = () => { throw new Error("cut short"); };
+  model.begin();
+  model.update((b) => (b.cards[0].text = "typed"));
+  assert.throws(() => binding.flush(), /cut short/);
+  store.apply = apply;
+  binding.resume();
+  assert.equal(binding.flush(), true);
+  assert.equal(store.board(id).cards[0].text, "typed");
+  binding.resume();
+  assert.equal(binding.flush(), false);
+});
+
 /** What a board shows of each card, a copy's id aside. */
 const shown = (b: Board, id = "a") => b.cards.map((c) => [c.id === id ? id : "copy", c.text, c.notes ?? "", c.x, c.y]).sort();
 

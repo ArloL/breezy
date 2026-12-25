@@ -119,3 +119,11 @@ test("failed follows the newest write to have settled, while a newer one is unde
   await settle(2, "land");
   assert.equal(s.failed, false);
 });
+
+test("until a write is issued, what it saves counts as unsaved: Firefox aborts the script that runs as a tab closes", () => {
+  const before: boolean[] = [];
+  const s = new Saver(() => (before.push(s.dirty), Promise.resolve()));
+  s.dirty = true;
+  s.flush();
+  assert.deepEqual([before, s.dirty], [[true], false]);
+});

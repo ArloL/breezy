@@ -30,6 +30,8 @@ export class Binding {
   id: string;
   restack: (b: Board) => void;
   seen: Board;
+  /** `seen` before the flush being written, there afterwards only where that was cut short. */
+  private unwritten: Board | null = null;
   /** The store's board after a merge, until the gesture under way ends. */
   waiting: Board | null;
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,6 +93,12 @@ export class Binding {
     this.timer = setTimeout(() => this.typed(), 300);
   }
 
+  /** Has the next flush write again what one was cut short in, as Firefox aborts the script that runs as a tab closes. */
+  resume() {
+    this.seen = this.unwritten ?? this.seen;
+    this.unwritten = null;
+  }
+
   /** Writes what changed since the store last saw the board; → whether anything did. */
   flush() {
     clearTimeout(this.timer);
@@ -104,12 +112,14 @@ export class Binding {
     const c = changes(open ? this.seen : this.unstacked(), board, this.id, this.store.orders(this.id));
     let dropped = false;
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
+    this.unwritten = this.seen;
     this.seen = structuredClone(board);
     const wrote = Object.keys(c).length > 0;
     if (wrote) {
       this.store.apply(c);
       this.wrote(c);
     }
+    this.unwritten = null;
     // nor shown, once an edit ends
     if (dropped && open) this.waiting = this.store.board(this.id);
     else if (dropped) this.pull();
