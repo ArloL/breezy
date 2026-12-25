@@ -1,14 +1,8 @@
 {
  "curve": [
-  "pinch-out-slow-3",
-  "pinch-pan-16"
- ],
- "slow": [
+  "pinch-in-past-max-2",
   "pinch-out-fast-11",
-  "pinch-out-fast-13",
-  "pinch-out-fast-14",
-  "pinch-out-fast-6",
-  "pinch-out-fast-7"
+  "pinch-pan-16"
  ],
  "path": [
   "pinch-pan-13"

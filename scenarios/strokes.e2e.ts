@@ -1,5 +1,5 @@
 // Level 3 (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md, Task 2): the owner's 41 reference strokes, as Firefox
-// handed each to the page with native panning (scripts/web-fixture.ts's captures), played into headless Chromium,
+// handed each to the page (scripts/web-fixture.ts's captures), played into headless Chromium,
 // WebKit and Firefox as wheel and ⌃-wheel input at their times, and judged by every rule against AppKit's replay of the
 // stroke on the owner's Mac; with CI set, Firefox against its own real-input captures only. A stroke whose input the
 // browser took more than 10 % longer to take than the capture's is not judged, as its zoom would read late, and is
@@ -24,8 +24,8 @@ import type { FrameTrack, Recording } from "../web/flight.ts";
 
 // the pinches' captures only: synthetic input did not reproduce Firefox's real-input captures of the owner's pans,
 // which came to rest 0.5 to 92 pt from them, the same to the decimal with smooth scrolling off (2026-11-26), so level 3
-// is not calibrated for pans; STROKES_FROM=hold-d0d8b46-native,pans-2ba8656-native plays them too, on the wide board
-const BUILDS = (process.env.STROKES_FROM ?? "hold-d0d8b46-native").split(",");
+// is not calibrated for pans; STROKES_FROM=hold-d0d8b46-camera,pans-7546b2d-camera plays them too, on the wide board
+const BUILDS = (process.env.STROKES_FROM ?? "hold-d0d8b46-camera").split(",");
 const VIEW = { width: 1495, height: 932 };
 /** How much longer than the capture's the browser may take to take a stroke's input before its zoom reads late. */
 const SLOW = 1.1;
@@ -80,7 +80,7 @@ const hasPinch = (t: FrameTrack) => { const i = t.fields.indexOf("magnify"); ret
 export async function playCapture(page: Page, capture: FrameTrack, wide = false): Promise<FrameTrack> {
   const col = (k: string) => capture.fields.indexOf(k), v = (r: (number | null)[], k: string) => (col(k) >= 0 ? r[col(k)] ?? 0 : 0);
   const first = capture.rows[0]!, z = v(first, "zoom") || 1;
-  await page.goto(`http://localhost:${PORT}/?reference=${-v(first, "camX") * z},${-v(first, "camY") * z},${z}&pan=native${wide ? "&wide" : ""}`);
+  await page.goto(`http://localhost:${PORT}/?reference=${-v(first, "camX") * z},${-v(first, "camY") * z},${z}${wide ? "&wide" : ""}`);
   await page.waitForFunction(() => (globalThis as { breezyFlight?: unknown }).breezyFlight, null, { timeout: 15_000 });
   await sleep(300);
   const t0 = first[0] ?? 0, inputs = capture.rows.filter((r) => v(r, "wheelDX") || v(r, "wheelDY") || v(r, "magnify"));
@@ -185,9 +185,7 @@ for (const name of names)
           const own = zoomGap(out, capture, 2 * frameMs(out)), tol = Math.max(REPLAYED.curve, spread[s] ?? 0), rest = restGap(out, capture);
           if (process.env.STROKES_GAPS) console.log(`calibration ${s} zoom ${own.toFixed(3)} of ${tol}, rest ${rest.toFixed(1)} pt`);
           if (own > tol) drifted.push(`${s} zoom ${own.toFixed(3)} past ${tol}`);
-          // Firefox came to rest within 0.6 pt of its captures of a pinch; a pan is held to its own deltas instead, as
-          // pinch-pan-13, 117 pt down, came to rest 68 pt short in real Firefox, its minor axis lost to Firefox's axis
-          // lock (#331), where synthetic input goes the whole way
+          // a pan is held to its own deltas, not to its capture's rest
           if (hasPinch(capture) && rest > 2) drifted.push(`${s} rest ${rest.toFixed(1)} pt past 2`);
           const travel = travelGap(out);
           if (!hasPinch(capture) && travel > 2) drifted.push(`${s} travel ${travel.toFixed(1)} pt from its deltas, past 2`);
