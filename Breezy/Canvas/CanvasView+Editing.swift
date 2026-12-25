@@ -34,7 +34,10 @@ final class LaneNameField: NSTextField {
 
 extension CanvasView {
   func doubleClick(at p: NSPoint) {
-    if let c = card(at: p) { return beginEdit(c.id) }
+    let hit = card(at: p)
+    model.act(core.view)
+    // one left blank in another window is gone by now
+    if let hit, board.card(hit.id) != nil { return beginEdit(hit.id) }
     if let l = lane(at: p) {
       if p.y < l.y + Metrics.laneHeader { return beginRename(l.id) }
       if p.x > l.x + l.w - 20 && p.y > l.y + l.h - 20 { return }
@@ -58,7 +61,9 @@ extension CanvasView {
 
   /// Edits the side of card `id` facing up; the session is one undo step named `name`.
   func beginEdit(_ id: String, name: String = "Edit Card") {
-    guard let c = board.card(id), presence.taken[id] == nil else { return }
+    guard presence.taken[id] == nil else { return }
+    model.act(core.view)
+    guard let c = board.card(id) else { return }
     model.beginTyping()
     let back = turned == id
     // TextKit 1: lighter per keystroke than TextKit 2, and it breaks lines as TextMetrics measures
@@ -168,6 +173,28 @@ extension CanvasView {
     layoutCards()
   }
 
+  /// Ends what goes on here, nothing lost, as another window goes on to change the board.
+  func finish() {
+    let writing = editing != nil || renaming != nil
+    endEditing()
+    if writing { window?.makeFirstResponder(self) }
+    if drag != nil { letGo() }
+  }
+
+  /// The step that writing here would make if it ended now; nil when it changed nothing.
+  var step: String? {
+    guard let start = model.gestureStartBoard else { return nil }
+    if let r = renaming {
+      guard let l = start.lane(r.id) else { return "New Lane" }
+      return l.title == r.field.name ? nil : "Rename Lane"
+    }
+    guard let e = editing else { return nil }
+    var b = board
+    b.finishEdit(e.id)
+    let (was, now) = (start.card(e.id), b.card(e.id))
+    return was?.text == now?.text && was?.notes == now?.notes ? nil : e.name
+  }
+
   /// Tab: turns the card over and goes on editing the other side, in the same undo step.
   func switchSide() {
     guard let e = editing else { return }
@@ -211,7 +238,9 @@ extension CanvasView {
   }
 
   func beginRename(_ id: String) {
-    guard let v = laneViews[id], let l = board.lane(id), presence.taken[id] == nil else { return }
+    guard presence.taken[id] == nil else { return }
+    model.act(core.view)
+    guard let v = laneViews[id], let l = board.lane(id) else { return }
     model.begin()
     hold?([id])
     let f = LaneNameField(frame: LaneView.headerTextRect(width: v.bounds.width))

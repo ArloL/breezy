@@ -34,14 +34,15 @@ public final class BoardModel {
   var onBegin: (() -> Void)?
   /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
-  /// Called after an undo or redo, with the board before it.
-  public var onStep: ((Board) -> Void)?
   /// Stacks a board as this device shows it, set by its CanvasCore and with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
   private var gestureStart: Board?
   /// Makes the gesture under way again on a board others changed, if it can.
   private(set) var again: ((inout Board) -> Void)?
   private var pending = false
+  private var views: [() -> View?] = []
+  /// The view that last changed the board, or asked for an undo; a gesture under way is its own.
+  private weak var actor: View?
   /// Where everything stood after each number of stretches typed into the open side, since others last changed any of it;
   /// for those before, `began`, as if nothing had been typed.
   private var layouts: [Int: Layout] = [:]
@@ -51,6 +52,51 @@ public final class BoardModel {
     self.board = board
     self.history = history
     history.model = self
+  }
+
+  /// One window's view of the board (`CanvasCore`). Each hears of every change, but one person does one thing at a time: a
+  /// view that goes on to change the board finishes what another has under way (`act`).
+  public final class View {
+    /// After every change, with the board before it, before the binding hears.
+    public var onChange: ((Board) -> Void)?
+    /// After an undo or redo asked for here, with the board before it.
+    public var onStep: ((Board) -> Void)?
+    /// Ends the gesture under way here as its person would: what is typed stays, what is dragged is let go.
+    public var finish: (() -> Void)?
+    /// The step that would make, if any.
+    public var step: (() -> String?)?
+    /// What another view's pointer holds moved, or was let go, with the board as it was.
+    public var onGrip: (() -> Void)?
+    var grip = Grip()
+    var raised: Set<String> = []
+  }
+
+  func add(_ view: View) {
+    views.removeAll { $0() == nil }
+    views.append { [weak view] in view }
+  }
+
+  /// `view` changes the board now, or steps back.
+  public func act(_ view: View) {
+    if elsewhere(view) { actor?.finish?() }
+    actor = view
+  }
+
+  /// Whether a gesture is under way in another view than `view`.
+  public func elsewhere(_ view: View) -> Bool { inGesture && actor != nil && actor !== view }
+
+  /// The step an undo asked for in `view` would first make of what goes on in another, then take back.
+  public func unfinished(besides view: View) -> String? { elsewhere(view) ? actor?.step?() : nil }
+
+  /// The view whose gesture is under way.
+  public var acting: View? { inGesture ? actor : nil }
+
+  /// Tells all views but `view` that what its pointer holds moved.
+  func gripped(_ view: View) { for v in views { if let v = v(), v !== view { v.onGrip?() } } }
+
+  private func changed(_ before: Board) {
+    onChange?(before)
+    for v in views { v()?.onChange?(before) }
   }
 
   public var inGesture: Bool { gestureStart != nil }
@@ -89,7 +135,7 @@ public final class BoardModel {
     board = now ?? start
     if let again {
       // measured before the drag makes room by it
-      onChange?(before)
+      changed(before)
       again(&board)
     }
     if board != before { notify(before) }
@@ -170,7 +216,7 @@ public final class BoardModel {
   }
 
   private func notify(_ before: Board) {
-    onChange?(before)
+    changed(before)
     onEdit?()
   }
 
@@ -224,6 +270,6 @@ public final class BoardModel {
     board = b
     notify(now)
     if ended { onGestureEnd?() }
-    onStep?(now)
+    (actor ?? views.lazy.compactMap { $0() }.first)?.onStep?(now)
   }
 }

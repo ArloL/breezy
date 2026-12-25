@@ -725,6 +725,30 @@ private struct Theirs: Sendable, CustomTestStringConvertible {
   ]
 }
 
+/// The Mac's two windows on one board: what is written in one is held until the other drags something, then pushed, and
+/// only the dragged card is held on.
+@MainActor @Test func aDragInAnotherWindowPushesAndLetsGoOfWhatWasWrittenThenHoldsItsOwn() async {
+  let d = await Setup(), (model, session) = d.open(d.b1), a = CanvasCore(model: model), b = CanvasCore(model: model)
+  for c in [a, b] { c.hold = { session.hold($0) } }
+  a.view.finish = { model.end("Edit Card") }
+  model.act(a.view)
+  model.begin()
+  session.hold([C1])
+  model.update { $0.setText(C1, "written") }
+  await d.settle()
+  b.press(at: Point(x: 490, y: 10))
+  await d.settle()
+  #expect(d.other.taken == [C1] && d.other.overlay(on: d.b1)[C1]?["text"] == .string("written"), "a press alone")
+  let pushes = d.pushes
+  b.dragged(to: Point(x: 490, y: 250))
+  await d.settle()
+  #expect(d.other.taken == [C2] && d.pushes == pushes + 1 && d.live.mine == [C2])
+  #expect(d.store.board(d.b1).card(C1)?.text == "written" && d.store.board(d.b1).card(C2)?.y == 0)
+  b.release()
+  await d.settle()
+  #expect(d.other.taken.isEmpty && !d.collab.busy && d.store.pending.isEmpty && d.store.board(d.b1).card(C2)?.y == 240)
+}
+
 /// The window's order: it aims the press, ends the edit, and hands the press on.
 @MainActor @Test(arguments: Theirs.all, [false, true]) private func thePressThatEndsAnEditTakesTheCardThatShowsThereWhateverAnotherDid(theirs: Theirs, drags: Bool) async {
   let texts = [C1: "t", Theirs.top: "t", Theirs.middle: "middle", Theirs.last: "last"]

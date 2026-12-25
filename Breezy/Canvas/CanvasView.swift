@@ -23,8 +23,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     get { core.turned }
     set { core.turned = newValue }
   }
-  var raised: Set<String> { core.raised }
-  var held: Grip { core.held }
+  // in another window on the board too
+  var raised: Set<String> { core.lifted }
+  var held: Grip { core.gripped }
   /// Cards just added to the board, which grow in when they first show.
   var appearing: Set<String> = []
   var heights: [String: Double] = [:]
@@ -129,8 +130,14 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     presenceView.frame = bounds
     addSubview(presenceView)
     addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-    model.onChange = { [weak self] before in self?.boardChanged(from: before) }
-    model.onStep = { [weak self] in self?.followStep($0) }
+    core.view.onChange = { [weak self] before in self?.boardChanged(from: before) }
+    core.view.onStep = { [weak self] in self?.followStep($0) }
+    core.view.finish = { [weak self] in self?.finish() }
+    core.view.step = { [weak self] in self?.step }
+    core.view.onGrip = { [weak self] in
+      self?.placeLanes()
+      self?.layoutCards()
+    }
     core.taken = { [unowned self] in Set(presence.taken.keys) }
     core.shown = { [unowned self] in shown }
     core.overlay = { [unowned self] in presence.overlay }
