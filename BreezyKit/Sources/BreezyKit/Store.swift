@@ -83,6 +83,11 @@ public final class Store {
   public var onDirty: (() -> Void)?
   /// Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it.
   var keeps: (_ id: String) -> Bool = { _ in false }
+  /// The records whose version the server took from this device, until it tells of another: of a card made while cut
+  /// off, the pull that follows its push may tell that its board was deleted before.
+  private var own: Set<String> = []
+  /// What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that.
+  private var held: [String: Record] = [:]
 
   public init(state: SpaceState = SpaceState()) { self.state = state }
 
@@ -200,6 +205,7 @@ public final class Store {
     s.version = version
     s.sent = nil
     state.records[id] = s
+    own.insert(id)
     onDirty?()
   }
 
@@ -220,15 +226,22 @@ public final class Store {
   public static let kept = "Kept from a deleted board"
 
   /// The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
-  /// typed and nothing shows it: they go to a new board; → its id, or nil when there are none.
+  /// typed and nothing shows it: they go to a new board; → its id, or nil when there are none. So do cards with text
+  /// that the server took from this device after the board's end, which no device shows either.
   @discardableResult
   public func rescue(_ board: String) -> String? {
-    guard state.records[board]?.current.deleted == true else { return nil }
-    let left = state.records.filter { $1.current.kind == "card" && !$1.current.deleted && $1.current.board == board && Merge.textChanged($1.current, $1.base ?? Record([:])) }
+    guard let gone = state.records[board], gone.current.deleted else { return nil }
+    let left = state.records.filter { id, s in
+      guard s.current.kind == "card", !s.current.deleted, s.current.board == board else { return false }
+      return Merge.textChanged(s.current, held[id] ?? s.base ?? Record([:])) || (own.contains(id) && s.version > gone.version && Merge.copy(of: s.current) != nil)
+    }
     if left.isEmpty { return nil }
     let id = newID()
     state.records[id] = StoredRecord(base: nil, version: 0, current: Records.board(title: Self.kept))
-    for card in left.keys { state.records[card]?.current["board"] = .string(id) }
+    for card in left.keys {
+      state.records[card]?.current["board"] = .string(id)
+      held[card] = nil
+    }
     onDirty?()
     onChange?([id], false)
     return id
@@ -259,11 +272,13 @@ public final class Store {
       if let old, kept || old.pending {
         let m = kept ? MergeResult(record: old.current, copy: Merge.copy(of: item.record)) : Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
+        if kept, item.record.deleted, held[item.id] == nil { held[item.id] = old.base ?? Record([:]) }
         if let copy = m.copy { state.records[newID()] = StoredRecord(base: nil, version: 0, current: copy) }
       }
       boards.formUnion([old?.current.board, current.board, item.record.board].compactMap { $0 })
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }
       state.records[item.id] = StoredRecord(base: item.record, version: item.version, current: current)
+      own.remove(item.id)
     }
     onDirty?()
     if !boards.isEmpty { onChange?(boards, true) }

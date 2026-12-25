@@ -239,7 +239,7 @@ export class Library {
       }
     }
     // after the list, as the edit it ends writes what was typed last
-    if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted on another device", `What you typed on it is on a new board, “${KEPT}”.`);
+    if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
     if (!this.id) this.renderList();
     this.app.ui.updateSync();
   }
