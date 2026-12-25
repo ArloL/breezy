@@ -1807,13 +1807,18 @@ extension SelfTest {
       known.append(made[0])
       return made[0]
     }
+    /// To the nearest pixel: a board brought back lies on whole ones, which a 1x screen has half a point off.
+    func near(_ x: Double, _ y: Double, _ wc: BoardWindowController) -> Bool {
+      max(abs(x), abs(y)) * wc.scrollView.magnification <= 0.5 / wc.window!.backingScaleFactor + 0.001
+    }
     func at(_ what: String, _ wc: BoardWindowController, _ want: Place) {
-      check(wc.board!.here.isNear(want), "\(what): at \(wc.board!.here), not \(want)")
+      let h = wc.board!.here
+      check(abs(h.zoom - want.zoom) < 0.001 && near(h.x - want.x, h.y - want.y, wc), "\(what): at \(h), not \(want)")
     }
     /// As the window it was opened from begins, however much narrower the screen leaves it.
     func begins(_ what: String, _ wc: BoardWindowController) {
       let o = wc.canvas.showing.origin, was = d.canvas.showing.origin, z = wc.scrollView.magnification
-      check(abs(o.x - was.x) < 1 && abs(o.y - was.y) < 1 && z == d.wc.scrollView.magnification,
+      check(near(o.x - was.x, o.y - was.y, wc) && z == d.wc.scrollView.magnification,
         "\(what): the new window begins at \(o) at \(z), not \(was) at \(d.wc.scrollView.magnification)")
     }
     func shows(_ what: String, _ id: String, _ windows: Int) {
@@ -1938,7 +1943,7 @@ extension SelfTest {
         at("brought back", known[0], mine)
         at("brought back", known[1], its)
         let o = known[2].canvas.showing.origin, was = known[0].canvas.showing.origin
-        check(abs(o.x - was.x) < 1 && abs(o.y - was.y) < 1 && known[2].scrollView.magnification == 0.75, "from the build before, brought back at \(o), not \(was)")
+        check(near(o.x - was.x, o.y - was.y, known[2]) && known[2].scrollView.magnification == 0.75, "from the build before, brought back at \(o), not \(was)")
         for wc in known.dropFirst() { wc.close() }
         known = [known[0]]
         elsewhere(lib.spaces.local, first) { store.deleteBoard(first) }
