@@ -10,13 +10,13 @@ final class BoardDocument: NSDocument {
   /// Its space's Collab session, while open.
   var session: Collab.Session?
 
-  init(boardID: String, store: Store) {
+  init(boardID: String, store: Store, history: BoardHistory) {
     self.boardID = boardID
     // stacked as this Mac measures text; the store keeps the positions as they came
     var b = store.board(boardID)
     let heights = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, Double(TextMetrics.frontHeight($0.text, width: CGFloat($0.w)))) })
     b.gravity { heights[$0] ?? 2 * Metrics.grid }
-    model = BoardModel(board: b)
+    model = BoardModel(board: b, history: history)
     binding = BoardBinding(id: boardID, model: model, store: store)
     super.init()
     undoManager = model.undoManager
