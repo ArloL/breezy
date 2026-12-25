@@ -46,6 +46,7 @@ enum SelfTest {
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "find-keys": findKeys(d)
+    case "find-esc": MainActor.assumeIsolated { findEsc(d) }
     case "find-undo": MainActor.assumeIsolated { findUndo(d) }
     case "card-heights": cardHeights(d)
     case "zoom-sharp": zoomSharp(d)
@@ -2769,5 +2770,58 @@ extension SelfTest {
         next()
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// Esc in the find field selects the card or lane Find shows; Done selects nothing, and with nothing found the
+  /// selection stays. ⌘Z then works on the board.
+  @MainActor fileprivate static func findEsc(_ d: Driver) {
+    let name = "find-esc"
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    func button(_ v: NSView) -> NSButton? { (v as? NSButton).flatMap { $0.title == "Done" ? $0 : nil } ?? v.subviews.lazy.compactMap(button).first }
+    // what is typed, with ⌘G going on to the next hit, how Find is closed, and what is then selected, "b" having been
+    var ways: [(word: String, esc: Bool, selected: Set<String>)] = [
+      ("needle", true, ["a"]), ("needle⌘G", true, ["c"]), ("needle", false, ["b"]), ("zzz", true, ["b"]), ("Shelf", true, ["l"]), ("Shelf", false, ["b"]), ("", true, ["b"]),
+      // the finder goes on from where it was, the lane
+      ("needle", true, ["c"]),
+    ]
+    func next() {
+      guard !ways.isEmpty else {
+        d.key("\u{7f}", code: 51)
+        if d.board.card("c") != nil { done("⌫ after Esc left the found card") }
+        d.key("z", code: 6, mods: .command)
+        if d.board.card("c") == nil { done("⌘Z brought back no card") }
+        done(nil)
+      }
+      let (word, esc, selected) = ways.removeFirst()
+      let what = "“\(word)”, \(esc ? "Esc" : "Done")"
+      d.canvas.selection = ["b"]
+      d.key("f", code: 3, mods: .command)
+      d.later(0.5) {
+        guard let field = d.window.firstResponder as? NSTextView else { done("\(what): ⌘F did not focus a find field") }
+        field.selectAll(nil)
+        let typed = word.replacingOccurrences(of: "⌘G", with: "")
+        if typed.isEmpty { field.delete(nil) } else { d.type(typed) }
+        d.later(0.8) {
+          if typed != word { d.key("g", code: 5, mods: .command) }
+          if esc { d.key("\u{1b}", code: 53) } else {
+            guard let b = d.wc.scrollView.findBarView.flatMap(button) else { done("no Done in the find bar") }
+            b.performClick(nil)
+          }
+          d.later(0.5) {
+            if d.wc.scrollView.isFindBarVisible { done("\(what): Find is still open") }
+            if d.canvas.selection != selected { done("\(what): \(d.canvas.selection) is selected, not \(selected)") }
+            next()
+          }
+        }
+      }
+    }
+    d.later(0.5) { next() }
   }
 }
