@@ -10,7 +10,7 @@ import { Spaces } from "../sync/spaces.ts";
 import type { StoreState } from "../sync/store.ts";
 import type { Card } from "../types.ts";
 import { MemoryStorage } from "./helpers/storage.ts";
-import { FakeServer, FakeTransport, SERVER } from "./helpers/fake-server.ts";
+import { device, FakeServer, FakeTransport, SERVER } from "./helpers/fake-server.ts";
 
 const card = (id: string, y: number, text = id): Card => ({ id, x: 0, y, w: 240, text, color: 1 });
 
@@ -108,6 +108,55 @@ test("what was changed as the boards were on their way is changed once in them, 
   assert.equal((storage.data.get("local") as StoreState).records.d!.current.text, "new in b");
   // and told to the tab before
   assert.deepEqual(Object.keys(b.tell()!.groups.local!.records).sort(), ["a", "d"]);
+});
+
+/** `two` with a shared board of one card, `id`, on the server; `ends`: the cards another device has of it. */
+async function shared() {
+  const t = await two(), g = t.a.spaces.newSpace(SERVER, "Work"), server = (g.engine.makeTransport(g.store.state, null!) as FakeTransport).server;
+  const board = g.store.createBoard("Shared", { cards: [card(R.newID(), 0, "as it was")], lanes: [] });
+  await g.engine.sync();
+  await t.a.spaces.flushAll();
+  t.b.hear(t.a.tell());
+  const id = g.store.board(board).cards[0]!.id, added = R.newID(), other = device(server, g.store.invite);
+  const ends = async () => (await other.engine.sync(), other.store.board(board).cards.map((c) => c.text).sort());
+  /** Writing ends in `a` as it gives the boards: `id` changed, and `added` new. */
+  const give = async () => {
+    const { current } = g.store.state.records[id]!;
+    g.store.apply({ [id]: { fields: { text: "changed" } }, [added]: { fields: { ...current, text: "new" } } });
+    void g.engine.sync();
+    const saved = t.a.spaces.stop();
+    t.a.spaces.follow();
+    await saved;
+  };
+  return { ...t, g, id, added, ends, give };
+}
+
+test("what was written until a tab gave the boards is undone in the one that takes them, on the server too", async () => {
+  const { storage, b, g, id, added, ends, give } = await shared();
+  await give();
+  b.spaces.own(await Spaces.load(storage));
+  const { store, engine } = b.spaces.groupFor(g.space!)!;
+  assert.equal(store.state.records[id]!.current.text, "changed");
+  store.apply({ [id]: { fields: { text: "as it was" } }, [added]: { deleted: "card" } });
+  await engine.sync();
+  assert.deepEqual(await ends(), ["as it was"]);
+});
+
+test("what was written until a tab gave the boards is on the server once, whoever has them next and whether that tab's push got through", async () => {
+  for (const taker of ["b", "a"] as const) for (const through of [true, false]) {
+    const t = await shared(), what = `${taker}, ${through ? "" : "not "}through`;
+    if (!through) t.g.engine.makeTransport = () => Object.assign(new FakeTransport(new FakeServer()), { online: false });
+    await t.give();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(await t.ends(), through ? ["changed", "new"] : ["as it was"], what);
+    const { spaces } = t[taker];
+    spaces.own(await Spaces.load(t.storage));
+    const { store, engine } = spaces.groupFor(t.g.space!)!;
+    // written on at once, before a pull
+    store.apply({ [t.added]: { fields: { text: "new, and on" } } });
+    await engine.sync();
+    assert.deepEqual([await t.ends(), store.pending()], [["changed", "new, and on"], []], what);
+  }
 });
 
 test("a space joined and a board moved in one tab are so in the other", async () => {
