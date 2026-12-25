@@ -188,6 +188,36 @@ for (const engine of ENGINES) {
     assert.match((await page.textContent("#sheet .sheet-message"))!, /can’t be undone/);
   }));
 
+  test(`Enter and Space on a list's dots open its menu, whose entries keys pick, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const site = new URL("/", page.url()).href;
+    await page.goto("about:blank");
+    await page.goto(site + invite);
+    await asks(page, "Your Name");
+    await page.locator("#sheet input").fill("Me");
+    await page.keyboard.press("Enter");
+    await asks(page, /^Join/);
+    await page.keyboard.press("Enter");
+    await page.click(".boards-list .new");
+    await page.locator("#sheet input").fill("Plans");
+    await page.keyboard.press("Enter");
+    await page.click('[data-act="boards"]');
+    const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.act);
+    for (const [dots, key, first, asked] of [
+      ['.boards-list li .edit', "Enter", "rename-board", "Rename Board"],
+      ['.boards-list li .edit', "Space", "rename-board", "Rename Board"],
+      ['.boards-group header .edit', "Enter", "rename-space", "Rename Space"],
+    ] as const) {
+      await page.locator(dots).first().press(key);
+      assert.equal(await focused(), first);
+      await page.keyboard.press("Enter");
+      await asks(page, asked);
+      await page.keyboard.press("Escape");
+    }
+    await page.locator(".boards-list li .edit").first().press("Enter");
+    await page.locator('[data-act="delete-board"]').press("Enter");
+    await asks(page, /^Delete/);
+  }));
+
   test(`a red button chosen by keys takes no second Enter, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await page.evaluate(async () => {
       const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
