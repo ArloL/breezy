@@ -409,6 +409,26 @@ func aFailureInTheOldSpaceLeavesTheNewOneFreeToSync(_ failure: TransportError) a
   for d in [a, b] { #expect(d.store.board(id).cards.map(\.x) == [200]) }
 }
 
+@MainActor @Test func aCardWrittenOnThirtyTimesATryEachAfterAPushWhoseAnswerWasLostAndWithTheServerAwaySinceComesBackAsOneCard() async {
+  // #508, as web/test/engine.test.ts has it
+  let (_, a, b, id) = await pair()
+  a.transport.losesAnswers = true
+  a.edit(id) { $0.cards[0].text = "0" }
+  await a.engine.sync()
+  a.transport.losesAnswers = false
+  a.transport.failure = .unreachable
+  for i in 1...30 {
+    a.engine.reset()
+    a.edit(id) { $0.cards[0].text = "\(i)" }
+    await a.engine.sync()
+  }
+  a.transport.failure = nil
+  a.engine.reset()
+  await a.engine.sync()
+  await b.engine.sync()
+  for d in [a, b] { #expect(d.store.board(id).cards.map(\.text) == ["30"]) }
+}
+
 @MainActor @Test func aPushSentAgainAfterItsAnswerWasLostRefusedAsHeldIsReportedAsPushed() async {
   // feel's nightly of 2026-11-30, as web/test/spaces.test.ts has it
   let (server, a, _, id) = await pair()

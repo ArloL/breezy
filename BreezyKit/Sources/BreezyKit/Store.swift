@@ -76,7 +76,9 @@ public struct Incoming: Equatable, Sendable {
 /// board methods; the server's records through `merge` and `accepted`.
 public final class Store {
   public private(set) var state: SpaceState
-  private static let sentKept = 16
+  /// How many versions of a record sent and not yet answered are kept: the server may have taken any one of them, its
+  /// answer lost, and refuses the next with it. At a try every 10 s, a card edited before each, about a quarter of an hour.
+  private static let sentKept = 100
   /// After a change to what boards show, with the boards concerned and whether it came from the server.
   public var onChange: ((_ boards: Set<String>, _ remote: Bool) -> Void)?
   /// After any change, for saving.
