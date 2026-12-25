@@ -16,4 +16,4 @@ Measured 2026-11-30 (#331, closed) in Playwright's Firefox 157 on macOS 27.2.1, 
 - **Synthetic wheel input in headless Firefox goes the whole way**, so level 3 holds a pan to its own deltas (`travelGap`, #338), not to a real capture's rest.
 
 **Why:** a day went into suspecting macOS 27.2, the harness and Breezy's code before toggling the pref proved it.
-**How to apply:** a native-pan travel gap in Firefox is axis lock until shown otherwise; check `apz.axis_lock.mode=0` first. Whether native panning should keep Firefox's axis lock is an open owner decision (the Mac app frees AppKit's, #327). Related: [[appkit-edge-findings]], [[native-feel-reference-testing]].
+**How to apply:** a native-pan travel gap in Firefox is axis lock until shown otherwise; check `apz.axis_lock.mode=0` first. Breezy's own native panning went on 2026-12-25 (#792), so this holds for replays into Firefox alone. Related: [[appkit-edge-findings]], [[native-feel-reference-testing]].
