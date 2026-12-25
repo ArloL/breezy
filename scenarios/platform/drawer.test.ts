@@ -496,7 +496,7 @@ each("the drawer's More, and a rename there by keys, work beside a board", async
   await dots.focus();
   await page.keyboard.press("Enter");
   await page.locator(".menu.board").waitFor();
-  await page.keyboard.press("Enter");
+  await page.locator('[data-act="rename-board"]').press("Enter");
   await page.fill("#sheet:not([hidden]) input", "Errands");
   await page.keyboard.press("Enter");
   await titled(page, "Errands");

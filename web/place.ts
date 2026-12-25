@@ -74,6 +74,22 @@ interface Tab {
 /** How many tabs the store keeps: a browser killed loses only the last seconds of a tab's sessionStorage. */
 const TABS = 8;
 
+/** Where a tab about to open finds what it begins with, by the number its address says: no board's id is in that, and as
+ * numbers come again, few such addresses stay in the browser's history. */
+const NEXT = "breezy.next:";
+
+/** Has this tab begin with what the one that opened it chose, and takes that out of its address. */
+export function begin() {
+  const n = /^#tab=(\d)$/.exec(location.hash)?.[1];
+  if (!n) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const tab = localStorage.getItem(NEXT + n);
+    localStorage.removeItem(NEXT + n);
+    if (tab) sessionStorage.setItem("breezy.tab", tab);
+  } catch {}
+}
+
 /** What was open and where, beside the boards in IndexedDB: localStorage lost what was written half a second before
  * Chromium or Firefox was killed. Each tab goes on with its own, in its sessionStorage, which is there at once and also
  * while another tab has the boards and nothing else can be saved; a new one begins with the device's last. */
@@ -143,6 +159,18 @@ export class Left {
   keepPlace(id: string, p: Place) {
     this.keep(`place:${id}`, p);
     if (this.tab.places) this.change({ places: { ...this.tab.places, [id]: p } });
+  }
+
+  /** The address of a new tab that begins on board `id`, at `place` or else where the device left it, by `begin`. */
+  another(id: string, place?: Place): string {
+    const tab: Tab = { tab: crypto.randomUUID(), open: id, n: 0, drawer: this.drawer, places: place && { [id]: place } };
+    let n = 1;
+    try {
+      // those still there are of tabs yet to begin, or never opened
+      while (n < 9 && localStorage.getItem(NEXT + n)) n++;
+      localStorage.setItem(NEXT + n, JSON.stringify(tab));
+    } catch {}
+    return `${location.pathname}${location.search}#tab=${n}`;
   }
 
   /** The page goes: whoever finds this in its sessionStorage is this tab, loaded again. */

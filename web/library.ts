@@ -15,6 +15,7 @@ import { thrown } from "./flight.ts";
 import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
+import { onMac } from "./keys.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
 import { Ledger } from "./follow.ts";
@@ -862,14 +863,18 @@ export class Library {
     open.addEventListener("click", (e) => {
       // after a click, not a key's, which says 0, the keys are the board's
       if (e.detail) open.blur();
-      this.open(id);
+      // as on a link; ⇧ has the browser open a window
+      if (this.beside && (e.shiftKey || (onMac(navigator.userAgent) ? e.metaKey : e.ctrlKey))) this.openTab(id);
+      else this.open(id);
     });
+    open.addEventListener("auxclick", (e) => e.button === 1 && this.beside && this.openTab(id));
     const edit = document.createElement("button");
     edit.className = "edit";
     edit.setAttribute("aria-label", `Rename, move or delete ${title || "Untitled"}`);
     edit.innerHTML = MORE;
     this.attachMenu(li, edit, ".menu.board", () => {
       this.menuBoard = id;
+      document.querySelector<HTMLElement>('[data-act="open-tab"]')!.hidden = !this.beside;
       document.querySelector<HTMLElement>('[data-act="move-board"]')!.hidden = this.spaces.groups().length < 2;
     });
     li.dataset.board = id;
@@ -1083,6 +1088,13 @@ export class Library {
     const r = await ask({ title: "New Board", value: "", placeholder: "Name", takes: "title", ok: "Create" });
     const title = r?.value?.trim();
     if (title && this.spaces.groups().includes(group)) this.open(group.store.createBoard(title));
+  }
+
+  /** Has the browser open board `id` in another tab, or where the keys held say, at this one's view if it shows it. Of no
+   * kin to this tab, as the two would share a process and neither be kept for Back. */
+  openTab(id = this.menuBoard) {
+    this.keepPlace();
+    window.open(this.left.another(id, id === this.id ? this.left.place(id) : undefined), "_blank", "noopener");
   }
 
   async renameBoard(id = this.menuBoard) {

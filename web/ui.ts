@@ -132,6 +132,7 @@ export class UI {
       case "report": this.closeMenu(); return app.library?.reportProblem();
       case "looked-off": this.closeMenu(); return app.library?.lookedOff();
       case "share": this.closeMenu(); return app.library?.share();
+      case "open-tab": this.closeMenu(); return app.library?.openTab();
       case "rename-board": this.closeMenu(); return app.library?.renameBoard();
       case "move-board": this.closeMenu(); return app.library?.moveBoard();
       case "delete-board": this.closeMenu(); return app.library?.deleteBoard();

@@ -14,6 +14,7 @@ import { answered, Library } from "./library.ts";
 import type { Goods } from "./library.ts";
 import type { Told } from "./follow.ts";
 import { ownBoards, speaks } from "./owner.ts";
+import { begin } from "./place.ts";
 import { bar, loadState, saveState, takeBoards } from "./sync/idb.ts";
 import { ask, putAway } from "./sheet.ts";
 import { View, WHEEL_REST } from "./view.ts";
@@ -365,6 +366,7 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
+  begin();
   // a phone's tab waits behind a sheet, and loads again once another took the boards; a computer's follow the one with them
   const phone = matchMedia("(pointer: coarse)").matches || !globalThis.BroadcastChannel || !navigator.locks;
   const wire = globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards");
