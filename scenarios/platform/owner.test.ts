@@ -298,6 +298,18 @@ for (const engine of ENGINES) test(`undo outlives the tab the step was made in, 
 
 
 
+for (const engine of ENGINES) test(`a card being written as its tab is closed is the last step in the other, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a);
+  await writeCard(b, "written older");
+  await newCard(b, "written last");
+  await b.waitForTimeout(500);
+  await b.close();
+  await owns(a);
+  await shows(a, ["written last", "written older"]);
+  await press(a, "Meta+z");
+  await shows(a, ["written older"]);
+  assert.deepEqual(thrown, []);
+}));
 for (const engine of ENGINES) test(`what a partner has in hand shows in a tab without the boards as it is told, through a change of tabs, and goes once no tab tells of it, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a);
   const tell = (text: string) => b.evaluate((text) => {
