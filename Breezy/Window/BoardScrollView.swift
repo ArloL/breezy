@@ -171,6 +171,9 @@ final class BoardScrollView: NSScrollView {
     spring = nil
   }
 
+  /// Where a pan under way goes.
+  var panTo: NSPoint? { pan?.to }
+
   /// Springs the visible area's origin, in the document's points, to `origin`; a pan under way turns towards it.
   func springScroll(to origin: NSPoint) {
     guard !Spring.reduced else {

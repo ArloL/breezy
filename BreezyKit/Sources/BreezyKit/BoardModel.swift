@@ -21,6 +21,8 @@ public final class BoardModel {
   var onBegin: (() -> Void)?
   /// Called once a gesture ended or was cancelled, its undo step registered.
   public var onGestureEnd: (() -> Void)?
+  /// Called after an undo or redo, with the board before it.
+  public var onStep: ((Board) -> Void)?
   /// Stacks a board as this device shows it, set by its CanvasCore and with its BoardBinding's.
   var restack: ((inout Board) -> Void)?
   private var gestureStart: Board?
@@ -210,5 +212,6 @@ public final class BoardModel {
     board = b
     notify(now)
     if ended { onGestureEnd?() }
+    onStep?(now)
   }
 }

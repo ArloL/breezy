@@ -128,6 +128,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     addSubview(presenceView)
     addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     model.onChange = { [weak self] before in self?.boardChanged(from: before) }
+    model.onStep = { [weak self] in self?.followStep($0) }
     core.taken = { [unowned self] in Set(presence.taken.keys) }
     core.shown = { [unowned self] in shown }
     core.overlay = { [unowned self] in presence.overlay }
