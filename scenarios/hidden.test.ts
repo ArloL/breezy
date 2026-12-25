@@ -38,3 +38,35 @@ for (const watcher of ["web", "swift"] as Kind[]) {
     }
   });
 }
+
+for (const [other, first] of [["web", "line"], ["web", "page"], ["swift", "line"], ["swift", "page"]] as [Kind, "line" | "page"][]) {
+  test(`text typed as the line goes and the page is hidden, the ${first} first, is on both once back, though the other wrote in the card meanwhile (#578, web → ${other})`, async () => {
+    const w = await World.start(["web", other]);
+    try {
+      const [a, b] = w.devices as [World["devices"][number], World["devices"][number]];
+      const card = await a.addCard(450, 380);
+      await a.typeInto(card, "milk");
+      await w.settle();
+      const c = (await a.scene()).cards.find((x) => x.id === card)!;
+      await a.doubleClick({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
+      await a.type(" and eggs");
+      const cut = () => {
+        a.d.link.blocked = { server: true, relay: true };
+        w.hub.kill(a.d);
+      };
+      if (first === "line") cut();
+      await a.op({ op: "show", visible: false });
+      if (first === "page") cut();
+      await w.wait(20_000);
+      await b.op({ op: "type", n: 0, text: "milk, bread", back: false });
+      await w.wait(3000);
+      a.d.link.blocked = { server: false, relay: false };
+      await a.op({ op: "show", visible: true });
+      await w.settle();
+      // its words in a copy: the card itself is the other's
+      for (const d of [a, b]) assert.deepEqual((await d.scene()).cards.map((x) => x.text).sort(), ["milk and eggs", "milk, bread"]);
+    } finally {
+      w.stop();
+    }
+  });
+}

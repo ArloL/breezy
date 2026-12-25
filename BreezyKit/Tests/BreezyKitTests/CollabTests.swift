@@ -841,6 +841,19 @@ func whatWasTypedAsTheAppQuitsIsPushedUnderItsHoldAndToldToOthersBeforeTheProces
   #expect(d.other.taken.isEmpty)
 }
 
+@MainActor @Test func whatWasTypedOfflineAsTheAppQuitsIsInACopyOnceItStartsAgainThoughAnotherChangedTheCard() async throws {
+  let d = await Setup(), e = await Edit(d)
+  d.transport.online = false
+  e.type("t mine")
+  await quit(d, e)
+  try d.group.file.saveNow(d.store.state)
+  #expect(await elsewhere(d) { $0.apply([C1: .fields(["text": .string("theirs")])]) } == ["C1 theirs"])
+  let clock = d.clock, t = FakeTransport(d.transport.server)
+  let again = SyncEngine(store: Store(state: try #require(try d.group.file.load())), now: { clock.now }, transport: { _, _ in t })
+  await again.sync()
+  #expect(await elsewhere(d) == ["C1 theirs", "copy t mine"])
+}
+
 /// The Mac sleeps once `sleep` is done, or 100 turns later: nothing it sends from then on arrives, though no one is told.
 @MainActor private func sleep(_ d: Setup) async {
   let socket = d.relay.sockets[0]
