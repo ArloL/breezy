@@ -5,7 +5,7 @@ import AppKit
 enum Theme {
   static let paper = dynamic(0xf1efea, 0x1f1e1c)
   static let ink = dynamic(0x2b2a27, 0xe9e6df)
-  static let ink2 = dynamic(0x2b2a27, 0xe9e6df, alpha: 0.68)
+  static let ink2 = NSColor(name: nil) { $0.isDark ? NSColor(hex: 0xe9e6df, alpha: 0.69) : NSColor(hex: 0x2b2a27, alpha: 0.7) }
   static let ink3 = dynamic(0x2b2a27, 0xe9e6df, alpha: 0.42)
   static let hairline = dynamic(0x2b2a27, 0xe9e6df, alpha: 0.12)
   static let dot = dynamic(0x2b2a27, 0xe9e6df, alpha: 0.16)
