@@ -776,6 +776,32 @@ func aServerThatCannotBeReachedIsAskedAgainByTheSecondPollAfterEachFailureHoweve
   }
 }
 
+@MainActor @Test func aCycleThatWasLongInFailingIsFollowedByTheNextTwoAndAHalfSecondsAfterItFailedAtTheSoonest() async {
+  // a large push on a slow line, as web/test/engine.test.ts has it
+  let (_, a, _, id) = await pair()
+  var steady = Date(timeIntervalSinceReferenceDate: 0)
+  let t = a.transport
+  let engine = SyncEngine(store: a.store, now: { Date(timeIntervalSince1970: 1_000_000) }, clock: { steady }, transport: { _, _ in t })
+  t.failure = .unreachable
+  var poll: Task<Void, Never>?
+  t.beforePush = {
+    if poll == nil { poll = Task { await engine.sync() } }
+    await Task.yield()
+    steady = steady.addingTimeInterval(20)
+  }
+  a.edit(id) { $0.addCard(x: 0, y: 0) }
+  t.calls = 0
+  await engine.sync()
+  await poll?.value
+  #expect(t.calls == 1, "none at once for the poll that came meanwhile")
+  steady = steady.addingTimeInterval(2.4)
+  await engine.sync()
+  #expect(t.calls == 1)
+  steady = steady.addingTimeInterval(0.1)
+  await engine.sync()
+  #expect(t.calls == 2)
+}
+
 @MainActor @Test func aRequestIsGivenUpAfterFiveSecondsOfSilenceAndAMillisecondMoreForEveryTwentyBytesItSendsUpToTwenty() async throws {
   // the web's STALL_MS; 20 s kept a Mac on a line that had died waiting that long after it worked again (#523)
   var timeouts: [TimeInterval] = []
