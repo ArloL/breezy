@@ -455,9 +455,8 @@ export class Library {
 
   private tell() {
     if (!this.owns || !this.followers) return;
-    const news = this.ledger.note(this.noted(), this.histories.boards), moved = this.moving;
+    this.ledger.tell(this.noted(), this.histories.boards, this.moving, (news) => this.tabs!.post({ news }));
     this.moving = {};
-    if (news) this.tabs!.post({ news: { ...news, ...(Object.keys(moved).length && { moved }) } });
   }
 
   /** What others have in hand on `board`. */

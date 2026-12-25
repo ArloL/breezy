@@ -83,6 +83,8 @@ export class App {
   private peek: { id: string; from: Cam; to: Cam; at: Point | null } | null = null;
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
+  /** The edit or rename whose end is under way, there afterwards only where that was cut short. */
+  private ending: Pick<State, "editing" | "renaming"> | null = null;
   /** What was turned before Find turned over another, until something else turns a card. */
   private beforeFind: string | null | undefined;
   /** When a key last came, an edit was refused, or the other let go of what was refused. */
@@ -551,7 +553,8 @@ export class App {
 
   /** Ends the card edit or lane rename in progress, if any. */
   endEditing() {
-    const s = this.state;
+    const s = this.state, ending = s.renaming || s.editing ? { renaming: s.renaming, editing: s.editing } : null;
+    if (ending) this.ending = ending;
     s.blocked = false;
     if (s.refused) {
       s.refused = null;
@@ -580,6 +583,7 @@ export class App {
       });
       this.model.end(e.name);
     }
+    if (ending) this.ending = null;
     this.ui.update();
   }
 
@@ -594,6 +598,9 @@ export class App {
   /** The page is hidden: the edit or rename in progress ends as its field's `done` ends it, and with none nothing is
    * touched, so that keys stay `blocked` or `refused`. */
   hidden() {
+    // cut short before, as Firefox aborts the script that runs as a tab closes: once more
+    if (this.ending && this.model.inGesture) Object.assign(this.state, this.ending);
+    this.ending = null;
     if (this.state.renaming) this.named();
     else if (this.state.editing) this.leaveEditing();
   }

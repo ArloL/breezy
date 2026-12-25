@@ -123,40 +123,65 @@ export class Ledger {
   private groups = new Map<string, { about: string; records: Map<string, SyncRecord> }>();
   private steps = new Map<string, Steps>();
 
+  /** News noted that may not have gone out, there afterwards only where telling it was cut short. */
+  private untold: News | null = null;
+
+  /** Has `post` send what changed since the last news, with the boards `moved`. Firefox aborts the script that runs as a
+   * tab closes, wherever it is, and runs the listeners after it: what was noted by then is posted again as it was, which
+   * is "old" to a tab that has heard it. */
+  tell(groups: Noted[], steps: ReadonlyMap<string, Steps>, moved: { [board: string]: string }, post: (news: News) => void): void {
+    if (this.untold) post(this.untold);
+    this.untold = null;
+    this.take(groups, steps, moved);
+    if (this.untold) post(this.untold);
+    this.untold = null;
+  }
+
   /** Takes `groups` and `steps` as they are now; → the news since, or null. */
   note(groups: Noted[], steps: ReadonlyMap<string, Steps>): News | null {
-    const news: News = { stream: this.stream, n: this.n + 1, groups: {}, steps: {} };
+    this.untold = null;
+    this.take(groups, steps, {});
+    const news = this.untold;
+    this.untold = null;
+    return news;
+  }
+
+  /** Notes `groups` and `steps`, the news since in `untold`: all of it or, cut short, nothing. */
+  private take(groups: Noted[], steps: ReadonlyMap<string, Steps>, moved: { [board: string]: string }): void {
+    const news: News = { stream: this.stream, n: this.n + 1, groups: {}, steps: {}, ...(Object.keys(moved).length && { moved }) };
+    const groupsNow: typeof this.groups = new Map(), stepsNow = new Map(this.steps);
     for (const { key, about, records } of groups) {
-      const had = this.groups.get(key), said = JSON.stringify(about), now = had ?? { about: said, records: new Map<string, SyncRecord>() };
-      const changed: { [id: string]: SyncRecord } = {};
+      const had = this.groups.get(key), said = JSON.stringify(about), changed: { [id: string]: SyncRecord } = {};
+      let now = had?.records ?? new Map<string, SyncRecord>();
       for (const id in records) {
-        const was = now.records.get(id), { current } = records[id]!;
+        const was = now.get(id), { current } = records[id]!;
         if (was === current) continue;
-        now.records.set(id, current);
+        if (now === had?.records) now = new Map(now);
+        now.set(id, current);
         // read from storage again, it is another object
         if (!was || !equalRecords(was, current)) changed[id] = current;
       }
       if (!had || had.about !== said || Object.keys(changed).length) news.groups[key] = { about, records: changed };
-      now.about = said;
-      this.groups.set(key, now);
+      groupsNow.set(key, { about: said, records: now });
     }
-    for (const key of this.groups.keys()) if (!groups.some((g) => g.key === key)) {
-      news.groups[key] = null;
-      this.groups.delete(key);
-    }
+    for (const key of this.groups.keys()) if (!groupsNow.has(key)) news.groups[key] = null;
     for (const [board, { undos, redos }] of steps) {
       const had = this.steps.get(board) ?? { undos: [], redos: [] };
       if (alike(had.undos, undos) && alike(had.redos, redos)) continue;
       news.steps[board] = { undos: cut(had.undos, undos), redos: cut(had.redos, redos) };
-      this.steps.set(board, { undos: [...undos], redos: [...redos] });
+      stepsNow.set(board, { undos: [...undos], redos: [...redos] });
     }
     for (const board of this.steps.keys()) if (!steps.has(board)) {
       news.steps[board] = null;
-      this.steps.delete(board);
+      stepsNow.delete(board);
     }
-    if (!Object.keys(news.groups).length && !Object.keys(news.steps).length) return null;
+    const any = Object.keys(news.groups).length + Object.keys(news.steps).length > 0;
+    // no loop or call among these, where alone a script is aborted
+    this.groups = groupsNow;
+    this.steps = stepsNow;
+    if (!any) return;
     this.n = news.n;
-    return news;
+    this.untold = news;
   }
 
   /** Whether `step` of board `board` is in the news. */
