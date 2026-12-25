@@ -1,7 +1,8 @@
 import AppKit
 import BreezyKit
 
-/// One board in a window: the scroll view with the canvas, the dot grid behind it, the zoom capsule above, and Find.
+/// One board in a window: the scroll view with the canvas, the dot grid behind it, the zoom capsule above, and Find. A
+/// window makes one for each board it shows.
 final class BoardViewController: NSViewController {
   let boardID: String
   let canvas: CanvasView
@@ -95,14 +96,19 @@ final class BoardViewController: NSViewController {
     shownZoom = Self.percent(scrollView.magnification)
   }
 
-  /// Ends what goes on here and keeps its place, before its window closes.
+  /// Ends what goes on here and keeps its place, before its window closes or shows another board.
   func leave() {
     canvas.endEditing()
     // a display link keeps what it draws, and without a window never gets to its end
     canvas.stopPresence()
     canvas.stopTurning()
     scrollView.stopSprings()
+    // the pointer may still be over the board, and others would see it there on
+    canvas.onPointer?(nil)
     keepPlace()
+    keeping?.cancel()
+    // what its views do as they go moves no place
+    shownZoom = nil
   }
 
   /// Shows the board from world point `origin` at the top left, at `zoom`: past the board's margin too.
@@ -136,7 +142,7 @@ final class BoardViewController: NSViewController {
   }
 
   /// Where the board is, by the scroll view's size: the clip view's changes as scrollers that take room come and go.
-  private var here: Place {
+  var here: Place {
     let z = scrollView.magnification, s = scrollView.frame.size, o = canvas.showing.origin
     return Place(x: o.x + s.width / 2 / z, y: o.y + s.height / 2 / z, zoom: z)
   }

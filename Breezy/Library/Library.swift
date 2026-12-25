@@ -199,9 +199,10 @@ extension Notification.Name {
     if let board = window.windowController as? BoardWindowController, !window.isKeyWindow { board.whenKey.append(show) } else { show() }
   }
 
-  /// Board `id`'s window, made if need be; nil when there is no such board.
+  /// Board `id`'s window: the one that shows it, else `window`, which leaves its board for this one, else a new one; nil
+  /// when there is no such board. A board has one window at most, so one shown elsewhere comes forward there.
   @discardableResult
-  func open(_ id: String, display: Bool = true) -> BoardWindowController? {
+  func open(_ id: String, in window: BoardWindowController? = nil, display: Bool = true) -> BoardWindowController? {
     let doc: BoardDocument
     if let open = documents.first(where: { $0.boardID == id }) {
       doc = open
@@ -209,7 +210,7 @@ extension Notification.Name {
       guard let group = spaces.group(of: id) else { return nil }
       doc = BoardDocument(boardID: id, store: group.store)
       NSDocumentController.shared.addDocument(doc)
-      doc.makeWindowControllers()
+      if let window { doc.take(window) } else { doc.makeWindowControllers() }
       wire(doc)
       // what came while the app was closed may have moved all away from where the board opened; once its person has
       // touched it, nothing moves the view under them, as on the web
