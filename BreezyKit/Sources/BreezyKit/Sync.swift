@@ -226,6 +226,9 @@ public struct SyncStatus: Equatable, Sendable {
   /// How long after a cycle that failed began the next may begin. The app polls every 5 s, so it is the second poll
   /// after, 10 s on, whether the failure came at once or after `HTTPTransport.stall` of silence.
   static let retry: TimeInterval = 7.5
+  /// And how long after it failed, at the least: a cycle long in failing, as a large push on a slow line, is not sent
+  /// again at once by the poll that came meanwhile. After `HTTPTransport.stall` of silence it is still the second poll.
+  static let pause: TimeInterval = 2.5
 
   /// `now` is the wall clock, for when the status says it last synced; given `now` alone, it times back-offs too.
   public init(
@@ -394,7 +397,7 @@ public struct SyncStatus: Equatable, Sendable {
       }
       failures += 1
       // nothing tells of a server's return, or of a dead line's, so the wait does not grow with the failures (#507, #523)
-      retryAt = max(clock(), cycleAt.addingTimeInterval(Self.retry))
+      retryAt = max(clock().addingTimeInterval(Self.pause), cycleAt.addingTimeInterval(Self.retry))
       update(error as? TransportError == .offline ? .offline : .unreachable)
     }
   }

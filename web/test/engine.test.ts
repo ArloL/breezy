@@ -760,6 +760,30 @@ test("a server that cannot be reached is asked again by the second poll after ea
   }
 });
 
+test("a cycle that was long in failing, as a large push on a slow line, is followed by the next 2.5 s after it failed at the soonest", async () => {
+  // 7.5 s after it began had long passed, and the poll that came meanwhile sent the push again at once, without end
+  const { a, id } = await pair(newID);
+  let steady = 0;
+  const engine = new SyncEngine(a.store, { transport: () => a.transport, now: () => 1_000_000, clock: () => steady });
+  a.transport.failure = "unreachable";
+  let polled = false;
+  a.transport.beforePush = async () => {
+    if (!polled) void engine.sync();
+    polled = true;
+    steady += 20_000;
+  };
+  a.edit(id, (x) => R.addCard(x, 0, 0));
+  a.transport.calls = 0;
+  await engine.sync();
+  assert.equal(a.transport.calls, 1, "none at once for the poll that came meanwhile");
+  steady += 2400;
+  await engine.sync();
+  assert.equal(a.transport.calls, 1);
+  steady += 100;
+  await engine.sync();
+  assert.equal(a.transport.calls, 2);
+});
+
 test("a back-off waits on the steady clock: a wall clock set back holds back no retry", async () => {
   const { a, id } = await pair(newID);
   let wall = 1_000_000, steady = 0;
