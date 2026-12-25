@@ -99,35 +99,28 @@ export class NotOwner extends Error {
 }
 
 /** Makes `id`, this tab, the boards' owner, once it resolves: from then on it alone can save, and the tab that had them
- * cannot. What it loads afterwards has all that tab saved. A failed write is tried again each second, however long: a tab
- * told it has the boards, though the store says otherwise, would be refused each save. Fails with `NotOwner` where yet
- * another tab took them meanwhile, and as reading does where the store can't be read either. */
-export async function takeBoards(id: string): Promise<void> {
+ * cannot. What it loads afterwards has all that tab saved. Whether the tab has the lock is asked as `held` only once the
+ * transaction has the store to itself, and requests keep it open until the answer: a tab that steals the lock later
+ * writes later too. Asked before, a tab that stood still could write over the one that stole from it. */
+export async function takeBoards(id: string, held: () => Promise<boolean>): Promise<void> {
   me = id;
-  let from: { owner: unknown } | null = null;
-  for (;;) {
-    let gone = false;
-    try {
-      await attempt((d) => change(d, (s) => {
-        const owner = s.get("owner");
-        owner.onsuccess = () => {
-          const was: unknown = owner.result;
-          if ((gone = !!from && was !== id && was !== from.owner)) return;
-          if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(true, turnOf(was, n));
-          for (const n of [0, 1]) s.delete(turnOf(id, n));
-          s.put(id, "owner");
-        };
-      }, { commit: false }));
-      if (gone) throw new NotOwner();
-      return;
-    } catch (error) {
-      if (error instanceof NotOwner) throw error;
-      console.warn("boards not taken", error);
-      const owner = await loadState("owner");
-      from ??= { owner };
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-  }
+  let has: boolean | undefined;
+  await attempt((d) => change(d, (s) => {
+    const owner = s.get("owner");
+    const wait = () => {
+      if (has === undefined) return void (s.get("owner").onsuccess = wait);
+      if (!has) return;
+      const was: unknown = owner.result;
+      if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(true, turnOf(was, n));
+      for (const n of [0, 1]) s.delete(turnOf(id, n));
+      s.put(id, "owner");
+    };
+    owner.onsuccess = () => {
+      held().then((yes) => (has = yes), () => (has = false));
+      wait();
+    };
+  }, { commit: false }));
+  if (!has) throw new NotOwner();
 }
 
 /** `apply` by this tab as the boards' owner; by any, where none was named. */

@@ -10,7 +10,7 @@ type Idb = typeof import("../../web/sync/idb.ts");
 /** `key`'s value, and how `save` of `value` under it went, in `page`, whose id is `me` once it takes the boards. */
 const read = (page: Page, key: string) => page.evaluate(async (key) => ((await import("/sync/idb.js" as string)) as Idb).loadState(key), key);
 const save = (page: Page, key: string, value: string) => page.evaluate(async ([key, value]) => ((await import("/sync/idb.js" as string)) as Idb).saveState(key!, value).then(() => "saved", (e: Error) => e.message), [key, value]);
-const take = (page: Page, me: string) => page.evaluate(async (me) => ((await import("/sync/idb.js" as string)) as Idb).takeBoards(me), me);
+const take = (page: Page, me: string, has = true) => page.evaluate(async ([me, has]) => ((await import("/sync/idb.js" as string)) as Idb).takeBoards(me, async () => has).then(() => "taken", (e: Error) => e.message), [me, has] as const);
 const REFUSED = "another tab has the boards";
 
 for (const engine of ENGINES) test(`a tab the boards were taken from saves nothing more, until it takes them back, in ${engine}`, () => open(engine, "?demo", async (a) => {
@@ -57,27 +57,22 @@ const breakTakes = (page: Page) => page.evaluate(() => {
 });
 const mend = (page: Page) => page.evaluate(() => void ((window as unknown as { broken: boolean }).broken = false));
 
-for (const engine of ENGINES) test(`a tab whose taking of the boards fails takes them once it can, unless another did, in ${engine}`, () => open(engine, "?demo", async (a) => {
-  const b = await a.context().newPage(), c = await a.context().newPage();
-  for (const page of [b, c]) await page.goto(a.url());
+for (const engine of ENGINES) test(`a take that fails, or without the lock, leaves the boards to the tab that has them, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const b = await a.context().newPage();
+  await b.goto(a.url());
   await take(a, "a");
   await take(b, "b");
+  assert.equal(await take(a, "a", false), REFUSED);
   await breakTakes(a);
-  let taken = take(a, "a");
-  await a.waitForTimeout(300);
+  assert.notEqual(await take(a, "a"), "taken");
   await mend(a);
-  await taken;
-  for (const n of ["1", "2", "3"]) assert.equal(await save(a, "local", `a${n}`), "saved");
-  assert.equal(await save(b, "local", "b1"), REFUSED);
-  await take(b, "b");
-  await a.evaluate(() => void ((window as unknown as { broken: boolean }).broken = true));
-  taken = take(a, "a").catch((e: Error) => assert.match(e.message, new RegExp(REFUSED)));
-  await a.waitForTimeout(300);
-  await take(c, "c");
-  await mend(a);
-  await taken;
-  assert.equal(await read(c, "owner"), "c");
-  assert.equal(await save(c, "local", "c1"), "saved");
+  // a second try, had there been one
+  await a.waitForTimeout(1200);
+  assert.equal(await read(b, "owner"), "b");
+  for (const n of ["1", "2", "3"]) assert.equal(await save(b, "local", `b${n}`), "saved");
+  assert.equal(await save(a, "local", "a1"), REFUSED);
+  assert.equal(await take(a, "a"), "taken");
+  assert.equal(await save(a, "local", "a2"), "saved");
 }));
 
 for (const engine of ENGINES) test(`a tab that lost the boards saves nothing however much later, by a wrong clock too, in ${engine}`, () => open(engine, "?demo", async (a) => {
@@ -205,31 +200,72 @@ for (const engine of ENGINES) test(`a tab that stood still as another took the b
   await shows(a, ["written by b", "written kept"]);
 }));
 
-for (const engine of ENGINES) test(`a tab that can't take the boards opens none and says so, and has them once it can, in ${engine}`, () => open(engine, "?demo", async (a) => {
+const writeCard = async (page: Page, text: string) => {
+  await page.click('[data-act="add"]');
+  await page.click('[data-act="new-card"]');
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  // the + is back once no card is selected
+  await page.mouse.click(1100, 700);
+};
+const boardIn = (page: Page) => page.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden && document.querySelector(".card"));
+
+for (const engine of ENGINES) test(`a tab that can't take the boards says so and leaves them to the tab before, until it is asked again, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const site = new URL("/", a.url()).href, b = await a.context().newPage();
+  b.setDefaultTimeout(10_000);
+  await a.goto(site);
+  await a.locator(".boards-list .open").first().click();
+  await a.waitForSelector(".cards .card");
+  await writeCard(a, "written first");
+  await b.goto(site);
+  await b.getByRole("button", { name: "Use Here" }).waitFor();
+  await breakTakes(b);
+  await b.bringToFront();
+  await b.getByRole("button", { name: "Use Here" }).click();
+  await b.getByText("Boards can’t be opened").waitFor();
+  assert.equal(await b.evaluate(() => document.body.dataset.screen), "opening");
+  await a.bringToFront();
+  await boardIn(a);
+  await mend(b);
+  // a second try, had there been one
+  await a.waitForTimeout(1500);
+  await writeCard(a, "written later");
+  await shows(a, ["written first", "written later"]);
+  await b.bringToFront();
+  await b.getByRole("button", { name: "Try Again" }).click();
+  await boardIn(b);
+  await shows(b, ["written first", "written later"]);
+  assert.equal(await a.locator("#sheet .sheet-message").textContent(), "", "all was saved");
+}));
+
+for (const engine of ENGINES) test(`a tab that stood still as it got the boards, and was stolen from, leaves them to the tab that stole, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const site = new URL("/", a.url()).href, b = await a.context().newPage();
   b.setDefaultTimeout(10_000);
   await a.goto(site);
   await a.locator(".boards-list .open").first().click();
   await a.waitForSelector(".cards .card");
   await b.goto(site);
-  await useHere(b);
-  await b.click('[data-act="add"]');
-  await b.click('[data-act="new-card"]');
-  await b.waitForSelector(".card.editing");
-  await b.keyboard.type("written by b");
-  await breakTakes(a);
+  await b.getByRole("button", { name: "Use Here" }).waitFor();
+  await b.evaluate(() => {
+    const locks = navigator.locks, request = locks.request.bind(locks) as (name: string, options: LockOptions, then: (lock: Lock | null) => unknown) => Promise<unknown>;
+    let stood = false;
+    locks.request = ((name: string, options: LockOptions, then: (lock: Lock | null) => unknown) => request(name, options, (lock) => {
+      if (lock && !stood) for (const until = performance.now() + 4000; performance.now() < until;) stood = true;
+      return then(lock);
+    })) as typeof locks.request;
+  });
+  await b.bringToFront();
+  await b.getByRole("button", { name: "Use Here" }).click({ noWaitAfter: true });
+  await a.getByRole("button", { name: "Use Here" }).waitFor();
+  await useHere(a);
+  await writeCard(a, "written first");
+  // b awake again, and told
+  await b.waitForTimeout(3000);
+  await b.getByRole("button", { name: "Use Here" }).waitFor();
   await a.bringToFront();
-  await a.getByRole("button", { name: "Use Here" }).click();
-  await a.getByText("Boards haven’t loaded yet").waitFor();
-  assert.equal(await a.evaluate(() => document.body.dataset.screen), "opening");
-  await mend(a);
-  await a.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden);
-  await shows(a, ["written by b"]);
-  await a.click('[data-act="add"]');
-  await a.click('[data-act="new-card"]');
-  await a.waitForSelector(".card.editing");
-  await a.keyboard.type("written by a");
-  await a.keyboard.press("Escape");
+  await writeCard(a, "written later");
   await useHere(b);
-  await shows(b, ["written by a", "written by b"]);
+  await shows(b, ["written first", "written later"]);
+  assert.equal(await a.locator("#sheet .sheet-message").textContent(), "", "all was saved");
 }));

@@ -6,11 +6,11 @@ type Ports = Parameters<typeof ownBoards<string>>[0];
 type Grant = (lock: { name: string } | null) => unknown;
 type Tab = {
   channel: { onmessage: ((e: { data: unknown }) => void) | null; postMessage: (data: unknown) => void };
-  locks: Pick<LockManager, "request">;
+  locks: Pick<LockManager, "request" | "query">;
   page: EventTarget;
 };
 type Want = { tab: Tab; name: string; cb: Grant; resolve: (value: unknown) => void; reject: (reason: unknown) => void; stolen?: boolean };
-type Seen = { tab: Tab; owns: boolean; waited: boolean; goods?: string; events: string[]; useHere: () => void; saved: () => void };
+type Seen = { tab: Tab; owns: boolean; waited: boolean; failed: boolean; goods?: string; events: string[]; useHere: () => void; saved: () => void };
 
 const aborted = () => new DOMException("aborted", "AbortError");
 
@@ -26,6 +26,9 @@ class Device {
   asleep = new Map<Tab, unknown[]>();
   stamped: unknown;
   stamp: Ports["stamp"];
+  /** Tabs whose writes to the store fail, and how often one did. */
+  broken = new Set<Tab>();
+  failures = 0;
 
   constructor() {
     this.held = new Map();
@@ -36,6 +39,13 @@ class Device {
       write: (id) => void (this.stamped = id),
       read: () => new Promise((r) => setTimeout(() => r(this.stamped), 0)),
     };
+  }
+
+  /** As `takeBoards`. */
+  async take(tab: Tab, id: string, held: () => Promise<boolean>) {
+    const has = await held();
+    if (!has || this.broken.has(tab)) throw new Error(has ? `failure ${++this.failures}` : "another tab has the boards");
+    this.stamped = id;
   }
 
   tab() {
@@ -62,7 +72,12 @@ class Device {
           this.queue.push(want);
         });
       },
-    } as Pick<LockManager, "request">;
+      // after what a steal before it tells
+      query: async () => {
+        for (let i = 0; i < 4; i++) await Promise.resolve();
+        return {};
+      },
+    } as Tab["locks"];
     this.tabs.push(tab);
     return tab;
   }
@@ -131,8 +146,9 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 /** Opens a tab: whether it owns the boards so far, whether it was told to wait, and what happened in order. A `slow` tab
  * saves on handing over only once `saved` is called. One `inPlace` gives its `name` along; without, a tab is as those
  * of the version before, and phones'. */
-function open(device: Device, { slow = false, inPlace = false, name = "" } = {}) {
+function open(device: Device, { slow = false, inPlace = false, name = "", broken = false } = {}) {
   const tab = device.tab();
+  if (broken) device.broken.add(tab);
   const seen = { tab, owns: false, waited: false, events: [] } as Partial<Seen> as Seen;
   ownBoards<string>({
     inPlace,
@@ -140,9 +156,10 @@ function open(device: Device, { slow = false, inPlace = false, name = "" } = {})
     channel: tab.channel,
     page: tab.page,
     // a sleeping tab's timers don't run: it gets no answer to what they ask here
-    stamp: { ...device.stamp, read: () => (device.asleep.has(tab) ? new Promise(() => {}) : device.stamp.read()) },
-    waiting: (useHere) => {
+    stamp: { write: (id, held) => (inPlace ? device.take(tab, id, held) : device.stamp.write(id, held)), read: () => (device.asleep.has(tab) ? new Promise(() => {}) : device.stamp.read()) },
+    waiting: (useHere, failed) => {
       seen.waited = true;
+      seen.failed = failed;
       seen.useHere = useHere;
     },
     away: () => seen.events.push("away"),
@@ -556,4 +573,68 @@ test("a tab that slept from asking on takes nothing from the owner who went on m
   wake();
   await pass(t, 50);
   assert.deepEqual([a.events, b.owns], [["given", "back"], false]);
+});
+
+test("a tab that can't take the boards lets them go to the tab that gave them, and gets them as it asks again", async () => {
+  const { device, a, b } = await two();
+  device.broken.add(b.tab);
+  b.useHere();
+  await settled();
+  assert.deepEqual([a.events, b.owns, b.failed, device.failures], [["given", "back"], false, true, 1]);
+  device.broken.clear();
+  await settled();
+  assert.equal(b.owns, false);
+  b.useHere();
+  await settled();
+  assert.deepEqual([b.owns, b.goods, a.events], [true, "a", ["given", "back", "given"]]);
+});
+
+test("two tabs that can't take the boards each try once, and either gets them as it asks once it can", async () => {
+  for (const first of [0, 1]) {
+    const { device, a, b } = await two(), tabs = [a, b];
+    [a, b].forEach((t) => device.broken.add(t.tab));
+    b.useHere();
+    await settled(), await settled();
+    assert.deepEqual([a.failed, b.failed, device.failures, device.held.size], [true, true, 2, 0]);
+    device.broken.clear();
+    tabs[first]!.useHere();
+    await settled();
+    assert.deepEqual([a.events, b.owns], [first ? ["given"] : ["given", "back"], !!first]);
+  }
+});
+
+test("the only tab, unable to take the boards, waits, and has them as it asks again", async () => {
+  const device = new Device(), a = open(device, { inPlace: true, broken: true });
+  await settled();
+  assert.deepEqual([a.owns, a.failed, device.failures], [false, true, 1]);
+  a.useHere();
+  await settled();
+  assert.deepEqual([a.owns, device.failures], [false, 2]);
+  device.broken.clear();
+  a.useHere();
+  await settled();
+  assert.deepEqual([a.owns, a.events], [true, []]);
+});
+
+test("a tab stolen from before its take is written never has the boards, and waits", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { inPlace: true, name: "a" });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" }), { take } = device;
+  await pass(t, 10);
+  let write = () => {};
+  device.take = (tab, id, held) => tab === b.tab ? new Promise<void>((r) => (write = r)).then(() => take.call(device, tab, id, held)) : take.call(device, tab, id, held);
+  b.useHere();
+  await pass(t, 50);
+  a.useHere();
+  await pass(t, 2100);
+  assert.deepEqual(a.events, ["given", "back"]);
+  const stamped = device.stamped;
+  write();
+  await pass(t, 3000);
+  assert.deepEqual([device.stamped, b.owns, b.failed, b.events, a.events], [stamped, false, false, [], ["given", "back"]]);
+  device.take = take;
+  b.useHere();
+  await pass(t, 50);
+  assert.deepEqual([b.owns, b.goods], [true, "a"]);
 });

@@ -27,6 +27,9 @@ interface Message<Goods> {
  * gets the boards back through `back`, also when the tab that asked is gone before it took them. An owner that doesn't
  * answer is stolen from; on waking it is told by `lost`, and waits too.
  *
+ * A tab opens the boards only once its `stamp` is written. If that fails it lets the lock go, for a tab that waits, and
+ * waits itself, `failed`; it tries again only as it is asked to, or two such tabs would pass the lock to and fro.
+ *
  * A tab going into the back-forward cache calls `away`, to save what is pending and then save and sync nothing, and
  * lets its lock go, as Safari does anyway and Chromium does not: there the tab, shown again, waited for itself. Another
  * tab may take the boards and write meanwhile. Shown again on Back or Forward, it asks for the lock again, through `waiting` if another tab holds it, and once it holds it
@@ -46,13 +49,14 @@ export function ownBoards<Goods = never>({
   away,
   back,
 }: {
-  locks: Pick<LockManager, "request"> | undefined;
+  locks: Pick<LockManager, "request" | "query"> | undefined;
   channel: Pick<BroadcastChannel, "onmessage" | "postMessage">;
   page: Pick<EventTarget, "addEventListener">;
-  /** Who took the boards last, kept where every tab reads it. */
-  stamp: { write: (id: string) => unknown; read: () => Promise<unknown> };
+  /** Who took the boards last, kept where every tab reads it. `write` is to write nothing unless `held` says that the tab
+   * still has the lock, and to fail if it wrote nothing. */
+  stamp: { write: (id: string, held: () => Promise<boolean>) => unknown; read: () => Promise<unknown> };
   inPlace?: boolean;
-  waiting: (useHere: () => void) => unknown;
+  waiting: (useHere: () => void, failed: boolean) => unknown;
   handOver: (stays: boolean) => Promise<Goods | void>;
   handedOver: () => void;
   lost?: () => void;
@@ -63,7 +67,8 @@ export function ownBoards<Goods = never>({
   const me = (inPlace ? PROTOCOL : "") + crypto.randomUUID();
   const speaks = (id: unknown) => inPlace && typeof id === "string" && id.startsWith(PROTOCOL);
   return new Promise<Goods | undefined>((owned) => {
-    let left = false, ever = false, shows = 0, asking: ReturnType<typeof setInterval> | undefined;
+    /** Whether this tab had the boards `ever`, and has them `open` now. */
+    let left = false, ever = false, open = false, shows = 0, asking: ReturnType<typeof setInterval> | undefined;
     /** The request whose lock this tab holds, what lets that lock go, and what follows when another tab stole it. */
     let holding: object | null = null, release = () => {}, stolen = () => {};
     const leave = () => {
@@ -78,14 +83,19 @@ export function ownBoards<Goods = never>({
           // a queued request given up, or one Safari failed as the tab froze, is no loss
           .catch(() => holding === mine && stolen());
       };
-      const free = (show: number) => {
+      const free = (show: number, failed = false) => {
         if (show !== shows) return;
-        const queued = new AbortController();
-        request({ signal: queued.signal });
+        let queued: AbortController | undefined;
+        const queue = () => {
+          if (queued) return;
+          queued = new AbortController();
+          request({ signal: queued.signal });
+        };
+        if (!failed) queue();
         let asked = -Infinity;
         const steal = (goods?: Goods) => {
           clearInterval(asking);
-          queued.abort();
+          queued?.abort();
           // ahead of any tab that waited longer
           request({ steal: true }, goods);
         };
@@ -110,55 +120,67 @@ export function ownBoards<Goods = never>({
           };
           if (inPlace) asking = setInterval(want, TAKE_MS / ASKS);
           want();
-        });
+          queue();
+        }, failed);
+      };
+      const hold = (mine: object, show: number, goods?: Goods) => {
+        // asked for before Safari showed the tab again
+        if (show !== shows || left) return;
+        clearInterval(asking);
+        const until = new Promise<void>((resolve) => (release = resolve));
+        holding = mine;
+        open = false;
+        let handing = false, stays = inPlace;
+        stolen = () => {
+          if (!stays) return leave();
+          holding = null;
+          if (open && !handing) lost();
+          ask();
+        };
+        channel.onmessage = async ({ data }: MessageEvent<Message<Goods>>) => {
+          // a tab that `stays` asks again; there is nothing to hand over before the first boards are open
+          if (!data.want || handing || (!open && (!ever || speaks(data.want)))) return;
+          handing = true;
+          stays = speaks(data.want);
+          const given = await handOver(stays);
+          if (holding !== mine) return;
+          channel.postMessage({ take: data.want, ...(stays && { goods: given }) });
+          setTimeout(() => {
+            if (!stays) return leave();
+            if (holding !== mine) return;
+            handing = false;
+            back(false);
+          }, TAKE_MS);
+        };
+        // a steal before the question is told before its answer
+        const held = () => locks.query().then(() => holding === mine);
+        const take = async () => {
+          const last = ever ? await stamp.read() : null;
+          if (holding !== mine || handing) return;
+          try {
+            await stamp.write(me, held);
+          } catch (error) {
+            if (holding !== mine || handing) return;
+            console.warn("boards not taken", error);
+            holding = null;
+            release();
+            return free(show, true);
+          }
+          if (holding !== mine || handing) return;
+          open = true;
+          if (ever) return back(last !== me, goods);
+          ever = true;
+          owned(goods);
+        };
+        void take();
+        return until;
       };
       request({ ifAvailable: true });
-    };
-    const hold = (mine: object, show: number, goods?: Goods) => {
-      // asked for before Safari showed the tab again
-      if (show !== shows || left) return;
-      clearInterval(asking);
-      holding = mine;
-      let handing = false, stays = inPlace, ready = false;
-      stolen = () => {
-        if (!stays) return leave();
-        holding = null;
-        if (!handing) lost();
-        ask();
-      };
-      channel.onmessage = async ({ data }: MessageEvent<Message<Goods>>) => {
-        // a tab that `stays` asks again
-        if (!data.want || handing || (!ready && speaks(data.want))) return;
-        handing = true;
-        stays = speaks(data.want);
-        const given = await handOver(stays);
-        if (holding !== mine) return;
-        channel.postMessage({ take: data.want, ...(stays && { goods: given }) });
-        setTimeout(() => {
-          if (!stays) return leave();
-          if (holding !== mine) return;
-          handing = false;
-          back(false);
-        }, TAKE_MS);
-      };
-      if (!ever) {
-        ever = ready = true;
-        stamp.write(me);
-        owned(goods);
-      } else {
-        void stamp.read().then((last) => {
-          if (holding !== mine || handing) return;
-          ready = true;
-          stamp.write(me);
-          back(last !== me, goods);
-        });
-      }
-      return new Promise<void>((resolve) => (release = resolve));
     };
     // still holding the lock; the page shows visible again before its pageshow, which would sync
     page.addEventListener("pagehide", (e) => {
       if (!(e as PageTransitionEvent).persisted || !holding || left) return;
-      away();
+      if (open) away();
       holding = null;
       channel.onmessage = null;
       release();
