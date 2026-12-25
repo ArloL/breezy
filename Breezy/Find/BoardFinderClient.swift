@@ -14,6 +14,14 @@ final class BoardFinderClient: NSObject, NSTextFinderClient {
   private var cached: SearchIndex?
   private var selection = NSRange(location: 0, length: 0)
 
+  private var shown: NSRange?
+
+  /// The card or lane of the match last shown, while it is still one of `matches`.
+  func shownID(among matches: [NSValue]) -> String? {
+    guard let shown, matches.contains(where: { $0.rangeValue == shown }) else { return nil }
+    return index.locate(shown)?.entry.id
+  }
+
   init(canvas: CanvasView) {
     self.canvas = canvas
   }
@@ -40,6 +48,7 @@ final class BoardFinderClient: NSObject, NSTextFinderClient {
 
   func scrollRangeToVisible(_ range: NSRange) {
     guard let hit = index.locate(range) else { return }
+    shown = range
     canvas.reveal(hit.entry, hit.local)
   }
 

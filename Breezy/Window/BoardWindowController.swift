@@ -99,7 +99,10 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     finder.incrementalSearchingShouldDimContentView = true
     window.onTouch = { [weak self] in self?.touched = true }
     NotificationCenter.default.addObserver(self, selector: #selector(menuChosen), name: NSMenu.willSendActionNotification, object: nil)
-    window.beforeKey = { [weak self] in self?.searchBeforeReturn($0) }
+    window.beforeKey = { [weak self] e in
+      self?.searchBeforeReturn(e)
+      self?.selectFoundBeforeEsc(e)
+    }
     window.beforePress = { [weak canvas] in canvas?.aim($0) }
     canvas.onBoardChange = { [weak self] in
       self?.finder.noteClientStringWillChange()
@@ -265,12 +268,24 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if shown(here) == nil { fit() }
   }
 
+  private var findField: NSTextView? {
+    guard let editor = window?.firstResponder as? NSTextView,
+          let field = editor.delegate as? NSView, let bar = scrollView.findBarView, field.isDescendant(of: bar) else { return nil }
+    return editor
+  }
+
+  /// Esc in the find field selects the card or lane Find shows, as on the web; Done selects nothing. Read before AppKit
+  /// closes the bar, which forgets its matches.
+  private func selectFoundBeforeEsc(_ e: NSEvent) {
+    guard e.keyCode == 53, let editor = findField, !editor.hasMarkedText(), let id = finderClient.shownID(among: finder.incrementalMatchRanges) else { return }
+    canvas.selection = [id]
+  }
+
   /// Return in the find bar searches the text it shows. The bar hands typing to the finder a few ms later, and a Return
   /// before then searched the previous text and dropped the typed one (#355), as keys queued behind a busy main thread
   /// would; told its text changed, the finder searches afresh.
   private func searchBeforeReturn(_ e: NSEvent) {
-    guard e.keyCode == 36 || e.keyCode == 76, let editor = window?.firstResponder as? NSTextView,
-          let field = editor.delegate as? NSView, let bar = scrollView.findBarView, field.isDescendant(of: bar) else { return }
+    guard e.keyCode == 36 || e.keyCode == 76, let editor = findField else { return }
     let shown = finder.incrementalMatchRanges.first.map {
       (finderClient.string as NSString).substring(with: $0.rangeValue).caseInsensitiveCompare(editor.string) == .orderedSame
     }
