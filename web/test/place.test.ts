@@ -272,3 +272,31 @@ test("a tab that gets the boards saves what it couldn't, and none of what others
   const again = load(disk, older);
   assert.deepEqual([again.open, again.place("x")], ["x", R], "the other tab, restored");
 });
+
+test("a tab that gets the boards leaves other tabs' places as they kept them since, not as it last read them", async () => {
+  const disk: { [key: string]: unknown } = {}, one = memory(), two = memory();
+  let has = true;
+  const other = load(disk, two);
+  other.open = "x";
+  other.keepPlace("x", P);
+  const older = copy(two);
+  go(one);
+  const a = new Left(structuredClone(disk), async (k, v) => {
+    if (!has) throw new Error("another tab has the boards");
+    disk[k] = structuredClone(v);
+  });
+  has = false;
+  a.keepPlace("y", P);
+  await null;
+  go(two);
+  other.keepPlace("x", Q);
+  // the device's last place for the board, so that only the other tab's own entry has Q
+  load(disk, memory()).keepPlace("x", R);
+  go(one);
+  has = true;
+  a.join(structuredClone(disk));
+  assert.deepEqual(load(disk, copy(older)).place("x"), Q, "as the tab in the other window had it, restored");
+  go(one);
+  a.keepPlace("y", R);
+  assert.deepEqual(load(disk, copy(older)).place("x"), Q, "after this tab's next change");
+});
