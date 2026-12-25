@@ -63,10 +63,10 @@ export class Collab {
     return new Set([...this.sessions].flatMap((s) => [...(s.held ?? [])]));
   }
 
-  /** Board `id` open in `model` and `binding`; `items(start, board, mine, id)` is what a gesture sends live, and
-   * `caret()` where its text caret is. */
-  open(id: string, model: SessionModel, binding: SessionBinding, { caret = () => null, items = liveFields }: { caret?: () => Caret | null; items?: LiveItemsOf } = {}): Session {
-    const s = new Session(this, id, model, binding, caret, items);
+  /** Board `id` open in `model` and `binding`; `items(start, board, mine, id)` is what a gesture sends live, `caret()`
+   * where its text caret is, and `said()` others' live edits as another tab of this device told of them. */
+  open(id: string, model: SessionModel, binding: SessionBinding, { caret = () => null, items = liveFields, said = () => ({}) }: { caret?: () => Caret | null; items?: LiveItemsOf; said?: () => { [id: string]: Fields } } = {}): Session {
+    const s = new Session(this, id, model, binding, caret, items, said);
     this.sessions.add(s);
     binding.taken = () => this.group.live?.taken() ?? new Set();
     binding.shown = () => overlaid(model.board, s.overlay());
@@ -95,6 +95,7 @@ class Session {
   declare binding: SessionBinding;
   declare caret: () => Caret | null;
   declare items: LiveItemsOf;
+  declare said: () => { [id: string]: Fields };
   /** The model was in a gesture at the last edit. */
   gesturing: boolean;
   /** What a gesture asked to hold and has not finished yet. */
@@ -102,8 +103,8 @@ class Session {
   /** The fields others were seen changing live since no gesture was under way here, by item. */
   watched: Map<string, Set<string>>;
 
-  constructor(collab: Collab, id: string, model: SessionModel, binding: SessionBinding, caret: () => Caret | null, items: LiveItemsOf) {
-    Object.assign(this, { collab, id, model, binding, caret, items });
+  constructor(collab: Collab, id: string, model: SessionModel, binding: SessionBinding, caret: () => Caret | null, items: LiveItemsOf, said: () => { [id: string]: Fields }) {
+    Object.assign(this, { collab, id, model, binding, caret, items, said });
     this.gesturing = false;
     this.held = null;
     this.watched = new Map();
@@ -157,7 +158,7 @@ class Session {
    * for the gesture under way here to end. */
   overlay(): Map<string, Fields> {
     const { live } = this.collab.group, { waiting } = this.binding;
-    const out = live?.overlay(this.id) ?? new Map<string, Fields>();
+    const out = new Map<string, Fields>([...Object.entries(this.said()), ...(live?.overlay(this.id) ?? [])]);
     if (!waiting && !this.model.inGesture) this.watched.clear();
     for (const [item, f] of out) this.watched.set(item, new Set([...(this.watched.get(item) ?? []), ...Object.keys(f)]));
     if (!waiting) return out;
