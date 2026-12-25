@@ -18,8 +18,8 @@ import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import { onMac } from "./keys.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
-import { Ledger } from "./follow.ts";
-import type { News, Told } from "./follow.ts";
+import { inHand, Ledger, LIVE_MS, Said } from "./follow.ts";
+import type { InHand, News, Told } from "./follow.ts";
 import type { Way } from "./history.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
@@ -132,6 +132,14 @@ export class Library {
   /** The boards moved since the last news, and all this tab heard of or moved itself. */
   private moving: { [board: string]: string } = {};
   private readonly moved = new Map<string, string>();
+  /** What others have in hand on each board, as told by the tab with the boards, or as this one last heard with them. */
+  private readonly hands = new Said<InHand>();
+  /** The board each tab without the boards shows. */
+  private readonly shown = new Said<string>();
+  private readonly tab = crypto.randomUUID();
+  /** The next telling of what others have in hand, when the last was, and what it said. */
+  private lending: ReturnType<typeof setTimeout> | undefined;
+  private lent = { at: -Infinity, said: "" };
   /** What waits for this tab to have the boards. */
   private due: (() => void)[] = [];
   /** Undo and Redo asked for before it had them, and the last step made here then. */
@@ -229,6 +237,7 @@ export class Library {
         this.binding?.flush();
       }
       this.updateLive();
+      this.tellShown();
     }, { signal });
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
@@ -241,6 +250,7 @@ export class Library {
       change();
       this.binding?.changed();
       this.session?.edited();
+      this.lendSoon();
       // at once: what WebKit is given to store as a page goes is lost
       if (this.binding && !this.opened && !this.kept!.saved) this.keepPlace();
     };
@@ -281,9 +291,10 @@ export class Library {
    * what it showed. */
   async give(): Promise<Goods> {
     const typed = this.typed(), savers = this.spaces.groups().map((g) => g.saver);
+    this.keepHands();
     this.endGesture();
     this.binding?.flush();
-    this.tell();
+    this.lend();
     const { stream, n } = this.ledger, goods = { relays: this.spaces.connections(), stream, n }, saved = this.spaces.stop();
     this.follow();
     await saved;
@@ -294,6 +305,7 @@ export class Library {
   /** Another tab took the boards from this one unasked, which saves nothing any more: follows that one. */
   lose() {
     const typed = this.typed(), savers = this.spaces.groups().map((g) => g.saver);
+    this.keepHands();
     this.endGesture();
     this.binding?.flush();
     const saved = this.spaces.flushAll();
@@ -309,6 +321,7 @@ export class Library {
     this.attach();
     this.app.others(new Map(), new Map());
     this.showPresence(true);
+    this.tellShown();
     for (const span of document.querySelectorAll<HTMLElement>(".boards-list .people")) {
       span.replaceChildren();
       delete span.dataset.people;
@@ -332,6 +345,7 @@ export class Library {
     this.left.join(saved ?? {});
     this.invite = (saved?.invite as string | null | undefined) ?? null;
     this.ungripped = true;
+    this.lent.said = "";
     this.attach();
     if (this.id) this.left.open = this.id;
     // its followers are there still if no one had them since
@@ -348,6 +362,7 @@ export class Library {
     for (const { way, made: then } of ways) if (!app.model.inGesture && made === then) app[way]();
     for (const go of due) go();
     this.tellSoon();
+    this.lendSoon();
   }
 
   /** Resolves once this tab has the boards, which it asks for. */
@@ -439,6 +454,51 @@ export class Library {
     if (news) this.tabs!.post({ news: { ...news, ...(Object.keys(moved).length && { moved }) } });
   }
 
+  /** What others have in hand on `board`. */
+  private inHand(board: string) {
+    return inHand(board, this.spaces.groupOf(board)?.live ?? null, this.hands.get(board));
+  }
+
+  /** Has what others have in hand on the boards shown go on showing while the boards change tabs. */
+  private keepHands() {
+    for (const b of [...(this.id ? [this.id] : []), ...this.shown.all()]) {
+      const hand = this.inHand(b);
+      if (hand) this.hands.hear(b, hand);
+    }
+  }
+
+  /** Without the boards, says which this tab shows, as others tell of what they do there only to who shows it. */
+  private tellShown() {
+    if (!this.owns) this.tabs?.post({ shows: { tab: this.tab, board: document.hidden ? null : this.id } });
+  }
+
+  /** Tells the tabs that follow, LIVE_MS after the last time, what others have in hand. */
+  private lendSoon() {
+    if (this.lending || !this.owns || !this.followers) return;
+    this.lending = setTimeout(() => {
+      this.lending = undefined;
+      this.lend();
+    }, Math.max(0, this.lent.at + LIVE_MS - performance.now()));
+  }
+
+  /** Tells it when it changed, or `again`, as what was said counts for a while only. */
+  private lend(again = false) {
+    if (!this.owns || !this.followers) return;
+    // what someone finished comes before it is out of their hands
+    this.tell();
+    const boards = [...new Set(this.shown.all())], live: { [board: string]: InHand } = {};
+    for (const b of boards) {
+      // what this tab was only told, the others were too, and maybe later
+      const hand = inHand(b, this.spaces.groupOf(b)?.live ?? null, null) && this.inHand(b);
+      if (hand) live[b] = hand;
+    }
+    if (boards.some((b) => this.spaces.groupOf(b)?.live?.animating(b))) this.lendSoon();
+    const said = JSON.stringify(live), held = Object.values(live).some((h) => Object.keys({ ...h.items, ...h.taken }).length);
+    if (said === this.lent.said && !(again && held)) return;
+    this.lent = { at: performance.now(), said };
+    this.tabs!.post({ live });
+  }
+
   /** Has the others ask this tab for all there is, as it got the boards from none that told them of it. */
   private beginNews() {
     this.ledger.begin();
@@ -451,7 +511,19 @@ export class Library {
   }
 
   /** What another tab `told`. */
-  hear({ news, follow }: Told): void {
+  hear({ news, follow, live, shows }: Told): void {
+    if (shows) {
+      const was = this.shown.get(shows.tab) ?? "";
+      this.shown.hear(shows.tab, shows.board ?? "");
+      if (was !== (shows.board ?? "")) {
+        this.updateLive();
+        this.lendSoon();
+      }
+    }
+    if (live && !this.owns) {
+      for (const b in live) this.hands.hear(b, live[b]!);
+      this.liveChanged();
+    }
     if (follow && this.owns) {
       if (this.followers) this.tell();
       else this.ledger.note(this.noted(), this.histories.boards);
@@ -685,6 +757,7 @@ export class Library {
     void group.engine.sync();
     this.updateLive();
     this.showPresence(true);
+    this.tellShown();
     this.nameTab();
     this.markOpen(true);
     this.enter();
@@ -695,8 +768,16 @@ export class Library {
     const s = this.app.state;
     this.session = this.collab(this.group!).open(id, this.app.model, this.binding!, {
       caret: () => this.app.caret(),
+      // but for what is in hand here
+      said: () => Object.fromEntries(Object.entries(this.said()?.items ?? {}).filter(([x]) => !s.held.has(x) && x !== s.editing?.id && x !== s.renaming)),
       items: (start, board, mine, id) => floated(liveFields(start, board, mine, id), board, new Set([...s.held].filter((x) => mine.has(x))), s.float),
     });
+  }
+
+  /** What others have in hand on the open board, as far as this tab has it by what was said alone. */
+  private said() {
+    const said = this.id && this.hands.get(this.id);
+    return said ? inHand(this.id!, this.live, said) : null;
   }
 
   /** As the board is left: an edit is done, a drag is as if never begun, or the store kept it half done with no step. */
@@ -777,6 +858,7 @@ export class Library {
     this.placeDrawer();
     this.app.ui.updateSync();
     this.showPresence(true);
+    this.tellShown();
     this.nameTab();
     this.enter();
   }
@@ -898,12 +980,13 @@ export class Library {
   updateLive() {
     for (const g of this.spaces.spaces) {
       if (!g.live) continue;
-      if (!document.hidden && (this.listShows || this.group === g)) g.live.connect();
+      const shown = [...new Set(this.shown.all())].filter((b) => g.store.title(b) !== null && b !== this.id).sort();
+      if (!document.hidden && (this.listShows || this.group === g || shown.length)) g.live.connect();
       else if (document.hidden) this.collab(g).hidden();
       else g.live.close();
       const here = this.group === g;
       const board = here ? this.id : null;
-      g.live.setPresence({ board, boards: board ? [board] : [], selection: here ? [...this.app.state.selection].sort() : [] });
+      g.live.setPresence({ board, boards: [...(board ? [board] : []), ...shown], selection: here ? [...this.app.state.selection].sort() : [] });
     }
   }
 
@@ -912,6 +995,7 @@ export class Library {
     this.binding?.held();
     this.liveDirty = true;
     this.animate();
+    this.lendSoon();
   }
 
   /** Others on the open board: what they hold and have selected, their cursors, and their initials. The board draws
@@ -925,6 +1009,7 @@ export class Library {
       for (const [item, p] of live.selections(id)) seen.set(item, p.colour);
       for (const item of live.taken()) taken.set(item, live.holderOf(item)!);
     }
+    for (const [item, p] of Object.entries(this.said()?.taken ?? {})) taken.set(item, p);
     const key = JSON.stringify([[...seen], [...taken].map(([item, p]) => [item, p.device, p.name])]);
     const overlay = this.session?.overlay().size ?? 0;
     if (force || key !== this.presenceKey || overlay || this.overlaySize) {
@@ -951,9 +1036,9 @@ export class Library {
         this.app.ui.updateSync();
         if (this.listShows) this.renderPeople();
       }
-      if (!this.live || !this.id) return;
+      if (!this.id) return;
       this.showPresence(false, true);
-      if (this.live.animating(this.id)) this.animate();
+      if (this.live?.animating(this.id)) this.animate();
     });
   }
 
@@ -976,6 +1061,10 @@ export class Library {
   tick() {
     this.keepPlace();
     for (const g of this.spaces.spaces) this.collab(g).tick();
+    if (!document.hidden) this.tellShown();
+    if (this.shown.sweep()) this.updateLive();
+    if (this.hands.sweep()) this.liveChanged();
+    this.lend(true);
   }
 
   /** Each board row's initials of whoever is on it, in place, and only where they changed. */

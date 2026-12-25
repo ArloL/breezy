@@ -296,6 +296,38 @@ for (const engine of ENGINES) test(`undo outlives the tab the step was made in, 
   assert.deepEqual(thrown, []);
 }));
 
+
+
+for (const engine of ENGINES) test(`what a partner has in hand shows in a tab without the boards as it is told, through a change of tabs, and goes once no tab tells of it, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a);
+  const tell = (text: string) => b.evaluate((text) => {
+    const { board } = history.state as { board: string }, person = { device: "AAAAAAAAAAAAAAAAAAAAAA", name: "Mara", colour: "#8e4ec6" };
+    const had = { items: { zzzz: { kind: "card", pos: [600, 0], w: 240, text } }, taken: { zzzz: person } };
+    new BroadcastChannel("breezy-boards").postMessage({ live: { [board]: had } });
+  }, text);
+  await tell("written by m");
+  await shows(a, ["written by m"]);
+  await tell("written by Mara");
+  await shows(a, ["written by Mara"]);
+  assert.equal(await a.locator(".card.taken").count(), 1);
+  // each second again, as the tab with the boards does
+  await a.waitForTimeout(3000);
+  await tell("written by Mara");
+  await a.waitForTimeout(3000);
+  await shows(a, ["written by Mara"]);
+  await goTo(a);
+  await owns(a);
+  await shows(a, ["written by Mara"]);
+  // what a tab was only told it does not tell on, over something later
+  await tell("written by Mara later");
+  await b.waitForTimeout(1500);
+  await shows(b, ["written by Mara later"]);
+  await b.waitForTimeout(4500);
+  for (const page of [a, b]) await shows(page, []);
+  assert.equal(await a.locator(".card.taken").count(), 0);
+  assert.deepEqual(thrown, []);
+}));
+
 for (const engine of ENGINES) test(`a tab that stood still as another took the boards writes nothing over them, and says what it could not save, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b } = await two(a);
   await goTo(a);

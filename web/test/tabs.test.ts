@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Binding } from "../binding.ts";
-import { Ledger } from "../follow.ts";
-import type { News } from "../follow.ts";
+import { inHand, Ledger, Said, SAID_MS } from "../follow.ts";
+import type { InHand, News } from "../follow.ts";
 import { Histories, Model, UNDO_LIMIT } from "../model.ts";
 import * as R from "../rules.ts";
 import { Spaces } from "../sync/spaces.ts";
@@ -234,4 +234,31 @@ test("a card opened as its last words from the other tab were on their way is op
   b.hear(a.tell());
   binding.pull();
   assert.deepEqual([left, model.board.cards.map((c) => c.text).sort()], [[true], ["a", "c", "typed here", "typed there"]]);
+});
+
+test("what a tab said counts for a while, unless it says it again", () => {
+  let now = 0;
+  const said = new Said<string>(() => now);
+  said.hear("a", "one");
+  said.hear("b", "two");
+  now = SAID_MS - 1;
+  said.hear("b", "three");
+  assert.deepEqual([said.all(), said.sweep()], [["one", "three"], false]);
+  now++;
+  assert.deepEqual([said.get("a"), said.all(), said.sweep(), said.sweep()], [null, ["three"], true, false]);
+});
+
+test("what others have in hand goes on as it was said until the new connection has heard all of it, and no longer", () => {
+  const mara = { device: "m", name: "Mara", colour: "#8e4ec6" }, nobody = { device: "", name: "", colour: "" };
+  const said: InHand = { items: { a: { text: "as said" } }, taken: { a: mara } };
+  const live = (current: boolean, unheard: boolean, items: [string, { text: string }][], taken: string[], holder = mara) =>
+    ({ current, unheard: () => unheard, overlay: () => new Map(items), taken: () => new Set(taken), holderOf: () => holder });
+  assert.deepEqual(inHand("x", null, said), said, "not connected");
+  assert.equal(inHand("x", null, null), null, "nothing known");
+  assert.deepEqual(inHand("x", live(false, false, [], []), said), said, "not pulled yet");
+  assert.deepEqual(inHand("x", live(true, true, [], ["a"], nobody), said), said, "held, by one not heard from");
+  assert.equal(inHand("x", live(true, true, [], []), null), null, "not all known");
+  assert.deepEqual(inHand("x", live(true, false, [["a", { text: "heard" }]], ["a"]), said), { items: { a: { text: "heard" } }, taken: { a: mara } });
+  // finished, or gone, meanwhile
+  assert.deepEqual(inHand("x", live(true, false, [], []), said), { items: {}, taken: {} });
 });

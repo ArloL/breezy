@@ -1040,6 +1040,11 @@ export class Live {
     return out;
   }
 
+  /** Whether someone holds something whose live edits this connection, new to them, has heard none of yet. */
+  unheard(): boolean {
+    return [...this.holds].some(([conn, ids]) => conn !== this.id && ids.size > 0 && !this.peers.get(conn)?.overlayBoard);
+  }
+
   /** Who holds `id`, if another connection does. */
   holderOf(id: string): Person | null {
     for (const [conn, ids] of this.holds) if (conn !== this.id && ids.has(id)) return this.peers.get(conn)?.person ?? personOf("", "");

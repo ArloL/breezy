@@ -2,8 +2,11 @@
 // other shows them and can go on with them, though the tab that had them is gone.
 import { UNDO_LIMIT } from "./model.ts";
 import type { Steps } from "./model.ts";
+import type { Person } from "./presence.ts";
 import { equalRecords } from "./sync/merge.ts";
+import type { Fields } from "./sync/overlay.ts";
 import type { SyncRecord } from "./sync/records.ts";
+import type { Live } from "./sync/live.ts";
 import type { About } from "./sync/spaces.ts";
 
 type Step = Steps["undos"][number];
@@ -34,6 +37,64 @@ export interface Told {
   news?: News;
   /** A tab without the boards has the news up to here. */
   follow?: { stream: string; n: number };
+  /** Of boards that tabs without the boards show, what others have in hand there; one left out is not known of now. */
+  live?: { [board: string]: InHand };
+  /** Tab `tab`, without the boards, shows `board`. */
+  shows?: { tab: string; board: string | null };
+}
+
+/** What others have not finished on a board. */
+export interface InHand {
+  /** Their live edits, by item. */
+  items: { [id: string]: Fields };
+  /** Who holds what. */
+  taken: { [id: string]: Person };
+}
+
+/** How often the tab with the boards tells what others have in hand, at most. */
+export const LIVE_MS = 300;
+/** How long what a tab said counts, unless it says it again, as it does each second: it may be gone. */
+export const SAID_MS = 5000;
+
+/** What tabs said last, by board or tab, each for SAID_MS. */
+export class Said<T> {
+  private readonly said = new Map<string, { what: T; at: number }>();
+  private readonly now: () => number;
+
+  constructor(now = () => performance.now()) {
+    this.now = now;
+  }
+
+  hear(key: string, what: T): void {
+    this.said.set(key, { what, at: this.now() });
+  }
+
+  get(key: string): T | null {
+    const s = this.said.get(key);
+    return s && this.now() - s.at < SAID_MS ? s.what : null;
+  }
+
+  all(): T[] {
+    return [...this.said.keys()].flatMap((key) => this.get(key) ?? []);
+  }
+
+  /** Forgets what no longer counts; → whether anything was. */
+  sweep(): boolean {
+    const old = [...this.said.keys()].filter((key) => this.get(key) === null);
+    for (const key of old) this.said.delete(key);
+    return old.length > 0;
+  }
+}
+
+/** What others have in hand on `board`, by its space's `live` layer. While a new connection has not heard all of it, what
+ * was `said` before goes on; null when nothing is known. */
+export function inHand(board: string, live: Pick<Live, "current" | "unheard" | "overlay" | "taken" | "holderOf"> | null, said: InHand | null): InHand | null {
+  const items = live?.overlay(board) ?? new Map<string, Fields>(), known = !!live?.current && !live.unheard();
+  if (!known && !said && !items.size) return null;
+  const before = known ? null : said;
+  // a holder not heard from has no name yet
+  const taken = [...(live?.taken() ?? [])].map((id) => [id, live!.holderOf(id)?.device ? live!.holderOf(id)! : said?.taken[id] ?? live!.holderOf(id)!]);
+  return { items: { ...before?.items, ...Object.fromEntries(items) }, taken: { ...(live?.current ? null : before?.taken), ...Object.fromEntries(taken) } };
 }
 
 /** A group as `Ledger` reads it. */
