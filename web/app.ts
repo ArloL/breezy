@@ -1,5 +1,5 @@
 import * as R from "./rules.ts";
-import { Model } from "./model.ts";
+import { Model, type Steps } from "./model.ts";
 import { Input } from "./input.ts";
 import type { Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
@@ -151,15 +151,15 @@ export class App {
     return fitted(b.cards.map((c) => this.view.rectOf(c)), b.lanes, area, text) ?? cornerOn({ x: 0, y: 0 }, area, text);
   }
 
-  /** Shows `board` in place of the one shown, with no undo history, at `cam`, by default as at first. */
-  load(board: Board, cam?: Cam | null) {
+  /** Shows `board` in place of the one shown, at `cam`, by default as at first, with the undo `steps` made on it before. */
+  load(board: Board, cam?: Cam | null, steps?: Steps) {
     this.endEditing();
     this.turn(null);
     this.ui.closeFind();
     this.state.selection = new Set();
     this.made = [];
     this.view.ready = false;
-    this.model.replace(board);
+    this.model.replace(board, steps);
     this.view.openAt(cam ?? this.opening());
   }
 

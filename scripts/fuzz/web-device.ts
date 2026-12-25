@@ -11,7 +11,7 @@ import { command, perform } from "../../web/keys.ts";
 import { clipText, pasted } from "../../web/clip.ts";
 import { DESKTOP, FakeView, fakeHeight, fakePorts, type Screen } from "../../web/test/fakes.ts";
 import type { Person } from "../../web/presence.ts";
-import type { Model } from "../../web/model.ts";
+import { Histories, type Model } from "../../web/model.ts";
 import { Binding } from "../../web/binding.ts";
 import * as R from "../../web/rules.ts";
 import type { Board, Clip } from "../../web/types.ts";
@@ -131,6 +131,8 @@ class WebDevice {
   peer: Peer | null;
   open: { id: string; app: App; model: Model; binding: Binding; session: Session; mouse: Mouse; gestures: Gestures } | null;
   holds: GestureHolds;
+  /** Each board's undo steps, which outlast its being closed, as web/library.ts keeps them. */
+  histories = new Histories();
   declare spaces: Spaces;
   declare collabOf: Group | undefined;
   declare _collab: Collab;
@@ -181,6 +183,7 @@ class WebDevice {
         }
         // as web/library.ts: what was typed on a board deleted elsewhere goes to one of its own
         for (const b of boards) g.store.rescue(b);
+        this.histories.prune((id) => this.spaces.groupOf(id) !== null);
       };
       this.spaces.flushLocal = () => this.open?.binding.flush();
       setInterval(() => this.collab?.tick(), 1000);
@@ -252,7 +255,7 @@ class WebDevice {
     // does the first time, an empty one at ×0.75, but goes to no cards the first sync brings
     const app = new App({ cards: [], lanes: [] }, fakePorts);
     (app.view as FakeView).screen = this.screen;
-    app.load(b);
+    app.load(b, null, this.histories.of(id));
     const model = app.model;
     const binding = new Binding(g.store, model, id, (x) => this.restack(x));
     binding.taken = () => g.live?.taken() ?? new Set();
