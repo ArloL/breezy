@@ -40,6 +40,8 @@ type StepBack = {
   undo: { name: string; after: [number, number]; before: [number, number]; pushed: number; want: [number, number] }[];
   /** A step that changed the lane's width, `w`, and its cards' places with it. */
   resize: { name: string; from: Resized; to: Resized; now: Resized; want: Record<string, [number, number]> }[];
+  /** A step that made card `n`; `text` is what it says now, if not what it said then. */
+  made: { name: string; was: Record<string, [number, number]>; now: Record<string, [number, number]>; text?: string; gone: boolean }[];
   /** `live`: the tops of others' unfinished cards, as the live layer has them. */
   keep: { name: string; was: Record<string, [number, number]>; now: Record<string, [number, number]>; live?: Record<string, number>; open: string; want: number }[];
 };
@@ -57,6 +59,11 @@ for (const c of stepBackCases.resize) test(c.name, () => {
   const b = stepBack(of(c.from), of(c.to), of(c.now));
   assert.deepEqual(Object.fromEntries(b.cards.map((x) => [x.id, [x.x, x.y]])), c.want);
   assert.equal(b.lanes[0]!.w, c.to.w);
+});
+for (const c of stepBackCases.made) test(`an undo of a card made in a step, ${c.name}`, () => {
+  const of = (cards: Record<string, [number, number]>, text = "t") => board(Object.entries(cards).map(([id, [x, y]]) => card(id, { x, y, ...id === "n" ? { text } : {} })), [...lanes, { ...lanes[0]!, id: "m", x: 816 }]);
+  const { n: _, ...before } = c.was, [n] = stepBack(of(c.was), of(before), of(c.now, c.text)).cards.filter((x) => x.id === "n");
+  assert.deepEqual(n && [n.x, n.y, n.text], c.gone ? undefined : [...c.now.n!, c.text ?? "t"]);
 });
 for (const c of stepBackCases.keep) test(c.name, () => {
   const of = (cards: Record<string, [number, number]>) => board(Object.entries(cards).map(([id, [x, y]]) => card(id, { x, y })), lanes);

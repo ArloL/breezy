@@ -80,12 +80,15 @@ const stackedIn = (b: Board, c: Card) =>
 /**
  * An undo or redo of the step `from` → `to` on the board as it is `now`: `rebase`, but a card that kept its lane, its
  * column and its order there was only pushed on by the lane's stacking, which is no change another device made to it.
+ * Nor is any place in its lane to a card the step takes away, one it made: there another's card moved past it or a drag
+ * of it cannot be told from the stacking, so it goes unless it has left the lane or says or looks other than it did.
  */
 export function stepBack(from: Board, to: Board, now: Board): Board {
   const [base, mine] = structuredClone([from, to]);
   const [was, is] = [from, now].map((b) => new Map(b.cards.map((c) => [c.id, { c, l: stackedIn(b, c) }] as const)));
   base.cards.forEach((c, i) => {
     const a = was.get(c.id)!, b = is.get(c.id);
+    if (b && a.l && a.l.id === b.l?.id && !to.cards.some((x) => x.id === c.id)) return void Object.assign(base.cards[i]!, { x: b.c.x, y: b.c.y });
     if (!b || !a.l || !b.l || b.c.x !== a.c.x || b.c.y === a.c.y || a.l.id !== b.l.id || a.l.x !== b.l.x || a.l.y !== b.l.y) return;
     const kept = from.cards.every((d) => {
       const p = was.get(d.id)!, q = is.get(d.id);
