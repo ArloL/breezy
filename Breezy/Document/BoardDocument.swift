@@ -42,13 +42,13 @@ final class BoardDocument: NSDocument {
   /// Where a card is being written.
   var writing: CanvasView? { canvases.first { $0.editing != nil } }
 
-  /// Shows this board in `wc`, whose own board, if any, closes without its window.
-  func take(_ wc: BoardWindowController) {
+  /// Shows this board at `place` in `wc`, whose own board, if any, closes without its window.
+  func take(_ wc: BoardWindowController, at place: Place?) {
     if let old = wc.document as? BoardDocument {
       old.removeWindowController(wc)
       if old.windowControllers.isEmpty { old.close() }
     }
-    wc.show(BoardViewController(model: model, boardID: boardID))
+    wc.show(BoardViewController(model: model, boardID: boardID, at: place))
     addWindowController(wc)
     // AppKit has just made these its document controller's
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
@@ -75,7 +75,7 @@ final class BoardDocument: NSDocument {
 
   /// A window leaves the document before `close()`, so its edit ends and its place is kept here.
   override func removeWindowController(_ windowController: NSWindowController) {
-    (windowController as? BoardWindowController)?.board?.leave()
+    if let wc = windowController as? BoardWindowController, let place = wc.board?.leave() { wc.left[boardID] = place }
     super.removeWindowController(windowController)
     if let c = canvases.first { stack(as: c) }
   }
@@ -88,8 +88,9 @@ final class BoardDocument: NSDocument {
   }
 }
 
-/// Brings back the windows open at quit, whose state holds their board's id. One without a board doesn't come back, nor
-/// does the Boards window that builds before the sidebar had: `applicationDidFinishLaunching` sees to a window.
+/// Brings back the windows open at quit, whose state holds their board's id, several on one board too. One without a board
+/// doesn't come back, nor does the Boards window that builds before the sidebar had: `applicationDidFinishLaunching` sees
+/// to a window.
 final class BoardRestorer: NSObject, NSWindowRestoration {
   static func restoreWindow(
     withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, Error?) -> Void

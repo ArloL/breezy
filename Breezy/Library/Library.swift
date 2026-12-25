@@ -267,43 +267,35 @@ extension Notification.Name {
     if let board = window.windowController as? BoardWindowController, !window.isKeyWindow { board.whenKey.append(show) } else { show() }
   }
 
-  /// Board `id`'s window: the one that shows it, else `window`, which leaves its board for this one, else the one
-  /// without a board, else a new one; nil when there is no such board.
+  /// Shows board `id` in `window`, which leaves its own for it, else in the one without a board, else in a new one,
+  /// whatever other windows show it; nil when there is no such board. It opens at `place`, else where `window` left it,
+  /// else where the board was left last. A new window lies beside `other`, by default the front one.
   @discardableResult
-  func open(_ id: String, in window: BoardWindowController? = nil, display: Bool = true) -> BoardWindowController? {
-    show(id, in: documents.first { $0.boardID == id }?.front ?? window ?? boardless, display: display)
-  }
-
-  /// Shows board `id` in `window`, which leaves its own for it, else in a new one, whatever other windows show it; nil when
-  /// there is no such board.
-  @discardableResult
-  func show(_ id: String, in window: BoardWindowController?, display: Bool = true) -> BoardWindowController? {
+  func open(
+    _ id: String, in window: BoardWindowController? = nil, at place: Place? = nil, beside other: BoardWindowController? = nil, display: Bool = true
+  ) -> BoardWindowController? {
     guard let group = spaces.group(of: id) else { return nil }
-    let open = documents.first { $0.boardID == id }
+    let open = documents.first { $0.boardID == id }, window = window ?? boardless
     let doc = open ?? BoardDocument(boardID: id, store: group.store, history: spaces.history(of: id))
-    let old = windows.compactMap(\.window), from = front?.window
+    let old = windows.compactMap(\.window), from = (other ?? front)?.window
     let wc = window ?? BoardWindowController()
     if open == nil { NSDocumentController.shared.addDocument(doc) }
     if wc.boardID != id {
       if wc === boardless { boardless = nil }
-      doc.take(wc)
+      doc.take(wc, at: place ?? wc.left[id] ?? places[id])
       // a restored window has its own frame; scenarios keep their size
       if window == nil, display, DebugLaunch.control == nil, let from { wc.cascade(from: from, clearOf: old) }
       wire(wc.canvas, to: doc)
-    }
-    if open == nil {
-      wire(doc)
       // what came while the app was closed may have moved all away from where the board opened; once its person has
       // touched it, nothing moves the view under them, as on the web
-      if let was = places[id] {
-        Task { [weak doc, weak wc] in
-          await group.engine.sync()
-          // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
-          doc?.binding.flush()
-          if let board = wc?.board, board.boardID == id, !board.touched, places[id] == was, board.shown(was) == nil { board.fit() }
-        }
+      Task { [weak doc, weak board = wc.board] in
+        await group.engine.sync()
+        // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
+        doc?.binding.flush()
+        board?.synced()
       }
     }
+    if open == nil { wire(doc) }
     liveChanged(group)
     if display {
       wc.showWindow(nil)
@@ -421,25 +413,26 @@ extension Notification.Name {
     }
   }
 
+  /// Opens board `id` in one more window beside `window`, at the view `window` has of it.
+  func openBeside(_ window: BoardWindowController?, _ id: String) {
+    open(id, at: window?.boardID == id ? window?.board?.here : nil, beside: window)
+  }
+
   /// Moves board `id` to `target`; its windows, if open, go on with the copy, each where it was.
   func move(_ id: String, to target: Spaces.Group) {
     let doc = documents.first { $0.boardID == id }, front = doc?.front
     for c in doc?.canvases ?? [] { c.endEditing() }
     doc?.binding.flush()
     front?.board?.keepPlace()
-    let others = (doc?.boardWindows ?? []).filter { $0 !== front }.compactMap { wc in wc.board.map { (wc, $0.here) } }
+    let place = places[id], shown = [front].compactMap { $0 } + (doc?.boardWindows ?? []).filter { $0 !== front }
     // the original's end leaves its window be
     closing.insert(id)
     defer { closing.remove(id) }
     guard let new = spaces.move(id, to: target) else { return }
-    let place = places[id]
-    // a board opens in a window where it was left
-    for (wc, here) in others {
-      places[new] = here
-      show(new, in: wc, display: false)
-    }
+    for wc in windows { wc.left[new] = wc.left[id] }
+    // the front one first, which goes on as the front one
+    for wc in shown { open(new, in: wc, at: wc.board?.here, display: false) }
     places[new] = place
-    if let front { show(new, in: front, display: false) }
   }
 
   /// Closes `group`'s boards and forgets its space on this Mac.

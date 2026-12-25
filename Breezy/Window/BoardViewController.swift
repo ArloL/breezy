@@ -13,6 +13,8 @@ final class BoardViewController: NSViewController {
   private var restored = false
   /// Whether its person has scrolled, zoomed, clicked, pressed a key, chosen a menu command or edited since it opened.
   var touched = false
+  /// Where it opens, and once it has, where it did.
+  private var opened: Place?
   /// Of a board opened with nothing in it, until its first things come: going to them.
   private var onFirst: (() -> Void)?
   /// Keeps where the board is, once the view has been still a moment.
@@ -20,13 +22,13 @@ final class BoardViewController: NSViewController {
   let finder = BoardFinder()
   private lazy var finderClient = BoardFinderClient(canvas: canvas)
 
-  init(model: BoardModel, boardID: String) {
+  init(model: BoardModel, boardID: String, at place: Place?) {
     self.boardID = boardID
+    opened = place
     canvas = CanvasView(model: model)
     super.init(nibName: nil, bundle: nil)
     if model.board.cards.isEmpty && model.board.lanes.isEmpty {
-      let left = Library.shared.places[boardID]
-      onFirst = { [weak self] in self?.reopen(at: left) }
+      onFirst = { [weak self] in self?.reopen(at: place) }
     }
     scrollView.hasHorizontalScroller = true
     scrollView.hasVerticalScroller = true
@@ -85,19 +87,26 @@ final class BoardViewController: NSViewController {
     }
   }
 
-  /// Its first placement, in a window of its size: where it was left, unless the window was restored.
+  /// Its first placement, in a window of its size, unless the window was restored.
   func start() {
     // frames from the board's first placement on: the window's layout before it, a run-loop turn earlier, no frame
     // showed, and a row of it read as the zoom's flicker in every replayed stroke
     scrollView.frames = FrameRecorder(scrollView: scrollView, flight: canvas.core.flight)
     scrollView.frames?.fading = { [weak canvas] in Double(canvas?.host.layer?.animationKeys()?.count ?? 0) }
-    if !restored { reopen(at: Library.shared.places[boardID]) }
+    if !restored { reopen(at: opened) }
+    opened = here
     // from here on, a new zoom shows
     shownZoom = Self.percent(scrollView.magnification)
   }
 
-  /// Ends what goes on here and keeps its place, before its window closes or shows another board.
-  func leave() {
+  /// The board's first sync since it opened here is done: with nothing in sight any more where it opened, it is fitted.
+  func synced() {
+    if !touched, onFirst == nil, shownZoom != nil, let opened, here.isNear(opened), shown(opened) == nil { fit() }
+  }
+
+  /// Ends what goes on here and keeps its place, before its window closes or shows another board; nil before its first
+  /// placement.
+  func leave() -> Place? {
     canvas.endEditing()
     // its window can go in mid-drag, and another on the board would find the drag still under way
     if canvas.drag != nil {
@@ -115,7 +124,8 @@ final class BoardViewController: NSViewController {
     keepPlace()
     keeping?.cancel()
     // what its views do as they go moves no place
-    shownZoom = nil
+    defer { shownZoom = nil }
+    return shownZoom == nil ? nil : here
   }
 
   /// Shows the board from world point `origin` at the top left, at `zoom`: past the board's margin too.
@@ -168,6 +178,7 @@ final class BoardViewController: NSViewController {
     restored = true
     place(origin: origin, zoom: zoom)
     if shown(here) == nil { fit() }
+    opened = here
   }
 
   /// Out of sight, the board keeps no card bitmaps: the app is meant to stay open in the
