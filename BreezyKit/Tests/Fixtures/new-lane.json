@@ -23,5 +23,8 @@
   { "name": "nobody saying where, after one out of view: right of it", "lanes": [[-288, 0, 288, 720]], "after": [0], "want": [24, 0] },
   { "name": "nobody saying where, after one far out of view: right of it", "lanes": [[5000, 0, 288, 720]], "after": [0], "want": [5328, 0] },
   { "name": "nobody saying where, after one out of view, one made before it in view: right of the last", "lanes": [[0, 0, 288, 720], [5000, 0, 288, 720]], "after": [0, 1], "want": [5328, 0] },
-  { "name": "nobody saying where, with none made before: in the nearest open spot", "lanes": [[0, 0, 288, 720]], "want": [-312, 0] }
+  { "name": "nobody saying where, with none made before: right of the others", "lanes": [[0, 0, 288, 720]], "want": [312, 0] },
+  { "name": "nobody saying where, with none made before: right of the one furthest right, tops level with it", "lanes": [[312, 48, 288, 720], [0, 0, 288, 720]], "want": [624, 48] },
+  { "name": "nobody saying where, with the one made gone: right of the others", "lanes": [[0, 0, 288, 720]], "after": [9], "want": [312, 0] },
+  { "name": "nobody saying where, with none made before and a loose card right of the others: a grid clear of the card", "lanes": [[0, 0, 288, 720]], "cards": [[330, 400]], "want": [600, 0] }
 ]

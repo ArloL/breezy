@@ -147,6 +147,17 @@ test("on a phone, whose view goes to each new lane, they stand from left to righ
   assert.deepEqual(places(a), WEEK);
 });
 
+test("a phone's first new lane since the board was opened goes right of the lanes another made, in sight", async () => {
+  const lane = (id: string, x: number) => ({ id, x, y: 0, w: R.LANE_W, h: R.LANE_H, title: id });
+  const { a, view } = app({ cards: [], lanes: [lane("Mon", 0), lane("Tue", 312)] });
+  view.screen = PHONE;
+  named(a, "Wed", () => a.newLane());
+  assert.deepEqual(places(a), WEEK);
+  await still(view);
+  const l = view.toScreen(a.model.board.lanes.at(-1)!), r = view.area();
+  assert.ok(l.x >= r.left && l.x < r.right && l.y >= r.top && l.y < r.bottom, JSON.stringify({ l, r }));
+});
+
 test("with the last lane made undone or on another board, a new one goes where it is asked for; out of view, right of it unless a pointer says where (#668)", () => {
   const { a, view } = app();
   const at = { x: 700, y: 400 }, first = named(a, "Mon", () => a.newLane(at)), was = [first.x, first.y];
