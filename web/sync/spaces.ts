@@ -1,16 +1,17 @@
 // A device's groups of boards: its own, which never sync, and one per space it joined, each a store with its saver
 // and engine, as BreezyKit's Spaces; see the spaces design.
-import { Store, withFreshIDs } from "./store.ts";
+import { followed, Store, withFreshIDs } from "./store.ts";
 import type { StoreState } from "./store.ts";
 import { Saver } from "./saver.ts";
 import { SyncEngine, unreached } from "./engine.ts";
-import type { Transport } from "./engine.ts";
+import type { Status, Transport } from "./engine.ts";
 import { Live } from "./live.ts";
 import type { Me, Socket } from "./live.ts";
 import { encode, decode } from "./base64.ts";
 import { randomBytes } from "./crypto.ts";
 import type { Invite, SpaceKeys } from "./crypto.ts";
 import type { PeerTransport } from "./direct.ts";
+import type { SyncRecord } from "./records.ts";
 
 /** Where the groups' states are kept, a key each. */
 export interface StateStorage {
@@ -38,7 +39,12 @@ export interface SpacesOptions {
   peerTransport?: (() => PeerTransport) | null;
   /** Each space's connection to its relay in the tab the boards came from, which this one's replaces. */
   relays?: Record<string, string>;
+  /** For a tab that follows the one with the boards. */
+  following?: boolean;
 }
+
+/** What a group's records don't say of it, for a tab that follows. */
+export type About = Pick<StoreState, "server" | "space" | "secret" | "invitedName"> & { status: Status };
 
 export const LOCAL_NAME = "On this device";
 export const UNNAMED = "Shared Space";
@@ -51,14 +57,19 @@ export class Group {
   /** The space's live layer, once its server names a relay. */
   live: Live | null;
 
-  constructor(key: string, store: Store, engine: SyncEngine, saver: Saver) {
-    Object.assign(this, { key, store, engine, saver });
+  constructor(key: string) {
+    this.key = key;
     this.live = null;
   }
 
   /** Null for On this device. */
   get space(): string | null {
     return this.store.state.space;
+  }
+
+  get about(): About {
+    const { server, space, secret, invitedName } = this.store.state;
+    return { server, space, secret, invitedName, status: this.engine.status };
   }
 
   get name(): string {
@@ -68,6 +79,8 @@ export class Group {
 
 const keyOf = (state: StoreState | null | undefined) => (state?.space ? `space:${state.space}` : "local");
 
+const spacesIn = (saved: Saved) => Object.entries(saved as { [key: string]: StoreState | null | undefined }).filter((e): e is [string, StoreState] => e[0].startsWith("space:") && !!e[1]?.space);
+
 export class Spaces {
   storage: StateStorage;
   transport: SpacesOptions["transport"];
@@ -76,6 +89,9 @@ export class Spaces {
   now: SpacesOptions["now"];
   relays: NonNullable<SpacesOptions["relays"]>;
   readOnly: boolean;
+  /** Another tab has the boards: this one shows them as it `heard`, and saves and syncs nothing; what it changes waits in
+   * its stores until it has them. */
+  following: boolean;
   fresh: boolean;
   lastServer: string | null;
   /** This device as others in its spaces see it. */
@@ -91,6 +107,8 @@ export class Spaces {
   onSyncNote: (g: Group, what: string, data?: { [k: string]: number | string | boolean }) => void;
   /** After a store changed, as what waits to be pushed may have. */
   onDirty: () => void;
+  /** Before board `id` goes from where it was, as it is `to` in another space now. */
+  onMoved: (id: string, to: string) => void;
   /** After a save fails. */
   onSaveError: (error: unknown) => void;
   /** Called before merging, so that edits not yet in a store get there first. */
@@ -103,23 +121,30 @@ export class Spaces {
   /** The groups in `storage`, after moving a store from before spaces among them; `fresh` when it held nothing but
    * the owner's stamp, written as the tab took the boards. */
   static async open(storage: StateStorage, options: SpacesOptions = {}): Promise<Spaces> {
-    const all: Saved = await storage.loadAll();
+    const all = await Spaces.load(storage, options.following);
     const fresh = Object.keys(all).every((k) => k === "owner");
-    if (all.space) {
-      const key = keyOf(all.space);
-      if (!all[key]) {
-        await storage.save(key, all.space);
-        all[key] = all.space;
-      }
-      await storage.remove("space");
-      delete all.space;
-    }
     const spaces = new Spaces(storage, all, options);
     spaces.fresh = fresh;
     return spaces;
   }
 
-  constructor(storage: StateStorage, states: Saved = {}, { transport, readOnly = false, socket, now, peerTransport, relays = {} }: SpacesOptions = {}) {
+  /** What `storage` has, a store from before spaces moved among the groups', there too unless a tab that is `following`
+   * asks. */
+  static async load(storage: StateStorage, following = false): Promise<Saved> {
+    const all: Saved = await storage.loadAll();
+    if (all.space) {
+      const key = keyOf(all.space);
+      if (!all[key]) {
+        if (!following) await storage.save(key, all.space);
+        all[key] = all.space;
+      }
+      if (!following) await storage.remove("space");
+      delete all.space;
+    }
+    return all;
+  }
+
+  constructor(storage: StateStorage, states: Saved = {}, { transport, readOnly = false, socket, now, peerTransport, relays = {}, following = false }: SpacesOptions = {}) {
     this.storage = storage;
     this.transport = transport;
     this.socket = socket;
@@ -127,31 +152,103 @@ export class Spaces {
     this.now = now;
     this.relays = { ...relays };
     this.readOnly = readOnly;
+    this.following = following;
     this.fresh = false;
     this.paused = [];
     this.lastServer = typeof states.server === "string" ? states.server : null;
-    const me = states.me;
-    this.me = decode(me?.device)?.length === 16 && typeof me!.name === "string" ? { device: me!.device as string, name: me!.name as string } : { device: encode(randomBytes(16)), name: "" };
-    if (!me && !readOnly) storage.save("me", this.me).catch(() => {});
+    this.me = this.meIn(states);
     this.onLive = () => {};
     this.onRefused = () => {};
     this.onChange = () => {};
     this.onStatus = () => {};
     this.onSyncNote = () => {};
     this.onDirty = () => {};
+    this.onMoved = () => {};
     this.onSaveError = () => {};
     this.flushLocal = () => {};
-    this.local = this.make("local", new Store(states.local ?? undefined));
-    this.spaces = Object.entries(states as { [key: string]: StoreState | null | undefined })
-      .filter(([k, s]) => k.startsWith("space:") && s?.space)
-      .map(([k, s]) => this.make(k, new Store(s!)));
+    const store = (s?: StoreState | null) => new Store(following && s ? followed(s) : s ?? undefined);
+    this.local = this.make("local", store(states.local));
+    this.spaces = spacesIn(states).map(([k, s]) => this.make(k, store(s)));
+  }
+
+  /** This device as `states` have it, or a new one, saved. */
+  private meIn({ me }: Saved): Me {
+    if (decode(me?.device)?.length === 16 && typeof me!.name === "string") return { device: me!.device as string, name: me!.name };
+    const made = { device: encode(randomBytes(16)), name: "" };
+    if (!me && !this.readOnly && !this.following) this.storage.save("me", made).catch(() => {});
+    return made;
+  }
+
+  /** Another tab has the boards now: from here on this one follows, from what it has. */
+  follow(): void {
+    this.following = true;
+    this.paused = [];
+    for (const g of this.groups()) this.equip(g, new Store(followed(g.store.state)));
+  }
+
+  /** What the tab with the boards said of `groups`, `whole` when of all there are. */
+  heard(groups: { [key: string]: { about: About; records: { [id: string]: SyncRecord } } | null }, whole = false): void {
+    const gone = this.spaces.filter((g) => groups[g.key] === null || (whole && !groups[g.key]));
+    this.spaces = this.spaces.filter((g) => !gone.includes(g));
+    const all = Object.entries(groups).flatMap(([key, heard]) => {
+      if (!heard) return [];
+      let g = key === "local" ? this.local : this.spaces.find((g) => g.key === key);
+      if (!g) this.spaces.push(g = this.make(key, new Store()));
+      const { status, ...about } = heard.about;
+      Object.assign(g.store.state, about);
+      g.engine.status = status;
+      return [[g, heard.records]] as const;
+    });
+    // a board that went from one to another is where it went first
+    for (const [g, records] of all) g.store.heard(records, whole);
+    for (const [g] of all) this.onStatus(g);
+  }
+
+  /** This tab has the boards now, as `saved`, and what it changed while it followed. The groups stay the same, as whoever
+   * is asked something of one, or shows one, has it in hand. */
+  own(saved: Saved, relays: NonNullable<SpacesOptions["relays"]> = {}): void {
+    this.following = this.readOnly = false;
+    this.relays = { ...relays };
+    this.lastServer = typeof saved.server === "string" ? saved.server : null;
+    this.me = this.meIn(saved);
+    const were = new Map(this.groups().map((g) => [g.key, g])), changed: [Store, Store][] = [];
+    const next = ([["local", saved.local], ...spacesIn(saved)] as const).map(([key, state]) => {
+      const g = were.get(key!), store = new Store(state ?? undefined);
+      if (!g) return this.make(key!, store);
+      changed.push([store, g.store]);
+      this.equip(g, store);
+      return g;
+    });
+    this.spaces = next.slice(1);
+    for (const [store, mine] of changed) store.adopt(mine);
   }
 
   make(key: string, store: Store): Group {
+    const g = new Group(key);
+    this.equip(g, store);
+    return g;
+  }
+
+  /** Gives `g` `store`, with a saver and an engine of its own; those it had do nothing more, whatever they still wait
+   * for. */
+  private equip(g: Group, store: Store): void {
+    const { store: old, engine: before, saver: last, live } = g, none = () => {};
+    if (old) {
+      old.onDirty = old.onChange = none;
+      last.enabled = false;
+      before.stopped = true;
+      before.abort?.abort();
+      clearTimeout(before.timer);
+      before.onStatus = before.note = before.onRelay = before.onPushing = before.onPushed = before.onPulled = before.flushLocal = none;
+      live?.close();
+      g.live = null;
+    }
     const engine = new SyncEngine(store, { ...(this.transport ? { transport: this.transport } : {}), ...(this.now ? { now: this.now } : {}) });
-    const saver = new Saver(() => this.storage.save(key, store.state));
-    saver.enabled = !this.readOnly;
-    const g = new Group(key, store, engine, saver);
+    const saver = new Saver(() => this.storage.save(g.key, store.state));
+    saver.enabled = !this.readOnly && !this.following;
+    if (before) engine.status = before.status;
+    engine.stopped = this.following;
+    Object.assign(g, { store, engine, saver });
     saver.onError = (error) => this.onSaveError(error);
     store.onDirty = () => {
       saver.schedule();
@@ -177,7 +274,6 @@ export class Spaces {
     engine.onPulled = (cursor) => g.live?.noteCursor(cursor, store.state.epoch);
     // the live layer connects at once rather than after the first sync names the relay
     if (store.state.relay) engine.noteRelay(store.state.relay);
-    return g;
   }
 
   /** Replaces the group's live layer with one on `relay`, or none; the keys take a moment. */
@@ -282,6 +378,7 @@ export class Spaces {
     const created = target.store.createBoard(title, withFreshIDs(source.store.board(id)));
     await target.saver.flush();
     if (target.saver.failed) return null;
+    this.onMoved(id, created);
     source.store.deleteBoard(id);
     return created;
   }

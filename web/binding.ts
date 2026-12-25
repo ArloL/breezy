@@ -37,6 +37,9 @@ export class Binding {
   taken: () => ReadonlySet<string>;
   editing: () => string | null;
   blocked: (b: Board, kept: boolean) => void;
+  /** Set while what comes in is the same person's, from another tab: goes on with the edit of a card changed there, which
+   * nothing was typed into here, on the board as `b`. */
+  afresh: ((b: Board, id: string) => void) | null = null;
   /** After others' changes came in under that card, `was` before; without what was typed, all would stand as in `began`. */
   under: (was: Card, began: R.Layout) => void = () => {};
   /** The board as drawn, others' live edits over it. */
@@ -172,7 +175,11 @@ export class Binding {
     const id = this.editing();
     if (!id) return;
     const mine = R.card(model.board, id), now = R.card(this.waiting, id);
-    if (!now || mine?.text !== now.text || (mine.notes ?? "") !== (now.notes ?? "")) return this.leave(id);
+    if (!now || mine?.text !== now.text || (mine.notes ?? "") !== (now.notes ?? "")) {
+      const was = R.card(model.start!, id);
+      if (this.afresh && now && mine && was?.text === mine.text && (was.notes ?? "") === (mine.notes ?? "")) return this.afresh(this.stored(), id);
+      return this.leave(id);
+    }
     const raw = this.waiting, was = R.card(model.start!, id);
     /** The board as others have it, with the card as `c`: not grown by what is typed here, for an undo to go back to. */
     const before = (c?: Card) => {

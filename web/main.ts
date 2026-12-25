@@ -12,8 +12,9 @@ import type { Clip } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
 import { answered, Library } from "./library.ts";
 import type { Goods } from "./library.ts";
-import { ownBoards } from "./owner.ts";
-import { loadState, saveState, takeBoards } from "./sync/idb.ts";
+import type { Told } from "./follow.ts";
+import { ownBoards, speaks } from "./owner.ts";
+import { bar, loadState, saveState, takeBoards } from "./sync/idb.ts";
 import { ask, putAway } from "./sheet.ts";
 import { View, WHEEL_REST } from "./view.ts";
 import { WheelFrames } from "./frames.ts";
@@ -364,64 +365,124 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
-  let waits = 0, waited = false, opened: Promise<Library> | undefined, ending: Promise<unknown> | undefined, gave: Goods | undefined;
-  const phone = matchMedia("(pointer: coarse)").matches;
+  // a phone's tab waits behind a sheet, and loads again once another took the boards; a computer's follow the one with them
+  const phone = matchMedia("(pointer: coarse)").matches || !globalThis.BroadcastChannel || !navigator.locks;
+  const wire = globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards");
+  const channel: Pick<BroadcastChannel, "onmessage" | "postMessage"> = { onmessage: null, postMessage: (data) => wire.postMessage(data) };
+  let library: Library | undefined, opened: Promise<unknown> = Promise.resolve();
+  /** One after another, each on what the one before left. */
+  const next = <T>(what: () => T | Promise<T>) => {
+    const done = opened.then(what);
+    opened = done.catch((error) => console.warn(error));
+    return done;
+  };
+  /** Counts the waits for the boards; asks for them in this one. */
+  let waits = 0, useHere: ((soft?: boolean) => void) | undefined;
+  /** This tab has the boards, or will in a moment; it asked for them; its person asked as it couldn't yet; a sheet waits. */
+  let owns = false, asking = false, wanted = false, sheet = false;
+  const owner = () => loadState("owner").catch(() => null);
+  const say = async (failed: boolean) => {
+    sheet = true;
+    // shown again until the boards come, as the other tab may not answer
+    for (const wait = waits; wait === waits;) {
+      await ask(failed
+        ? { title: "Boards can’t be opened", message: "This device’s storage isn’t taking changes.", ok: "Try Again", cancel: null }
+        : { title: "Breezy is open in another tab", ok: "Use Here", cancel: null });
+      if (wait === waits) useHere!();
+    }
+  };
+  const unsay = () => {
+    if (sheet) putAway();
+    sheet = false;
+  };
+  /** Whether the tab with the boards is of this version: one that takes them now says so in a moment. */
+  const alike = async () => speaks(await owner()) || (await new Promise((r) => setTimeout(r, 300)), speaks(await owner()));
+  /** The person is at this tab: it asks for the boards; `soft` if it only shows. */
+  const go = async (soft = false) => {
+    if (phone || owns || asking || sheet) return;
+    if (!useHere) return void (wanted ||= !soft);
+    asking = !soft;
+    const wait = waits, same = await alike();
+    if (wait !== waits || sheet) return;
+    if (same) useHere(soft);
+    else if (!soft) void say(false);
+  };
+  const tabs = phone ? undefined : { post: (told: Told) => wire.postMessage(told), ask: () => void go() };
+  if (wire) wire.onmessage = (e: MessageEvent<Told>) => (e.data.news || e.data.follow ? library?.hear(e.data) : channel.onmessage?.call(wire, e));
+  if (!phone) {
+    bar();
+    addEventListener("focus", () => void go());
+    for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => void go(), { capture: true, passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      library?.askNews();
+      void go(!document.hasFocus());
+    });
+  }
+  /** The page has just opened, or come back from the browser's cache: it may be where its person is. */
+  let shown = true;
+  addEventListener("pageshow", (e) => (shown ||= e.persisted));
   const goods = await ownBoards<Goods>({
     locks: globalThis.BroadcastChannel && navigator.locks,
-    channel: globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards"),
+    channel,
     page: globalThis,
     inPlace: !phone,
+    idle: () => document.hidden,
     stamp: {
       write: (id, held) => {
-        if (waited) putAway();
-        waited = false;
+        unsay();
         const wait = ++waits;
         // no phone checks it: a page iOS froze as it read first would keep every other from the store
         if (phone) return void saveState("owner", id).catch(() => {});
         return answered(app, takeBoards(id, held), () => wait === waits && putAway());
       },
-      read: () => loadState("owner").catch(() => null),
+      read: owner,
     },
-    waiting: async (useHere, failed) => {
-      if (failed) app.flight.note("decision", "boards not taken");
+    waiting: async (use, failed) => {
       const wait = ++waits;
-      waited = true;
-      // 1 s, should storage not answer
-      await Promise.race([ending, new Promise((r) => setTimeout(r, 1000))]);
-      const unsaved = (await opened)?.unsaved;
-      const message = unsaved ? `Not saved here: “${unsaved}”` : unsaved === "" ? "The last change here wasn’t saved." : "";
-      // shown again until the boards come, as the other tab may not answer
-      while (wait === waits) {
-        await ask(failed
-          ? { title: "Boards can’t be opened", message: ["This device’s storage isn’t taking changes.", message].filter(Boolean).join(" "), ok: "Try Again", cancel: null }
-          : { title: "Breezy is open in another tab", message, ok: "Use Here", cancel: null });
-        useHere();
-      }
+      [useHere, asking, owns] = [use, false, false];
+      unsay();
+      if (failed) app.flight.note("decision", "boards not taken");
+      if (failed || phone) return say(failed);
+      if (!(await alike())) return wait === waits && say(false);
+      await next(async () => {
+        if (wait !== waits) return;
+        if (library?.owns) library.follow();
+        library ??= await Library.open(app, { tabs, following: true });
+      });
+      if (wait !== waits) return;
+      if (shown) void go(!document.hasFocus() || document.hidden);
+      else if (wanted) void go();
+      shown = wanted = false;
     },
     handOver: async (stays) => {
-      const library = (await opened)!;
-      if (!stays) return void (await library.handOver());
+      [useHere, owns] = [undefined, false];
+      if (!stays) return next(() => library!.handOver()).then(() => {});
       app.flight.note("decision", "boards given");
-      const given = (ending = library.give());
-      return (gave = await given);
+      return next(() => library!.give());
     },
     handedOver: () => location.reload(),
     lost: () => {
       app.flight.note("decision", "boards lost");
-      ending = opened!.then((library) => (library.pause(), library.lose()));
+      void next(() => library!.lose());
     },
     away: () => {
       app.flight.note("decision", "boards paused");
-      void opened!.then((library) => library.pause());
+      void next(() => library!.pause());
     },
     back: (changed, goods) => {
       app.flight.note("decision", "boards back", { changed });
-      // not taken after all, or by a tab that is gone: this one's steps are the last ones only if none had them since
-      if (!changed) goods ??= gave;
-      gave = undefined;
-      opened = opened!.then((library) => (changed || library.ended.signal.aborted ? library.reopen(goods) : library.resume()));
+      [owns, wanted, shown] = [true, false, false];
+      void next(async () => {
+        if (phone) library = changed ? await library!.reopen() : library!.resume();
+        else if (library!.owns && !changed) library!.resume();
+        else await library!.own(goods, !changed);
+      });
     },
   });
-  opened = Library.open(app, goods);
-  await opened;
+  [owns, wanted, shown] = [true, false, false];
+  await next(async () => {
+    if (library) await library.own(goods);
+    else library = await Library.open(app, { goods, tabs });
+  });
 }

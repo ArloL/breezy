@@ -17,7 +17,9 @@ import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
-import type { Steps } from "./model.ts";
+import { Ledger } from "./follow.ts";
+import type { News, Told } from "./follow.ts";
+import type { Way } from "./history.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
@@ -28,10 +30,17 @@ import type { Board, Cam, Point, Rect } from "./types.ts";
 type Group = ReturnType<Spaces["groups"]>[number];
 type Session = ReturnType<Collab["open"]>;
 
-/** What one tab gives another along with the boards: the steps made on each, and `Spaces`' `relays`. */
+/** What one tab gives another along with the boards: `Spaces`' `relays`, and which was its last news. */
 export interface Goods {
-  steps: Map<string, Steps>;
   relays: Record<string, string>;
+  stream: string;
+  n: number;
+}
+
+/** How a tab that shares the boards with others on a computer reaches them, and `ask`s for the boards. */
+export interface Tabs {
+  post: (told: Told) => void;
+  ask: () => void;
 }
 
 const MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
@@ -61,19 +70,21 @@ export const answered = <T>(app: App, answer: Promise<T>, unsay = putAway) => or
 
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
-  static async open(app: App, goods?: Goods) {
+  /** `following` when another tab has them. */
+  static async open(app: App, { goods, tabs, following = false }: { goods?: Goods; tabs?: Tabs; following?: boolean } = {}) {
     let spaces: Spaces, saved = {};
     try {
-      spaces = await answered(app, Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }, { relays: goods?.relays }));
+      spaces = await answered(app, Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }, { relays: goods?.relays, following }));
     } catch (error) {
       // saving now could overwrite boards that failed to load
       console.warn("boards not loaded", error);
-      spaces = new Spaces(storage, {}, { readOnly: true });
+      spaces = new Spaces(storage, {}, { readOnly: true, following });
     }
-    const left = new Left(saved, spaces.readOnly ? async () => {} : storage.save), lib = new Library(app, spaces, left, goods?.steps);
+    const save: typeof storage.save = async (key, value) => void (spaces.readOnly || spaces.following || await storage.save(key, value));
+    const left = new Left(saved, save), lib = new Library(app, spaces, left, tabs);
     lib.invite = (saved as { invite?: string | null }).invite ?? null;
     const link = linked();
-    if (spaces.fresh && !link) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
+    if (spaces.fresh && !link && !following) spaces.local.store.createBoard("Sample", withFreshIDs(sampleBoard()));
     if (link && !lib.beside) left.open = null;
     lib.renderList();
     if (left.open) lib.open(left.open);
@@ -82,6 +93,8 @@ export class Library {
     lib.going = false;
     lib.enter();
     spaces.syncAll();
+    if (following) lib.askNews();
+    else lib.beginNews();
     return lib;
   }
 
@@ -104,8 +117,23 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
-  /** Not kept by `reopen` unless given along: another tab's steps may be the last ones. */
-  private readonly histories: Histories;
+  private readonly histories = new Histories();
+  private readonly tabs: Tabs | undefined;
+  private readonly ledger = new Ledger();
+  /** Whether a tab follows this one, so that there is someone to tell. */
+  private followers = false;
+  private telling = false;
+  /** Whose news this tab last missed some of, and when it asked for all. */
+  private asked = { stream: "", at: 0 };
+  /** The boards moved since the last news, and all this tab heard of or moved itself. */
+  private moving: { [board: string]: string } = {};
+  private readonly moved = new Map<string, string>();
+  /** What waits for this tab to have the boards. */
+  private due: (() => void)[] = [];
+  /** Undo and Redo asked for before it had them, and the last step made here then. */
+  private ways: { way: Way; made: unknown }[] = [];
+  /** Whether what a gesture has is yet to be held, as it began before the boards came. */
+  private ungripped = false;
   /** The open board's camera and size, right of the drawer, as opened or last kept, and whether that is its place in `left`. */
   kept?: { cam: Cam; size: Size; saved: boolean };
   /** Until the open board's first sync is in, or, of one that opened empty, its first things, or its person touches anything:
@@ -123,14 +151,12 @@ export class Library {
   private link: string | null = null;
   /** An opened invite link not yet joined or refused, offered on the list. */
   private invite: string | null = null;
-  /** As another tab has the boards and this one couldn't save its last change: the card then written, or "". */
-  unsaved: string | null = null;
   /** Aborted as the Library ends, taking its listeners and timers with it. */
   ended: AbortController;
 
-  constructor(app: App, spaces: Spaces, left: Left, steps?: Map<string, Steps>) {
+  constructor(app: App, spaces: Spaces, left: Left, tabs?: Tabs) {
     this.app = app;
-    this.histories = new Histories(steps);
+    this.tabs = tabs;
     this.left = left;
     this.spaces = spaces;
     this.ended = new AbortController();
@@ -156,11 +182,22 @@ export class Library {
       if (g === this.group) this.arrived();
       this.renderStatus();
       app.ui.updateSync();
+      this.tellSoon();
     };
     // its sync engines' decisions, with the space they are of, for whoever debugs a sync that never settled
     spaces.onSyncNote = (g, what, data) => app.flight.note("sync", what, { space: g.space ?? "local", ...data });
     // the scenarios settle once nothing waits to be pushed: the status says it only offline
-    spaces.onDirty = () => (document.body.dataset.waiting = String(spaces.spaces.reduce((n, g) => n + g.store.pending().length, 0)));
+    spaces.onDirty = () => {
+      const waiting = spaces.spaces.reduce((n, g) => n + g.store.pending().length, 0);
+      if (!spaces.following) document.body.dataset.waiting = String(waiting);
+      // something was changed here all the same
+      else if (waiting || spaces.local.store.pending().length) this.tabs?.ask();
+      this.tellSoon();
+    };
+    spaces.onMoved = (id, to) => {
+      this.moved.set(id, to);
+      this.moving[id] = to;
+    };
     spaces.onSaveError = (error) => {
       console.warn("boards not saved", error);
       app.flight.note("error", "save failed", thrown(error));
@@ -170,7 +207,10 @@ export class Library {
     const signal = this.ended.signal;
     const timers = [setInterval(() => !document.hidden && spaces.syncAll({ polling: true }), 5000), setInterval(() => this.tick(), 1000)];
     signal.addEventListener("abort", () => timers.forEach(clearInterval));
-    spaces.onLive = () => this.liveChanged();
+    spaces.onLive = () => {
+      this.grip();
+      this.liveChanged();
+    };
     app.onSelect = () => this.updateLive();
     app.tell = tell;
     document.addEventListener("visibilitychange", () => {
@@ -219,25 +259,211 @@ export class Library {
     return this.spaces.stop();
   }
 
-  /** Saves what is pending and ends, for another tab to go on with the boards and what this returns; the page waits then,
-   * showing none. */
+  /** Whether this tab has the boards. */
+  get owns() {
+    return !this.spaces.following;
+  }
+
+  /** Saves what is pending, for another tab to go on with the boards and what this returns; this one follows it, showing
+   * what it showed. */
   async give(): Promise<Goods> {
-    const typed = this.typed();
+    const typed = this.typed(), savers = this.spaces.groups().map((g) => g.saver);
     this.endGesture();
     this.binding?.flush();
-    const goods = { steps: this.histories.boards, relays: this.spaces.connections() }, saved = this.spaces.stop();
-    this.clear();
+    this.tell();
+    const { stream, n } = this.ledger, goods = { relays: this.spaces.connections(), stream, n }, saved = this.spaces.stop();
+    this.follow();
     await saved;
-    this.miss(typed);
+    this.miss(typed, savers);
     return goods;
   }
 
-  /** Ends, paused as another tab took the boards from this one unasked. */
-  async lose() {
-    const typed = this.typed();
-    await this.spaces.flushAll();
-    this.miss(typed);
-    this.clear();
+  /** Another tab took the boards from this one unasked, which saves nothing any more: follows that one. */
+  lose() {
+    const typed = this.typed(), savers = this.spaces.groups().map((g) => g.saver);
+    this.endGesture();
+    this.binding?.flush();
+    const saved = this.spaces.flushAll();
+    this.follow();
+    this.askNews();
+    void saved.then(() => this.miss(typed, savers));
+  }
+
+  /** Shows the boards as the tab that has them tells of them, from what this one has. */
+  follow() {
+    this.ledger.note(this.noted(), this.histories.boards);
+    this.spaces.follow();
+    this.attach();
+    this.app.others(new Map(), new Map());
+    this.showPresence(true);
+    for (const span of document.querySelectorAll<HTMLElement>(".boards-list .people")) {
+      span.replaceChildren();
+      delete span.dataset.people;
+    }
+  }
+
+  /** Has the boards: as saved, with what was done here while they were on their way. `goods` came along from the tab that
+   * had them, unless none did; `same` when this one had them last. */
+  async own(goods?: Goods, same = false) {
+    let saved: Awaited<ReturnType<typeof Spaces.load>> | null = null;
+    try {
+      saved = await answered(this.app, Spaces.load(storage));
+    } catch (error) {
+      console.warn("boards not loaded", error);
+    }
+    const { app, spaces, binding } = this, made = this.made();
+    binding?.flush();
+    if (saved) spaces.own(saved, goods?.relays);
+    // as at a start: saving could overwrite what failed to load
+    else [spaces.readOnly, spaces.following] = [true, false];
+    this.left.join(saved ?? {});
+    this.invite = (saved?.invite as string | null | undefined) ?? null;
+    this.ungripped = true;
+    this.attach();
+    if (this.id) this.left.open = this.id;
+    // its followers are there still if no one had them since
+    this.followers = !!goods || (same && this.followers);
+    if (!same && !(goods?.n === this.ledger.n && goods.stream === this.ledger.stream)) this.beginNews();
+    this.pruneSteps();
+    if (this.listShows) this.renderList();
+    this.updateLive();
+    app.ui.updateSync();
+    spaces.syncAll();
+    const { ways, due } = this;
+    [this.ways, this.due] = [[], []];
+    // not over what was begun after it was asked for
+    for (const { way, made: then } of ways) if (!app.model.inGesture && made === then) app[way]();
+    for (const go of due) go();
+    this.tellSoon();
+  }
+
+  /** Resolves once this tab has the boards, which it asks for. */
+  private had(): Promise<void> | void {
+    if (this.owns) return;
+    const had = new Promise<void>((resolve) => this.due.push(resolve));
+    this.tabs?.ask();
+    return had;
+  }
+
+  /** The last step on the open board that no news has: made here, while this tab followed. */
+  private made() {
+    const last = this.app.model.undos.at(-1);
+    return last && !this.ledger.has(this.id!, last) ? last : null;
+  }
+
+  /** Whether undo or redo, `way`, has to wait for the boards: the last step may be on its way with them. */
+  later(way: Way): boolean {
+    if (this.owns || !this.id) return false;
+    this.ways.push({ way, made: this.made() });
+    this.tabs?.ask();
+    return true;
+  }
+
+  /** Puts the open board, shown as before, on its group's store and engine of now. */
+  private attach() {
+    this.holds = new GestureHolds();
+    this.collabs = new WeakMap();
+    this.session?.close();
+    this.session = null;
+    if (!this.id) return;
+    const group = this.spaces.groupOf(this.id);
+    if (!group || !this.binding) return this.gone();
+    this.group = group;
+    this.binding.store = group.store;
+    this.meet(this.id);
+    this.pullOwn();
+  }
+
+  /** Takes in what another tab of this device changed, under a gesture too. */
+  private pullOwn() {
+    const { binding, app } = this;
+    if (!binding) return;
+    // the same person's words: the card goes on with them, as no one else has it
+    binding.afresh = (b, id) => {
+      const name = app.state.editing!.name;
+      app.cancelEditing(b);
+      app.beginEdit(id, name);
+    };
+    binding.pull();
+    binding.afresh = null;
+  }
+
+  /** Holds what the gesture under way has, once the space's live layer is there. */
+  private grip() {
+    if (!this.ungripped || !this.live) return;
+    this.ungripped = false;
+    const { editing, renaming, held } = this.app.state, ids = editing ? [editing.id] : renaming ? [renaming] : [...held];
+    if (this.app.model.inGesture && ids.length && !this.session?.held) this.session?.hold(ids);
+  }
+
+  /** The open board is gone: to where it was moved, or none shows. */
+  private gone() {
+    const to = this.moved.get(this.id!), place = this.left.place(this.id!);
+    if (!to || !this.spaces.groupOf(to)) return this.close();
+    this.keepPlace();
+    if (place) this.left.keepPlace(to, this.left.place(this.id!) ?? place);
+    this.open(to);
+  }
+
+  private noted() {
+    return this.spaces.groups().map((g) => ({ key: g.key, about: g.about, records: g.store.state.records }));
+  }
+
+  /** Tells the tabs that follow, once this task is done, what changed. */
+  private tellSoon() {
+    if (this.telling || !this.followers) return;
+    this.telling = true;
+    queueMicrotask(() => {
+      this.telling = false;
+      this.tell();
+    });
+  }
+
+  private tell() {
+    if (!this.owns || !this.followers) return;
+    const news = this.ledger.note(this.noted(), this.histories.boards), moved = this.moving;
+    this.moving = {};
+    if (news) this.tabs!.post({ news: { ...news, ...(Object.keys(moved).length && { moved }) } });
+  }
+
+  /** Has the others ask this tab for all there is, as it got the boards from none that told them of it. */
+  private beginNews() {
+    this.ledger.begin();
+    this.tabs?.post({ news: { stream: this.ledger.stream, n: 0, groups: {}, steps: {} } });
+  }
+
+  /** Asks for what this tab has missed. */
+  askNews() {
+    if (!this.owns) this.tabs?.post({ follow: { stream: this.ledger.stream, n: this.ledger.n } });
+  }
+
+  /** What another tab `told`. */
+  hear({ news, follow }: Told): void {
+    if (follow && this.owns) {
+      if (this.followers) this.tell();
+      else this.ledger.note(this.noted(), this.histories.boards);
+      this.followers = true;
+      if (follow.stream !== this.ledger.stream || follow.n !== this.ledger.n) this.tabs!.post({ news: this.ledger.whole() });
+    } else if (news && !this.owns) this.heard(news);
+  }
+
+  private heard(news: News) {
+    // typed since the last, for the merge to see
+    this.binding?.flush();
+    const heard = this.ledger.hear(news, this.histories.boards);
+    // once a second for each that tells: all there is may be large
+    if (heard === "missed" && !(this.asked.stream === news.stream && performance.now() - this.asked.at < 1000)) {
+      this.asked = { stream: news.stream, at: performance.now() };
+      this.askNews();
+    }
+    if (heard !== "heard") return;
+    for (const [id, to] of Object.entries(news.moved ?? {})) this.moved.set(id, to);
+    this.spaces.heard(news.groups, news.whole);
+    if (this.id && !this.spaces.groupOf(this.id)) this.gone();
+    this.pruneSteps();
+    if (this.listShows) this.renderList();
+    this.app.ui.update();
+    this.app.ui.updateSync();
   }
 
   /** The text of the card side being written. */
@@ -246,24 +472,9 @@ export class Library {
     return (editing?.back ? c?.notes : c?.text) ?? "";
   }
 
-  /** Keeps `typed` as `unsaved` if something wasn't saved. */
-  private miss(typed: string) {
-    if (this.spaces.groups().some((g) => g.saver.dirty || g.saver.failed)) this.unsaved = typed;
-  }
-
-  /** Ends, and has the page as it was before it opened any board. */
-  private clear() {
-    const { app } = this;
-    putAway();
-    app.ui.closeMenu();
-    this.end();
-    app.library = app.space = undefined;
-    app.onSelect = () => {};
-    app.others(new Map(), new Map());
-    app.presence.show({ cursors: [], carets: [], people: [] });
-    app.load({ cards: [], lanes: [] });
-    document.body.dataset.screen = "opening";
-    setDrawer(null);
+  /** Says so if `savers` couldn't save everything, with what was `typed`. */
+  private miss(typed: string, savers: Group["saver"][]) {
+    if (savers.some((s) => s.dirty || s.failed)) void this.app.tell("Not saved here", typed ? `“${typed}”` : "The last change here wasn’t saved.");
   }
 
   /** Saves what is pending, then saves and syncs nothing, keeping what changes, while this tab doesn't hold the
@@ -283,9 +494,9 @@ export class Library {
 
   /** A Library read again from storage, as another tab had the boards and may have written, showing the board this one
    * showed, where it was; this one ends. */
-  reopen(goods?: Goods): Promise<Library> {
+  reopen(): Promise<Library> {
     if (!this.ended.signal.aborted) this.end();
-    return Library.open(this.app, goods);
+    return Library.open(this.app);
   }
 
   /** Stops for good: saves, syncs and draws nothing more. */
@@ -296,7 +507,7 @@ export class Library {
     this.session?.close();
     this.session = this.binding = null;
     const s = this.spaces;
-    s.onLive = s.onRefused = s.onChange = s.onStatus = s.onSyncNote = s.onDirty = s.onSaveError = s.flushLocal = () => {};
+    s.onLive = s.onRefused = s.onChange = s.onStatus = s.onSyncNote = s.onDirty = s.onMoved = s.onSaveError = s.flushLocal = () => {};
     if (this.frame) cancelAnimationFrame(this.frame);
     clearTimeout(this.touchTimer);
     this.ended.abort();
@@ -309,9 +520,10 @@ export class Library {
 
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
     if (this.id && group === this.group && boards.has(this.id)) {
-      if (group.store.title(this.id) === null) this.close();
+      if (group.store.title(this.id) === null) this.gone();
       else if (remote) {
-        this.binding!.pull();
+        if (this.owns) this.binding!.pull();
+        else this.pullOwn();
         // records pushed through the relay come with no status
         this.arrived();
       }
@@ -319,7 +531,7 @@ export class Library {
     }
     this.pruneSteps();
     // after the list, as the edit it ends writes what was typed last
-    if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
+    if (this.owns && [...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
     if (this.listShows) this.renderList();
     this.app.ui.updateSync();
   }
@@ -455,11 +667,7 @@ export class Library {
     this.binding.editing = () => this.app.state.editing?.id ?? null;
     this.binding.blocked = (b, kept) => this.app.blocked(b, kept);
     this.binding.under = (was, began) => this.app.follow(was, began);
-    const s = this.app.state;
-    this.session = this.collab(group).open(id, this.app.model, this.binding, {
-      caret: () => this.app.caret(),
-      items: (start, board, mine, id) => floated(liveFields(start, board, mine, id), board, new Set([...s.held].filter((x) => mine.has(x))), s.float),
-    });
+    this.meet(id);
     this.app.ui.updateSync();
     void group.engine.sync();
     this.updateLive();
@@ -467,6 +675,15 @@ export class Library {
     this.nameTab();
     this.markOpen(true);
     this.enter();
+  }
+
+  /** Has others in its space see what is done on board `id`, shown. */
+  private meet(id: string) {
+    const s = this.app.state;
+    this.session = this.collab(this.group!).open(id, this.app.model, this.binding!, {
+      caret: () => this.app.caret(),
+      items: (start, board, mine, id) => floated(liveFields(start, board, mine, id), board, new Set([...s.held].filter((x) => mine.has(x))), s.float),
+    });
   }
 
   /** As the board is left: an edit is done, a drag is as if never begun, or the store kept it half done with no step. */
@@ -590,7 +807,7 @@ export class Library {
 
   private keepInvite(link: string | null) {
     this.invite = link;
-    if (!this.spaces.readOnly) void storage.save("invite", link);
+    if (!this.spaces.readOnly && this.owns) void storage.save("invite", link);
     if (this.listShows) this.renderList();
   }
 
@@ -799,6 +1016,7 @@ export class Library {
   async askName() {
     const r = await ask({ title: "Your Name", message: "Others in your spaces see it beside your cursor.", value: this.spaces.me.name, placeholder: "Name", takes: "person", ok: "OK" });
     const name = r?.value?.trim();
+    await this.had();
     if (name) await this.spaces.setName(name);
     return !!this.spaces.me.name;
   }
@@ -901,6 +1119,8 @@ export class Library {
       const sure = await ask({ title: `Move “${title}” to “${target.name}”?`, message: `${group.live?.othersOn(id) ?? ""}It is removed from “${group.name}” on every device.`, ok: "Move" });
       if (!sure) return;
     }
+    await this.had();
+    if (!group.store.title(id) && group.store.title(id) !== "") return;
     const open = this.id === id;
     this.settle(id);
     const moved = await this.spaces.move(id, target);
@@ -947,6 +1167,7 @@ export class Library {
     const server = r?.value?.trim();
     if (!server) return;
     if (!validServer(server)) return ask({ title: "That isn’t a server address", message: "Use an https:// address ending in sync.php.", cancel: null });
+    await this.had();
     const g = this.spaces.newSpace(server, name);
     this.showList();
     this.reveal(g);
@@ -956,6 +1177,7 @@ export class Library {
   /** Joins the space in `text`, a link opened or pasted, or asks for one; a link opened asks first. */
   async join(text?: string) {
     const opened = text !== undefined;
+    await this.had();
     // before the name is asked, so that refusing it, or a reload, doesn't lose the link
     if (opened && parseInvite(text!)) this.keepInvite(text!);
     if (!this.spaces.me.name && !(await this.askName())) return;
@@ -973,7 +1195,8 @@ export class Library {
       // only Cancel refuses it: a stray tap beside would lose the invite for good
       if (opened && !(await ask({ title, ok: "Join", beside: false }))) return this.keepInvite(null);
     }
-    const g = known ?? this.spaces.join(invite);
+    await this.had();
+    const g = known ?? this.spaces.groupFor(invite.space) ?? this.spaces.join(invite);
     if (this.invite && parseInvite(this.invite)?.space === invite.space) this.keepInvite(null);
     this.showList();
     this.reveal(g);
@@ -989,16 +1212,19 @@ export class Library {
 
   async leaveSpace(g = this.menuGroup) {
     if (!g?.space) return;
+    await this.had();
     const n = g.store.pending().length;
     const lost = n ? `, but ${n === 1 ? "1 change that hasn’t" : `${n} changes that haven’t`} reached the server yet ${n === 1 ? "is" : "are"} lost` : "";
     const sure = await ask({ title: `Leave “${g.name}”?`, message: `Its boards are removed from this device. Others in the space keep them${lost}.`, ok: null, danger: "Leave" });
     if (!sure?.danger) return;
+    await this.had();
     if (this.group === g) this.close();
     try {
       await this.spaces.leave(g);
     } finally {
       this.pruneSteps();
       this.renderList();
+      this.tellSoon();
     }
   }
 

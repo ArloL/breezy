@@ -58,6 +58,8 @@ export type PresencePort = Pick<Presence, "place" | "show">;
 export interface SpacePort {
   hold(ids: Iterable<string>): void;
   edited(): void;
+  /** Whether undo or redo is done later, once the tab has the boards. */
+  later?(way: Way): boolean;
 }
 
 /** Makes the app's ports, in this order: the view first, as the others draw on it. */
