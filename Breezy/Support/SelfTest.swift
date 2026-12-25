@@ -325,21 +325,49 @@ enum SelfTest {
     finish("find-lane-title", nil)
   }
 
-  /// The sheet for an edit ended from outside waits for its window while another board's is in front.
+  /// The sheet for an edit ended from outside waits for its window while another board's is in front, and while a dialog
+  /// has the keys over it.
   @MainActor private static func editEndedBehind(_ d: Driver) {
     let name = "edit-ended-behind", doc = d.wc.document as! BoardDocument
     let other = Library.shared.open(Library.shared.spaces.local.store.createBoard(title: "Other"))!.window!
+    func goTo(_ then: @escaping @MainActor () -> Void) {
+      d.window.makeKeyAndOrderFront(nil)
+      // an app not in front has no key window to make
+      if !d.window.isKeyWindow { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: d.window) }
+      d.later(0.5) { MainActor.assumeIsolated { then() } }
+    }
+    func overDialog() {
+      var steps: [@MainActor () -> Void] = [
+        {
+          if NSApp.modalWindow == nil { finish(name, "New Space did not open") }
+          doc.binding.blocked(d.board, false)
+        },
+        {
+          if d.window.attachedSheet != nil { finish(name, "the sheet came up under New Space") }
+          NSApp.abortModal()
+        },
+        {
+          goTo {
+            finish(name, d.window.attachedSheet == nil ? "no sheet once New Space was closed" : nil)
+          }
+        },
+      ]
+      // a timer of the run loop, as the main queue waits for the block that opened a dialog
+      let timer = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { if !steps.isEmpty { steps.removeFirst()() } } }
+      RunLoop.main.add(timer, forMode: .common)
+      RunLoop.main.add(timer, forMode: .modalPanel)
+      RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
+    }
     d.later(0.5) { MainActor.assumeIsolated { () -> Void in
       doc.binding.blocked(d.board, false)
       d.later(0.5) { MainActor.assumeIsolated { () -> Void in
         if d.window.attachedSheet != nil { finish(name, "the sheet came up on the window behind") }
         if NSApp.orderedWindows.first(where: \.isVisible) !== other { finish(name, "the window behind came to the front") }
-        d.window.makeKeyAndOrderFront(nil)
-        // an app not in front has no key window to make
-        if !d.window.isKeyWindow { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: d.window) }
-        d.later(0.5) { MainActor.assumeIsolated { () -> Void in
-          finish(name, d.window.attachedSheet == nil ? "no sheet once its window was gone to" : nil)
-        } }
+        goTo {
+          guard let sheet = d.window.attachedSheet else { finish(name, "no sheet once its window was gone to") }
+          d.window.endSheet(sheet)
+          d.later(0.5) { MainActor.assumeIsolated { overDialog() } }
+        }
       } }
     } }
   }

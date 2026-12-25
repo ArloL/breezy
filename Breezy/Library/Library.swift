@@ -187,8 +187,8 @@ extension Notification.Name {
   }
 
   /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
-  /// Esc does. Behind another of the app's windows, a board's sheet waits until its window is gone to, as it would take
-  /// the keys from the one typed in.
+  /// Esc does. A board's sheet waits until its window has the keys, as it would take them from whatever has them: another
+  /// window, a dialog, another app.
   private func tell(_ told: (title: String, message: String), on window: NSWindow?, then closed: (() -> Void)? = nil) {
     guard let window else { return }
     let alert = NSAlert()
@@ -196,10 +196,7 @@ extension Notification.Name {
     alert.informativeText = told.message
     alert.addButton(withTitle: "OK").keyEquivalent = "\u{1b}"
     let show: () -> Void = { alert.beginSheetModal(for: window) { _ in closed?() } }
-    let front = NSApp.orderedWindows.first {
-      $0.isVisible && ($0.windowController is BoardWindowController || $0.windowController is BoardsWindowController)
-    }
-    if let board = window.windowController as? BoardWindowController, front !== window { board.whenKey.append(show) } else { show() }
+    if let board = window.windowController as? BoardWindowController, !window.isKeyWindow { board.whenKey.append(show) } else { show() }
   }
 
   /// Board `id`'s window, made if need be; nil when there is no such board.
