@@ -8,6 +8,7 @@ import { ask, putAway } from "./sheet.ts";
 import { chip } from "./presence.ts";
 import { floated, liveFields } from "./sync/overlay.ts";
 import { statusLines } from "./sync/engine.ts";
+import { tell } from "./sheet.ts";
 import { encode } from "./sync/base64.ts";
 import { Reporter } from "./diag.ts";
 import { thrown } from "./flight.ts";
@@ -146,8 +147,7 @@ export class Library {
     signal.addEventListener("abort", () => timers.forEach(clearInterval));
     spaces.onLive = () => this.liveChanged();
     app.onSelect = () => this.updateLive();
-    // no notice, which Enter would close: its person may be typing on, not looking
-    app.tell = (title, message) => void ask({ title, message, cancel: null, notice: false });
+    app.tell = (title, message) => void tell(title, message);
     document.addEventListener("visibilitychange", () => {
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {

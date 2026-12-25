@@ -161,3 +161,27 @@ export function closes(e: { key: string; isComposing: boolean; keyCode: number }
 export function onlyOk({ ok, danger, cancel, choices }: { ok: string | null; danger: string | null; cancel: string | null; choices: string[] }) {
   return ok === "OK" && !danger && cancel === null && !choices.length;
 }
+
+/**
+ * Tells someone who may be typing on, not looking, what they could not know: a sheet with OK alone that none of their
+ * keys presses, Enter and Space neither, or gets past to the board. Esc closes it, as its button does. A browser's own
+ * keys, as ⌘R, and Tab stay.
+ */
+export function tell(title: string, message: string): Promise<void> {
+  const sheet = document.getElementById("sheet")!, ok = sheet.querySelector<HTMLButtonElement>('[data-sheet="ok"]')!;
+  const off = () => ["keydown", "keyup"].forEach((type) => removeEventListener(type, typedOn as EventListener, true));
+  const typedOn = (e: KeyboardEvent) => {
+    // another sheet took its place
+    if (sheet.hidden || sheet.querySelector(".sheet-title")!.textContent !== title) return off();
+    e.stopImmediatePropagation();
+    if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
+    e.preventDefault();
+    if (e.type === "keydown" && cancels(e, true)) ok.click();
+  };
+  // ahead of the sheet's own keys
+  ["keydown", "keyup"].forEach((type) => addEventListener(type, typedOn as EventListener, true));
+  const told = ask({ title, message, cancel: null, notice: false }).then(off);
+  // a sheet's OK may take the focus, for Enter to press
+  if (sheet.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  return told;
+}

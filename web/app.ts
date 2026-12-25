@@ -56,7 +56,7 @@ export class App {
   touching: boolean;
   /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
   copies: ReadonlySet<string> | null = null;
-  /** Says what its person could not know, in a title and a line: a sheet in a browser, which only its button closes. */
+  /** Says what its person could not know, in a title and a line: a sheet in a browser, which Esc or its button closes. */
   tell: (title: string, message: string) => void = () => {};
   state: State;
   model: Model;
