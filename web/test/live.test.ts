@@ -6,7 +6,8 @@ import { encode, decode } from "../sync/base64.ts";
 import { LiveDecoder, LiveEncoder, isCompact } from "../sync/compact.ts";
 import { unpack } from "../sync/msgpack.ts";
 import type { Unpacked } from "../sync/msgpack.ts";
-import type { Starts } from "../sync/overlay.ts";
+import type { Caret, Fields, LiveItems, Starts } from "../sync/overlay.ts";
+import { fixture } from "./helpers/fixture.ts";
 import type { Signal } from "../sync/direct.ts";
 import { parseFrame } from "../../relay/src/frames.js";
 import { MAX_HELD as RELAY_MAX_HELD } from "../../relay/src/holds.js";
@@ -802,7 +803,7 @@ test("numbers a peer sends that cannot be played back or read exactly are ignore
   await a.send({ t: "live", board: B1, items: { [C1]: { w: 100, pos: [0, 0] }, [C2]: { w: [] } }, caret: { id: C1, back: false, at: 1e300 } });
   await relay.run();
   clock.advance(50);
-  await a.send({ t: "live", board: B1, items: { [C1]: { w: [], pos: [10, 0, 5] } }, caret: null });
+  await a.send({ t: "live", board: B1, items: { [C1]: { w: [], pos: [10, 0, 5] }, [C2]: { w: [] } }, caret: null });
   await relay.run();
   clock.advance(200);
   assert.deepEqual(Object.fromEntries(b.overlay(B1)), { [C1]: { w: 100, pos: [0, 0] }, [C2]: { w: [] } });
@@ -937,7 +938,7 @@ test("a live edit that comes direct before its hold is shown and keeps its track
   clock.advance(25);
   assert.deepEqual(ls[1].overlay(B1).get(C1), { pos: [5, 0] });
 
-  ls[0].sendLive(B1, { [C2]: { pos: [1, 1] } }, null);
+  ls[0].sendLive(B1, { [C1]: { pos: [10, 0] }, [C2]: { pos: [1, 1] } }, null);
   await deliver();
   await relay.run();
   clock.advance(999);
@@ -1653,3 +1654,48 @@ test("the channels' repeat of the first cursor on another board goes to everyone
   await relay.run();
   assert.deepEqual(ts[0].sent.splice(0).map((s) => s.id).sort(), everyone);
 });
+
+type Told = { hold?: string[]; send?: { items: LiveItems; caret?: Caret; starts?: Starts }; edit?: LiveItems; ms: number; want: object; today: string[]; wantToday: object; todayShows: object };
+const hexOf = (b: Uint8Array) => Buffer.from(b).toString("hex");
+
+/** Plays `steps` from one device to another over a channel; `put(i, sent)` is what reaches the receiver of step i's
+ * bodies. → what the receiver shows after each step. */
+async function told(steps: Told[], put: (i: number, sent: Uint8Array[]) => Uint8Array[] = (_, sent) => sent) {
+  const { relay, clock, ts, ls, open } = await direct();
+  open(0, 1);
+  const shown = [];
+  for (const [i, s] of steps.entries()) {
+    if (s.hold) ls[0].hold(s.hold);
+    await relay.run();
+    if (s.send) ls[0].sendLive(B1, s.send.items, s.send.caret ?? null, s.send.starts ?? {});
+    if (s.edit) ls[0].sendEdit(B1, s.edit);
+    await relay.run();
+    for (const b of put(i, ts[0].sent.splice(0).map((x) => x.data as Uint8Array))) ts[1].onMessage(ls[0].id!, b);
+    await relay.run();
+    clock.advance(s.ms);
+    await relay.run();
+    ts[0].sent.length = 0;
+    shown.push(Object.fromEntries(ls[1].overlay(B1)));
+  }
+  return shown;
+}
+
+for (const c of fixture("told-no-longer.json").cases as { name: string; steps: Told[] }[]) {
+  test(`told no longer: ${c.name}`, async () => {
+    const sent: Uint8Array[][] = [];
+    assert.deepEqual(await told(c.steps, (i, s) => (sent[i] = s)), c.steps.map((s) => s.want));
+    // from a device of today
+    assert.deepEqual(await told(c.steps, (i) => c.steps[i].today.map((h) => Uint8Array.from(Buffer.from(h, "hex")))), c.steps.map((s) => s.wantToday), "from today's");
+    // to one, which merges every body into the last
+    const decoder = new LiveDecoder(), overlay = new Map<string, Fields>();
+    const merged = sent.map((bodies) => {
+      for (const b of bodies) {
+        const m = decoder.decode(b, overlay);
+        assert.ok(m, `today's reads ${hexOf(b)}`);
+        for (const [id, f] of Object.entries("items" in m ? m.items : {})) overlay.set(id, { ...overlay.get(id), ...f });
+      }
+      return Object.fromEntries(structuredClone([...overlay]));
+    });
+    assert.deepEqual(merged, c.steps.map((s) => s.todayShows), "to today's");
+  });
+}

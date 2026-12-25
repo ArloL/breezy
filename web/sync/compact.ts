@@ -29,7 +29,8 @@ export interface LiveBody {
 }
 
 export type CursorMessage = { t: "cursor"; seq: number; at: number; board: string; x: number | null; y: number | null };
-export type LiveMessage = { t: "live"; seq: number; at: number; board: string; items: { [id: string]: Fields }; caret: Caret | null; cursor: number[] | null };
+/** `whole`: a keyframe, which names every field its sender still tells, where another body names only what changed. */
+export type LiveMessage = { t: "live"; seq: number; at: number; board: string; items: { [id: string]: Fields }; caret: Caret | null; cursor: number[] | null; whole?: true };
 
 export const KEYFRAME_MS = 1000;
 export const FIELDS: (keyof LiveItem)[] = ["pos", "size", "w", "text", "notes", "color", "title", "kind", "gone"];
@@ -81,7 +82,8 @@ function byBytes(a: Uint8Array, b: Uint8Array): number {
   return 0;
 }
 
-/** Keyframes at the first body, after `reset()`, and KEYFRAME_MS after the last. */
+/** Keyframes at the first body, after `reset()`, and KEYFRAME_MS after the last; a live body that no longer tells a
+ * field is one too, as a body of changes cannot say so (#720). */
 class Encoder {
   keyframeAt: number | null = null;
   forced = false;
@@ -141,6 +143,7 @@ export class LiveEncoder extends Encoder {
     const boardBin = bin(board), caretBin = caret && bin(caret.id);
     const ids = Object.keys(items).map((id): [string, Uint8Array] => [id, bin(id)]).sort(([, a], [, b]) => byBytes(a, b));
     for (const f of Object.values(items)) if ("kind" in f && !KINDS.includes(f.kind as string)) throw new RangeError(`compact: unknown kind ${f.kind}`);
+    if ([...this.sent].some(([id, f]) => Object.keys(f).some((name) => !(id in items && name in items[id])))) this.forced = true;
     const key = this.keyframe(now);
     if (key) [this.sent, this.groupSet] = [new Map(), null];
     const group = groupOf(ids, items, starts);
@@ -288,6 +291,7 @@ export class LiveDecoder {
     const c = caret as [Uint8Array | null, boolean, number] | null;
     const caretId = c ? (c[0] ? encode(c[0]) : this.caretId) : null;
     this.caretId = caretId;
-    return { t: "live", seq, at: (at as number) / 10, board: b, items: out, caret: caretId ? { id: caretId, back: c![1], at: c![2] } : null, cursor: cursor && [(cursor as number[])[0], (cursor as number[])[1]] };
+    // only a keyframe, or the first body on another board, names its board
+    return { t: "live", seq, at: (at as number) / 10, board: b, items: out, caret: caretId ? { id: caretId, back: c![1], at: c![2] } : null, cursor: cursor && [(cursor as number[])[0], (cursor as number[])[1]], ...(board ? { whole: true as const } : {}) };
   }
 }

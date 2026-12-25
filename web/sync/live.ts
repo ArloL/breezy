@@ -744,6 +744,8 @@ export class Live {
       try {
         b = JSON.parse(dec.decode(plain));
       } catch {}
+      // a JSON body is never one of changes
+      if (b?.t === "live") b.whole = true;
     }
     if (!b) return;
     this.roster.set(from, this.now());
@@ -787,9 +789,14 @@ export class Live {
         const fresh = Object.keys((b.items ?? {}) as object).filter((id) => board !== p.overlayBoard || !p.overlay.has(id));
         if (fresh.length) this.note("relay live in", { from, board: board ?? "none", items: fresh.join(" ") });
         p.overlayBoard = board;
-        for (const [id, f] of Object.entries((b.items ?? {}) as { [id: string]: Body | null })) {
+        const items = (b.items ?? {}) as { [id: string]: Body | null };
+        // a whole body names all its sender still tells: what it leaves out of what that one holds is told no longer
+        const whole = b.whole === true, named = (id: string) => !!items[id] && typeof items[id] === "object";
+        if (whole) for (const id of this.holds.get(from) ?? []) if (!named(id) && p.overlay.delete(id)) p.unheld.delete(id);
+        for (const [id, f] of Object.entries(items)) {
           if (!f || typeof f !== "object") continue;
-          p.overlay.set(id, { ...p.overlay.get(id), ...pick(f) });
+          p.overlay.set(id, { ...(whole ? null : p.overlay.get(id)), ...pick(f) });
+          if (whole) for (const k of MOVING) if (!(k in f)) p.motion.delete(`${id} ${k}`);
           if (this.holds.get(from)?.has(id)) p.unheld.delete(id);
           else p.unheld.set(id, { at: now, seq: integral(b.seq) ? b.seq : Infinity });
           for (const k of MOVING) {

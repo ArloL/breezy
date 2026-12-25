@@ -4,6 +4,7 @@
     "A step encodes its cursor or live input with seq, at and now, after reset() when reset is true, and must give hex.",
     "Unless lost, the decoder then reads those bytes with the receiver's overlay and must give decoded. redeliver feeds an earlier step's hex again instead; receive feeds its own hex, with no encoder.",
     "The overlay starts empty; overlay replaces it before decoding; after each decode each item's fields merge into it.",
+    "decoded says whole of a live keyframe, which names its board. A live body that no longer tells a field or an item told since the last keyframe is a keyframe, as after reset().",
     "malformed: each hex decodes to null in a fresh decoder."
   ],
   "fnv1a": [["",2166136261],["a",3826002220],["foobar",3214735720],["😀",3409036472]],
@@ -93,7 +94,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[10,20]}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -165,7 +167,7 @@
             "cursor": null
           },
           "hex": "98020164c410606162636465666768696a6b6c6d6e6fc081c410010101010101010101010101010101018102ca43700000c0c0",
-          "decoded": {"t":"live","seq":1,"at":10,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"w":240}},"caret":null,"cursor":null}
+          "decoded": {"t":"live","seq":1,"at":10,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"w":240}},"caret":null,"cursor":null,"whole":true}
         },
         {
           "now": 50,
@@ -219,7 +221,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[120,48]}},
             "caret": null,
-            "cursor": [130.5,60]
+            "cursor": [130.5,60],
+            "whole": true
           }
         },
         {
@@ -277,7 +280,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[168,72]}},
             "caret": null,
-            "cursor": [170,80]
+            "cursor": [170,80],
+            "whole": true
           }
         }
       ]
@@ -304,7 +308,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"The quick brown fox jumps over the lazy dog"}},
             "caret": {"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":43},
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -420,7 +425,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"The quick brown fox jumps over the lazy dog"}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -470,7 +476,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"The quick brown fox jumps over the very lazy dog!"}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         }
       ]
@@ -505,7 +512,8 @@
               "-vr6-vr6-vr6-vr6-vr6-g": {"pos":[10.5,105]}
             },
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -627,15 +635,16 @@
             "caret": null,
             "cursor": null
           },
-          "hex": "980206cd0a28c0c0809392ca42100000ca3f80000092c41002020202020202020202020202020202c410fafafafafafafafafafafafafafafafa9292ca42c80000ca0000000092ca00000000ca42c80000c0",
+          "hex": "980206cd0a28c410606162636465666768696a6b6c6d6e6fc081c410020202020202020202020202020202028105029392ca42100000ca3f80000092c41002020202020202020202020202020202c410fafafafafafafafafafafafafafafafa9292ca42c80000ca0000000092ca00000000ca42c80000c0",
           "decoded": {
             "t": "live",
             "seq": 6,
             "at": 260,
             "board": "YGFiY2RlZmdoaWprbG1ubw",
-            "items": {"AgICAgICAgICAgICAgICAg":{"pos":[136,1]},"-vr6-vr6-vr6-vr6-vr6-g":{"pos":[36,101]}},
+            "items": {"AgICAgICAgICAgICAgICAg":{"color":2,"pos":[136,1]},"-vr6-vr6-vr6-vr6-vr6-g":{"pos":[36,101]}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -682,7 +691,8 @@
               "BAQEBAQEBAQEBAQEBAQEBA": {"pos":[-400,-50],"size":[600,800],"title":"Doing","kind":"lane"}
             },
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -734,7 +744,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[1,2],"text":"Note"},"AgICAgICAgICAgICAgICAg":{"color":4}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -778,7 +789,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[3,4],"text":"Note"},"AgICAgICAgICAgICAgICAg":{"color":4}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -793,7 +805,7 @@
             "cursor": null
           },
           "hex": "980204cd4e7ac410707172737475767778797a7b7c7d7e7fc080c0c0",
-          "decoded": {"t":"live","seq":4,"at":2009,"board":"cHFyc3R1dnd4eXp7fH1-fw","items":{},"caret":null,"cursor":null}
+          "decoded": {"t":"live","seq":4,"at":2009,"board":"cHFyc3R1dnd4eXp7fH1-fw","items":{},"caret":null,"cursor":null,"whole":true}
         },
         {
           "now": 2000,
@@ -814,7 +826,8 @@
             "board": "cHFyc3R1dnd4eXp7fH1-fw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[3,4],"text":"Note"},"AgICAgICAgICAgICAgICAg":{"color":4}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         }
       ]
@@ -841,7 +854,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"Hi"}},
             "caret": {"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":2},
-            "cursor": [50,60]
+            "cursor": [50,60],
+            "whole": true
           }
         },
         {
@@ -951,7 +965,8 @@
               "-vr6-vr6-vr6-vr6-vr6-g": {"pos":[1.0000004768371582,100]}
             },
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         }
       ]
@@ -978,7 +993,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[1,1]}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -1001,7 +1017,8 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[1,1]}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         },
         {
@@ -1032,12 +1049,87 @@
             "board": "YGFiY2RlZmdoaWprbG1ubw",
             "items": {"AQEBAQEBAQEBAQEBAQEBAQ":{"color":3}},
             "caret": null,
-            "cursor": null
+            "cursor": null,
+            "whole": true
           }
         }
       ]
     },
-    {"name":"an edit outside a gesture: a recolour, a deleted card and a new lane","steps":[{"now":0,"seq":1,"at":100,"live":{"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"color":3},"AgICAgICAgICAgICAgICAg":{"gone":true},"AwMDAwMDAwMDAwMDAwMDAw":{"pos":[48,96],"size":[480,720],"title":"Lane","kind":"lane"}},"starts":{},"caret":null,"cursor":null},"hex":"980201cd03e8c410606162636465666768696a6b6c6d6e6fc083c41001010101010101010101010101010101810503c410020202020202020202020202020202028108c3c41003030303030303030303030303030303840092ca42400000ca42c000000192ca43f00000ca4434000006a44c616e650701c0c0","decoded":{"t":"live","seq":1,"at":100,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"color":3},"AgICAgICAgICAgICAgICAg":{"gone":true},"AwMDAwMDAwMDAwMDAwMDAw":{"pos":[48,96],"size":[480,720],"title":"Lane","kind":"lane"}},"caret":null,"cursor":null}}]}
+    {"name":"an edit outside a gesture: a recolour, a deleted card and a new lane","steps":[{"now":0,"seq":1,"at":100,"live":{"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"color":3},"AgICAgICAgICAgICAgICAg":{"gone":true},"AwMDAwMDAwMDAwMDAwMDAw":{"pos":[48,96],"size":[480,720],"title":"Lane","kind":"lane"}},"starts":{},"caret":null,"cursor":null},"hex":"980201cd03e8c410606162636465666768696a6b6c6d6e6fc083c41001010101010101010101010101010101810503c410020202020202020202020202020202028108c3c41003030303030303030303030303030303840092ca42400000ca42c000000192ca43f00000ca4434000006a44c616e650701c0c0","decoded":{"t":"live","seq":1,"at":100,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"color":3},"AgICAgICAgICAgICAgICAg":{"gone":true},"AwMDAwMDAwMDAwMDAwMDAw":{"pos":[48,96],"size":[480,720],"title":"Lane","kind":"lane"}},"caret":null,"cursor":null,"whole":true}}]},
+    {
+      "name": "a field told no longer: a keyframe without it",
+      "steps": [
+        {
+          "now": 0,
+          "seq": 1,
+          "at": 0,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2","pos":[24,360]}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,648]},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":3},"cursor":null},
+          "hex": "98020100c410606162636465666768696a6b6c6d6e6f93c41001010101010101010101010101010101c20381c410010101010101010101010101010101018103a3770a329392ca00000000cac390000091c410010101010101010101010101010101019192ca41c00000ca44220000c0",
+          "decoded": {"t":"live","seq":1,"at":0,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2","pos":[24,360]}},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":3},"cursor":null,"whole":true}
+        },
+        {
+          "now": 30,
+          "seq": 2,
+          "at": 30,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n","pos":[24,360]}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,648]},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":4},"cursor":null},
+          "hex": "980202cd012cc093c0c20481c410010101010101010101010101010101018103a4770a320ac0c0",
+          "decoded": {"t":"live","seq":2,"at":30,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n"}},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":4},"cursor":null}
+        },
+        {
+          "now": 60,
+          "seq": 3,
+          "at": 60,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n"}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,648]},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":4},"cursor":null},
+          "hex": "980203cd0258c410606162636465666768696a6b6c6d6e6f93c41001010101010101010101010101010101c20481c410010101010101010101010101010101018103a4770a320ac0c0",
+          "decoded": {"t":"live","seq":3,"at":60,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n"}},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":4},"cursor":null,"whole":true}
+        },
+        {
+          "now": 90,
+          "seq": 4,
+          "at": 90,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n3"}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,648]},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":5},"cursor":null},
+          "hex": "980204cd0384c093c0c20581c410010101010101010101010101010101018103a5770a320a33c0c0",
+          "decoded": {"t":"live","seq":4,"at":90,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"text":"w\n2\n3"}},"caret":{"id":"AQEBAQEBAQEBAQEBAQEBAQ","back":false,"at":5},"cursor":null}
+        }
+      ]
+    },
+    {
+      "name": "an item told no longer: a keyframe without it",
+      "steps": [
+        {
+          "now": 0,
+          "seq": 1,
+          "at": 0,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[48,96]},"AgICAgICAgICAgICAgICAg":{"pos":[48,168]}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,72],"AgICAgICAgICAgICAgICAg":[24,144]},"caret":null,"cursor":null},
+          "hex": "98020100c410606162636465666768696a6b6c6d6e6fc0809392ca41c00000ca41c0000092c41001010101010101010101010101010101c410020202020202020202020202020202029292ca41c00000ca4290000092ca41c00000ca43100000c0",
+          "decoded": {"t":"live","seq":1,"at":0,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AQEBAQEBAQEBAQEBAQEBAQ":{"pos":[48,96]},"AgICAgICAgICAgICAgICAg":{"pos":[48,168]}},"caret":null,"cursor":null,"whole":true}
+        },
+        {
+          "now": 30,
+          "seq": 2,
+          "at": 30,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AgICAgICAgICAgICAgICAg":{"pos":[48,168]}},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,72],"AgICAgICAgICAgICAgICAg":[24,144]},"caret":null,"cursor":null},
+          "hex": "980202cd012cc410606162636465666768696a6b6c6d6e6fc0809392ca41c00000ca41c0000091c410020202020202020202020202020202029192ca41c00000ca43100000c0",
+          "decoded": {"t":"live","seq":2,"at":30,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{"AgICAgICAgICAgICAgICAg":{"pos":[48,168]}},"caret":null,"cursor":null,"whole":true}
+        },
+        {
+          "now": 60,
+          "seq": 3,
+          "at": 60,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,72],"AgICAgICAgICAgICAgICAg":[24,144]},"caret":null,"cursor":null},
+          "hex": "980203cd0258c410606162636465666768696a6b6c6d6e6fc080c0c0",
+          "decoded": {"t":"live","seq":3,"at":60,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{},"caret":null,"cursor":null,"whole":true}
+        },
+        {
+          "now": 90,
+          "seq": 4,
+          "at": 90,
+          "live": {"board":"YGFiY2RlZmdoaWprbG1ubw","items":{},"starts":{"AQEBAQEBAQEBAQEBAQEBAQ":[24,72],"AgICAgICAgICAgICAgICAg":[24,144]},"caret":null,"cursor":null},
+          "hex": "980204cd0384c0c080c0c0",
+          "decoded": {"t":"live","seq":4,"at":90,"board":"YGFiY2RlZmdoaWprbG1ubw","items":{},"caret":null,"cursor":null}
+        }
+      ]
+    }
   ],
   "malformed": [
     {"name":"not an array","hex":"c0"},

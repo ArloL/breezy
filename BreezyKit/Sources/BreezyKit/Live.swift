@@ -856,6 +856,8 @@ public struct Peer: Equatable, Sendable {
       b = (isDirect ? d.direct : d.relay).decode(plain, overlay: peers[from]?.overlay ?? [:])
     } else if !compactOnly {
       b = try? JSONDecoder().decode([String: JSONValue].self, from: plain)
+      // a JSON body is never one of changes
+      if b?["t"]?.string == "live" { b?["whole"] = .bool(true) }
     }
     guard let b else { return }
     roster[from] = now()
@@ -898,8 +900,20 @@ public struct Peer: Equatable, Sendable {
       let board = b["board"]?.string
       if board != p.overlayBoard { p.motion = [:] }
       p.overlayBoard = board
-      for (id, f) in b["items"]?.object ?? [:] {
+      let items = b["items"]?.object ?? [:], whole = b["whole"] == .bool(true)
+      // a whole body names all its sender still tells: what it leaves out of what that one holds is told no longer
+      if whole {
+        for id in holds[from] ?? [] where items[id]?.object == nil && p.overlay.removeValue(forKey: id) != nil {
+          p.unheld[id] = nil
+          p.unheldSeq[id] = nil
+        }
+      }
+      for (id, f) in items {
         guard let f = f.object else { continue }
+        if whole {
+          p.overlay[id] = [:]
+          for k in Self.moving where f[k] == nil { p.motion["\(id) \(k)"] = nil }
+        }
         p.overlay[id, default: [:]].merge(f.filter { Records.liveFieldNames.contains($0.key) || $0.key == "kind" || ($0.key == "gone" && $0.value == .bool(true)) }) { $1 }
         let isHeld = holds[from]?.contains(id) == true
         p.unheld[id] = isHeld ? nil : t

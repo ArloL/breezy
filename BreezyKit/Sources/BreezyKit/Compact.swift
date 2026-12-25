@@ -155,6 +155,8 @@ public final class LiveEncoder {
     let ids = try body.items.keys.map { ($0, try Compact.id($0)) }.sorted { $0.1.lexicographicallyPrecedes($1.1) }
     try Self.check(body)
     var k = keyframes
+    // a body of changes cannot say that a field is told no longer: a keyframe (#720)
+    if self.sent.contains(where: { id, f in f.keys.contains { body.items[id]?[$0] == nil } }) { k.forced = true }
     let key = k.take(now)
     var sent = key ? [:] : self.sent, groupSet = key ? nil : self.groupSet
     let group = Self.group(ids, body)
@@ -243,7 +245,8 @@ public final class LiveDecoder {
   public init() {}
 
   /// `{t: "cursor", seq, at, board, x, y}`, `{t: "live", seq, at, board, items, caret, cursor}`, or nil when malformed or
-  /// not after the last body of its kind; `overlay`: id → the fields this receiver shows for this sender.
+  /// not after the last body of its kind; a live keyframe, which names every field its sender still tells where another
+  /// body names only what changed, says `whole`; `overlay`: id → the fields this receiver shows for this sender.
   public func decode(_ d: Data, overlay: [String: LiveFields] = [:]) -> [String: JSONValue]? {
     guard let v = (try? Pack.unpack(d))?.array, let t = v.first.flatMap(Self.integral) else { return nil }
     switch t {
@@ -329,9 +332,13 @@ public final class LiveDecoder {
     let caretValue: JSONValue = if let caret, let caretID {
       .object(["id": .string(caretID), "back": .bool(caret.back), "at": .number(Double(caret.at))])
     } else { .null }
-    return ["t": .string("live"), "seq": .number(Double(seq)), "at": .number(Double(at) / 10), "board": .string(board),
-            "items": .object(out.mapValues(JSONValue.object)), "caret": caretValue,
-            "cursor": cursor.map { .array($0.map(JSONValue.number)) } ?? .null]
+    var body: [String: JSONValue] = [
+      "t": .string("live"), "seq": .number(Double(seq)), "at": .number(Double(at) / 10), "board": .string(board),
+      "items": .object(out.mapValues(JSONValue.object)), "caret": caretValue,
+      "cursor": cursor.map { .array($0.map(JSONValue.number)) } ?? .null]
+    // only a keyframe, or the first body on another board, names its board
+    if boardBin != .null { body["whole"] = .bool(true) }
+    return body
   }
 
   private enum Field {
