@@ -275,9 +275,9 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   }
 
   /// Esc in the find field selects the card or lane Find shows, as on the web; Done selects nothing. Read before AppKit
-  /// closes the bar, which forgets its matches.
+  /// closes the bar.
   private func selectFoundBeforeEsc(_ e: NSEvent) {
-    guard e.keyCode == 53, let editor = findField, !editor.hasMarkedText(), let id = finderClient.shownID(among: finder.incrementalMatchRanges) else { return }
+    guard e.keyCode == 53, let editor = findField, !editor.hasMarkedText(), let id = finderClient.shownID(holding: editor.string) else { return }
     canvas.selection = [id]
   }
 

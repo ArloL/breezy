@@ -14,12 +14,15 @@ final class BoardFinderClient: NSObject, NSTextFinderClient {
   private var cached: SearchIndex?
   private var selection = NSRange(location: 0, length: 0)
 
-  private var shown: NSRange?
+  private var shown: String?
 
-  /// The card or lane of the match last shown, while it is still one of `matches`.
-  func shownID(among matches: [NSValue]) -> String? {
-    guard let shown, matches.contains(where: { $0.rangeValue == shown }) else { return nil }
-    return index.locate(shown)?.entry.id
+  /// The card or lane last shown, if `text` is still found in it. The finder's matches can't say: AppKit empties them
+  /// after Return and after a change to the board.
+  func shownID(holding text: String) -> String? {
+    let holds = index.entries.contains {
+      $0.id == shown && (index.string as NSString).substring(with: $0.range).range(of: text, options: .caseInsensitive) != nil
+    }
+    return holds ? shown : nil
   }
 
   init(canvas: CanvasView) {
@@ -48,7 +51,7 @@ final class BoardFinderClient: NSObject, NSTextFinderClient {
 
   func scrollRangeToVisible(_ range: NSRange) {
     guard let hit = index.locate(range) else { return }
-    shown = range
+    shown = hit.entry.id
     canvas.reveal(hit.entry, hit.local)
   }
 
