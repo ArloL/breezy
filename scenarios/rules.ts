@@ -33,7 +33,7 @@ const places = (s: Scene) => s.cards.filter((c) => !c.held && !c.raised).map((c)
 const order = (s: Scene) => s.cards.toSorted((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : 1)).map((c) => c.id.slice(0, 4)).join(" ");
 const box = (c: SceneItem) => `${c.id.slice(0, 4)} at ${c.y}+${c.h}`;
 
-/** The first rule a device's scene at rest breaks, but for the cards `kept`, which someone holds or writes (#649). */
+/** The first rule a device's scene at rest breaks, but for the cards `kept`, which someone holds in a drag. */
 export function wrong(s: Scene, kept: Set<string>): [rule: string, what: string] | null {
   for (const l of s.lanes) {
     // a card is a lane's by its middle, as a loose card beside others is not; a turned card shows its back, larger
@@ -54,7 +54,7 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
     await w.settle();
     /** What each device keeps open: an edit, or a drag and where its pointer is on the screen. */
     const open: ("edit" | Point | null)[] = [null, null];
-    /** The cards each one writes or holds, which the other's scene does not mark. */
+    /** The cards each one holds in a drag, which the other's scene does not mark. */
     const theirs = [new Set<string>(), new Set<string>()];
     /** The card a finger pressed, as it lay then, the one it dropped in this step, and the last it dropped where it lay:
      * that one stays selected, as after a hold that strayed, and a swipe on it moves it. */
@@ -98,7 +98,6 @@ export async function play(seed: number, steps: Step[], log: (line: string) => v
       else if (s.do === "write" && !more) await d.op({ op: "type", n, text: text(s.lines) });
       else if (s.do === "open" || s.do === "write") {
         await d.op({ op: "edit", n, text: text(s.lines) });
-        if (!open[s.by]) theirs[s.by]!.add(c.id);
         open[s.by] = "edit";
       }
       else if (s.do === "drag" || s.do === "hold") {
