@@ -286,6 +286,8 @@ extension Notification.Name {
       // a restored window has its own frame; scenarios keep their size
       if window == nil, display, DebugLaunch.control == nil, let from { wc.cascade(from: from, clearOf: old) }
       wire(wc.canvas, to: doc)
+      // no other window gives it the keys
+      if wc.window?.isKeyWindow == true { doc.front = wc }
       // what came while the app was closed may have moved all away from where the board opened; once its person has
       // touched it, nothing moves the view under them, as on the web
       Task { [weak doc, weak board = wc.board] in
