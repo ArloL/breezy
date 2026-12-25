@@ -145,12 +145,11 @@ extension Notification.Name {
   }
 
   /// Deletes board `id` for its person, what was typed on it last included. `window`, where they asked for it, goes on to
-  /// the next board in the list, else the one before, when it showed this one: the nearest without a window of its own.
+  /// the next board in the list, else the one before, when it showed this one.
   func delete(_ id: String, in group: Spaces.Group, from window: BoardWindowController? = nil) {
     if let window, window.boardID == id {
       let all = spaces.groups.flatMap { $0.store.boards.map(\.id) }, i = all.firstIndex(of: id) ?? 0
-      let shown = Set(documents.map(\.boardID))
-      if let next = (all[i...] + all[..<i].reversed()).first(where: { !shown.contains($0) }) { open(next, in: window) }
+      if let next = (all[i...] + all[..<i].reversed()).first(where: { $0 != id }) { open(next, in: window) }
     }
     if let d = documents.first(where: { $0.boardID == id }) { end(d) }
     group.store.deleteBoard(id)
