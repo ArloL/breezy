@@ -715,7 +715,7 @@ export class Library {
     if (opened && parseInvite(text!)) this.keepInvite(text!);
     if (!this.spaces.me.name && !(await this.askName())) return;
     if (!opened) {
-      const r = await ask({ title: "Join Space", message: "Paste the invite link from another device.", value: "", placeholder: "Invite link", takes: "address", ok: "Join" });
+      const r = await ask({ title: "Join Space", message: "Paste the invite link.", value: "", placeholder: "Invite link", takes: "address", ok: "Join" });
       if (!r) return;
       text = r.value;
     }
