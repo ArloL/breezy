@@ -12,7 +12,7 @@ import type { Clip } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
 import { Library } from "./library.ts";
 import { ownBoards } from "./owner.ts";
-import { loadState, saveState } from "./sync/idb.ts";
+import { loadState, saveState, takeBoards } from "./sync/idb.ts";
 import { ask, putAway } from "./sheet.ts";
 import { View, WHEEL_REST } from "./view.ts";
 import { WheelFrames } from "./frames.ts";
@@ -372,7 +372,8 @@ if (!scratch) {
     locks: globalThis.BroadcastChannel && navigator.locks,
     channel: globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards"),
     page: globalThis,
-    stamp: { write: (id) => saveState("owner", id).catch(() => {}), read: () => loadState("owner").catch(() => null) },
+    // no phone checks it: a page iOS froze as it read first would keep every other from the store
+    stamp: { write: (id) => (matchMedia("(pointer: coarse)").matches ? saveState("owner", id) : takeBoards(id)).catch(() => {}), read: () => loadState("owner").catch(() => null) },
     waiting: async (useHere) => {
       waited = true;
       // shown again until the boards come, as the other tab may not answer
