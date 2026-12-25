@@ -161,5 +161,7 @@ extension CanvasView {
     guard s != Vector() else { return }
     core.flight.note(.decision, "reveal", ["path": .string(path), "pan": .array([.number(s.dx.rounded()), .number(s.dy.rounded())])])
     scroll.springScroll(to: NSPoint(x: at.x - s.dx / z, y: at.y - s.dy / z))
+    // where a card was that the undo took away may be past the board without it
+    fitBoard()
   }
 }

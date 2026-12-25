@@ -1773,12 +1773,42 @@ extension SelfTest {
           pull(d, name: name, down: false, edgeShows: edgeShows, shot: shot) {
             bounded("after the pull right")
             pullsAfterZooms(d, name: name, corner: corner, edgeShows: edgeShows, shot: shot) {
-              boundedAnyway(d, name: name, corner: corner, bounded: bounded) { finish(name, nil) }
+              boundedAnyway(d, name: name, corner: corner, bounded: bounded) {
+                undonePastTheEdge(d, name: name, corner: corner, bounded: bounded) { finish(name, nil) }
+              }
             }
           }
         }
       }
     }
+  }
+
+  /// An undo that takes away a card made past the edge goes to where it was, on the board all the same, with less
+  /// motion and with all of it; something changed amid the pan leaves it so.
+  private static func undonePastTheEdge(_ d: Driver, name: String, corner: NSRect, bounded: @escaping (String) -> Void,
+                                        then: @escaping () -> Void) {
+    let sv = d.wc.scrollView, c = d.canvas
+    func undone(_ less: Bool, _ next: @escaping () -> Void) {
+      let when = "after an undo past the edge, less motion \(less)"
+      Spring.less = less
+      d.wc.place(origin: corner.origin, zoom: 1)
+      let far = NSRect(x: corner.minX - 2400, y: corner.minY - 1200, width: 240, height: 48)
+      d.model.perform("Far") { $0.cards.append(Card(id: "far", x: far.minX, y: far.minY, text: "Far")) }
+      // the undo manager closes its group at the next event
+      d.later(0.3) {
+        d.model.undoManager.undo()
+        if d.board.card("far") != nil { finish(name, "undo left the far card") }
+        if sv.animating == less { finish(name, "\(when): the view \(less ? "glides" : "does not glide")") }
+        if !less { d.model.perform("Colour") { $0.setColor(["a"], 2) } }
+        d.later(1.5) {
+          if sv.animating { finish(name, "\(when): still gliding after 1.5 s") }
+          if !c.showing.intersects(far) { finish(name, "\(when): the view shows \(c.showing), not where the card was, \(far)") }
+          bounded(when)
+          next()
+        }
+      }
+    }
+    undone(true) { undone(false, then) }
   }
 
   /// A pan straight after a zoom is a pan, held at the edge as any other: whether the zoom was set at once, a spring the
