@@ -143,7 +143,8 @@ if (devFlight) {
 }
 
 const boardTop = () => board.getBoundingClientRect().top;
-const onBoard = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY - boardTop() });
+/** On the board, or what is dragged over the drawer, at the board's edge beside it. */
+const onBoard = (e: PointerEvent) => ({ x: mouse.press ? Math.max(e.clientX, drawerWidth()) : e.clientX, y: e.clientY - boardTop() });
 const gestures = new Gestures(app.input, boardTop);
 const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
@@ -192,6 +193,7 @@ addEventListener("pointermove", (e) => {
   app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
     mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
+    offDrawer();
     board.style.cursor = mouse.overLink() ? "pointer" : "";
     return;
   }
@@ -199,7 +201,10 @@ addEventListener("pointermove", (e) => {
 });
 addEventListener("pointerup", (e) => {
   if (e.pointerType !== "mouse") app.library?.touchEnded();
-  if (e.pointerType === "mouse") return e.button === 0 && mouse.up({ x: e.clientX, y: e.clientY });
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) mouse.up({ x: e.clientX, y: e.clientY });
+    return offDrawer();
+  }
   gestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
 addEventListener("pointercancel", (e) => (e.pointerType === "mouse" ? mouse.cancel() : gestures.cancel(e.pointerId)));
@@ -235,6 +240,10 @@ const offBoard = () => {
   mouse.leave();
   app.library?.pointerAt(null);
 };
+/** Over the drawer and dragging nothing, a mouse is off the board: what a key places where it is would lie hidden. */
+const offDrawer = () => {
+  if (!mouse.press && mouse.pointer && mouse.pointer.x < drawerWidth()) offBoard();
+};
 const doubleTap = new DoubleTap((at) => app.view.zoomAround(at, doubleTapZoom(app.view.cam.zoom), true));
 // on an element: Firefox zooms the page 1.2 times by a double tap that finds nothing to zoom to, unless an element under
 // it listens to wheels it can prevent, and the window is none
@@ -262,6 +271,8 @@ addEventListener("keydown", (e) => {
   // on a button of the drawer or its menus reached by Tab, Enter and Space press it and Tab goes on; with ⌘ or ⌃ a key is
   // the board's
   if ((inDrawer(e) || (e.target as Element).closest?.(".menu.board, .menu.space")) && !e.metaKey && !e.ctrlKey && e.key !== "Escape") return;
+  // the drawer may have opened under it
+  offDrawer();
   const s = app.state;
   app.keyed(e.timeStamp);
   const typing = (e.target as Element).closest?.("input, textarea") ? "field" : app.typing;

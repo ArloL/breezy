@@ -788,8 +788,9 @@ export class App {
    * by a grid step or more, as at the end of a lane's stack, which may be far above the screen. It glides the least
    * that shows them whole, and only up and down, or across, where more was hidden; what fills the screen that way shows
    * all it can. Cards that rest where they were let go, or as much in sight as there, move nothing: a drop that moves
-   * the board for no reason is worse. A lane too big to fit shows its top left, with its title. */
-  followDrop(was: readonly (Point & { id: string })[]) {
+   * the board for no reason is worse. A lane too big to fit shows its top left, with its title. What was let go
+   * `overDrawer`, which hides it, comes out beside it. */
+  followDrop(was: readonly (Point & { id: string })[], overDrawer = false) {
     const rest: Rect[] = [], held: Rect[] = [];
     let lane = false;
     for (const w of was) {
@@ -799,13 +800,13 @@ export class App {
     }
     if (!rest.length) return;
     const cam = this.view.camera.goal(), a = this.view.area(), z = cam.zoom, r = extent(rest), h = extent(held);
-    const along = (lo: number, size: number, heldLo: number, heldSize: number, from: number, to: number) => {
+    const along = (lo: number, size: number, heldLo: number, heldSize: number, from: number, to: number, follow = false) => {
       const cut = (lo: number, size: number) => Math.max(0, from - lo) + Math.max(0, lo + size - to);
-      const stays = (lo <= from && lo + size >= to) || cut(lo, size) < cut(heldLo, heldSize) + R.GRID;
+      const stays = !follow && ((lo <= from && lo + size >= to) || cut(lo, size) < cut(heldLo, heldSize) + R.GRID);
       // 17: within the 16 a reveal keeps from each edge
       return stays ? [from + 17 / z, to - from - 34 / z] as const : [lo, size] as const;
     };
-    const [x, w] = along(r.x, r.w, h.x, h.w, (a.left - cam.x) / z, (a.right - cam.x) / z);
+    const [x, w] = along(r.x, r.w, h.x, h.w, (a.left - cam.x) / z, (a.right - cam.x) / z, overDrawer);
     const [y, t] = along(r.y, r.h, h.y, h.h, (a.top - cam.y) / z, (a.bottom - cam.y) / z);
     if (!revealing(cam, { x, y, w, h: t }, a, "top", 0)) return;
     // a lane is gone to whole: the least pan may leave its title out
