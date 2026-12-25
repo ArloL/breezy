@@ -13,6 +13,7 @@ import { FENIX_VERSION } from "../scripts/android-sdk.ts";
 import { inviteLink } from "../web/sync/crypto.ts";
 import { onMac } from "../web/keys.ts";
 import { chord } from "./chord.ts";
+import { free } from "./ports.ts";
 import { readSight } from "../web/sight.ts";
 import { Device, readFlight, type Box, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type SceneItem, type Sight } from "./device.ts";
 import { bootedIphone, bootedIphoneAsync, clearHomeApp, hidLog, HOME_ICON, homeIcon, IosDevice, iosState, launchUntilAsked, openUntilAsked, SimHid, simctlAsync, simctlFailures, simctlLog } from "./ios.ts";
@@ -1810,32 +1811,6 @@ function installed() {
     const want = JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")).devDependencies[pkg];
     const have = JSON.parse(readFileSync(join(root, dir, "node_modules", pkg, "package.json"), "utf8")).version;
     if (have !== want) throw new Error(`${dir}/node_modules has ${pkg} ${have} where package.json names ${want}: npm ci${dir === "." ? "" : ` --prefix ${dir}`}`);
-  }
-}
-
-/** Until nothing listens on `ports` on this machine, for at most `ms`, else what does. */
-export async function free(ports: number[], ms = 10_000) {
-  const end = Date.now() + ms;
-  for (const port of ports) {
-    // the relay's workerd listens on localhost, which may be IPv6's alone
-    // a server on `::` or 0.0.0.0 leaves both loopbacks free to bind, but not 0.0.0.0
-    const open = (host: string) => new Promise<boolean>((resolve) => {
-      const probe = createServer().once("error", (e: NodeJS.ErrnoException) => resolve(e.code !== "EADDRINUSE")).listen(port, host, () => probe.close(() => resolve(true)));
-    });
-    while (!await open("127.0.0.1") || !await open("::1") || !await open("0.0.0.0")) {
-      if (Date.now() > end) {
-        // a connection whose own port it is takes it as surely as a server
-        const who = [["lsof", "-nP", `-iTCP:${port}`], ["ss", "-tanp", `sport = :${port}`]].map(([cmd, ...args]) => {
-          try {
-            return execFileSync(cmd!, args, { encoding: "utf8", timeout: 5000 });
-          } catch {
-            return "";
-          }
-        }).find((out) => out.trim().split("\n").length > 1);
-        throw new Error(`port ${port} is taken${who ? `: ${who}` : ""}`);
-      }
-      await sleep(250);
-    }
   }
 }
 

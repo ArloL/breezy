@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type AddressInfo } from "node:net";
 import { once } from "node:events";
-import { free } from "./browser.ts";
+import { free } from "./ports.ts";
 
 test("a port with a server on it is taken, whichever address it listens on", { timeout: 20_000 }, async () => {
   for (const host of ["::", "0.0.0.0", "::1", "127.0.0.1"]) {
