@@ -40,6 +40,7 @@ enum SelfTest {
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
+    case "list-windows": MainActor.assumeIsolated { listWindows(d) }
     case "board-list": MainActor.assumeIsolated { boardList(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
@@ -74,8 +75,8 @@ enum SelfTest {
     }
   }
 
-  /// A double-click in the list opens the board in a window of its own, the list's window keeping the one it had, and
-  /// leaves its name alone; on the board shown it does nothing. A slow click on the selected name,
+  /// A double-click in the list opens the board in one more window, the list's window keeping the one it had, and leaves
+  /// its name alone; so it does on the board shown. A slow click on the selected name,
   /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
   /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
   /// event it is handling. The context menu's Rename names the row clicked, the window keeping its board; a window closed
@@ -105,11 +106,11 @@ enum SelfTest {
       steps.append((gap, { click(2) }))
       steps.append((slow, {
         if editing() { finish(name, "a double-click, selected before \(selected), left the name in editing") }
-        guard let wc = Library.shared.documents.first(where: { $0.boardID == mine })?.windowController, NSApp.orderedWindows.first(where: \.isVisible) === wc.window else {
+        guard let wc = NSApp.orderedWindows.first(where: \.isVisible)?.windowController as? BoardWindowController, wc.boardID == mine else {
           finish(name, "a double-click, selected before \(selected), did not bring the board to the front")
         }
-        if (wc === d.wc) != selected || d.wc.boardID != (selected ? mine : other) { finish(name, "a double-click, selected before \(selected), left the list’s window with \(d.window.title)") }
-        if !selected { wc.close() }
+        if wc === d.wc || d.wc.boardID != (selected ? mine : other) { finish(name, "a double-click, selected before \(selected), left the list’s window with \(d.window.title)") }
+        wc.close()
       }))
     }
     steps.append((0, { w.makeFirstResponder(o); click() }))
@@ -1193,8 +1194,8 @@ extension SelfTest {
   /// One window shows one board after another, each where it was left. What is typed in the board left is saved, and all
   /// that belongs to a board follows the one shown: Undo, Find, the zoom, the title, the others' badges, the sign for a
   /// server out of reach, what others are told, a deletion elsewhere, a move, a quit and what brings the window back. A
-  /// board's steps wait for it to be shown again, but not past a move. A board that has a window of its own comes forward
-  /// there.
+  /// board's steps wait for it to be shown again, but not past a move. A board that another
+  /// window shows comes to this one too.
   @MainActor fileprivate static func boardSwap(_ d: Driver) {
     let name = "board-swap", lib = Library.shared!, store = lib.spaces.local.store
     skipUnlessVisible(name, d)
@@ -1312,11 +1313,12 @@ extension SelfTest {
         if !live("presence").contains(shared) || !live("cursor").contains(shared) { done("others are told of \(live("presence")) and \(live("cursor")), not of the shared board") }
         swap(first, "from a live board")
         if live("presence").contains(shared) || live("cursor").contains(shared) { done("others are told of the board left: \(live("presence")), \(live("cursor"))") }
-        // a board of its own window comes forward there, and this window keeps its board
+        // a board that another window shows
         copy = store.createBoard(title: "Second", contents: board("Second"))
-        guard let second = lib.open(copy), second !== o.wc else { done("a board opened as today has no window of its own") }
-        if lib.open(copy, in: o.wc) !== second || o.wc.boardID != first || lib.documents.count != 2 { done("a board with a window was taken into another") }
-        if NSApp.orderedWindows.first(where: \.isVisible) !== second.window { done("a board with a window did not come forward") }
+        guard let second = lib.open(copy), second !== o.wc else { done("a board opened in no window has none of its own") }
+        swap(copy, "beside its other window")
+        if second.boardID != copy || lib.documents.count != 1 { done("a board shown here too left its other window") }
+        swap(first, "back from beside its other window")
         second.canvas.model.perform("Colour") { $0.cards[0].color = 5 }
         second.window?.performClose(nil)
         if lib.documents.count != 1 { done("a window closed left \(lib.documents.count) boards open") }
@@ -1403,7 +1405,7 @@ extension SelfTest {
     var doc: BoardDocument { a.wc.document as! BoardDocument }
     func text(_ o: Driver) -> String { o.board.card(card)?.text ?? "none" }
     func another() -> Driver {
-      guard let wc = lib.show(id, in: nil) else { done("no second window") }
+      guard let wc = lib.open(id, in: nil) else { done("no second window") }
       wc.window!.layoutIfNeeded()
       return Driver(wc)
     }
@@ -1517,11 +1519,11 @@ extension SelfTest {
         check(store.board(id).card(card)?.text == text(b), "stored is “\(store.board(id).card(card)?.text ?? "")”, not “\(text(b))”")
         other = store.createBoard(title: "Other", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Other")]))
         write(b, " gone")
-        check(lib.show(other, in: b.wc) === b.wc && b.wc.boardID == other && lib.documents.count == 2, "one window did not go to another board")
+        check(lib.open(other, in: b.wc) === b.wc && b.wc.boardID == other && lib.documents.count == 2, "one window did not go to another board")
         check(text(a).hasSuffix("! gone") && a.canvas.editing == nil && !a.model.inGesture && a.window.undoManager === a.model.undoManager, "the window that stayed has “\(text(a))”")
         undoes(a, "the other window gone", "Undo Edit Card", "-")
         undoes(b, "gone to another board", "-", "-")
-        check(lib.show(id, in: b.wc) === b.wc && lib.documents.count == 1 && doc.boardWindows.count == 2, "the window did not come back")
+        check(lib.open(id, in: b.wc) === b.wc && lib.documents.count == 1 && doc.boardWindows.count == 2, "the window did not come back")
         // asleep and awake, the writing goes on
         write(a, " asleep")
         let nc = NSWorkspace.shared.notificationCenter
@@ -1573,14 +1575,14 @@ extension SelfTest {
         a = shown[0]
         // deleted here, the window it was asked in goes on to the next
         id = store.createBoard(title: "Third", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Third")]))
-        lib.show(id, in: a.wc)
+        lib.open(id, in: a.wc)
         b = another()
         lib.delete(id, in: lib.spaces.local, from: b.wc)
         check(b.wc.boardID == other && b.window.isVisible && !a.window.isVisible && lib.documents.count == 1, "a board deleted here left \(lib.documents.count) boards, the window at \(b.wc.boardID ?? "none")")
       }),
       (0.5, {
         id = store.createBoard(title: "Fourth", contents: Board(cards: [Card(id: card, x: 0, y: 0, text: "Fourth")]))
-        lib.show(id, in: b.wc)
+        lib.open(id, in: b.wc)
         a = another()
       }),
       (0.5, {
@@ -1602,8 +1604,8 @@ extension SelfTest {
 
   /// The list in the board's window. Open or closed, it leaves the zoom and what is at the board's left edge, also on the
   /// way. A click and the arrows show a board, save what was typed on the one left and leave the keyboard in the list; run
-  /// through fast, they show only the last. A board with a window of its own comes forward there, once no second click can
-  /// follow. After a double-click, ⌘Z takes back the last step on the board in either window. A space's name marked is
+  /// through fast, they show only the last. A board that another window shows comes to this one too.
+  /// After a double-click, ⌘Z takes back the last step on the board in either window. A space's name marked is
   /// where ⌘N makes a board. ⌘Z in a rename changes no board, and the board of a second window, deleted, takes that
   /// window along.
   @MainActor fileprivate static func boardList(_ d: Driver) {
@@ -1617,16 +1619,8 @@ extension SelfTest {
     var made = ""
     var list: BoardsDriver!
     func fail(_ what: String) -> Never { finish(name, what) }
-    func row(_ id: String) -> Int { (0..<list.outline.numberOfRows).first { (list.outline.item(atRow: $0) as? BoardsViewController.Row)?.board?.id == id } ?? -1 }
-    func click(_ id: String, times: Int = 1) {
-      let p = list.outline.convert(NSPoint(x: list.outline.bounds.midX, y: list.outline.rect(ofRow: row(id)).midY), to: nil)
-      for i in 1...times {
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-          NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: d.window.windowNumber, context: nil, eventNumber: 0, clickCount: i, pressure: 1)!, atStart: false)
-        }
-      }
-    }
+    func row(_ id: String) -> Int { list.row(id) }
+    func click(_ id: String, times: Int = 1) { list.click(id, times: times) }
     func shows(_ what: String, _ id: String) {
       if d.wc.boardID != id { fail("\(what): the window shows \(d.wc.boardID.map(titled) ?? "no board"), not \(titled(id))") }
       if list.outline.selectedRow != row(id) { fail("\(what): the list marks row \(list.outline.selectedRow), not \(titled(id))") }
@@ -1720,10 +1714,13 @@ extension SelfTest {
         d.window.orderFront(nil)
         click(ids[2])
       }),
-      (0.3, { if NSApp.orderedWindows.first(where: \.isVisible) !== d.window { fail("a board’s own window came forward under a second click") } }),
-      (NSEvent.doubleClickInterval, {
-        if NSApp.orderedWindows.first(where: \.isVisible) !== second.window { fail("a click on a board with a window of its own did not bring that forward") }
-        shows("a board with a window of its own", ids[3])
+      (0.5, {
+        if NSApp.orderedWindows.first(where: \.isVisible) !== d.window || second.boardID != ids[2] { fail("a click on a board that another window shows went to that one") }
+        shows("a board that another window shows", ids[2])
+        click(ids[3])
+      }),
+      (0.5, {
+        shows("back from a board that another window shows", ids[3])
         elsewhere(lib.spaces.local, ids[2]) { store.deleteBoard(ids[2]) }
         if second.window!.isVisible { fail("the second window outlasts its board") }
         shows("the second window’s board deleted", ids[3])
@@ -1773,6 +1770,165 @@ extension SelfTest {
           if d.wc.boardID != next { fail("one’s own deletion of a board, with \(next == made ? "one" : "none") after it in the list, went on to \(d.wc.boardID.map(titled) ?? "none")") }
         }
         finish(name, samples < 10 ? "only \(samples) looks at the window" : laneButton() == nil ? "no New Lane found" : nil)
+      }),
+    ]
+    func next(_ i: Int) {
+      d.later(steps[i].0) { MainActor.assumeIsolated { steps[i].1(); if i + 1 < steps.count { next(i + 1) } } }
+    }
+    next(0)
+  }
+
+  /// The list opens a board in several windows. A double-click and Open in New Window make one more, also of the board
+  /// shown here, at this window's view of it, else where the board was left last; the double-click leaves this window as it
+  /// was. A click shows a board here though another window has it. Each window keeps its list open or closed and finds each
+  /// board where it left it, and all come back with that, also from what the build before kept. A window without a board
+  /// takes the one double-clicked, and stays the only one.
+  @MainActor fileprivate static func listWindows(_ d: Driver) {
+    let name = "list-windows", lib = Library.shared!, store = lib.spaces.local.store, first = d.wc.boardID!
+    let list = BoardsDriver(d)
+    store.renameBoard(first, "c0")
+    let other = store.createBoard(title: "c1", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Other")]))
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    func all() -> [BoardWindowController] { NSApp.windows.compactMap { $0.windowController as? BoardWindowController }.filter { $0.window!.isVisible } }
+    var known: [BoardWindowController] = [d.wc]
+    func new(_ what: String, _ id: String, at place: Place) -> BoardWindowController {
+      let made = all().filter { w in !known.contains { $0 === w } }
+      check(made.count == 1 && made[0].boardID == id, "\(what) made \(made.count) windows, on \(made.map { $0.boardID ?? "no board" })")
+      check(NSApp.orderedWindows.first(where: \.isVisible) === made[0].window, "\(what): the new window is not in front")
+      at("\(what), the new window", made[0], place)
+      let old = known.map { $0.window!.frame }, f = made[0].window!.frame
+      check(!old.contains { abs($0.minX - f.minX) < 1 && abs($0.maxY - f.maxY) < 1 }, "\(what): the new window lies over another at \(f)")
+      known.append(made[0])
+      return made[0]
+    }
+    func at(_ what: String, _ wc: BoardWindowController, _ want: Place) {
+      check(wc.board!.here.isNear(want), "\(what): at \(wc.board!.here), not \(want)")
+    }
+    func shows(_ what: String, _ id: String, _ windows: Int) {
+      check(d.wc.boardID == id && list.outline.selectedRow == list.row(id), "\(what): the window shows \(d.window.title), the list marks row \(list.outline.selectedRow)")
+      check(all().count == windows, "\(what): there are \(all().count) windows, not \(windows)")
+    }
+    func close(_ wc: BoardWindowController) {
+      wc.close()
+      known.removeAll { $0 === wc }
+    }
+    func state(_ encode: (NSKeyedArchiver) -> Void) -> Data {
+      let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+      encode(archiver)
+      archiver.finishEncoding()
+      return archiver.encodedData
+    }
+    /// As AppKit does, which gives a window its frame first.
+    func back(_ state: Data, _ frame: NSRect) -> BoardWindowController {
+      var wc: BoardWindowController?
+      guard let decoder = try? NSKeyedUnarchiver(forReadingFrom: state) else { finish(name, "no state") }
+      BoardRestorer.restoreWindow(withIdentifier: NSUserInterfaceItemIdentifier("board"), state: decoder) { window, _ in
+        wc = window?.windowController as? BoardWindowController
+        window?.setFrame(frame, display: false)
+        if let window { wc?.window(window, didDecodeRestorableState: decoder) }
+        wc?.showWindow(nil)
+      }
+      guard let wc else { finish(name, "a window did not come back") }
+      return wc
+    }
+    let mine = Place(x: 300, y: 200, zoom: 0.75), its = Place(x: 100, y: 100, zoom: 0.5)
+    let here = Place(x: 200, y: 50, zoom: 1.25), last = Place(x: 50, y: 60, zoom: 1.5)
+    var b: BoardWindowController!, states: [(Data, NSRect)] = []
+    let steps: [(Double, @MainActor () -> Void)] = [
+      (0.5, {
+        d.wc.board!.reopen(at: mine)
+        list.click(first, times: 2)
+      }),
+      (1, {
+        shows("a double-click on the board shown", first, 2)
+        at("a double-click on the board shown", d.wc, mine)
+        b = new("a double-click on the board shown", first, at: mine)
+        b.board!.reopen(at: its)
+        b.listShown = false
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: b.window)
+        check(d.wc.listShown, "the list closed in one window closed in the other")
+        list.click(other)
+      }),
+      // past the time in which a place is kept
+      (1, {
+        shows("a click", other, 2)
+        d.wc.board!.reopen(at: here)
+        check(b.boardID == first, "the other window lost its board")
+        list.click(first)
+      }),
+      (0.5, {
+        shows("a click on a board that another window shows", first, 2)
+        check(NSApp.orderedWindows.first(where: \.isVisible) === d.window, "the window clicked in is not in front")
+        at("back on a board that another window shows", d.wc, mine)
+        at("beside it", b, its)
+        lib.open(other)
+      }),
+      (0.5, {
+        let c = new("a board opened", other, at: here)
+        c.board!.reopen(at: last)
+        close(c)
+        list.click(other, times: 2)
+      }),
+      (1, {
+        shows("a double-click on another board", first, 3)
+        at("a double-click on another board", d.wc, mine)
+        close(new("a double-click on another board", other, at: last))
+        check(lib.places[other]?.isNear(last) == true, "a double-click left the board at \(String(describing: lib.places[other]))")
+        // the menu of a row
+        let row = list.outline.rect(ofRow: list.row(first)), p = list.outline.convert(NSPoint(x: row.midX, y: row.midY), to: nil)
+        let press = NSEvent.mouseEvent(with: .rightMouseDown, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: d.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        guard let menu = list.outline.menu(for: press) else { finish(name, "a row has no menu") }
+        list.list.menuNeedsUpdate(menu)
+        let i = menu.indexOfItem(withTitle: "Open in New Window")
+        check(i >= 0 && menu.item(at: i)?.action != nil, "Open in New Window is off for the board shown: \(menu.items.map(\.title))")
+        menu.performActionForItem(at: i)
+      }),
+      (0.5, {
+        shows("Open in New Window", first, 3)
+        close(new("Open in New Window", first, at: mine))
+        list.click(other)
+      }),
+      (0.5, {
+        shows("a click after a double-click", other, 2)
+        at("a board double-clicked, shown again where it was shown before", d.wc, here)
+        list.click(first)
+      }),
+      (0.5, {
+        shows("a click back", first, 2)
+        shot(d, "list-windows")
+        // as this Mac's quit and start do
+        states = [d.wc, b].map { wc in (state { wc.window(wc.window!, willEncodeRestorableState: $0) }, wc.window!.frame) }
+        let o = d.canvas.showing.origin
+        states.append((state {
+          $0.encode(Double(o.x), forKey: "worldX")
+          $0.encode(Double(o.y), forKey: "worldY")
+          $0.encode(0.75, forKey: "worldZoom")
+          $0.encode(first as NSString, forKey: "board")
+        }, d.window.frame))
+        for wc in all() { wc.close() }
+      }),
+      (0.5, {
+        check(lib.documents.isEmpty, "\(lib.documents.count) boards are open with no window")
+        known = states.map { back($0.0, $0.1) }
+      }),
+      (1, {
+        check(all().count == 3 && lib.documents.count == 1, "\(all().count) windows on \(lib.documents.count) boards came back")
+        check(known.allSatisfy { $0.boardID == first }, "a window came back on another board")
+        check(known[0].listShown && !known[1].listShown, "the lists came back \(known.map(\.listShown))")
+        at("brought back", known[0], mine)
+        at("brought back", known[1], its)
+        let o = known[2].canvas.showing.origin, was = known[0].canvas.showing.origin
+        check(abs(o.x - was.x) < 1 && abs(o.y - was.y) < 1 && known[2].scrollView.magnification == 0.75, "from the build before, brought back at \(o), not \(was)")
+        for wc in known.dropFirst() { wc.close() }
+        known = [known[0]]
+        elsewhere(lib.spaces.local, first) { store.deleteBoard(first) }
+        check(known[0].boardID == nil && known[0].window!.isVisible, "the last window did not stay without its board")
+        BoardsDriver(Driver(known[0])).click(other, times: 2)
+      }),
+      (1, {
+        check(all().count == 1 && known[0].boardID == other, "a double-click in a window without a board left \(all().count) windows, the first on \(known[0].boardID ?? "none")")
+        finish(name, nil)
       }),
     ]
     func next(_ i: Int) {
@@ -2926,6 +3082,21 @@ extension SelfTest {
   private static func views(in v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
 
   func editing() -> Bool { (window.firstResponder as? NSTextView)?.isFieldEditor == true }
+
+  func row(_ board: String) -> Int {
+    (0..<outline.numberOfRows).first { (outline.item(atRow: $0) as? BoardsViewController.Row)?.board?.id == board } ?? -1
+  }
+
+  /// Through the app's queue, as AppKit reads the event it is handling.
+  func click(_ board: String, times: Int = 1) {
+    let p = outline.convert(NSPoint(x: outline.bounds.midX, y: outline.rect(ofRow: row(board)).midY), to: nil)
+    for i in 1...times {
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        NSApp.postEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: i, pressure: 1)!, atStart: false)
+      }
+    }
+  }
 
   func stroke(_ chars: String, _ code: UInt16) {
     window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

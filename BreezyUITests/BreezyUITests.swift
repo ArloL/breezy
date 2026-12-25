@@ -152,7 +152,7 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS board-swap")
   }
 
-  /// The app's own check of one board in two windows, which nothing in the app opens yet.
+  /// The app's own check of one board in two windows.
   func testABoardShowsInTwoWindows() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"""
@@ -162,6 +162,15 @@ final class BreezyUITests: XCTestCase {
     """#, ["-BreezySelfTest", "two-windows", "-BreezySelfTestOut", out.path])
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS two-windows")
+  }
+
+  /// The app's own check of the list opening a board in several windows, and of them coming back.
+  func testTheListOpensABoardInAnotherWindow() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
+         ["-BreezySelfTest", "list-windows", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS list-windows")
   }
 
   /// The app's own check of a first sync that ends after its person has touched the board, or before.

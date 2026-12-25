@@ -28,8 +28,8 @@ import BreezyKit
   /// Showing the row chosen, when that waits.
   private var showing: DispatchWorkItem?
   private var shownAt = Date.distantPast
-  /// What the window showed before the first click of a double-click.
-  private var before: String?
+  /// Before the first click of a double-click: the board the window showed, and where boards had been left, in it and last.
+  private var before: (board: String?, left: [String: Place], places: Places)?
   /// The row under a press as its person saw it.
   private var aimed: Row?
 
@@ -54,7 +54,7 @@ import BreezyKit
     outline.doubleAction = #selector(openClicked)
     outline.rename = { [weak self] in self?.rename($0) }
     outline.cancelled = { [weak self] in self?.renaming = false }
-    outline.pressed = { [weak self] in self?.before = self?.owner?.boardID }
+    outline.pressed = { [weak self] in self?.before = self?.owner.map { ($0.boardID, $0.left, Library.shared.places) } }
     outline.meant = { [weak self] in self?.aimed.flatMap { self?.index($0.group, $0.board?.id) } }
     outline.left = { [weak self] in self?.mark() }
     let menu = NSMenu()
@@ -169,14 +169,11 @@ import BreezyKit
     updateStatus()
     guard let row = selectedRow else { return mark() }
     guard let id = row.board?.id, id != owner?.boardID else { return }
-    // a window of its own comes forward only once no second click can follow, which it would get; and boards run through
-    // with the arrows are not each opened
-    let elsewhere = Library.shared.documents.contains { $0.boardID == id }
-    let wait = elsewhere ? NSEvent.doubleClickInterval : -shownAt.timeIntervalSinceNow < 0.25 ? 0.15 : 0
-    guard wait > 0 else { return show(id) }
+    // boards run through with the arrows are not each opened
+    guard -shownAt.timeIntervalSinceNow < 0.25 else { return show(id) }
     let work = DispatchWorkItem { [weak self] in self?.show(id) }
     showing = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
   }
 
   private func show(_ id: String) {
@@ -260,19 +257,24 @@ import BreezyKit
     if !title.isEmpty, title != b.title { row.group.store.renameBoard(b.id, title) }
   }
 
-  /// A double-click, whose first click has shown the board here: the window goes back to the one it had, and the board
-  /// gets a window of its own.
+  /// A double-click, whose first click has shown the board here: the window goes back to the one it had, as if it had
+  /// never shown this one, and the board gets one more window. A window that had no board keeps this one instead.
   @objc private func openClicked() {
     guard let id = (outline.item(atRow: outline.clickedRow) as? Row)?.board?.id else { return }
     showing?.cancel()
-    if let before, before != id, owner?.boardID == id { Library.shared.open(before, in: owner) }
-    Library.shared.open(id)
+    if let owner, let before, before.board != id, owner.boardID == id {
+      guard let had = before.board else { return }
+      Library.shared.open(had, in: owner)
+      owner.left[id] = before.left[id]
+      Library.shared.places[id] = before.places[id]
+    }
+    Library.shared.openBeside(owner, id)
     mark()
   }
 
   @objc private func openInWindow(_ sender: NSMenuItem) {
     guard let id = sender.representedObject as? String else { return }
-    Library.shared.open(id)
+    Library.shared.openBeside(owner, id)
   }
 
   /// The context menu's Rename: the board shown stays the one marked. The menu can be another window's than the key one.
@@ -315,7 +317,7 @@ import BreezyKit
     guard let row = outline.item(atRow: outline.clickedRow) as? Row else { return }
     endRename()
     if let b = row.board {
-      let open = NSMenuItem(title: "Open in New Window", action: b.id == owner?.boardID ? nil : #selector(openInWindow(_:)), keyEquivalent: "")
+      let open = NSMenuItem(title: "Open in New Window", action: #selector(openInWindow(_:)), keyEquivalent: "")
       open.target = self
       open.representedObject = b.id
       menu.addItem(open)

@@ -17,6 +17,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   var scrollView: BoardScrollView { board!.scrollView }
   var grid: GridView { board!.grid }
   var finder: BoardFinder { board!.finder }
+  /// Where this window left each board it showed.
+  var left: [String: Place] = [:]
   private(set) lazy var list = BoardsViewController(owner: self)
   private let split = NSSplitViewController()
   private let pane = BoardPane()
@@ -84,7 +86,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   required init?(coder: NSCoder) { fatalError() }
 
-  /// Shows board `new`, where it was left, or none, in place of the one here, which has been left
+  /// Shows board `new`, or none, in place of the one here, which has been left
   /// (`BoardViewController.leave`).
   func show(_ new: BoardViewController?) {
     guard let window else { return }
@@ -134,6 +136,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       list.endRename()
       if list.outline.focused { window?.makeFirstResponder(board?.canvas) }
     }
+    window?.invalidateRestorableState()
     Library.shared.updateLive()
   }
 
@@ -225,9 +228,16 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     state.encode(Double(o.y), forKey: "worldY")
     state.encode(Double(scrollView.magnification), forKey: "worldZoom")
     state.encode(boardID as NSString, forKey: "board")
+    state.encode(listShown, forKey: "listShown")
+    state.encode(Double(list.view.frame.width), forKey: "listWidth")
   }
 
   func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
+    // before the board's place, as its width follows
+    if state.containsValue(forKey: "listShown") {
+      listShown = state.decodeBool(forKey: "listShown")
+      if listShown { split.splitView.setPosition(state.decodeDouble(forKey: "listWidth"), ofDividerAt: 0) }
+    }
     guard state.containsValue(forKey: "worldX") else { return }
     board?.restore(origin: NSPoint(x: state.decodeDouble(forKey: "worldX"), y: state.decodeDouble(forKey: "worldY")),
                   zoom: state.decodeDouble(forKey: "worldZoom"))

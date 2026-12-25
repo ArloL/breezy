@@ -83,7 +83,8 @@ import Network
       // in the space joined, else on this device
       return .string((lib.spaces.spaces.first ?? lib.spaces.local).store.createBoard(title: try c.need(c.title, "title")))
     case "open":
-      guard let wc = lib.open(try c.need(c.board, "board")) else { throw Failure(description: "no such board") }
+      let id = try c.need(c.board, "board")
+      guard let wc = lib.open(id, in: lib.documents.first { $0.boardID == id }?.windowController) else { throw Failure(description: "no such board") }
       // as wide as the browsers' boards; joining opened the list
       wc.listShown = false
       wc.resize(board: NSSize(width: 1200, height: 800))
