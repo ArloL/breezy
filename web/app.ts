@@ -823,7 +823,7 @@ export class App {
   /** Whether there is something to take back or bring back: in an open card, its typing alone. */
   can(way: Way) {
     const m = this.model;
-    return !!this.field?.can(way) || !this.state.editing && (way === "undo" ? m.canUndo || m.inGesture : m.canRedo);
+    return !!this.field?.can(way) || !this.state.editing && (way === "undo" ? m.canUndo || m.inGesture || !!this.space?.writing : m.canRedo);
   }
 
   /** Has the field take back or bring back its typing first; → whether that is all: with none left, an open card stays

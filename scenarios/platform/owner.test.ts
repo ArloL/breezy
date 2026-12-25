@@ -296,8 +296,6 @@ for (const engine of ENGINES) test(`undo outlives the tab the step was made in, 
   assert.deepEqual(thrown, []);
 }));
 
-
-
 for (const engine of ENGINES) test(`a card being written as its tab is closed is the last step in the other, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a);
   await writeCard(b, "written older");
@@ -310,12 +308,25 @@ for (const engine of ENGINES) test(`a card being written as its tab is closed is
   await shows(a, ["written older"]);
   assert.deepEqual(thrown, []);
 }));
+
+for (const engine of ENGINES) test(`Undo is on in the other tab while a board's first change is typed, and takes it back at the first click, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a), undo = a.locator('[data-act="undo"]');
+  assert.equal(await undo.isEnabled(), false);
+  await newCard(b, "written");
+  await shows(a, ["written"]);
+  await a.waitForTimeout(400);
+  assert.equal(await undo.isEnabled(), true);
+  await undo.click();
+  for (const page of [a, b]) await shows(page, []);
+  assert.deepEqual(thrown, []);
+}));
+
 for (const engine of ENGINES) test(`what a partner has in hand shows in a tab without the boards as it is told, through a change of tabs, and goes once no tab tells of it, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a);
   const tell = (text: string) => b.evaluate((text) => {
     const { board } = history.state as { board: string }, person = { device: "AAAAAAAAAAAAAAAAAAAAAA", name: "Mara", colour: "#8e4ec6" };
     const had = { items: { zzzz: { kind: "card", pos: [600, 0], w: 240, text } }, taken: { zzzz: person } };
-    new BroadcastChannel("breezy-boards").postMessage({ live: { [board]: had } });
+    new BroadcastChannel("breezy-boards").postMessage({ live: { [board]: had }, writing: null });
   }, text);
   await tell("written by m");
   await shows(a, ["written by m"]);

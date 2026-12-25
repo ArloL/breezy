@@ -140,6 +140,8 @@ export class Library {
   /** The next telling of what others have in hand, when the last was, and what it said. */
   private lending: ReturnType<typeof setTimeout> | undefined;
   private lent = { at: -Infinity, said: "" };
+  /** The board the tab with the boards said something is being typed on. */
+  private typedOn: string | null = null;
   /** What waits for this tab to have the boards. */
   private due: (() => void)[] = [];
   /** Undo and Redo asked for before it had them, and the last step made here then. */
@@ -348,6 +350,7 @@ export class Library {
     this.left.join(saved ?? {});
     this.invite = (saved?.invite as string | null | undefined) ?? null;
     this.ungripped = true;
+    this.typedOn = null;
     this.lent.said = "";
     this.attach();
     if (this.id) this.left.open = this.id;
@@ -489,17 +492,23 @@ export class Library {
     if (!this.owns || !this.followers) return;
     // what someone finished comes before it is out of their hands
     this.tell();
-    const boards = [...new Set(this.shown.all())], live: { [board: string]: InHand } = {};
+    const { app } = this, boards = [...new Set(this.shown.all())], live: { [board: string]: InHand } = {};
     for (const b of boards) {
       // what this tab was only told, the others were too, and maybe later
       const hand = inHand(b, this.spaces.groupOf(b)?.live ?? null, null) && this.inHand(b);
       if (hand) live[b] = hand;
     }
+    const writing = app.model.inGesture && app.typing && app.can("undo") ? this.id : null;
     if (boards.some((b) => this.spaces.groupOf(b)?.live?.animating(b))) this.lendSoon();
-    const said = JSON.stringify(live), held = Object.values(live).some((h) => Object.keys({ ...h.items, ...h.taken }).length);
+    const said = JSON.stringify([live, writing]), held = Object.values(live).some((h) => Object.keys({ ...h.items, ...h.taken }).length);
     if (said === this.lent.said && !(again && held)) return;
     this.lent = { at: performance.now(), said };
-    this.tabs!.post({ live });
+    this.tabs!.post({ live, writing });
+  }
+
+  /** Whether the tab with the boards has something typed on the open board that is no step yet. */
+  get writing() {
+    return !this.owns && !!this.id && this.typedOn === this.id;
   }
 
   /** Has the others ask this tab for all there is, as it got the boards from none that told them of it. */
@@ -514,7 +523,7 @@ export class Library {
   }
 
   /** What another tab `told`. */
-  hear({ news, follow, live, shows }: Told): void {
+  hear({ news, follow, live, writing = null, shows }: Told): void {
     if (shows) {
       const was = this.shown.get(shows.tab) ?? "";
       this.shown.hear(shows.tab, shows.board ?? "");
@@ -525,7 +534,9 @@ export class Library {
     }
     if (live && !this.owns) {
       for (const b in live) this.hands.hear(b, live[b]!);
+      this.typedOn = writing;
       this.liveChanged();
+      this.app.ui.update();
     }
     if (follow && this.owns) {
       if (this.followers) this.tell();

@@ -60,6 +60,8 @@ export interface SpacePort {
   edited(): void;
   /** Whether undo or redo is done later, once the tab has the boards. */
   later?(way: Way): boolean;
+  /** Whether something typed on the board in another tab is no step yet: Undo there or here takes it back. */
+  readonly writing?: boolean;
 }
 
 /** Makes the app's ports, in this order: the view first, as the others draw on it. */
