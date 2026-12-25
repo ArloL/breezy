@@ -118,6 +118,8 @@ extension Notification.Name {
       d.windowController?.keepPlace()
       d.binding.flush()
     }
+    // a board's name being typed in the Boards window
+    for w in NSApp.windows where w.windowController is BoardsWindowController { w.makeFirstResponder(nil) }
     spaces.saveNow()
     let unsent = spaces.spaces.filter { !$0.store.pending.isEmpty }.map { collab($0).quit() }
     guard !unsent.isEmpty else { return }
