@@ -73,6 +73,7 @@ public struct HTTPTransport: Transport {
   let token: String
   let send: (URLRequest) async throws -> (Data, URLResponse)
   static let deflateAbove = 1024
+  static let stall: TimeInterval = 5
 
   /// `send` makes the request: `session`'s, unless the fuzzer forwards it.
   public init?(
@@ -107,7 +108,7 @@ public struct HTTPTransport: Transport {
   private func request(_ query: [URLQueryItem], body: Data?) async throws -> Data {
     var c = URLComponents(url: server, resolvingAgainstBaseURL: false)!
     c.queryItems = (c.queryItems ?? []) + [URLQueryItem(name: "space", value: space)] + query
-    var r = URLRequest(url: c.url!, timeoutInterval: 20)
+    var r = URLRequest(url: c.url!)
     r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     if var body {
       r.httpMethod = "POST"
@@ -118,6 +119,9 @@ public struct HTTPTransport: Transport {
       }
       r.httpBody = body
     }
+    // silent this long, a request is given up, as the web's (`STALL_MS`): it is likely on a connection that a network
+    // change left dead, as the server answers in a fraction of a second
+    r.timeoutInterval = min(20, Self.stall + Double(r.httpBody?.count ?? 0) / 20_000)
     let data: Data, response: URLResponse
     do {
       (data, response) = try await send(r)
@@ -219,6 +223,9 @@ public struct SyncStatus: Equatable, Sendable {
   private var restarting = false
   /// A request of the cycle running that has taken this long when the network changes is given up on.
   static let stale: TimeInterval = 1
+  /// How long after a cycle that failed began the next may begin. The app polls every 5 s, so it is the second poll
+  /// after, 10 s on, whether the failure came at once or after `HTTPTransport.stall` of silence.
+  static let retry: TimeInterval = 7.5
 
   /// `now` is the wall clock, for when the status says it last synced; given `now` alone, it times back-offs too.
   public init(
@@ -386,7 +393,8 @@ public struct SyncStatus: Equatable, Sendable {
         return
       }
       failures += 1
-      retryAt = clock().addingTimeInterval(min(60, 5 * pow(2, Double(failures - 1))))
+      // nothing tells of a server's return, or of a dead line's, so the wait does not grow with the failures (#507, #523)
+      retryAt = max(clock(), cycleAt.addingTimeInterval(Self.retry))
       update(error as? TransportError == .offline ? .offline : .unreachable)
     }
   }

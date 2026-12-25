@@ -724,6 +724,55 @@ private final class RecordingProtocol: URLProtocol, @unchecked Sendable {
   #expect(pulled == [server.version])
 }
 
+@MainActor @Test(arguments: [false, true], [0.0, 5.0])
+func aServerThatCannotBeReachedIsAskedAgainByTheSecondPollAfterEachFailureHoweverManyAndHoweverLongTheFailureTook(told: Bool, silent: Double) async {
+  // #507, #523, as web/test/engine.test.ts has it
+  let (_, a, _, id) = await pair()
+  var steady = Date(timeIntervalSinceReferenceDate: 0)
+  let t = a.transport
+  let engine = SyncEngine(store: a.store, now: { Date(timeIntervalSince1970: 1_000_000) }, clock: { steady }, transport: { _, _ in t })
+  if told { t.online = false } else { t.failure = .unreachable }
+  // unanswered for 5 s, as on a dead line: the poll that came meanwhile asks for another cycle
+  var polls: [Task<Void, Never>] = []
+  t.beforePush = {
+    if silent > 0 { polls.append(Task { await engine.sync() }) }
+    steady = steady.addingTimeInterval(silent)
+    await Task.yield()
+  }
+  a.edit(id) { $0.addCard(x: 0, y: 0) }
+  await engine.sync()
+  for _ in 0..<8 {
+    for p in polls { await p.value }
+    t.calls = 0
+    if silent == 0 {
+      steady = steady.addingTimeInterval(5)
+      await engine.sync()
+      #expect(t.calls == 0, "the first poll after")
+    }
+    steady = steady.addingTimeInterval(5)
+    await engine.sync()
+    for p in polls { await p.value }
+    #expect(t.calls == 1, "the second, and no cycle at once for the poll that came meanwhile")
+  }
+}
+
+@MainActor @Test func aRequestIsGivenUpAfterFiveSecondsOfSilenceAndAMillisecondMoreForEveryTwentyBytesItSendsUpToTwenty() async throws {
+  // the web's STALL_MS; 20 s kept a Mac on a line that had died waiting that long after it worked again (#523)
+  var timeouts: [TimeInterval] = []
+  let transport = HTTPTransport(server: testServer, space: "s", token: Data([1])) { r in
+    timeouts.append(r.timeoutInterval)
+    throw URLError(.timedOut)
+  }!
+  _ = try? await transport.pull(since: 0)
+  _ = try? await transport.push([Write(id: "a", base: 0, blob: String(repeating: "x", count: 100))], since: nil, epoch: nil)
+  // some 500 kB deflated
+  let big = (0..<3000).map { Write(id: "\($0)", base: 0, blob: (0..<10).map { _ in UUID().uuidString }.joined()) }
+  _ = try? await transport.push(big, since: nil, epoch: nil)
+  #expect(timeouts[0] == 5)
+  #expect(timeouts[1] > 5 && timeouts[1] < 5.02)
+  #expect(timeouts[2] == 20)
+}
+
 @MainActor @Test func aBackOffWaitsOnTheSteadyClockAWallClockSetBackHoldsBackNoRetry() async {
   let (_, a, _, id) = await pair()
   var wall = Date(timeIntervalSince1970: 1_000_000), steady = Date(timeIntervalSinceReferenceDate: 0)
@@ -735,7 +784,7 @@ private final class RecordingProtocol: URLProtocol, @unchecked Sendable {
   #expect(engine.status.state == .offline)
   a.transport.online = true
   wall = wall.addingTimeInterval(-3600)
-  steady = steady.addingTimeInterval(6)
+  steady = steady.addingTimeInterval(10)
   await engine.sync()
   #expect(a.store.pending.isEmpty)
 }
