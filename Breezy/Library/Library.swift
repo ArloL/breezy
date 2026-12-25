@@ -416,7 +416,11 @@ extension Notification.Name {
 
   /// Opens board `id` in one more window beside `window`, at the view `window` has of it.
   func openBeside(_ window: BoardWindowController?, _ id: String) {
-    open(id, at: window?.boardID == id ? window?.board?.here : nil, beside: window)
+    let from = window?.boardID == id ? window?.board : nil
+    // by its corner, not its middle: the screen may leave the new window narrower
+    if let made = open(id, beside: window), let from {
+      made.board?.restore(origin: from.canvas.showing.origin, zoom: from.scrollView.magnification)
+    }
   }
 
   /// Moves board `id` to `target`; its windows, if open, go on with the copy, each where it was.

@@ -1797,11 +1797,11 @@ extension SelfTest {
     func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
     func all() -> [BoardWindowController] { NSApp.windows.compactMap { $0.windowController as? BoardWindowController }.filter { $0.window!.isVisible } }
     var known: [BoardWindowController] = [d.wc]
-    func new(_ what: String, _ id: String, at place: Place) -> BoardWindowController {
+    func new(_ what: String, _ id: String, at place: Place? = nil) -> BoardWindowController {
       let made = all().filter { w in !known.contains { $0 === w } }
       check(made.count == 1 && made[0].boardID == id, "\(what) made \(made.count) windows, on \(made.map { $0.boardID ?? "no board" })")
       check(NSApp.orderedWindows.first(where: \.isVisible) === made[0].window, "\(what): the new window is not in front")
-      at("\(what), the new window", made[0], place)
+      if let place { at("\(what), the new window", made[0], place) } else { begins(what, made[0]) }
       let old = known.map { $0.window!.frame }, f = made[0].window!.frame
       check(!old.contains { abs($0.minX - f.minX) < 1 && abs($0.maxY - f.maxY) < 1 }, "\(what): the new window lies over another at \(f)")
       known.append(made[0])
@@ -1809,6 +1809,12 @@ extension SelfTest {
     }
     func at(_ what: String, _ wc: BoardWindowController, _ want: Place) {
       check(wc.board!.here.isNear(want), "\(what): at \(wc.board!.here), not \(want)")
+    }
+    /// As the window it was opened from begins, however much narrower the screen leaves it.
+    func begins(_ what: String, _ wc: BoardWindowController) {
+      let o = wc.canvas.showing.origin, was = d.canvas.showing.origin, z = wc.scrollView.magnification
+      check(abs(o.x - was.x) < 1 && abs(o.y - was.y) < 1 && z == d.wc.scrollView.magnification,
+        "\(what): the new window begins at \(o) at \(z), not \(was) at \(d.wc.scrollView.magnification)")
     }
     func shows(_ what: String, _ id: String, _ windows: Int) {
       check(d.wc.boardID == id && list.outline.selectedRow == list.row(id), "\(what): the window shows \(d.window.title), the list marks row \(list.outline.selectedRow)")
@@ -1842,13 +1848,19 @@ extension SelfTest {
     var b: BoardWindowController!, states: [(Data, NSRect)] = []
     let steps: [(Double, @MainActor () -> Void)] = [
       (0.5, {
+        // narrower than a window is made, and so near the screen's right edge that the next is narrower still
+        let area = d.window.screen!.visibleFrame
+        d.window.setFrame(NSRect(x: area.maxX - 900, y: area.maxY - 700, width: 900, height: 700), display: true)
+      }),
+      (0.5, {
         d.wc.board!.reopen(at: mine)
         list.click(first, times: 2)
       }),
       (1, {
         shows("a double-click on the board shown", first, 2)
         at("a double-click on the board shown", d.wc, mine)
-        b = new("a double-click on the board shown", first, at: mine)
+        b = new("a double-click on the board shown", first)
+        check(b.window!.frame.width < d.window.frame.width, "the screen left the new window as wide")
         b.board!.reopen(at: its)
         b.listShown = false
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: b.window)
@@ -1893,7 +1905,7 @@ extension SelfTest {
       }),
       (0.5, {
         shows("Open in New Window", first, 3)
-        close(new("Open in New Window", first, at: mine))
+        close(new("Open in New Window", first))
         list.click(other)
       }),
       (0.5, {

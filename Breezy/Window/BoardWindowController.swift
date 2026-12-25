@@ -169,6 +169,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if area.maxX - at.x < window.minSize.width || at.y - area.minY < window.minSize.height { at = NSPoint(x: area.minX, y: area.maxY) }
     let size = NSSize(width: min(other.frame.width, area.maxX - at.x), height: min(other.frame.height, at.y - area.minY))
     window.setFrame(NSRect(x: at.x, y: at.y - size.height, width: size.width, height: size.height), display: false)
+    // the board is placed by its size next turn, which on macOS 26 can come before AppKit's own layout
+    window.layoutIfNeeded()
   }
 
   @objc private func occlusionChanged() { board?.occlusionChanged() }
