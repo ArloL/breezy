@@ -48,10 +48,11 @@ function linked(): string | null {
 
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
-  static async open(app: App, goods?: Goods) {
+  /** Opens them once `taken`, if given; until then it is as if storage were silent. */
+  static async open(app: App, goods?: Goods, taken?: Promise<void>) {
     let spaces: Spaces, saved = {};
     try {
-      spaces = await orSilent(Spaces.open({ ...storage, loadAll: async () => (saved = await storage.loadAll()) }, { relays: goods?.relays }), {
+      spaces = await orSilent(Spaces.open({ ...storage, loadAll: () => (taken ?? Promise.resolve()).then(async () => (saved = await storage.loadAll())) }, { relays: goods?.relays }), {
         flight: app.flight,
         opened: isOpen,
         again: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload",
@@ -280,9 +281,9 @@ export class Library {
 
   /** A Library read again from storage, as another tab had the boards and may have written, showing the board this one
    * showed, where it was; this one ends. */
-  reopen(goods?: Goods): Promise<Library> {
+  reopen(goods?: Goods, taken?: Promise<void>): Promise<Library> {
     if (!this.ended.signal.aborted) this.end();
-    return Library.open(this.app, goods);
+    return Library.open(this.app, goods, taken);
   }
 
   /** Stops for good: saves, syncs and draws nothing more. */

@@ -364,7 +364,7 @@ if (demo === "find") {
 if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
-  let waits = 0, waited = false, opened: Promise<Library> | undefined, ending: Promise<unknown> | undefined, gave: Goods | undefined;
+  let waits = 0, waited = false, opened: Promise<Library> | undefined, ending: Promise<unknown> | undefined, gave: Goods | undefined, taken: Promise<void> | undefined;
   const phone = matchMedia("(pointer: coarse)").matches;
   const owned = () => {
     if (waited) putAway();
@@ -377,7 +377,7 @@ if (!scratch) {
     page: globalThis,
     inPlace: !phone,
     // no phone checks it: a page iOS froze as it read first would keep every other from the store
-    stamp: { write: (id) => (phone ? saveState("owner", id) : takeBoards(id)).catch(() => {}), read: () => loadState("owner").catch(() => null) },
+    stamp: { write: (id) => (phone ? saveState("owner", id) : (taken = takeBoards(id))).catch(() => {}), read: () => loadState("owner").catch(() => null) },
     waiting: async (useHere) => {
       const wait = ++waits;
       waited = true;
@@ -413,10 +413,10 @@ if (!scratch) {
       // not taken after all, or by a tab that is gone: this one's steps are the last ones only if none had them since
       if (!changed) goods ??= gave;
       gave = undefined;
-      opened = opened!.then((library) => (changed || library.ended.signal.aborted ? library.reopen(goods) : library.resume()));
+      opened = opened!.then((library) => (changed || library.ended.signal.aborted ? library.reopen(goods, taken) : library.resume()));
     },
   });
   owned();
-  opened = Library.open(app, goods);
+  opened = Library.open(app, goods, taken);
   await opened;
 }
