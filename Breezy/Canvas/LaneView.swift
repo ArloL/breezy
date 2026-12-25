@@ -46,6 +46,8 @@ final class LaneView: NSView {
 
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
+    // the title's ellipsis and the line under it go by the width
+    if header.frame.width != newSize.width { header.needsDisplay = true }
     header.frame = NSRect(x: 0, y: 0, width: newSize.width, height: CGFloat(Metrics.laneHeader))
     grip.frame = NSRect(x: newSize.width - 20, y: newSize.height - 20, width: 20, height: 20)
   }

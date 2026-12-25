@@ -39,6 +39,7 @@ enum SelfTest {
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
+    case "lane-line": MainActor.assumeIsolated { laneLine(d) }
     case "find-lane-title": MainActor.assumeIsolated { findLaneTitle(d) }
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
@@ -282,6 +283,30 @@ enum SelfTest {
     RunLoop.main.add(timer, forMode: .common)
     RunLoop.main.add(timer, forMode: .modalPanel)
     RunLoop.main.perform { MainActor.assumeIsolated { (NSApp.delegate as! AppDelegate).newSpace(nil) } }
+  }
+
+  /// A lane made narrower or wider shows its header as it would draw it afresh, the line under its name among it.
+  @MainActor private static func laneLine(_ d: Driver) {
+    let name = "lane-line"
+    skipUnlessVisible(name, d)
+    let header = d.canvas.laneViews["l"]!.subviews.first { $0 is LaneHeaderView }!
+    d.wc.place(origin: NSPoint(x: -48, y: -48), zoom: 1)
+    var widths = [240.0, 432.0]
+    func next() {
+      guard !widths.isEmpty else { finish(name, nil) }
+      let w = widths.removeFirst()
+      d.model.perform("Resize Lane") { $0.lanes[0].w = w }
+      d.later(1) { MainActor.assumeIsolated { () -> Void in
+        let shown = d.image()
+        header.needsDisplay = true
+        d.later(1) { MainActor.assumeIsolated { () -> Void in
+          let n = d.differing(shown, d.image(), in: NSRect(x: 0, y: 0, width: 432, height: Metrics.laneHeader), by: 0.02)
+          if n > 0 { finish(name, "a lane made \(Int(w)) wide shows \(n) pixels of its header unlike one drawn now") }
+          next()
+        } }
+      } }
+    }
+    d.later(1) { MainActor.assumeIsolated { next() } }
   }
 
   /// Find marks a lane's title where it is drawn, in spaced capitals.
@@ -2127,13 +2152,13 @@ final class Driver {
 
   /// The pixels that differ visibly between two captures in `rect` of the canvas; text blended onto
   /// a transparent layer rather than the card differs by less.
-  func differing(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, in rect: NSRect) -> Int {
+  func differing(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, in rect: NSRect, by limit: CGFloat = 0.1) -> Int {
     let w = canvas.convert(rect, to: nil), scale = CGFloat(a.pixelsWide) / window.frame.width
     var n = 0
     for y in Int((window.frame.height - w.maxY) * scale)..<Int((window.frame.height - w.minY) * scale) {
       for x in Int(w.minX * scale)..<Int(w.maxX * scale) {
         let p = a.colorAt(x: x, y: y)!, q = b.colorAt(x: x, y: y)!
-        if max(abs(p.redComponent - q.redComponent), abs(p.greenComponent - q.greenComponent), abs(p.blueComponent - q.blueComponent)) > 0.1 { n += 1 }
+        if max(abs(p.redComponent - q.redComponent), abs(p.greenComponent - q.greenComponent), abs(p.blueComponent - q.blueComponent)) > limit { n += 1 }
       }
     }
     return n

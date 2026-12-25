@@ -178,6 +178,13 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-lane-title")
   }
 
+  func testALaneOfAnotherWidthDrawsItsLineAgain() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 336, "h": 240, "title": "Keller"}], "cards": []}"#, ["-BreezySelfTest", "lane-line", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS lane-line")
+  }
+
   func testAnEndedEditsSheetWaitsForItsWindow() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(empty, ["-BreezySelfTest", "edit-ended-behind", "-BreezySelfTestOut", out.path])
