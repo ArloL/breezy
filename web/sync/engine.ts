@@ -522,7 +522,9 @@ export class SyncEngine {
     if (!same()) return "stop";
     this.apply(decoded);
     this.store.advance(page.cursor);
-    return page.records.length + own < PAGE_SIZE ? "done" : "more";
+    if (page.records.length + own >= PAGE_SIZE) return "more";
+    this.store.caughtUp();
+    return "done";
   }
 
   /** Pulls to the end; false if the space changed meanwhile. */

@@ -75,6 +75,9 @@ export class Store {
   /** The records whose version the server took from this device, until it tells of another: of a card made while cut
    * off, the pull that follows its push may tell that its board was deleted before. */
   private own = new Set<string>();
+  /** The cursor at which a pull last reached the server's end. A push is taken whole, so by then a deleted board's
+   * marker at or below it has come with the marker of every card its deleter knew of. */
+  private whole = 0;
   /** What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that. */
   private held = new Map<string, SyncRecord>();
 
@@ -193,11 +196,12 @@ export class Store {
 
   /** The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
    * typed and nothing shows it: they go to a new board; → its id, or null when there are none. So do cards with text
-   * that the server took from this device after the board's end, which no device shows either. */
+   * that the server took from this device and the board's deleter did not know of, which no device shows either: taken
+   * after the board's end, or still there once a pull has reached the server's end past it. */
   rescue(board: string): string | null {
     const gone = this.state.records[board];
     if (gone?.current.deleted !== true) return null;
-    const typed = (id: string, s: RecordState) => textChanged(s.current, this.held.get(id) ?? s.base ?? {}) || (this.own.has(id) && s.version > gone.version && !!copyOf(s.current));
+    const typed = (id: string, s: RecordState) => textChanged(s.current, this.held.get(id) ?? s.base ?? {}) || (this.own.has(id) && (s.version > gone.version || gone.version <= this.whole) && !!copyOf(s.current));
     const left = Object.entries(this.state.records).filter(([id, s]) => s.current.kind === "card" && s.current.deleted !== true && s.current.board === board && typed(id, s));
     if (!left.length) return null;
     const id = newID();
@@ -209,6 +213,18 @@ export class Store {
     this.onDirty();
     this.onChange(new Set([id]), false);
     return id;
+  }
+
+  /** A pull reached the server's end: the deleted boards that may now be seen to have left a card of this device's
+   * behind are told of again, for `rescue`. */
+  caughtUp(): void {
+    this.whole = this.state.cursor;
+    const boards = new Set<string>();
+    for (const id of this.own) {
+      const r = this.state.records[id]?.current;
+      if (r?.kind === "card" && r.deleted !== true && r.board && this.state.records[r.board]?.current.deleted === true && copyOf(r)) boards.add(r.board);
+    }
+    if (boards.size) this.onChange(boards, true);
   }
 
   orders(board: string): Orders {

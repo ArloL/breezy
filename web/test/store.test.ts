@@ -255,6 +255,32 @@ test("a card made and finished while cut off shows on a board of its own, though
   assert.deepEqual(s.boards().map((b) => b.id), [kept]);
 });
 
+test("a card finished here before its board was deleted by a device that knew nothing of it shows on a board of its own once a pull has reached the server's end, and none that was deleted with the board", () => {
+  for (const known of [false, true]) {
+    const s = new Store();
+    const id = s.createBoard("Plans", { cards: [card("c", "x")], lanes: [] });
+    settle(s);
+    s.apply(changes({ cards: [], lanes: [] }, { cards: [card("n", "new")], lanes: [] }, id, {}));
+    settle(s, 2);
+    const heard: string[][] = [];
+    s.onChange = (boards) => heard.push([...boards]);
+    // a full page ends on the board's marker: its cards' own may follow
+    s.merge([{ id, version: 3, record: deletedRecord("board") }]);
+    s.advance(3);
+    assert.equal(s.rescue(id), null, "before the end");
+    s.merge([{ id: "c", version: 4, record: deletedRecord("card") }, ...(known ? [{ id: "n", version: 5, record: deletedRecord("card") }] : [])]);
+    s.advance(5);
+    heard.length = 0;
+    s.caughtUp();
+    assert.deepEqual(heard, known ? [] : [[id]]);
+    const kept = s.rescue(id);
+    assert.equal(kept !== null, !known);
+    assert.deepEqual(texts(s), known ? [] : ["new"]);
+    s.caughtUp();
+    assert.equal(heard.length, known ? 0 : 2, "told once, and of the new board");
+  }
+});
+
 test("a card only held open as another device deleted its board makes no board, unless typed into before the board closed", () => {
   for (const typed of [false, true]) {
     const s = new Store();

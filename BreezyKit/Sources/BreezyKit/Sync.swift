@@ -402,7 +402,9 @@ public struct SyncStatus: Equatable, Sendable {
     flushLocal?()
     store.merge(page.records.compactMap { decode($0, keys) })
     store.advance(to: page.cursor)
-    return page.records.count + own < Self.pageSize ? .done : .more
+    if page.records.count + own >= Self.pageSize { return .more }
+    store.caughtUp()
+    return .done
   }
 
   /// Pulls to the end; false if the space changed meanwhile.
