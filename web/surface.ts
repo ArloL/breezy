@@ -1,4 +1,5 @@
 import { GRID } from "./rules.ts";
+import { drawerWidth } from "./drawer.ts";
 import { planted } from "./sync/plant.ts";
 import type { Grid } from "./grid.ts";
 import type { Area } from "./view.ts";
@@ -19,7 +20,8 @@ export class CameraSurface {
   }
 
   stage(): Area {
-    return { top: 0, left: 0, right: this.grid.width, bottom: this.grid.height };
+    // the board fills the window under the drawer too, so that a point on screen is one on the board; none while it is hidden
+    return { top: 0, left: Math.min(drawerWidth(), this.grid.width), right: this.grid.width, bottom: this.grid.height };
   }
 
   drawGrid({ x, y, zoom }: Cam, b: Rect) {

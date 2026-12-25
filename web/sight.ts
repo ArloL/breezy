@@ -113,12 +113,14 @@ export function readSight(): Sight | null {
   document.body.append(pin);
   const layout = pin.getBoundingClientRect();
   pin.remove();
+  // the list of boards beside the board, as drawer.ts says; this runs in a page alone
+  const drawer = Number.parseFloat(document.body.style.getPropertyValue("--drawer")) || 0;
   const vx = layout.left + v.offsetLeft, vy = layout.top + v.offsetTop;
   const top = Math.max(vy, above?.bottom ?? -Infinity), bottom = Math.min(vy + v.height, ...below.map((b) => b.top));
   return {
     focus: card ? box(card) : null,
     caret: at?.height ? { x: at.x, y: at.y, w: 0, h: at.height } : null,
-    visible: { x: vx, y: top, w: v.width, h: bottom - top },
+    visible: { x: vx + drawer, y: top, w: v.width - drawer, h: bottom - top },
     bar: above && box(above),
     screen: { x: vx, y: vy, w: v.width, h: v.height },
     found: found && box(found.getBoundingClientRect()),

@@ -1,0 +1,270 @@
+// The list of boards beside the board, on a computer whose window has room for both: a drawer that the button at the
+// board's top left shows and hides. On a phone and in a narrow window it is a page of its own, back.test.ts's.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { BrowserContextOptions, Page } from "playwright-core";
+import { demo, doubleClick, ENGINES } from "./page.ts";
+import { alike, CARD, loaded, pick, reload, rested } from "./left.ts";
+
+const open = demo();
+const WIDTH = 260, WIDE = { width: 1200, height: 800 }, NARROW = { width: 600, height: 800 };
+const CONTROL = "Control";
+
+/** Runs `body` on the site's first launch, opened from another page, whose address it gets. */
+const each = (name: string, body: (page: Page, before: string) => Promise<void>, options: BrowserContextOptions = {}) => {
+  for (const engine of ENGINES) test(`${name}, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const site = new URL("/", page.url()).href, before = `${site}place.js`;
+    await page.goto(before);
+    await page.goto(site);
+    await loaded(page);
+    await body(page, before);
+  }, options));
+};
+/** What a person sees of the drawer: whether it is there, the marked board, and whether a board is beside it. */
+const shows = (page: Page) => page.evaluate(() => {
+  const list = document.querySelector("#boards")!.getBoundingClientRect(), marked = [...document.querySelectorAll("#boards [aria-current]")].map((e) => e.textContent);
+  return { drawer: list.width ? [list.x, list.right] : null, marked: marked.join(), board: Boolean(document.querySelector("#board")!.getClientRects().length), title: document.title };
+});
+const toggle = (page: Page) => page.click('#top [data-act="boards"]');
+const go = (page: Page, by: number) => page.evaluate((by) => void setTimeout(() => history.go(by)), by);
+const titled = (page: Page, title: string) => page.waitForFunction((t) => document.title === (t && `${t} – `) + "Breezy", title);
+const add = async (page: Page, title: string) => {
+  await page.click("button.new");
+  await page.fill("#sheet input", title);
+  await page.keyboard.press("Enter");
+  await titled(page, title);
+  // a click as near the last, at once after a sheet, is taken for one meant for the sheet
+  await page.waitForTimeout(600);
+};
+const edit = async (page: Page) => {
+  const box = (await page.locator(".headline", { hasText: CARD }).boundingBox())!;
+  await doubleClick(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+};
+const cards = (page: Page) => page.locator(".cards > .card").count();
+const act = async (page: Page, title: string, name: string) => {
+  await page.getByLabel(`Rename, move or delete ${title}`).click();
+  await page.click(`.menu.board [data-act="${name}"]`);
+};
+
+each("the drawer is open at first, stands beside the board, and its button hides and shows it, the zoom staying", async (page) => {
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  await pick(page, "Sample");
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "Sample", board: true, title: "Sample – Breezy" });
+  const was = await rested(page), lies = await page.evaluate(() => [...document.querySelectorAll(".cards > .card, .lanes > .lane")].map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.right]).flat());
+  assert.ok(Math.min(...lies) >= WIDTH && Math.max(...lies) <= WIDE.width, "the board shows whole beside the drawer");
+  await toggle(page);
+  assert.equal((await shows(page)).drawer, null);
+  alike(await rested(page), was, "the drawer hidden", { x: -WIDTH, y: 0 });
+  await reload(page);
+  assert.equal((await shows(page)).drawer, null, "loaded again");
+  alike(await rested(page), was, "loaded again", { x: -WIDTH, y: 0 });
+  await toggle(page);
+  alike(await rested(page), was, "the drawer shown again");
+  await reload(page);
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "Sample", board: true, title: "Sample – Breezy" });
+  alike(await rested(page), was, "loaded again with the drawer");
+});
+
+each("sliding, the drawer and the board go as one, never change the zoom, and turned about on the way lose nothing", async (page) => {
+  await pick(page, "Sample");
+  const was = await rested(page);
+  const frames = page.evaluate((text) => new Promise<{ edge: number; x: number; w: number }[]>((done) => {
+    const out: { edge: number; x: number; w: number }[] = [], card = [...document.querySelectorAll(".cards > .card")].find((c) => c.textContent!.includes(text))!;
+    const t0 = performance.now(), look = () => {
+      const list = document.querySelector("#boards")!.getBoundingClientRect(), r = card.getBoundingClientRect();
+      out.push({ edge: list.width ? list.right : 0, x: r.x, w: r.width });
+      if (performance.now() - t0 < 900) requestAnimationFrame(look);
+      else done(out);
+    };
+    requestAnimationFrame(look);
+  }), CARD);
+  await toggle(page);
+  const seen = await frames;
+  assert.ok(seen.some((f) => f.edge > 5 && f.edge < WIDTH - 5), "it slides");
+  for (const f of seen) {
+    assert.ok(Math.abs(f.w - was.w!) < 0.1, `a card ${f.w} wide, ${was.w} before`);
+    assert.ok(Math.abs(f.x - f.edge - (was.x! - WIDTH)) < 40, `the card at ${f.x} with the drawer's edge at ${f.edge}`);
+  }
+  for (let i = 0; i < 3; i++) await toggle(page);
+  await page.waitForFunction(() => !("sliding" in document.body.dataset));
+  alike(await rested(page), was, "after three more", { x: 0, y: 0 });
+}, { reducedMotion: "no-preference" });
+
+each("a click shows a board where it was left, Back the one shown before, past one deleted, and then leaves", async (page, before) => {
+  await pick(page, "Sample");
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(130, 90);
+  await page.waitForTimeout(300);
+  const left = await rested(page);
+  await add(page, "Other");
+  await add(page, "Third");
+  await pick(page, "Sample");
+  await titled(page, "Sample");
+  alike(await rested(page), left, "opened again");
+  await go(page, -1);
+  await titled(page, "Third");
+  await go(page, -1);
+  await titled(page, "Other");
+  await go(page, 1);
+  await titled(page, "Third");
+  await act(page, "Other", "delete-board");
+  await page.click('#sheet [data-sheet="danger"]');
+  await go(page, -1);
+  await titled(page, "Sample");
+  alike(await rested(page), left, "by Back");
+  assert.deepEqual((await shows(page)).drawer, [0, WIDTH]);
+  await go(page, -1);
+  await page.waitForURL(before);
+});
+
+each("what is being typed when another board is clicked is kept, and the keys are then the board's", async (page) => {
+  await pick(page, "Sample");
+  await add(page, "Other");
+  await pick(page, "Sample");
+  await titled(page, "Sample");
+  await edit(page);
+  await page.keyboard.type(" typed");
+  const row = await page.locator(".boards-list .open", { hasText: "Other" }).elementHandle();
+  await page.keyboard.type(" more");
+  await row!.click();
+  await titled(page, "Other");
+  assert.ok(await row!.evaluate((e) => e.isConnected && document.activeElement === document.body), "the row is not drawn anew, nor keeps the keyboard");
+  await page.keyboard.press("Enter");
+  await titled(page, "Other");
+  await pick(page, "Sample");
+  await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("budget typed more"));
+});
+
+each("a card comes where the pointer is, and a zoom holds still what is under it", async (page) => {
+  await pick(page, "Sample");
+  await add(page, "Other");
+  await page.mouse.dblclick(700, 400);
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await page.keyboard.type("Here");
+  await page.keyboard.press("Escape");
+  const at = () => page.locator(".cards > .card").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width };
+  });
+  const was = await at();
+  assert.ok(Math.abs(was.x - 700) < 24 && Math.abs(was.y - 400) < 80, JSON.stringify(was));
+  await page.mouse.move(was.x + 1, was.y + 1);
+  await page.keyboard.down(CONTROL);
+  await page.mouse.wheel(0, 20);
+  await page.keyboard.up(CONTROL);
+  await page.waitForFunction((w) => document.querySelector(".cards > .card")!.getBoundingClientRect().width < w - 1, was.w);
+  await page.waitForTimeout(300);
+  const now = await at();
+  assert.ok(Math.abs(now.x - was.x) < 2 && Math.abs(now.y - was.y) < 2, `${JSON.stringify(now)}, was ${JSON.stringify(was)}`);
+  // over the drawer a wheel moves and zooms nothing of the board
+  await page.mouse.move(100, 400);
+  await page.mouse.wheel(60, 60);
+  await page.keyboard.down(CONTROL);
+  await page.mouse.wheel(0, 20);
+  await page.keyboard.up(CONTROL);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await at(), now);
+});
+
+each("with the open board deleted here, or by the other with the drawer hidden, the drawer is open and the rest empty", async (page) => {
+  await pick(page, "Sample");
+  await add(page, "Other");
+  await act(page, "Other", "delete-board");
+  await page.click('#sheet [data-sheet="danger"]');
+  await titled(page, "");
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  assert.equal(await page.locator("#top button:visible, #bottom button:visible").count(), 0);
+  await page.evaluate(async () => {
+    const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
+    SyncEngine.prototype.cycle = async function () {
+      SyncEngine.prototype.cycle = async () => {};
+      await new Promise((r) => setTimeout(r, 1500));
+      this.store.deleteBoard(this.store.boards()[0]!.id);
+    };
+  });
+  await pick(page, "Sample");
+  await toggle(page);
+  assert.equal((await shows(page)).drawer, null);
+  await titled(page, "");
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  await reload(page);
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+});
+
+each("a window made narrow and wide again keeps the board, its zoom and what is being typed, and goes by the list's page between", async (page) => {
+  await pick(page, "Sample");
+  await edit(page);
+  await page.keyboard.type(" typed");
+  const wide = (await rested(page)).w;
+  await page.setViewportSize(NARROW);
+  await page.waitForFunction(() => !document.body.dataset.drawer);
+  assert.deepEqual(await shows(page), { drawer: null, marked: "Sample", board: true, title: "Sample – Breezy" });
+  assert.equal((await rested(page)).w, wide);
+  await page.keyboard.type(" on");
+  await page.setViewportSize(WIDE);
+  await page.waitForFunction(() => document.body.dataset.drawer === "open");
+  await page.keyboard.type(" and on");
+  assert.match((await page.locator(".card.editing").textContent())!, /typed on and on/);
+  await page.setViewportSize(NARROW);
+  await toggle(page);
+  await titled(page, "");
+  assert.deepEqual(await shows(page), { drawer: [0, NARROW.width], marked: "", board: false, title: "Breezy" });
+  await page.setViewportSize(WIDE);
+  await page.waitForFunction(() => document.body.dataset.drawer === "open");
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  await pick(page, "Sample");
+  await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("typed on and on"));
+});
+
+each("an invite link opened beside a board leaves it there, and the space joined shows in the drawer, though it was hidden", async (page) => {
+  await pick(page, "Sample");
+  await toggle(page);
+  await page.evaluate(async () => {
+    const { inviteLink } = (await import("/sync/crypto.js" as string)) as typeof import("../../web/sync/crypto.ts");
+    const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
+    const s = new Store();
+    s.startSyncing("https://localhost:1/sync.php");
+    s.rename("Home");
+    location.hash = new URL(inviteLink(s.invite!)).hash;
+  });
+  await page.fill("#sheet:not([hidden]) input", "Me");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".sheet-title")!.textContent!.startsWith("Join “Home”"));
+  assert.equal((await shows(page)).title, "Sample – Breezy");
+  await page.keyboard.press("Enter");
+  await page.locator(".boards-group h2", { hasText: "Home" }).waitFor();
+  assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "Sample", board: true, title: "Sample – Breezy" });
+  // and the open board moved to it is still the one open, where it was, with what was typed on it
+  const was = await rested(page);
+  await edit(page);
+  await page.keyboard.type(" typed");
+  await act(page, "Sample", "move-board");
+  await page.click(".sheet-choices button");
+  await page.locator('.boards-group[data-group^="space"] [aria-current]', { hasText: "Sample" }).waitFor();
+  assert.equal(await page.locator(".boards-list .open", { hasText: "Sample" }).count(), 1);
+  await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("budget typed"));
+  alike(await rested(page), was, "moved");
+  assert.ok(await cards(page) > 5);
+});
+
+each("the drawer's More, and a rename there by keys, work beside a board", async (page) => {
+  await pick(page, "Sample");
+  await page.click('#boards [data-act="more"]');
+  const menu = (await page.locator(".menu.more").boundingBox())!;
+  assert.ok(menu.x < WIDTH && menu.y < 100, JSON.stringify(menu));
+  await page.keyboard.press("Escape");
+  await page.locator(".menu.more").waitFor({ state: "hidden" });
+  await page.click('#top [data-act="more"]');
+  assert.ok((await page.locator(".menu.more").boundingBox())!.x > WIDE.width / 2);
+  await page.keyboard.press("Escape");
+  const dots = page.getByLabel("Rename, move or delete Sample");
+  await dots.focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".menu.board").waitFor();
+  await page.keyboard.press("Enter");
+  await page.fill("#sheet:not([hidden]) input", "Errands");
+  await page.keyboard.press("Enter");
+  await titled(page, "Errands");
+  assert.equal((await shows(page)).marked, "Errands");
+});

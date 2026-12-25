@@ -9,6 +9,7 @@ import { DoubleTap, doubleTapZoom, wheelOnCamera } from "./wheel.ts";
 import { command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
+import { drawerWidth } from "./drawer.ts";
 import { Library } from "./library.ts";
 import { ownBoards } from "./owner.ts";
 import { loadState, saveState } from "./sync/idb.ts";
@@ -186,6 +187,8 @@ board.addEventListener("mousedown", (e) => {
 // Tap, then hold and drag, is iOS's text gesture too: it shows the magnifier over card text even where text cannot be selected.
 board.addEventListener("touchstart", (e) => editor(e) || e.preventDefault(), { passive: false });
 addEventListener("pointermove", (e) => {
+  // over the drawer, and not dragging from the board, a mouse is off the board
+  if (e.pointerType === "mouse" && !mouse.press && e.clientX < drawerWidth()) return offBoard();
   app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
     mouse.move({ x: e.clientX, y: e.clientY, buttons: e.buttons });
@@ -201,10 +204,12 @@ addEventListener("pointerup", (e) => {
 });
 addEventListener("pointercancel", (e) => (e.pointerType === "mouse" ? mouse.cancel() : gestures.cancel(e.pointerId)));
 addEventListener("pointerout", (e) => {
-  if (e.pointerType !== "mouse" || e.relatedTarget) return;
-  mouse.leave();
-  app.library?.pointerAt(null);
+  if (e.pointerType === "mouse" && !e.relatedTarget) offBoard();
 });
+const drawer = document.getElementById("boards")!;
+const inDrawer = (e: Event) => drawerWidth() > 0 && drawer.contains(e.target as Node);
+// a press on a board or a button in the drawer leaves the board the keyboard; the drawer itself is its scroll bar
+drawer.addEventListener("mousedown", (e) => inDrawer(e) && e.target !== drawer && e.preventDefault());
 board.addEventListener("contextmenu", (e) => {
   mouse.menu();
   if (!editor(e)) e.preventDefault();
@@ -225,11 +230,18 @@ addEventListener("wheel", (e) => {
   }
   burst = now;
 }, { capture: true, passive: true });
+const offBoard = () => {
+  if (!mouse.pointer) return;
+  mouse.leave();
+  app.library?.pointerAt(null);
+};
 const doubleTap = new DoubleTap((at) => app.view.zoomAround(at, doubleTapZoom(app.view.cam.zoom), true));
 // on an element: Firefox zooms the page 1.2 times by a double tap that finds nothing to zoom to, unless an element under
 // it listens to wheels it can prevent, and the window is none
 document.documentElement.addEventListener("wheel", (e) => {
   if (document.body.dataset.screen !== "board") return;
+  // the drawer scrolls, and neither it nor the page zooms
+  if (inDrawer(e)) return void (e.ctrlKey && e.preventDefault());
   if (doubleTap.take(e)) return e.preventDefault();
   // a menu taller than a low screen scrolls
   if (!e.ctrlKey && (e.target as Element).closest?.(".menu")) return;
@@ -247,6 +259,9 @@ addEventListener("keydown", (e) => {
     if (e.key === "Escape" && app.ui.menuOpen()) app.ui.closeMenu();
     return;
   }
+  // on a button of the drawer or its menus reached by Tab, Enter and Space press it and Tab goes on; with ⌘ or ⌃ a key is
+  // the board's
+  if ((inDrawer(e) || (e.target as Element).closest?.(".menu.board, .menu.space")) && !e.metaKey && !e.ctrlKey && e.key !== "Escape") return;
   const s = app.state;
   app.keyed(e.timeStamp);
   const typing = (e.target as Element).closest?.("input, textarea") ? "field" : app.typing;
@@ -293,7 +308,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => repa
 let pinch = false, pinchScale = 1;
 document.addEventListener("gesturestart", (e) => {
   e.preventDefault();
-  if (!gestures.points.size) pinch = true;
+  if (!gestures.points.size && !inDrawer(e)) pinch = true;
   if (pinch) {
     pinchScale = 1;
     app.frames.magnify(0, "began");

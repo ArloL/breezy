@@ -6,11 +6,11 @@ import { Flight, recordingOff } from "./flight.ts";
 import { wheelAction, type Wheel } from "./wheel.ts";
 import type { Cam, Rect } from "./types.ts";
 
-/** What the page shows: the camera, the view's size, the board's reach in board points, and how far the dot grid falls
+/** What the page shows: the camera, the view's size and how far from the window's left it begins, which a row leaves out, the board's reach in board points, and how far the dot grid falls
  * short of the view. */
 export interface FrameSource {
   cam(): Cam;
-  stage(): { w: number; h: number };
+  stage(): { w: number; h: number; left?: number };
   board(): Rect;
   gridShort(): number;
   /** Takes frame `t`'s own moves of what shows, as the camera's spring, before the row reads it. */
@@ -107,10 +107,10 @@ export class FrameRecorder {
     this.source.step?.(t);
     this.loop = null;
     if (this.hidden()) return;
-    const c = this.source.cam(), s = this.source.stage(), b = this.source.board();
-    const fingers = [...this.touches.entries()].sort(([a], [b]) => a - b).slice(0, 2).map(([, p]) => p);
+    const s = this.source.stage(), left = s.left ?? 0, cam = this.source.cam(), c = left ? { ...cam, x: cam.x - left } : cam, b = this.source.board();
+    const fingers = [...this.touches.entries()].sort(([a], [b]) => a - b).slice(0, 2).map(([, [x, y]]) => [x - left, y] as const);
     const [f1, f2] = [fingers[0] ?? null, fingers[1] ?? null];
-    const at = f1 && f2 ? [(f1[0] + f2[0]) / 2, (f1[1] + f2[1]) / 2] : f1 ?? this.pointerAt;
+    const at = f1 && f2 ? [(f1[0] + f2[0]) / 2, (f1[1] + f2[1]) / 2] : f1 ?? (this.pointerAt && [this.pointerAt[0] - left, this.pointerAt[1]]);
     const shown = [c.zoom, -c.x / c.zoom, -c.y / c.zoom, s.w, s.h, b.x, b.y, b.w, b.h, at?.[0] ?? null, at?.[1] ?? null,
       f1?.[0] ?? null, f1?.[1] ?? null, f2?.[0] ?? null, f2?.[1] ?? null];
     const w = this.wheelAt;

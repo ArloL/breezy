@@ -6,6 +6,7 @@
   --hairline: rgb(43 42 39 / 0.12);
   --dot: rgb(43 42 39 / 0.16);
   --outside: #e3e0d9;
+  --side: #e9e6df;
   --accent: #e8620a;
   /* behind Find's places, and the one on show */
   --mark: color-mix(in srgb, var(--accent) 32%, transparent);
@@ -41,6 +42,7 @@
     --hairline: rgb(233 230 223 / 0.12);
     --dot: rgb(233 230 223 / 0.16);
     --outside: #2c2b28;
+    --side: #272523;
     --accent: #ff8a3d;
     --mark: color-mix(in srgb, var(--accent) 35%, transparent);
     --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
@@ -212,7 +214,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 
 /* the bars at the top of the screen go where iOS moves the visual viewport, as ui.ts places them */
 #top {
-  position: fixed; top: var(--screen-top, 0px); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+  position: fixed; top: var(--screen-top, 0px); left: var(--drawer, 0px); right: 0; display: flex; justify-content: space-between; align-items: center;
   padding: calc(env(safe-area-inset-top) + 8px) 12px 0; pointer-events: none;
 }
 #top > * { pointer-events: auto; }
@@ -226,7 +228,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 .offline svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* under the top bar, whose middle the others' initials take */
 #zoom-level {
-  position: fixed; left: 50%; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;
+  position: fixed; left: calc(50% + var(--drawer, 0px) / 2); top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;
   padding: 0 14px; height: 36px; line-height: 36px; border-radius: 999px;
   font-size: calc(15px * var(--text)); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink);
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
@@ -234,7 +236,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 }
 body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px); }
 #find {
-  position: fixed; left: 12px; right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px);
+  position: fixed; left: calc(var(--drawer, 0px) + 12px); right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px);
   display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
 }
 #find .field {
@@ -264,8 +266,8 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
 #keys { transition: top 0.25s cubic-bezier(0.25, 0.1, 0.25, 1); }
 #find .count { color: var(--ink3); font-size: calc(15px * var(--text)); font-variant-numeric: tabular-nums; padding: 0 4px; }
 #find-none {
-  position: fixed; left: 12px; right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px);
-  width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; box-sizing: border-box; display: flex; padding: 6px 14px;
+  position: fixed; left: calc(var(--drawer, 0px) + 12px); right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px);
+  width: fit-content; max-width: calc(100% - var(--drawer, 0px) - 24px); margin: 0 auto; box-sizing: border-box; display: flex; padding: 6px 14px;
   white-space: nowrap; pointer-events: none; border-radius: 999px;
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
   border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
@@ -274,7 +276,7 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
 #find-none span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 
 #bottom {
-  position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
+  position: fixed; left: var(--drawer, 0px); right: 0; bottom: 0; display: flex; justify-content: center;
   padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); pointer-events: none;
 }
 #bottom > * { pointer-events: auto; }
@@ -318,7 +320,7 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
 .colours .menu i { margin-right: 12px; }
 
 #keys {
-  position: fixed; left: 0; right: 0; top: 0; height: 44px; box-sizing: border-box;
+  position: fixed; left: var(--drawer, 0px); right: 0; top: 0; height: 44px; box-sizing: border-box;
   display: flex; justify-content: space-between; padding: 0 8px; border-top: 1px solid var(--hairline);
 }
 
@@ -369,7 +371,7 @@ body:not([data-screen="board"]) #top > * { visibility: hidden; }
   position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px);
 }
-body:not([data-screen="boards"]) #boards { display: none; }
+body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards { display: none; }
 .boards-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .boards-top h1 { margin: 0; font-size: calc(28px * var(--text)); line-height: calc(34px * var(--text)); font-weight: 700; }
 .boards-list { list-style: none; margin: 8px 0 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--sheet); box-shadow: var(--lift); }
@@ -385,6 +387,31 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .boards-group header .edit { width: 44px; height: 44px; color: var(--ink2); }
 .boards-list .new { flex: 1; height: 52px; padding: 0 16px; text-align: left; }
 .menu.space, .menu.board { position: fixed; max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); left: auto; translate: none; }
+/* The list beside the board, on a computer: as Notes' sidebar, in the paper's colours. --drawer is where the board begins, and
+   260 px is drawer.ts's WIDTH too. */
+[data-drawer] #boards {
+  right: auto; width: 260px; box-sizing: border-box; padding: 8px 8px 16px; overscroll-behavior: contain;
+  background: var(--side); border-right: 1px solid var(--hairline); font-size: 14px; line-height: 20px;
+}
+[data-drawer] .boards-top { padding-left: 8px; min-height: 46px; }
+[data-drawer] .boards-top h1 { font-size: 20px; line-height: 26px; }
+[data-drawer] .boards-top .pill { padding: 0; background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-drawer] .boards-top .pill button { height: 36px; min-width: 36px; padding: 0; color: var(--ink2); }
+[data-drawer] .boards-group { margin-top: 12px; }
+[data-drawer] .boards-group header { min-height: 32px; padding-left: 8px; }
+[data-drawer] .boards-group h2 { font-size: 13px; line-height: 18px; color: var(--ink2); }
+[data-drawer] .boards-group .status { font-size: 12px; line-height: 16px; }
+[data-drawer] .boards-group .edit { width: 36px; min-width: 36px; height: 32px; padding: 0; }
+[data-drawer] .boards-list { margin: 2px 0 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+[data-drawer] .boards-list li { border-top: 0; border-radius: 8px; }
+[data-drawer] .boards-list :is(.open, .new) { height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; }
+[data-drawer] .boards-list .new { font-weight: 500; }
+[data-drawer] .boards-list li:hover { background: var(--press); }
+[data-drawer] .boards-list li:has([aria-current]) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+[data-drawer] .boards-list [aria-current] { font-weight: 600; }
+[data-drawer] .boards-list .person { box-shadow: none; }
+#top .to-list, [data-drawer] #top .drawer { display: inline; }
+#top .drawer, [data-drawer] #top .to-list { display: none; }
 #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.2); }
 .sheet-card { box-sizing: border-box; width: min(100%, 320px); padding: 20px 16px 12px; border-radius: 26px; background: var(--sheet); box-shadow: var(--lift); text-align: center; }
 .sheet-title { margin: 0; font-weight: 600; }

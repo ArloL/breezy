@@ -7,7 +7,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /**
  * Pull-down menus as UIKit has them: a menu opens on touch-down and grows out of its button; the finger that opened
  * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it. `pick(item)` runs an item;
- * `hover(item)` hears each item the finger slides onto. A list's menu opens to a finger only at its click, which the
+ * `hover(item)` hears each item the finger slides onto; `place(opener, menu)` puts a menu as it opens. A list's menu opens to a finger only at its click, which the
  * browser sends for neither a scroll nor a tap that stops the list's glide, and to Enter or Space on its button, with
  * the focus in it.
  */
@@ -27,13 +27,15 @@ export function eatClicks() {
 export class Menus {
   pick: Item;
   hover: Item;
+  place: (opener: HTMLElement, menu: HTMLElement) => void;
   menu: HTMLElement | null;
   opener: HTMLElement | null;
   hot: HTMLElement | null;
 
-  constructor({ pick, hover = () => {} }: { pick: Item; hover?: Item }) {
+  constructor({ pick, hover = () => {}, place = () => {} }: { pick: Item; hover?: Item; place?: Menus["place"] }) {
     this.pick = pick;
     this.hover = hover;
+    this.place = place;
     this.menu = null;
     this.opener = null;
     this.hot = null;
@@ -95,6 +97,7 @@ export class Menus {
     this.close(true);
     this.menu = menu;
     this.opener = opener;
+    this.place(opener, menu);
     menu.hidden = false;
     if (!reduced()) animate(menu, { scale: [0.35, 1], opacity: [0, 1], filter: ["blur(10px)", "blur(0px)"] }, OPEN);
   }
