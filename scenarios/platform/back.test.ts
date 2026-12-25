@@ -263,3 +263,34 @@ each("an invite link asks over the page that has Breezy open, and leaves no trai
   await page.keyboard.press("Enter");
   await leaves(page, "about:blank");
 });
+
+each("the tab says the open board's name, renamed here or by the other, and Breezy on the list", async (page) => {
+  const says = (title: string) => page.waitForFunction((t) => document.title === t, title);
+  assert.equal(await page.title(), "Breezy");
+  await pick(page);
+  await says("Sample – Breezy");
+  await page.click('[data-act="boards"]');
+  await says("Breezy");
+  // renamed on the list, the only place with Rename
+  await page.getByLabel("Rename, move or delete Sample").click();
+  await page.click('[data-act="rename-board"]');
+  await page.fill("#sheet input", "Groceries");
+  await page.keyboard.press("Enter");
+  // the sync after opening brings the other's rename
+  await page.evaluate(async () => {
+    const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
+    SyncEngine.prototype.cycle = async function () {
+      SyncEngine.prototype.cycle = async () => {};
+      await new Promise((r) => setTimeout(r, 1000));
+      const { store } = this, change = store.onChange;
+      store.onChange = (boards) => change(boards, true);
+      store.renameBoard(store.boards()[0]!.id, "Errands");
+      store.onChange = change;
+    };
+  });
+  await pick(page, "Groceries");
+  await says("Groceries – Breezy");
+  await says("Errands – Breezy");
+  await page.click('[data-act="boards"]');
+  await says("Breezy");
+});

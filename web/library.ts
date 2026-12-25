@@ -230,6 +230,11 @@ export class Library {
     this.ended.abort();
   }
 
+  /** The tab says the open board's name. */
+  private nameTab() {
+    document.title = this.id ? `${this.group!.store.title(this.id) || "Untitled"} – Breezy` : "Breezy";
+  }
+
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
     if (this.id && group === this.group && boards.has(this.id)) {
       if (group.store.title(this.id) === null) this.showList();
@@ -238,6 +243,7 @@ export class Library {
         // records pushed through the relay come with no status
         this.arrived();
       }
+      this.nameTab();
     }
     // after the list, as the edit it ends writes what was typed last
     if ([...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
@@ -308,6 +314,7 @@ export class Library {
     void group.engine.sync();
     this.updateLive();
     this.showPresence(true);
+    this.nameTab();
     this.enter();
   }
 
@@ -364,6 +371,7 @@ export class Library {
     this.app.ui.updateSync();
     this.updateLive();
     this.showPresence(true);
+    this.nameTab();
     this.enter();
   }
 
