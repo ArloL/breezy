@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Store, withFreshIDs } from "../sync/store.ts";
-import { deletedRecord, spaceRecord } from "../sync/records.ts";
+import { changes, deletedRecord, spaceRecord } from "../sync/records.ts";
 import { newID } from "../rules.ts";
 import { settle } from "./helpers/store.ts";
 import type { Card } from "../types.ts";
@@ -240,4 +240,30 @@ test("a deleted board whose cards nobody typed into here leaves no board, nor do
   assert.equal(s.rescue(mine), null, "a board that is there");
   s.deleteBoard(mine);
   assert.equal(s.rescue(mine), null, "a board deleted here");
+});
+
+test("a card made and finished while cut off shows on a board of its own, though the server took it before telling that its board was deleted (#551)", () => {
+  const s = new Store();
+  const id = s.createBoard("Plans", { cards: [card("c", "x")], lanes: [] });
+  settle(s);
+  s.apply(changes({ cards: [], lanes: [] }, { cards: [card("n", "new offline")], lanes: [] }, id, {}));
+  // one request: the push is taken, then the pull tells of the board
+  settle(s, 3);
+  deleteElsewhere(s, id, ["c"]);
+  const kept = s.rescue(id);
+  assert.deepEqual(texts(s), ["new offline"]);
+  assert.deepEqual(s.boards().map((b) => b.id), [kept]);
+});
+
+test("a card only held open as another device deleted its board makes no board, unless typed into before the board closed", () => {
+  for (const typed of [false, true]) {
+    const s = new Store();
+    const id = s.createBoard("Plans", { cards: [card("c", "x")], lanes: [] });
+    settle(s);
+    s.keeps = (c) => c === "c";
+    deleteElsewhere(s, id, ["c"]);
+    if (typed) s.apply({ c: { fields: { text: "x mine" } } });
+    assert.equal(s.rescue(id) !== null, typed);
+    assert.deepEqual(texts(s), typed ? ["x mine"] : []);
+  }
 });

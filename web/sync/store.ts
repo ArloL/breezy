@@ -72,6 +72,11 @@ export class Store {
   onDirty: () => void;
   /** Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it. */
   keeps: (id: string) => boolean = () => false;
+  /** The records whose version the server took from this device, until it tells of another: of a card made while cut
+   * off, the pull that follows its push may tell that its board was deleted before. */
+  private own = new Set<string>();
+  /** What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that. */
+  private held = new Map<string, SyncRecord>();
 
   constructor(state = emptyState()) {
     this.state = state;
@@ -187,14 +192,20 @@ export class Store {
   }
 
   /** The cards typed into here that board `board`, deleted on another device, left behind, as a merge keeps what was
-   * typed and nothing shows it: they go to a new board; → its id, or null when there are none. */
+   * typed and nothing shows it: they go to a new board; → its id, or null when there are none. So do cards with text
+   * that the server took from this device after the board's end, which no device shows either. */
   rescue(board: string): string | null {
-    if (this.state.records[board]?.current.deleted !== true) return null;
-    const left = Object.entries(this.state.records).filter(([, s]) => s.current.kind === "card" && s.current.deleted !== true && s.current.board === board && textChanged(s.current, s.base ?? {}));
+    const gone = this.state.records[board];
+    if (gone?.current.deleted !== true) return null;
+    const typed = (id: string, s: RecordState) => textChanged(s.current, this.held.get(id) ?? s.base ?? {}) || (this.own.has(id) && s.version > gone.version && !!copyOf(s.current));
+    const left = Object.entries(this.state.records).filter(([id, s]) => s.current.kind === "card" && s.current.deleted !== true && s.current.board === board && typed(id, s));
     if (!left.length) return null;
     const id = newID();
     this.state.records[id] = { base: null, version: 0, current: boardRecord(KEPT) };
-    for (const [card, s] of left) this.state.records[card] = { ...s, current: { ...s.current, board: id } };
+    for (const [card, s] of left) {
+      this.state.records[card] = { ...s, current: { ...s.current, board: id } };
+      this.held.delete(card);
+    }
     this.onDirty();
     this.onChange(new Set([id]), false);
     return id;
@@ -232,6 +243,7 @@ export class Store {
     if (!s) return;
     const { sent, ...rest } = s;
     this.state.records[id] = { ...rest, base: record, version };
+    this.own.add(id);
     this.onDirty();
   }
 
@@ -263,12 +275,14 @@ export class Store {
       const kept = old && this.keeps(id) && (record.deleted === true || textChanged(record, old.base ?? {}));
       if (old && (kept || !equalRecords(old.current, old.base))) {
         const m = kept ? { record: old.current, copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
+        if (kept && record.deleted === true) this.held.set(id, this.held.get(id) ?? old.base ?? {});
         current = m.record;
         if (m.copy) this.state.records[newID()] = { base: null, version: 0, current: m.copy };
       }
       for (const b of [old?.current.board, current.board, record.board]) if (b) boards.add(b);
       if (record.kind === "board" || record.kind === "space") boards.add(id);
       this.state.records[id] = { base: record, version, current };
+      this.own.delete(id);
     }
     this.onDirty();
     if (boards.size) this.onChange(boards, true);

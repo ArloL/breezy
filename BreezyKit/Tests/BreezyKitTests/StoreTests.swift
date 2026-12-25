@@ -378,3 +378,28 @@ func whatWasTypedIntoACardShowsOnABoardOfItsOwnOnceAnotherDeviceDeletedItsBoard(
   s.deleteBoard(mine)
   #expect(s.rescue(mine) == nil, "a board deleted here")
 }
+
+@Test func aCardMadeAndFinishedWhileCutOffShowsOnABoardOfItsOwnThoughTheServerTookItFirst() {
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0, "x")]))
+  settle(s)
+  s.apply(Records.changes(from: Board(), to: board([card("n", 240, 0, "new offline")]), board: id, orders: [:]))
+  // one request: the push is taken, then the pull tells of the board
+  settle(s, version: 3)
+  deleteElsewhere(s, id, ["c"])
+  let kept = s.rescue(id)
+  #expect(texts(s) == ["new offline"])
+  #expect(s.boards.map(\.id) == [kept].compactMap { $0 })
+}
+
+@Test(arguments: [false, true])
+func aCardOnlyHeldOpenAsAnotherDeviceDeletedItsBoardMakesNoBoardUnlessTypedInto(typed: Bool) {
+  let s = Store()
+  let id = s.createBoard(title: "Plans", contents: board([card("c", 0, 0, "x")]))
+  settle(s)
+  s.keeps = { $0 == "c" }
+  deleteElsewhere(s, id, ["c"])
+  if typed { s.apply(["c": .fields(["text": .string("x mine")])]) }
+  #expect((s.rescue(id) != nil) == typed)
+  #expect(texts(s) == (typed ? ["x mine"] : []))
+}

@@ -258,5 +258,5 @@ public enum Told {
   public static func editEnded(kept: Bool) -> (title: String, message: String) {
     ("This card was changed on another device", "Your edit has ended." + (kept ? " What you typed is in a copy beside it." : ""))
   }
-  public static let boardDeleted = (title: "A board was deleted on another device", message: "What you typed on it is on a new board, “\(Store.kept)”.")
+  public static let boardDeleted = (title: "A board was deleted", message: "What was typed on it meanwhile is on a new board, “\(Store.kept)”.")
 }
