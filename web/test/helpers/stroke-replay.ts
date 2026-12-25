@@ -1,5 +1,5 @@
 // Level 2's replay: a stroke as a browser handed it to the page, one capture row's input at a time, through the web core
-// on a fake clock, as the page takes a wheel in camera mode (web/main.ts, wheelOnCamera), and the frames that kept.
+// on a fake clock, as the page takes a wheel (web/main.ts, wheelOnCamera), and the frames that kept.
 import { BoardCamera } from "../../board-camera.ts";
 import { referenceBoard } from "../../sample.ts";
 import { Flight } from "../../flight.ts";
@@ -39,7 +39,7 @@ export function replayCapture(capture: FrameTrack, { stage, wide = false }: { st
   });
   const flight = new Flight({ now: () => now });
   const recorder = new FrameRecorder(flight, {
-    cam: () => core.cam, stage: () => size, board: () => core.board(), coverTop: () => false, gridShort: () => 0,
+    cam: () => core.cam, stage: () => size, board: () => core.board(), gridShort: () => 0,
     step: (t) => core.camera.stepNow(t),
   }, { raf: clock.raf, caf: clock.caf, hidden: () => false });
   const wheels = new WheelFrames(recorder, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });

@@ -59,7 +59,7 @@ test("a wheel pan past the board's edge stretches, and springs back once the str
 
 test("a board opened with the view past its edge takes in what shows: a first pan does not spring the view back", () => {
   // an empty board opened at the app's 75 %, 16 pt in, in a view as wide as the reference's, 1,495 pt: the view's right
-  // edge 584 pt past the board's, and a first pan of the camera mode's sprang it back by as much (#384)
+  // edge 584 pt past the board's, and a first pan sprang it back by as much (#384)
   const { c, tick } = setup();
   c.openAt({ x: 16 - 1100, y: 66, zoom: 0.75 });
   const x0 = c.cam.x, right = (1000 - x0) / 0.75, b = c.board();
@@ -223,7 +223,7 @@ test("a press during the zoom's spring back catches no stretch: the spring runs 
 });
 
 test("a pan that stops the zoom's spring back springs the zoom back once the pan comes to rest", () => {
-  // a drag's moves, as a mouse's or native panning's scroll set the camera, and its end's coast
+  // a drag's moves, as a mouse's set the camera, and its end's coast
   const s = springing();
   for (let i = 0; i < 5; i++) (s.c.setCamera({ ...s.c.cam, x: s.c.cam.x + 10 }), s.tick(8));
   s.c.camera.coast({ x: 0, y: 0 });
@@ -231,7 +231,7 @@ test("a pan that stops the zoom's spring back springs the zoom back once the pan
   assert.ok(near(s.c.cam.zoom, 2), `rests at ${s.c.cam.zoom}`);
 });
 
-test("a board that rests while its zoom is past a limit springs the zoom back, as native panning's scroll end rests it", () => {
+test("a board that rests while its zoom is past a limit springs the zoom back", () => {
   const s = springing();
   s.c.camera.stop();
   s.c.rest();

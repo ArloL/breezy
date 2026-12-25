@@ -58,7 +58,7 @@ export class Flight {
   /** What a frame holds, in order, as scripts/frames/fields.json lists them: every platform's, then the web's. */
   static readonly frameFields: readonly string[] = [
     "t", "zoom", "camX", "camY", "viewW", "viewH", "boardX", "boardY", "boardW", "boardH", "px", "py", "f1x", "f1y", "f2x", "f2y",
-    "wheelDX", "wheelDY", "wheelPhase", "momentumPhase", "magnify", "gesture", "coverTop", "grid",
+    "wheelDX", "wheelDY", "wheelPhase", "momentumPhase", "magnify", "gesture", "grid",
   ];
   private readonly now: () => number;
   private readonly ring: Entry[] = [];

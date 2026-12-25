@@ -44,7 +44,7 @@ export interface Field {
 export type ViewPort = Pick<View,
   | "cam" | "camera" | "heightOf" | "frontHeight" | "ready" | "area" | "onCamera" | "onRender" | "shown" | "els" | "raised"
   | "invalidate" | "render" | "setCamera" | "openAt" | "toWorld" | "toScreen" | "rectOf" | "centre" | "zoomAround" | "limits" | "hold" | "takeIn" | "stage" | "wheelPan" | "wheeling" | "wheelZoom" | "pinchZoom" | "pinchEnd" | "centreOn"
-  | "board" | "shownCam" | "coverTop" | "gridShort" | "onMagnify"
+  | "board" | "gridShort"
   | "reveal" | "caretRect" | "linkAt" | "topOf" | "editorOf" | "titleOf" | "animateTurn">;
 
 /** What the app uses of the bars, menus and find around the board. */

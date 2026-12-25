@@ -119,14 +119,12 @@ export class App {
     this.view.area = () => this.ui.area();
     const v = this.view;
     this.frames = new FrameRecorder(this.flight, {
-      cam: () => v.shownCam(),
+      cam: () => v.cam,
       stage: () => { const a = v.stage(); return { w: a.right - a.left, h: a.bottom - a.top }; },
       board: () => v.board(),
-      coverTop: () => v.coverTop(),
       gridShort: () => v.gridShort(),
       step: (t) => v.camera.stepNow(t),
     });
-    v.onMagnify = (by, phase) => this.frames.magnify(by, phase);
     this.view.onCamera = () => {
       this.frames.wake();
       this.ui.updateZoom();

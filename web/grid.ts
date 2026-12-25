@@ -7,7 +7,7 @@ const ALL = { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
 const RADIUS = 1;
 
 /** The zoom below which, as on the Mac, there are no dots. */
-export const DOTS_FROM = 0.4;
+const DOTS_FROM = 0.4;
 
 /**
  * Where the dots' columns and rows fall, in device pixels: one at each cell's centre, rounded to a whole pixel so every

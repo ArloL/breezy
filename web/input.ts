@@ -57,8 +57,6 @@ export class Input {
   pressLink: string | null = null;
   scroll: number;
   stoppedCoast: boolean;
-  /** The browser pans the board, as a scroll container: a pan drag leaves the camera to it. */
-  native = false;
   edgeSince!: number;
   edgeLast!: number;
 
@@ -98,11 +96,11 @@ export class Input {
   }
 
   /**
-   * A touch at screen point `p`. One that stops the camera moving, or the browser `coasting` the board, does only that:
+   * A touch at screen point `p`. One that stops the camera moving does only that:
    * the tap that follows from it is ignored.
    */
-  touchStart(p: Point, coasting = false) {
-    this.stoppedCoast = coasting || this.app.view.camera.moving;
+  touchStart(p: Point) {
+    this.stoppedCoast = this.app.view.camera.moving;
     this.stopCoast();
     this.app.ui.closeMenu();
     this.pressHit = this.hit(p);
@@ -264,7 +262,6 @@ export class Input {
     d.last = p;
     const app = this.app;
     if (d.action === "pan") {
-      if (this.native) return;
       app.view.setCamera(banded({ ...d.raw0!, x: d.raw0!.x + p.x - d.p0.x, y: d.raw0!.y + p.y - d.p0.y }, d.limits!, app.view.stage()));
       return;
     }
@@ -339,7 +336,7 @@ export class Input {
     s.held = new Set();
     s.lifted = new Set();
     s.float = null;
-    if (d.action === "pan" && !this.native) this.coastFrom(v);
+    if (d.action === "pan") this.coastFrom(v);
     if (d.action === "move") {
       app.model.update((b) => {
         const ids = new Set(d.origins!.map((o) => o.id)), room = this.roomOf(d), at = app.landing(ids);
@@ -392,14 +389,11 @@ export class Input {
     // a pan may happen during an edit session, which must survive it
     if (d.action !== "pan" && d.action !== "marquee") app.model.cancel();
     if (d.action !== "pan") app.select(d.sel0);
-    if (d.action !== "pan" || !this.native) app.view.setCamera(d.cam0);
+    app.view.setCamera(d.cam0);
     app.view.invalidate();
   }
 
-  /** In native mode the touches themselves pinch (web/native/touch-wiring.ts): the browser cancels a panning finger's
-   * pointer, so the pointers' pinch would miss it. */
   pinchStart(c: Point) {
-    if (this.native) return;
     this.app.flight.note("input", "pinch start", { x: Math.round(c.x), y: Math.round(c.y) });
     this.stopCoast();
     this.pinchBase = { cam: { ...this.app.view.cam }, c, last: c, scale: 1 };
@@ -408,7 +402,6 @@ export class Input {
 
   /** Zooms and pans together: the world point first under the fingers stays under them; past a limit, it stretches. */
   pinch(c: Point, scale: number) {
-    if (this.native) return;
     const { cam, c: c0 } = this.pinchBase!;
     // a stretch caught in its spring back is taken up where it stands
     const raw = unbandZoom(cam.zoom, TOUCH_ZOOM_BAND) * scale;
@@ -429,7 +422,6 @@ export class Input {
 
   /** A zoom past a limit springs back around the fingers; otherwise the pan coasts on. */
   pinchEnd(v: Point) {
-    if (this.native) return;
     this.app.flight.note("input", "pinch end");
     this.app.frames.magnify(0, "ended");
     const c = this.pinchBase?.last;
@@ -438,7 +430,6 @@ export class Input {
   }
 
   pinchCancel() {
-    if (this.native) return;
     this.app.flight.note("input", "pinch cancel");
     this.app.frames.magnify(0, "ended");
     this.app.view.setCamera(this.pinchBase!.cam);
@@ -454,13 +445,7 @@ export class Input {
 
   /** Down zooms in, up zooms out, as in Maps; the point first touched stays put. */
   zoomDrag(dy: number) {
-    const { c, cam } = this.pinchBase!;
-    // within the limits, as the browser's content cannot stretch past them
-    const scale = 2 ** (dy / ZOOM_DRAG);
-    if (!this.native) return this.pinch(c, scale);
-    this.app.frames.magnify(scale / this.pinchBase!.scale - 1, "changed");
-    this.pinchBase!.scale = scale;
-    this.app.view.zoomAround(c, cam.zoom * scale);
+    this.pinch(this.pinchBase!.c, 2 ** (dy / ZOOM_DRAG));
   }
 
   zoomDragEnd() {
@@ -473,10 +458,7 @@ export class Input {
 
   zoomDragCancel() {
     this.app.flight.note("input", "zoom drag cancel");
-    if (!this.native) return this.pinchCancel();
-    this.app.frames.magnify(0, "ended");
-    this.app.view.setCamera(this.pinchBase!.cam);
-    this.pinchBase = null;
+    this.pinchCancel();
   }
 
   /** At the very edge of the visible area a drag scrolls the board, slowly at first and faster the longer it stays. */

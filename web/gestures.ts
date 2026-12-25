@@ -66,7 +66,7 @@ interface One {
 /** The spread a pinch zooms from: where its fingers, `down` apart as they came down, passed PINCH_SLOP; null until they have.
  * That is their first sample past it, `p`, unless it came late after `q`, as a busy page gets a whole pinch in one: then
  * no more than a sample's travel past. */
-export function zoomsFrom(down: number, q: { d: number; t: number }, p: { d: number; t: number }): number | null {
+function zoomsFrom(down: number, q: { d: number; t: number }, p: { d: number; t: number }): number | null {
   const gone = p.d - down, most = PINCH_SLOP + (Math.abs(p.d - q.d) / (p.t - q.t)) * SAMPLE_MS;
   if (Math.abs(gone) < PINCH_SLOP) return null;
   return Math.abs(gone) <= most ? p.d : down + Math.sign(gone) * most;

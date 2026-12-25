@@ -1,18 +1,17 @@
 // Keeps a frame in the recording on every animation frame while what shows or the input changes, and one once still, as
-// the Mac's FrameRecorder does from its display link: the web moves its camera once per event, and a native pinch
-// only by a CSS transform until it ends, so no loop of the app's own runs every frame
+// the Mac's FrameRecorder does from its display link: the web moves its camera once per event, so no loop of
+// the app's own runs every frame
 // (docs/superpowers/specs/2026-11-11-breezy-native-reference-2-design.md).
 import { Flight, recordingOff } from "./flight.ts";
 import { wheelAction, type Wheel } from "./wheel.ts";
 import type { Cam, Rect } from "./types.ts";
 
-/** What the page shows, as drawn: the camera with a native pinch's transform composed in, the view's size, the board's
- * reach in board points, whether the board paints over the top bar, and how far the dot grid falls short of the view. */
+/** What the page shows: the camera, the view's size, the board's reach in board points, and how far the dot grid falls
+ * short of the view. */
 export interface FrameSource {
   cam(): Cam;
   stage(): { w: number; h: number };
   board(): Rect;
-  coverTop(): boolean;
   gridShort(): number;
   /** Takes frame `t`'s own moves of what shows, as the camera's spring, before the row reads it. */
   step?(t: number): void;
@@ -75,17 +74,6 @@ export class FrameRecorder {
     if (touch) this.wake();
   }
 
-  /** Every finger on the glass, as a touch event lists them: the browser cancels the pointer of a finger it pans by, and
-   * the frames of a native pan held none. */
-  fingers(touches: Iterable<{ identifier: number; clientX: number; clientY: number }>) {
-    this.touches.clear();
-    for (const t of touches) {
-      this.touches.set(t.identifier, [t.clientX, t.clientY]);
-      this.pointerAt = [t.clientX, t.clientY];
-    }
-    this.wake();
-  }
-
   /** A wheel event's deltas as the browser gives them, and its phases as WheelPan guesses them, in NSEvent's codes. */
   wheel(deltaX: number, deltaY: number, phase: number, momentum: number) {
     // AppKit's scrollingDelta is the browser's delta the other way round
@@ -127,7 +115,7 @@ export class FrameRecorder {
       f1?.[0] ?? null, f1?.[1] ?? null, f2?.[0] ?? null, f2?.[1] ?? null];
     const w = this.wheelAt;
     const input = [w.dx, w.dy, w.phase, w.momentum, this.magnified, this.gesture];
-    const platform = [this.source.coverTop() ? 1 : 0, this.source.gridShort()];
+    const platform = [this.source.gridShort()];
     const shownKey = JSON.stringify([shown, platform]), inputKey = JSON.stringify(input);
     // a phase held is not input: a wheel that may begin and never does would keep the loop writing for good
     const moving = shownKey !== this.lastShown || w.dx !== 0 || w.dy !== 0 || this.magnified !== 0 || inputKey !== this.lastInput;
