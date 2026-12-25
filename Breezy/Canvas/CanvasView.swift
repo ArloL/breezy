@@ -202,8 +202,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   /// Fits the canvas to the board: its cards and lanes and a margin of the scroll view's longer side at the least
   /// zoom, whatever the view showed since, so that the scrollers and the edge are AppKit's own over a document that
-  /// stays. It also reaches `shown`, by default what shows now, where that is past the margin: a view placed there, or
-  /// left there by a card undone or moved away elsewhere, stays, in a gesture too, but for AppKit's band past the edge. Grown or shrunk at its left or top, the clip view's points move under what shows, and its scroll
+  /// stays. It also reaches `shown`, by default what shows now and where a pan under way goes, where that is past the
+  /// margin: a view placed there, or left there by a card undone or moved away elsewhere, stays, in a gesture too, but for AppKit's band past the edge. Grown or shrunk at its left or top, the clip view's points move under what shows, and its scroll
   /// position moves by as much in the same pass, so that nothing on screen moves.
   func fitBoard(showing shown: NSRect? = nil) {
     let sv = enclosingScrollView as? BoardScrollView, size = sv?.frame.size ?? .zero
@@ -211,7 +211,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     let margin = BoardBounds.margin(w: size.width, h: size.height, leastZoom: Double(sv?.minMagnification ?? 1))
     // in a gesture, what shows of the board as it is: not the band past its edge, which would no longer spring back
     let now = sv == nil || bounds == .zero ? nil : sv?.live == true ? showing.intersection(bounds) : showing
-    let s = shown ?? (now?.isEmpty == true ? nil : now)
+    let s = shown ?? (now?.isEmpty == true ? nil : now).map { n in sv?.panTo.map { n.union(NSRect(origin: $0, size: n.size)) } ?? n }
     let r = BoardBounds.board(content, margin: margin, shown: s.map { Rect(x: $0.minX, y: $0.minY, w: $0.width, h: $0.height) })
     let b = NSRect(x: r.x, y: r.y, width: r.w, height: r.h), old = bounds
     guard b != old else { return }
