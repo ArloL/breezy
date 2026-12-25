@@ -1,4 +1,4 @@
-// What the bars and a new lane say, in headless Chromium, Firefox and WebKit.
+// What the bars and a new lane say, and how much of Find's bar a finger can hit, in headless Chromium, Firefox and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -57,4 +57,40 @@ for (const engine of ENGINES) test(`a new lane's empty name shows a hint that is
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Enter");
   await page.waitForFunction((id) => document.querySelector(`[data-id="${id}"] .title`)!.textContent === "Lane", lane);
+}, PHONE));
+
+/** What a tap `dx`, `dy` from the middle of `selector`'s box lands on. */
+const at = (page: Page, selector: string, dx: number, dy: number) => page.$eval(selector, (e, [dx, dy]) => {
+  const r = e.getBoundingClientRect();
+  return document.elementFromPoint(r.x + r.width / 2 + dx!, r.y + r.height / 2 + dy!)?.closest<HTMLElement>("button")?.dataset.act ?? null;
+}, [dx, dy]);
+
+/** How far the 48 px around Find's arrows and Clear reach: each name's own target, probed at its corners. */
+async function targets(page: Page, larger: boolean) {
+  await page.tap('[data-act="search"]');
+  await page.keyboard.type("a");
+  if (larger) await page.evaluate(() => {
+    document.documentElement.style.setProperty("--text", "1.5");
+    document.documentElement.toggleAttribute("data-larger", true);
+  });
+  await still(page);
+  // each target's middle from its button's: the arrows' reach outwards, Clear's leftwards
+  const middles = await page.evaluate(() => ["prev", "next", "clear-find"].map((act) => {
+    const b = document.querySelector(`#find [data-act="${act}"]`)!, w = b.getBoundingClientRect().width;
+    return [act, act === "prev" ? w / 2 + 1 - 24 : act === "next" ? 24 - w / 2 - 1 : w / 2 - 1 - 24] as const;
+  }));
+  for (const [act, middle] of middles) for (const x of [-23, 0, 23]) for (const y of [-23, 0, 23]) {
+    assert.equal(await at(page, `#find [data-act="${act}"]`, middle + x, y), act, `${act} at ${x}, ${y}`);
+  }
+  return page.$eval("#find", (e) => e.getBoundingClientRect().height);
+}
+
+for (const engine of ENGINES) test(`on a phone Find's arrows and Clear take a finger over 48 px, the bar no taller, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  assert.ok(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "a finger's page");
+  const height = await targets(page, false);
+  assert.ok(height <= 56, `the bar is ${height} high`);
+}, PHONE));
+
+for (const engine of ENGINES) test(`with the phone's larger text Find's targets stay clear of one another, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await targets(page, true);
 }, PHONE));
