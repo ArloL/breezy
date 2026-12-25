@@ -19,8 +19,8 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 
 | Do | How |
 |---|---|
-| Boards | ⇧⌘B lists them; ⌘N makes one; click a selected title to rename it, ⌫ to delete |
-| Spaces | Breezy → New Space…, Join Space…, Share Invite, Rename Space…, Leave Space…; right-click a board in the Boards window to move it to another space |
+| Boards | on the Mac ⇧⌘B shows and hides their list, beside the board; a click or the arrow keys show one, a double-click opens it in a window of its own; ⌘N makes one; click a selected title to rename it, ⌫ to delete |
+| Spaces | Breezy → New Space…, Join Space…, Share Invite, Rename Space…, Leave Space…; right-click a board in the list to move it to another space |
 | Pan / zoom | scroll / pinch or ⌘-scroll; ⌘0 or ⇧0 return to 100 % |
 | Select | click; ⇧-click to add; drag on empty space for a box |
 | New card | double-click empty space; on the web also + → Card, each below the last one made so, or in a lane made since, while that is seen and until one pans to another lane, else at the end of the lane in the middle of the view, else in the nearest clear space |

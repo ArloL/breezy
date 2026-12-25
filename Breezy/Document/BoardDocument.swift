@@ -24,23 +24,20 @@ final class BoardDocument: NSDocument {
 
   var windowController: BoardWindowController? { windowControllers.first as? BoardWindowController }
 
-  override func makeWindowControllers() { hold(BoardWindowController(model: model, boardID: boardID)) }
+  override func makeWindowControllers() { take(BoardWindowController()) }
 
-  /// Shows this board in `wc`, a window that shows another, which closes without its window.
+  /// Shows this board in `wc`, whose own board, if any, closes without its window.
   func take(_ wc: BoardWindowController) {
     if let old = wc.document as? BoardDocument {
       old.removeWindowController(wc)
       old.close()
     }
     wc.show(BoardViewController(model: model, boardID: boardID))
-    hold(wc)
-  }
-
-  private func hold(_ wc: BoardWindowController) {
     addWindowController(wc)
-    binding.restack = { [weak canvas = wc.canvas] b in canvas?.restack(&b) }
+    // AppKit has just made these its document controller's
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
     wc.window?.restorationClass = BoardRestorer.self
+    binding.restack = { [weak canvas = wc.canvas] b in canvas?.restack(&b) }
   }
 
   override var displayName: String! {
@@ -59,7 +56,7 @@ final class BoardDocument: NSDocument {
 
   /// A window leaves the document before `close()`, so its edit ends and its place is kept here.
   override func removeWindowController(_ windowController: NSWindowController) {
-    (windowController as? BoardWindowController)?.board.leave()
+    (windowController as? BoardWindowController)?.board?.leave()
     super.removeWindowController(windowController)
   }
 
@@ -71,16 +68,14 @@ final class BoardDocument: NSDocument {
   }
 }
 
-/// Brings back the windows open at quit: the Boards window, and each board's, whose state holds its board's id.
+/// Brings back the windows open at quit, whose state holds their board's id. One without a board doesn't come back, nor
+/// does the Boards window that builds before the sidebar had: `applicationDidFinishLaunching` sees to a window.
 final class BoardRestorer: NSObject, NSWindowRestoration {
-  static let boards = NSUserInterfaceItemIdentifier("boards")
-
   static func restoreWindow(
     withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, Error?) -> Void
   ) {
     let window = MainActor.assumeIsolated {
-      identifier == boards ? BoardsWindowController.shared.window
-        : (state.decodeObject(of: NSString.self, forKey: "board") as String?).flatMap { Library.shared.open($0, display: false)?.window }
+      (state.decodeObject(of: NSString.self, forKey: "board") as String?).flatMap { Library.shared.open($0, display: false)?.window }
     }
     completionHandler(window, window == nil ? CocoaError(.fileNoSuchFile) : nil)
   }

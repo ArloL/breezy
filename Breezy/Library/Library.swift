@@ -83,6 +83,46 @@ extension Notification.Name {
     path.start(queue: .main)
   }
 
+  /// The window that shows no board; there is one at most, as `open` takes it for the next board, and only a last window
+  /// loses its board and stays.
+  private(set) var boardless: BoardWindowController?
+
+  /// A board window closes. Its controller goes after it.
+  func closed(_ wc: BoardWindowController) {
+    DispatchQueue.main.async { [weak self, weak wc] in
+      if let self, let wc, wc === boardless, wc.window?.isVisible == false, wc.window?.isMiniaturized == false { boardless = nil }
+    }
+  }
+
+  private var windows: [BoardWindowController] { documents.compactMap(\.windowController) + [boardless].compactMap { $0 } }
+
+  /// The key window, else the one furthest in front, else one in the Dock.
+  private var front: BoardWindowController? {
+    let all = windows
+    return ([NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 } + NSApp.orderedWindows).lazy
+      .compactMap { w in all.first { $0.window === w } }.first ?? all.first
+  }
+
+  /// The board whose window was in front last.
+  var shownLast: String? {
+    get { UserDefaults.standard.string(forKey: "BreezyShownLast") }
+    set { UserDefaults.standard.set(newValue, forKey: "BreezyShownLast") }
+  }
+
+  /// Brings a board window forward: the front one, else a new one with the board shown last, or with none.
+  @discardableResult
+  func showWindow() -> BoardWindowController {
+    let wc: BoardWindowController
+    if let front { wc = front } else if let last = shownLast.flatMap({ open($0, display: false) }) { wc = last } else {
+      wc = BoardWindowController()
+      boardless = wc
+      wc.show(nil)
+    }
+    if wc.window?.isMiniaturized == true { wc.window?.deminiaturize(nil) }
+    wc.showWindow(nil)
+    return wc
+  }
+
   var documents: [BoardDocument] { NSDocumentController.shared.documents.compactMap { $0 as? BoardDocument } }
 
   /// Each space's status, prefixed by its name, for the Breezy menu.
@@ -90,17 +130,46 @@ extension Notification.Name {
     spaces.groups.filter { $0.space != nil }.flatMap { g in (g.engine.status.lines() + [g.live?.directStatus].compactMap { $0 }).map { "\(g.name) — \($0)" } }
   }
 
-  /// The group of the key board window, else of the Boards window's selection, else On this device.
+  /// The group whose name the front window's list marks, else its board's, else On this device.
   var currentGroup: Spaces.Group {
-    if let d = NSApp.keyWindow?.windowController?.document as? BoardDocument, let g = spaces.group(of: d.boardID) { return g }
-    return BoardsWindowController.shared.selectedGroup ?? spaces.local
+    let wc = front
+    return (wc?.listShown == true ? wc?.list.markedGroup : nil) ?? wc?.boardID.flatMap { spaces.group(of: $0) } ?? spaces.local
+  }
+
+  /// Makes a board in `group` and shows it in `window`, by default the front one, its name ready to be typed.
+  func newBoard(in group: Spaces.Group, window: BoardWindowController? = nil) {
+    let id = group.store.createBoard(title: "New Board")
+    guard let wc = open(id, in: window ?? front) else { return }
+    wc.listShown = true
+    wc.list.rename(id)
+  }
+
+  /// Deletes board `id` for its person, what was typed on it last included. `window`, where they asked for it, goes on to
+  /// the next board in the list, else the one before, when it showed this one: the nearest without a window of its own.
+  func delete(_ id: String, in group: Spaces.Group, from window: BoardWindowController? = nil) {
+    if let window, window.boardID == id {
+      let all = spaces.groups.flatMap { $0.store.boards.map(\.id) }, i = all.firstIndex(of: id) ?? 0
+      let shown = Set(documents.map(\.boardID))
+      if let next = (all[i...] + all[..<i].reversed()).first(where: { !shown.contains($0) }) { open(next, in: window) }
+    }
+    if let d = documents.first(where: { $0.boardID == id }) { end(d) }
+    group.store.deleteBoard(id)
+  }
+
+  /// Closes `doc`, whose board goes, and its window, unless that is the last one: it stays, with no board.
+  private func end(_ doc: BoardDocument) {
+    guard windows.count == 1, let wc = doc.windowController else { return doc.close() }
+    boardless = wc
+    doc.removeWindowController(wc)
+    doc.close()
+    wc.show(nil)
   }
 
   func syncNow() { spaces.syncAll() }
 
-  /// Every 5 s while a board or the Boards window shows.
+  /// Every 5 s while a board or a list of them shows.
   private func poll() {
-    if visibleWindows.contains(where: { $0.windowController is BoardWindowController || $0.windowController is BoardsWindowController }) {
+    if visibleWindows.contains(where: { ($0.windowController as? BoardWindowController).map { $0.boardID != nil || $0.listShown } == true }) {
       spaces.syncAll(polling: true)
     }
   }
@@ -115,11 +184,11 @@ extension Notification.Name {
   func quit() {
     for d in documents {
       d.windowController?.canvas.endEditing()
-      d.windowController?.board.keepPlace()
+      d.windowController?.board?.keepPlace()
       d.binding.flush()
     }
-    // a board's name being typed in the Boards window
-    for w in NSApp.windows where w.windowController is BoardsWindowController { w.makeFirstResponder(nil) }
+    // a board's name being typed in a list
+    for wc in windows { wc.list.endRename() }
     spaces.saveNow()
     let unsent = spaces.spaces.filter { !$0.store.pending.isEmpty }.map { collab($0).quit() }
     guard !unsent.isEmpty else { return }
@@ -163,25 +232,22 @@ extension Notification.Name {
       if mine {
         if group.store.title(of: d.boardID) == nil {
           closing.insert(d.boardID)
-          d.close()
+          end(d)
           closing.remove(d.boardID)
-          // deleted on another device: the list, as on the web, rather than no window
-          if remote && documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
           continue
         }
         if remote {
           d.windowController?.canvas.staying { d.binding.pull() } ?? d.binding.pull()
-          d.windowController?.board.arrived()
+          d.windowController?.board?.arrived()
         } else {
-          d.windowController?.board.touched = true
+          d.windowController?.board?.touched = true
         }
       }
       d.windowController?.synchronizeWindowTitleWithDocumentName()
     }
     // after the windows, as the edit a closing one ends writes what was typed last
     if !boards.filter({ group.store.rescue($0) != nil }).isEmpty {
-      BoardsWindowController.shared.showWindow(nil)
-      tell(Told.boardDeleted, on: BoardsWindowController.shared.window)
+      tell(Told.boardDeleted, on: showWindow().window)
     }
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
@@ -199,8 +265,9 @@ extension Notification.Name {
     if let board = window.windowController as? BoardWindowController, !window.isKeyWindow { board.whenKey.append(show) } else { show() }
   }
 
-  /// Board `id`'s window: the one that shows it, else `window`, which leaves its board for this one, else a new one; nil
-  /// when there is no such board. A board has one window at most, so one shown elsewhere comes forward there.
+  /// Board `id`'s window: the one that shows it, else `window`, which leaves its board for this one, else the one
+  /// without a board, else a new one; nil when there is no such board. A board has one window at most, so one shown
+  /// elsewhere comes forward there.
   @discardableResult
   func open(_ id: String, in window: BoardWindowController? = nil, display: Bool = true) -> BoardWindowController? {
     let doc: BoardDocument
@@ -208,9 +275,15 @@ extension Notification.Name {
       doc = open
     } else {
       guard let group = spaces.group(of: id) else { return nil }
+      let window = window ?? boardless
       doc = BoardDocument(boardID: id, store: group.store)
       NSDocumentController.shared.addDocument(doc)
-      if let window { doc.take(window) } else { doc.makeWindowControllers() }
+      if let window {
+        if window === boardless { boardless = nil }
+        doc.take(window)
+      } else {
+        doc.makeWindowControllers()
+      }
       wire(doc)
       // what came while the app was closed may have moved all away from where the board opened; once its person has
       // touched it, nothing moves the view under them, as on the web
@@ -224,7 +297,10 @@ extension Notification.Name {
       }
     }
     if let g = spaces.group(of: id) { liveChanged(g) }
-    if display { doc.showWindows() }
+    if display {
+      doc.showWindows()
+      shownLast = id
+    }
     syncNow()
     return doc.windowController
   }
@@ -289,11 +365,11 @@ extension Notification.Name {
     return c
   }
 
-  /// Connects each space's live layer while one of its boards or the Boards window shows, and says which board is in front
+  /// Connects each space's live layer while one of its boards or a list of them shows, and says which board is in front
   /// and which show.
   func updateLive() {
     let visible = visibleWindows
-    let listShown = visible.contains { $0.windowController is BoardsWindowController }
+    let listShown = visible.contains { ($0.windowController as? BoardWindowController)?.listShown == true }
     let shown = visible.compactMap { ($0.windowController?.document as? BoardDocument)?.boardID }
     let key = (NSApp.keyWindow?.windowController?.document as? BoardDocument)?.boardID
     for g in spaces.spaces {
@@ -306,7 +382,7 @@ extension Notification.Name {
     }
   }
 
-  /// Something changed in `g`'s live layer: its board windows and the Boards window follow.
+  /// Something changed in `g`'s live layer: its board windows and the lists follow.
   func liveChanged(_ g: Spaces.Group) {
     updateLive()
     for d in documents where g.store.title(of: d.boardID) != nil {
@@ -327,21 +403,25 @@ extension Notification.Name {
     }
   }
 
-  /// Moves board `id` to `target`; its window, if open, closes with the original and opens on the copy.
+  /// Moves board `id` to `target`; its window, if open, goes on with the copy where it was.
   func move(_ id: String, to target: Spaces.Group) {
     let doc = documents.first { $0.boardID == id }
     doc?.windowController?.canvas.endEditing()
     doc?.binding.flush()
+    doc?.windowController?.board?.keepPlace()
+    // the original's end leaves its window be
+    closing.insert(id)
+    defer { closing.remove(id) }
     guard let new = spaces.move(id, to: target) else { return }
-    if doc != nil { open(new) }
+    places[new] = places[id]
+    if let doc { open(new, in: doc.windowController, display: false) }
   }
 
   /// Closes `group`'s boards and forgets its space on this Mac.
   func leave(_ group: Spaces.Group) {
-    for d in documents where group.store.title(of: d.boardID) != nil { d.close() }
+    for d in documents where group.store.title(of: d.boardID) != nil { end(d) }
     spaces.leave(group)
     collabs[ObjectIdentifier(group)] = nil
-    if documents.isEmpty { BoardsWindowController.shared.showWindow(nil) }
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
 }

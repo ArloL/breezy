@@ -1,9 +1,10 @@
 import AppKit
 import BreezyKit
 
-/// The Boards window: each group's boards, to open, rename, add, move and delete.
-@MainActor final class BoardsWindowController: NSWindowController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
-  static let shared = BoardsWindowController()
+/// The list in a board window's sidebar: each group's boards, to show, open, rename, add, move and delete. What it marks
+/// is the board its window shows, or a space's name while the list has the keyboard.
+@MainActor final class BoardsViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
+  private weak var owner: BoardWindowController?
 
   /// A group, or a board in one.
   final class Row {
@@ -17,23 +18,29 @@ import BreezyKit
     }
   }
 
-  private let outline = BoardList()
+  let outline = BoardList()
   let status = NSTextField(labelWithString: "")
   private var rows: [Row] = []
   /// A reload would take the name's field away; it waits for the end.
   private var renaming = false { didSet { if !renaming { reload() } } }
+  /// While the list marks a row of itself, rather than its person.
+  private var marking = false
+  /// Showing the row chosen, when that waits.
+  private var showing: DispatchWorkItem?
+  private var shownAt = Date.distantPast
+  /// What the window showed before the first click of a double-click.
+  private var before: String?
+  /// The row under a press as its person saw it.
+  private var aimed: Row?
 
-  init() {
-    let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 360, height: 420), styleMask: [.titled, .closable, .miniaturizable, .resizable],
-      backing: .buffered, defer: false)
-    window.title = "Boards"
-    window.minSize = NSSize(width: 280, height: 240)
-    super.init(window: window)
-    window.center()
-    window.setFrameAutosaveName("Boards")
-    window.identifier = BoardRestorer.boards
-    window.restorationClass = BoardRestorer.self
+  init(owner: BoardWindowController) {
+    self.owner = owner
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  override func loadView() {
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("title"))
     outline.addTableColumn(column)
     outline.outlineTableColumn = column
@@ -47,18 +54,23 @@ import BreezyKit
     outline.doubleAction = #selector(openClicked)
     outline.rename = { [weak self] in self?.rename($0) }
     outline.cancelled = { [weak self] in self?.renaming = false }
+    outline.pressed = { [weak self] in self?.before = self?.owner?.boardID }
+    outline.meant = { [weak self] in self?.aimed.flatMap { self?.index($0.group, $0.board?.id) } }
+    outline.left = { [weak self] in self?.mark() }
     let menu = NSMenu()
     menu.delegate = self
     outline.menu = menu
     let scroll = NSScrollView()
     scroll.documentView = outline
     scroll.hasVerticalScroller = true
-    let add = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "New Board")!, target: nil, action: #selector(AppDelegate.newBoard(_:)))
+    scroll.drawsBackground = false
+    let add = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "New Board")!, target: self, action: #selector(addBoard(_:)))
     let remove = NSButton(image: NSImage(systemSymbolName: "minus", accessibilityDescription: "Delete Board")!, target: self, action: #selector(delete(_:)))
     for b in [add, remove] { b.bezelStyle = .accessoryBarAction }
     status.textColor = .secondaryLabelColor
     status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     status.lineBreakMode = .byTruncatingTail
+    status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     let bar = NSStackView(views: [add, remove, status])
     bar.spacing = 4
     bar.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 8, right: 12)
@@ -68,26 +80,21 @@ import BreezyKit
     stack.alignment = .leading
     scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
     NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalTo: stack.widthAnchor), bar.widthAnchor.constraint(equalTo: stack.widthAnchor)])
-    window.contentView = stack
-    NotificationCenter.default.addObserver(forName: .boardsChanged, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated { self?.reload() }
-    }
-    NotificationCenter.default.addObserver(forName: .syncStatusChanged, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated { self?.updateStatus() }
-    }
-    NotificationCenter.default.addObserver(forName: .peopleChanged, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated { self?.showPeople() }
-    }
+    view = stack
+    let nc = NotificationCenter.default
+    nc.addObserver(self, selector: #selector(reload), name: .boardsChanged, object: nil)
+    nc.addObserver(self, selector: #selector(updateStatus), name: .syncStatusChanged, object: nil)
+    nc.addObserver(self, selector: #selector(showPeople), name: .peopleChanged, object: nil)
     reload()
   }
 
-  required init?(coder: NSCoder) { fatalError() }
-
   private var selectedRow: Row? { outline.item(atRow: outline.selectedRow) as? Row }
   var selectedGroup: Spaces.Group? { selectedRow?.group }
+  /// The group whose name is marked.
+  var markedGroup: Spaces.Group? { selectedRow.flatMap { $0.board == nil ? $0.group : nil } }
 
   /// On this device shows only when it has boards or the Mac is in no space.
-  func reload() {
+  @objc func reload() {
     guard !renaming else { return }
     let spaces = Library.shared.spaces
     let kept = selectedRow.map { ($0.group, $0.board?.id) }
@@ -96,33 +103,90 @@ import BreezyKit
       r.children = g.store.boards.map { Row(group: g, board: $0) }
       return r
     }
+    marking = true
     outline.reloadData()
     outline.expandItem(nil, expandChildren: true)
-    var i = -1
-    if let (group, board) = kept, let groupRow = rows.first(where: { $0.group === group }) {
-      var row: Row? = groupRow
-      if let board { row = groupRow.children.first { $0.board?.id == board } }
-      i = row.map { outline.row(forItem: $0) } ?? -1
-    }
-    if i >= 0 { outline.selectRowIndexes([i], byExtendingSelection: false) } else { outline.deselectAll(nil) }
-    updateStatus()
+    mark(kept.flatMap { index($0.0, $0.1) })
     // AppKit leaves it to the window once the field it would go back through is gone
-    if window?.firstResponder === window { window?.makeFirstResponder(outline) }
+    if let window = view.window, window.firstResponder === window, outline.focused { window.makeFirstResponder(outline) }
   }
 
-  /// Ends a rename first, which brings the list up to date.
-  func select(_ group: Spaces.Group, board: String? = nil) {
-    window?.makeFirstResponder(outline)
+  private func index(_ group: Spaces.Group, _ board: String?) -> Int? {
     let row = rows.first { $0.group === group }
-    guard let row = board == nil ? row : row?.children.first(where: { $0.board?.id == board }) else { return outline.deselectAll(nil) }
+    guard let row = board == nil ? row : row?.children.first(where: { $0.board?.id == board }) else { return nil }
     let i = outline.row(forItem: row)
-    guard i >= 0 else { return }
-    outline.selectRowIndexes([i], byExtendingSelection: false)
+    return i < 0 ? nil : i
+  }
+
+  /// Marks row `i`, else the board shown, without showing it.
+  private func mark(_ i: Int? = nil) {
+    if i == nil { showing?.cancel() }
+    marking = true
+    let shown = owner?.boardID.flatMap { id in Library.shared.spaces.group(of: id).flatMap { index($0, id) } }
+    if let i = i ?? shown { outline.selectRowIndexes([i], byExtendingSelection: false) } else { outline.deselectAll(nil) }
+    marking = false
+    updateStatus()
+  }
+
+  /// Follows its window to the board it shows now.
+  func follow() {
+    guard isViewLoaded, !renaming else { return }
+    mark()
+    if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) }
+  }
+
+  /// Marks `group`'s name, for what is done next to be done there, with the keyboard in the list. Ends a rename first,
+  /// which brings the list up to date.
+  func select(_ group: Spaces.Group) {
+    endRename()
+    view.window?.makeFirstResponder(outline)
+    guard let i = index(group, nil) else { return }
+    mark(i)
     outline.scrollRowToVisible(i)
   }
 
+  /// Before the window hands a press on, as it ends a rename first, which can put another row under the pointer.
+  func aim(_ event: NSEvent) {
+    aimed = renaming ? outline.item(atRow: outline.row(at: outline.convert(event.locationInWindow, from: nil))) as? Row : nil
+  }
+
+  func endRename() { if renaming { view.window?.makeFirstResponder(outline) } }
+
+  /// Has `board`'s name ready to be typed over.
+  func rename(_ board: String) {
+    endRename()
+    guard let group = Library.shared.spaces.group(of: board), let i = index(group, board) else { return }
+    view.window?.makeFirstResponder(outline)
+    mark(i)
+    outline.scrollRowToVisible(i)
+    outline.layoutSubtreeIfNeeded()
+    rename(i)
+  }
+
+  func outlineViewSelectionDidChange(_ notification: Notification) {
+    guard !marking else { return }
+    showing?.cancel()
+    updateStatus()
+    guard let row = selectedRow else { return mark() }
+    guard let id = row.board?.id, id != owner?.boardID else { return }
+    // a window of its own comes forward only once no second click can follow, which it would get; and boards run through
+    // with the arrows are not each opened
+    let elsewhere = Library.shared.documents.contains { $0.boardID == id }
+    let wait = elsewhere ? NSEvent.doubleClickInterval : -shownAt.timeIntervalSinceNow < 0.25 ? 0.15 : 0
+    guard wait > 0 else { return show(id) }
+    let work = DispatchWorkItem { [weak self] in self?.show(id) }
+    showing = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+  }
+
+  private func show(_ id: String) {
+    Library.shared.open(id, in: owner)
+    shownAt = Date()
+    if owner?.boardID != id { mark() }
+  }
+
   /// Each shown board row's people, in place, so that a title being renamed keeps its field editor.
-  private func showPeople() {
+  @objc private func showPeople() {
     for i in 0..<outline.numberOfRows {
       guard let row = outline.item(atRow: i) as? Row, let b = row.board,
             let cell = outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? BoardCell else { continue }
@@ -138,16 +202,16 @@ import BreezyKit
     return s
   }
 
-  func updateStatus() {
-    guard let g = selectedGroup, g.space != nil else { return status.stringValue = "" }
-    status.stringValue = g.engine.status.lines().joined(separator: " · ")
+  @objc func updateStatus() {
+    let g = selectedGroup
+    status.stringValue = g?.space == nil ? "" : g!.engine.status.lines().joined(separator: " · ")
+    status.toolTip = status.stringValue
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? Row)?.children.count ?? rows.count }
   func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { (item as? Row)?.children[index] ?? rows[index] }
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? Row)?.board == nil }
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { (item as? Row)?.board == nil }
-  func outlineViewSelectionDidChange(_ notification: Notification) { updateStatus() }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     guard let row = item as? Row else { return nil }
@@ -155,6 +219,9 @@ import BreezyKit
     let field = NSTextField(string: row.board?.title ?? row.group.name)
     field.isBordered = false
     field.drawsBackground = false
+    field.lineBreakMode = .byTruncatingTail
+    // the whole name over one cut off
+    field.allowsExpansionToolTips = true
     // editable only once asked: AppKit's own editing began at the first click of a double-click
     field.isSelectable = false
     field.delegate = self
@@ -181,7 +248,7 @@ import BreezyKit
     guard (outline.item(atRow: i) as? Row)?.board != nil,
           let field = (outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField else { return }
     field.isEditable = true
-    renaming = window?.makeFirstResponder(field) == true
+    renaming = view.window?.makeFirstResponder(field) == true
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
@@ -193,15 +260,33 @@ import BreezyKit
     if !title.isEmpty, title != b.title { row.group.store.renameBoard(b.id, title) }
   }
 
+  /// A double-click, whose first click has shown the board here: the window goes back to the one it had, and the board
+  /// gets a window of its own.
   @objc private func openClicked() {
     guard let id = (outline.item(atRow: outline.clickedRow) as? Row)?.board?.id else { return }
+    showing?.cancel()
+    if let before, before != id, owner?.boardID == id { Library.shared.open(before, in: owner) }
     Library.shared.open(id)
+    mark()
+  }
+
+  @objc private func openInWindow(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+    Library.shared.open(id)
+  }
+
+  /// The + button and a space's New Board.
+  @objc private func addBoard(_ sender: Any?) {
+    endRename()
+    let group = (sender as? NSMenuItem)?.representedObject as? Spaces.Group ?? selectedGroup ?? Library.shared.spaces.local!
+    Library.shared.newBoard(in: group, window: owner)
   }
 
   /// Edit → Delete, ⌫ in the list, the − button and the context menu.
   @objc func delete(_ sender: Any?) {
-    window?.makeFirstResponder(outline)
-    guard let row = selectedRow, let b = row.board, let window else { return NSSound.beep() }
+    endRename()
+    let clicked = (sender as? NSMenuItem)?.representedObject as? Row
+    guard let row = clicked ?? selectedRow, let b = row.board, let window = view.window else { return NSSound.beep() }
     let alert = NSAlert()
     alert.messageText = "Delete “\(b.title)”?"
     alert.informativeText = row.group.space == nil
@@ -211,18 +296,22 @@ import BreezyKit
     alert.beginSheetModal(for: window) { response in
       guard response == .alertFirstButtonReturn else { return }
       MainActor.assumeIsolated {
-        Library.shared.documents.first { $0.boardID == b.id }?.close()
-        row.group.store.deleteBoard(b.id)
+        Library.shared.delete(b.id, in: row.group, from: self.owner)
       }
     }
   }
 
-  /// A board's Move to and Delete, or a space's Rename, Share and Leave; the clicked row is selected so they act on it.
+  /// A board's Open in New Window, Move to and Delete, or a group's New Board and a space's Rename, Share and Leave, for
+  /// the clicked row: the window goes on showing its board.
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     guard let row = outline.item(atRow: outline.clickedRow) as? Row else { return }
-    select(row.group, board: row.board?.id)
+    endRename()
     if let b = row.board {
+      let open = NSMenuItem(title: "Open in New Window", action: b.id == owner?.boardID ? nil : #selector(openInWindow(_:)), keyEquivalent: "")
+      open.target = self
+      open.representedObject = b.id
+      menu.addItem(open)
       let targets = NSMenu()
       for g in Library.shared.spaces.groups where g !== row.group {
         let i = NSMenuItem(title: g.name, action: #selector(AppDelegate.moveBoard(_:)), keyEquivalent: "")
@@ -235,8 +324,15 @@ import BreezyKit
       menu.addItem(move)
       let delete = NSMenuItem(title: "Delete", action: #selector(delete(_:)), keyEquivalent: "")
       delete.target = self
+      delete.representedObject = row
       menu.addItem(delete)
-    } else if row.group.space != nil {
+      return
+    }
+    let new = NSMenuItem(title: "New Board", action: #selector(addBoard(_:)), keyEquivalent: "")
+    new.target = self
+    new.representedObject = row.group
+    menu.addItem(new)
+    if row.group.space != nil {
       let renameSpace = NSMenuItem(title: "Rename Space…", action: #selector(AppDelegate.renameSpace(_:)), keyEquivalent: "")
       renameSpace.representedObject = row.group
       menu.addItem(renameSpace)
@@ -255,16 +351,29 @@ import BreezyKit
 }
 
 /// Renames as the Finder does: by Return, or by one click on the selected name once no second click has followed.
-private final class BoardList: NSOutlineView {
+final class BoardList: NSOutlineView {
   var rename: (Int) -> Void = { _ in }
   var cancelled: () -> Void = {}
+  /// Before the first click of what may become a double-click.
+  var pressed: () -> Void = {}
+  /// The row a press is for, where that may no longer be the one under it.
+  var meant: () -> Int? = { nil }
+  /// Once the keyboard has gone elsewhere, a name's field in the list aside.
+  var left: () -> Void = {}
+  /// Whether it or a name's field had the keyboard last.
+  private(set) var focused = false
+  private var focusedBy: NSEvent?
   private var pending: DispatchWorkItem?
 
   override func mouseDown(with event: NSEvent) {
     pending?.cancel()
+    if event.clickCount == 1 { pressed() }
+    if let i = meant(), i != row(at: convert(event.locationInWindow, from: nil)) { return selectRowIndexes([i], byExtendingSelection: false) }
+    // the click that brings the keyboard here renames nothing
+    let came = focusedBy === event
     let p = convert(event.locationInWindow, from: nil), i = row(at: p)
     let name = (i < 0 ? nil : view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField
-    let again = i == selectedRow && event.clickCount == 1
+    let again = !came && i == selectedRow && event.clickCount == 1
       && event.modifierFlags.intersection([.command, .shift, .control]).isEmpty && name.map { $0.bounds.contains($0.convert(p, from: self)) } == true
     super.mouseDown(with: event)
     guard again else { return }
@@ -281,6 +390,30 @@ private final class BoardList: NSOutlineView {
     if event.keyCode == 36 || event.keyCode == 76 { rename(selectedRow) } else { super.keyDown(with: event) }
   }
 
+  override func becomeFirstResponder() -> Bool {
+    focused = true
+    focusedBy = NSApp.currentEvent
+    return super.becomeFirstResponder()
+  }
+
+  override func resignFirstResponder() -> Bool {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, focused, let now = window?.firstResponder, now !== self, now !== window else { return }
+      if let editor = now as? NSTextView, editor.isFieldEditor, (editor.delegate as? NSView)?.isDescendant(of: self) == true { return }
+      focused = false
+      left()
+    }
+    return super.resignFirstResponder()
+  }
+
+  /// AppKit asks here on its way from a name's field to the window's `undo:`.
+  override func responds(to selector: Selector!) -> Bool {
+    if let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor, (editor.delegate as? NSView)?.isDescendant(of: self) == true {
+      editor.keepUndo(from: selector)
+    }
+    return super.responds(to: selector)
+  }
+
   /// Esc out of a rename, whose end AppKit tells no delegate.
   override func cancelOperation(_ sender: Any?) {
     super.cancelOperation(sender)
@@ -288,7 +421,7 @@ private final class BoardList: NSOutlineView {
   }
 }
 
-/// A row of the Boards window: its title and, for a board, the initials of whoever is on it.
+/// A row of the list: its title and, for a board, the initials of whoever is on it.
 private final class BoardCell: NSTableCellView {
   let people = NSTextField(labelWithString: "")
   var initials = NSAttributedString() { didSet { showInitials() } }

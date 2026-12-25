@@ -84,7 +84,9 @@ import Network
       return .string((lib.spaces.spaces.first ?? lib.spaces.local).store.createBoard(title: try c.need(c.title, "title")))
     case "open":
       guard let wc = lib.open(try c.need(c.board, "board")) else { throw Failure(description: "no such board") }
-      wc.window?.setContentSize(NSSize(width: 1200, height: 800))
+      // as wide as the browsers' boards; joining opened the list
+      wc.listShown = false
+      wc.resize(board: NSSize(width: 1200, height: 800))
     case "pointer": try pointer(c)
     case "key":
       guard let wc = window, let w = wc.window else { throw Failure(description: "no board open") }
