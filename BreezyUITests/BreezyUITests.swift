@@ -140,6 +140,18 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS reopens")
   }
 
+  /// The app's own check of one window showing one board after another.
+  func testAWindowShowsAnotherBoardInPlace() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [{"id": "l", "x": 960, "y": 0, "w": 288, "h": 480, "title": "Doing"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Needle", "color": 1},
+               {"id": "b", "x": 480, "y": 0, "w": 240, "text": "Beside", "color": 2}]}
+    """#, ["-BreezySelfTest", "board-swap", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS board-swap")
+  }
+
   /// The app's own check of a first sync that ends after its person has touched the board, or before.
   func testAFirstSyncMovesNoViewItsPersonTouched() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")

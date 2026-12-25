@@ -38,6 +38,7 @@ enum SelfTest {
     case "zoom-keys": MainActor.assumeIsolated { zoomKeys(d) }
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
+    case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "find-back": findBack(d)
     case "undo-follow": MainActor.assumeIsolated { undoFollow(d) }
@@ -1101,6 +1102,188 @@ extension SelfTest {
     next()
   }
 
+  /// One window shows one board after another, each where it was left. What is typed in the board left is saved, and all
+  /// that belongs to a board follows the one shown: Undo, Find, the zoom, the title, the others' badges, the sign for a
+  /// server out of reach, what others are told, a deletion elsewhere, a move, a quit and what brings the window back. A
+  /// board that has a window of its own comes forward there.
+  @MainActor fileprivate static func boardSwap(_ d: Driver) {
+    let name = "board-swap", lib = Library.shared!, store = lib.spaces.local.store
+    skipUnlessVisible(name, d)
+    let pasteboard = NSPasteboard(name: .find), searched = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let searched { pasteboard.setString(searched, forType: .string) }
+      finish(name, failure)
+    }
+    func board(_ text: String) -> Board { Board(cards: [Card(id: newID(), x: 0, y: 0, text: text), Card(id: newID(), x: 480, y: 0, text: "Other")]) }
+    let space = HeldServer.space(), first = d.wc.boardID
+    let shared = space.store.createBoard(title: "Shared", contents: board("Theirs")), mine = store.board(first).cards[0].id
+    let theirs = space.store.board(shared).cards[0].id
+    lib.places[shared] = Place(x: 300, y: 200, zoom: 0.5)
+    /// The window under test; another once its board was closed.
+    var o = d
+    func sign(_ id: NSToolbarItem.Identifier) -> Bool { o.window.toolbar?.items.first { $0.itemIdentifier == id }?.isHidden == false }
+    func swap(_ id: String, _ what: String) {
+      let frame = o.window.frame
+      if lib.open(id, in: o.wc) !== o.wc { done("\(what): the board is not in the window it was asked for in") }
+      if o.wc.boardID != id || (o.wc.document as? BoardDocument)?.boardID != id { done("\(what): the window shows another board") }
+      if o.window.frame != frame { done("\(what): the window went from \(frame) to \(o.window.frame)") }
+      if o.canvas.window !== o.window || o.window.firstResponder !== o.canvas { done("\(what): the board has not the keyboard, but \(String(describing: o.window.firstResponder))") }
+      if o.window.undoManager !== o.model.undoManager { done("\(what): the window undoes on another board") }
+      // as AppKit does before the frame that shows it
+      o.window.layoutIfNeeded()
+      if o.canvas.cardLayers.isEmpty { done("\(what): no card is drawn") }
+    }
+    func at(_ what: String, _ want: Place) {
+      if !o.wc.board.here.isNear(want) { done("\(what): the board is at \(o.wc.board.here), not \(want)") }
+    }
+    func titled(_ want: String) { if o.window.title != want { done("the window's title is “\(o.window.title)”, not “\(want)”") } }
+    /// The live layer's `label`: what others are told once connected.
+    func live(_ label: String) -> String {
+      space.live.flatMap { l in Mirror(reflecting: l).children.first { $0.label == label } }.map { "\($0.value)" } ?? "no live layer"
+    }
+    func find(_ word: String) {
+      o.key("f", code: 3, mods: .command)
+      d.later(0.4) {
+        guard let field = o.window.firstResponder as? NSTextView else { done("⌘F did not focus a find field on the board with “\(word)”") }
+        field.selectAll(nil)
+        o.type(word)
+      }
+    }
+    var was = Place(x: 0, y: 0, zoom: 1), state = Data(), copy = "", moved = ""
+    weak var left: BoardViewController?
+    weak var canvas: CanvasView?
+    // AppKit's shared finder and the turn's pool let go of a board only later
+    func gone(_ what: String) { if left != nil || canvas != nil { done("\(what): the board left is still there") } }
+    let steps: [(Double, @MainActor () -> Void)] = [
+      (0.5, {
+        o.wc.place(origin: NSPoint(x: -200, y: -100), zoom: 0.75)
+        was = o.wc.board.here
+        o.canvas.beginEdit(mine)
+        o.type(" typed")
+        (left, canvas) = (o.wc.board, o.canvas)
+        // at once, before what is typed or where the board is has been kept
+        swap(shared, "to the shared board")
+        at("to the shared board", Place(x: 300, y: 200, zoom: 0.5))
+        titled("Shared — Held")
+        if store.board(first).card(mine)?.text != "Needle typed" { done("what was typed on the board left is “\(store.board(first).card(mine)?.text ?? "")”") }
+        if lib.places[first]?.isNear(was) != true { done("the board left at \(was) is kept at \(String(describing: lib.places[first]))") }
+        if lib.documents.map(\.boardID) != [shared] { done("open are \(lib.documents.map(\.boardID))") }
+        if sign(.offline) || sign(.people) { done("a sign shows on the shared board already") }
+      }),
+      (0.5, {
+        at("the shared board at rest", Place(x: 300, y: 200, zoom: 0.5))
+        shot(o, "swap-shared")
+        if !HeldServer.release() { done("no sync was waiting") }
+        o.wc.showPeople([Person(device: "AA", name: "Ida")])
+        o.model.perform("Colour") { $0.cards[0].color = 3 }
+      }),
+      (0.5, {
+        if !sign(.offline) || !sign(.people) { done("the shared board shows no sign: its server's \(sign(.offline)), the others' \(sign(.people))") }
+        gone("a board left in an edit")
+        (left, canvas) = (o.wc.board, o.canvas)
+        swap(first, "back")
+        at("back", was)
+        if sign(.offline) || sign(.people) { done("back on this Mac's board, the shared one's sign shows: its server's \(sign(.offline)), the others' \(sign(.people))") }
+        o.key("z", code: 6, mods: .command)
+        if o.board.card(mine)?.text != "Needle typed" || space.store.board(shared).card(theirs)?.color != 3 { done("⌘Z changed a board on which nothing was done since") }
+        o.model.perform("Colour") { $0.cards[0].color = 4 }
+        o.key("z", code: 6, mods: .command)
+        if o.board.card(mine)?.color == 4 { done("⌘Z did not undo on the board shown") }
+        if space.store.board(shared).card(theirs)?.color != 3 { done("⌘Z went to the board left") }
+      }),
+      (0.5, {
+        shot(o, "swap-back")
+        find("needle")
+      }),
+      (1.2, {
+        if !o.wc.scrollView.isFindBarVisible { done("no find bar") }
+        gone("a board left at rest")
+        (left, canvas) = (o.wc.board, o.canvas)
+        swap(shared, "with Find open")
+        if o.wc.scrollView.isFindBarVisible { done("the board gone to has the other's find bar") }
+        find("theirs")
+      }),
+      (1.2, {
+        o.key("\u{1b}", code: 53)
+        if o.canvas.selection != [theirs] { done("Esc in Find selected \(o.canvas.selection) on the board shown") }
+        o.key("=", code: 24, mods: .command)
+        o.key("+", code: 24, mods: .command)
+        HeldServer.answers = true
+        HeldServer.relay = "wss://held.invalid/"
+        lib.spaces.retryAll(changed: true)
+      }),
+      (1.5, {
+        if abs(o.wc.scrollView.magnification - 0.625) > 0.001 { done("⌘+ took the board shown to \(o.wc.scrollView.magnification), not 0.625") }
+        gone("a board left with Find open")
+        o.canvas.onPointer?(NSPoint(x: 10, y: 20))
+        if !live("presence").contains(shared) || !live("cursor").contains(shared) { done("others are told of \(live("presence")) and \(live("cursor")), not of the shared board") }
+        swap(first, "from a live board")
+        if live("presence").contains(shared) || live("cursor").contains(shared) { done("others are told of the board left: \(live("presence")), \(live("cursor"))") }
+        // a board of its own window comes forward there, and this window keeps its board
+        copy = store.createBoard(title: "Second", contents: board("Second"))
+        guard let second = lib.open(copy), second !== o.wc else { done("a board opened as today has no window of its own") }
+        if lib.open(copy, in: o.wc) !== second || o.wc.boardID != first || lib.documents.count != 2 { done("a board with a window was taken into another") }
+        if NSApp.orderedWindows.first(where: \.isVisible) !== second.window { done("a board with a window did not come forward") }
+        second.close()
+        swap(copy, "once its own window is closed")
+        // as this Mac's quit and start do
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        o.wc.place(origin: NSPoint(x: -120, y: -60), zoom: 1.5)
+        o.wc.window(o.window, willEncodeRestorableState: archiver)
+        archiver.finishEncoding()
+        state = archiver.encodedData
+        guard let id = o.window.identifier, let restorer = o.window.restorationClass, let decoder = try? NSKeyedUnarchiver(forReadingFrom: state) else {
+          done("nothing brings the window back")
+        }
+        o.wc.close()
+        restorer.restoreWindow(withIdentifier: id, state: decoder) { window, _ in
+          guard let wc = window?.windowController as? BoardWindowController, wc.boardID == copy else { done("brought back \(window?.title ?? "no window"), not the board shown last") }
+          wc.window(window!, didDecodeRestorableState: decoder)
+          wc.showWindow(nil)
+          o = Driver(wc)
+        }
+      }),
+      (0.5, {
+        let p = o.canvas.showing.origin
+        if abs(p.x + 120) > 1 || abs(p.y + 60) > 1 || o.wc.scrollView.magnification != 1.5 { done("brought back at \(p), \(o.wc.scrollView.magnification)") }
+        swap(first, "in a window brought back")
+        elsewhere(lib.spaces.local, copy) { store.deleteBoard(copy) }
+        if o.wc.document == nil || !o.window.isVisible { done("a board left, deleted elsewhere, closed the window") }
+        lib.move(first, to: space)
+        moved = lib.documents.first?.boardID ?? ""
+        guard lib.documents.count == 1, let wc = lib.documents[0].windowController, space.store.board(moved).cards.contains(where: { $0.text == "Needle typed" }) else {
+          done("moved, the board shown has \(lib.documents.count) windows")
+        }
+        o = Driver(wc)
+      }),
+      (0.5, {
+        swap(shared, "after a move")
+        elsewhere(space, shared) { space.store.deleteBoard(shared) }
+        if !lib.documents.isEmpty { done("the board shown, deleted elsewhere, stays open") }
+        if BoardsWindowController.shared.window?.isVisible != true { done("the last board, deleted elsewhere, left no window") }
+        copy = store.createBoard(title: "Third", contents: board("Third"))
+        guard let wc = lib.open(moved) else { done("the moved board does not open") }
+        o = Driver(wc)
+      }),
+      (0.5, {
+        swap(copy, "before a quit")
+        o.wc.place(origin: NSPoint(x: -90, y: -30), zoom: 1)
+        let there = o.wc.board.here
+        o.canvas.beginEdit(store.board(copy).cards[0].id)
+        o.type(" at the quit")
+        lib.quit()
+        if store.board(copy).cards.first?.text != "Third at the quit" { done("a quit saved “\(store.board(copy).cards.first?.text ?? "")” of the board shown") }
+        if lib.places[copy]?.isNear(there) != true { done("a quit kept the board shown at \(String(describing: lib.places[copy]))") }
+        done(nil)
+      }),
+    ]
+    func next(_ i: Int) {
+      d.later(steps[i].0) { MainActor.assumeIsolated { steps[i].1(); if i + 1 < steps.count { next(i + 1) } } }
+    }
+    next(0)
+  }
+
   /// `change` to `board` in `group`'s store, told of as another device's.
   @MainActor private static func elsewhere(_ group: Spaces.Group, _ board: String, _ change: () -> Void) {
     let told = group.store.onChange
@@ -1113,6 +1296,8 @@ extension SelfTest {
   /// A server that answers no request until `release`, which fails them all; from `answers` on it takes and has nothing.
   private final class HeldServer: URLProtocol {
     static var answers = false
+    /// The relay it names in its answers.
+    static var relay: String?
     private static var held: [HeldServer] = []
 
     @MainActor static func space() -> Spaces.Group {
@@ -1134,7 +1319,7 @@ extension SelfTest {
         guard Self.answers else { return Self.held.append(self) }
         let ok = HTTPURLResponse(url: self.request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         self.client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
-        self.client?.urlProtocol(self, didLoad: Data(#"{"accepted": [], "refused": [], "records": [], "cursor": 0, "epoch": "e"}"#.utf8))
+        self.client?.urlProtocol(self, didLoad: Data(#"{"accepted": [], "refused": [], "records": [], "cursor": 0, "epoch": "e"\#(Self.relay.map { #", "relay": "\#($0)""# } ?? "")}"#.utf8))
         self.client?.urlProtocolDidFinishLoading(self)
       }
     }

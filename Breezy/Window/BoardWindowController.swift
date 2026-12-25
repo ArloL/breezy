@@ -7,9 +7,9 @@ extension NSToolbarItem.Identifier {
   static let offline = Self("offline")
 }
 
-/// One board window: its toolbar, and the board it shows.
+/// One board window: its toolbar, and the board it shows, which can change (`Library.open(_:in:)`).
 final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
-  let board: BoardViewController
+  private(set) var board: BoardViewController
   var boardID: String { board.boardID }
   var canvas: CanvasView { board.canvas }
   var scrollView: BoardScrollView { board.scrollView }
@@ -47,10 +47,27 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     window.beforeKey = { [weak self] in self?.board.beforeKey($0) }
     window.beforePress = { [weak self] in self?.canvas.aim($0) }
     // a restored window gets its size and place first
-    DispatchQueue.main.async { [weak board] in board?.start() }
+    DispatchQueue.main.async { [weak self, weak board] in
+      if let board, board === self?.board { board.start() }
+    }
   }
 
   required init?(coder: NSCoder) { fatalError() }
+
+  /// Shows another board in place of the one here, which has been left (`BoardViewController.leave`), where it was left.
+  func show(_ new: BoardViewController) {
+    guard let window else { return }
+    let old = board
+    board = new
+    window.contentView = new.view
+    new.fill()
+    new.start()
+    old.canvas.releaseCards()
+    // with the keyboard in the old board, it goes to the new one; elsewhere in the window it stays
+    if window.firstResponder === window { window.makeFirstResponder(new.canvas) }
+    window.invalidateRestorableState()
+    showOffline()
+  }
 
   @objc private func occlusionChanged() { board.occlusionChanged() }
 

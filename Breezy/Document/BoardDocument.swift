@@ -1,8 +1,8 @@
 import AppKit
 import BreezyKit
 
-/// One board's window and undo, without a file: the board lives in the library's store. AppKit's
-/// documents still give the window its undo manager and title.
+/// One board's window, while it shows this board, and undo, without a file: the board lives in the library's store.
+/// AppKit's documents still give the window its undo manager and title.
 final class BoardDocument: NSDocument {
   let boardID: String
   let model: BoardModel
@@ -24,8 +24,19 @@ final class BoardDocument: NSDocument {
 
   var windowController: BoardWindowController? { windowControllers.first as? BoardWindowController }
 
-  override func makeWindowControllers() {
-    let wc = BoardWindowController(model: model, boardID: boardID)
+  override func makeWindowControllers() { hold(BoardWindowController(model: model, boardID: boardID)) }
+
+  /// Shows this board in `wc`, a window that shows another, which closes without its window.
+  func take(_ wc: BoardWindowController) {
+    if let old = wc.document as? BoardDocument {
+      old.removeWindowController(wc)
+      old.close()
+    }
+    wc.show(BoardViewController(model: model, boardID: boardID))
+    hold(wc)
+  }
+
+  private func hold(_ wc: BoardWindowController) {
     addWindowController(wc)
     binding.restack = { [weak canvas = wc.canvas] b in canvas?.restack(&b) }
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
@@ -46,7 +57,7 @@ final class BoardDocument: NSDocument {
   override func updateChangeCount(_ change: NSDocument.ChangeType) {}
   override var isDocumentEdited: Bool { false }
 
-  /// A closing window leaves the document before `close()`, so its edit ends and its place is kept here.
+  /// A window leaves the document before `close()`, so its edit ends and its place is kept here.
   override func removeWindowController(_ windowController: NSWindowController) {
     (windowController as? BoardWindowController)?.board.leave()
     super.removeWindowController(windowController)
