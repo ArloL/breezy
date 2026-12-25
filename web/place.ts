@@ -5,15 +5,20 @@ import type { StateStorage } from "./sync/spaces.ts";
 import type { Area } from "./view.ts";
 import type { Cam, Rect } from "./types.ts";
 
-/** The world point in the middle of the window, and the zoom. */
-export interface Place { x: number; y: number; zoom: number }
 export interface Size { w: number; h: number }
+/** The world point in the middle of the window, the zoom, and the window's size; places kept before have none. */
+export interface Place { x: number; y: number; zoom: number; size?: Size }
 
-export const placeOf = (c: Cam, s: Size): Place => ({ x: (s.w / 2 - c.x) / c.zoom, y: (s.h / 2 - c.y) / c.zoom, zoom: c.zoom });
+/** How much a window's height can differ by bars alone: the status bar, a browser's toolbars. */
+const BARS = 100;
 
-/** The camera a board left at `p` opens with in a window of size `s`; null when none of `items` would be in sight in `area`. */
+export const placeOf = (c: Cam, s: Size): Place => ({ x: (s.w / 2 - c.x) / c.zoom, y: (s.h / 2 - c.y) / c.zoom, zoom: c.zoom, size: { ...s } });
+
+/** The camera a board left at `p` opens with in a window of size `s`: its middle in the window's, but its top where it was
+ * where the window differs by no more than bars do, as an iPhone's does from one start to the next; null when none of `items` would be in sight in `area`. */
 export function reopenAt(p: Place, s: Size, items: Rect[], area: Area): Cam | null {
-  const zoom = clampZoom(p.zoom), cam = { x: s.w / 2 - p.x * zoom, y: s.h / 2 - p.y * zoom, zoom };
+  const zoom = clampZoom(p.zoom), h = p.size?.w === s.w && Math.abs(p.size.h - s.h) <= BARS ? p.size.h : s.h;
+  const cam = { x: s.w / 2 - p.x * zoom, y: h / 2 - p.y * zoom, zoom };
   return inSight(items, cam, area) ? cam : null;
 }
 
