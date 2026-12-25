@@ -1,5 +1,7 @@
 # Breezy native panning — the best pan on each platform
 
+**Taken out on 2026-12-25:** the owner tried both modes on their iPhone and chose the camera, Breezy's own panning, now the only one: in native, a pinch zoomed to the wrong places. What follows is history.
+
 The owner wants panning to feel amazing on every platform, however big the change. Measuring the Mac trackpad against AppKit ([native reference](2026-11-10-breezy-native-reference-design.md), "Spike verdict") showed two ways to get there, each winning half of the strokes:
 
 - **Native.** Firefox's own scrolling holds the stretch while a finger rests and pushes like AppKit (median 7 pt off). Its flicks into the edge are too soft (74 pt off), and it springs back about 300 ms slow.
