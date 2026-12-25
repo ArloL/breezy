@@ -409,8 +409,17 @@ export class Library {
 
   /** As the board is left: an edit is done, a drag is as if never begun, or the store kept it half done with no step. */
   private endGesture() {
-    const { input } = this.app;
-    if (input.drag && input.drag.action !== "pan") input.dragCancel();
+    const { input, model, state } = this.app, open = state.editing && R.card(model.board, state.editing.id);
+    if (input.drag && input.drag.action !== "pan") {
+      input.dragCancel();
+      // what was opened meanwhile was in the drag's gesture; a lane's name is still in its field
+      if (open || state.renaming) model.begin();
+      if (open) model.update((b) => {
+        const c = R.card(b, open.id);
+        if (c) Object.assign(c, { text: open.text, notes: open.notes });
+        else b.cards.push(open);
+      });
+    }
     this.app.endEditing();
   }
 

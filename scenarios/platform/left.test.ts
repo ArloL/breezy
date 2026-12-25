@@ -232,3 +232,37 @@ each("on a phone, a board opened again from the list has its steps to undo and r
   await button("redo").tap();
   await page.waitForFunction((n) => document.querySelectorAll(".cards > .card").length === n, n - 1);
 }, { viewport: { width: 390, height: 780 }, hasTouch: true });
+
+// on a screen that takes both: no key begins an edit during a drag, and the bar has no + while what is dragged is selected
+for (const what of ["a new card", "a card", "a lane's name"]) each(`what is typed into ${what} that a double tap opened while a mouse drags a card is kept as Back shows the list, and is one step`, async (page) => {
+  await start(page);
+  const cards = page.locator(".cards > .card"), n = await cards.count(), undo = page.locator('#top [data-act="undo"]');
+  const was = (await cards.filter({ hasText: CARD }).boundingBox())!;
+  /** Where the card is from its lane's corner, whatever the camera, which the edit moved. */
+  const place = async () => {
+    await rested(page);
+    const c = (await cards.filter({ hasText: CARD }).boundingBox())!, l = (await page.locator(".lanes > .lane").first().boundingBox())!;
+    return [c.x - l.x, c.y - l.y].map((v) => Math.round((v * 240) / c.width));
+  };
+  const lies = await place();
+  await page.mouse.move(was.x + 30, was.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(was.x + 30, was.y + 200, { steps: 3 });
+  assert.ok((await cards.filter({ hasText: CARD }).boundingBox())!.y > was.y + 100, "the card is dragged");
+  const on = what === "a new card" ? null : (await page.locator(what === "a card" ? ".cards > .card:not(.lifted)" : ".lanes > .lane .title").last().boundingBox())!;
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(on ? on.x + 10 : 200, on ? on.y + 8 : 680);
+  await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.isContentEditable);
+  await page.keyboard.type("Typed meanwhile");
+  await page.evaluate(() => void setTimeout(() => history.back()));
+  await page.waitForFunction(() => document.body.dataset.screen === "boards");
+  await page.mouse.up();
+  await pick(page, "Sample");
+  const typed = page.locator(".cards > .card, .lanes > .lane").filter({ hasText: "Typed meanwhile" });
+  assert.equal(await typed.count(), 1, "what was typed is kept");
+  assert.deepEqual(await place(), lies, "the dragged card goes back");
+  await undo.click();
+  await typed.waitFor({ state: "detached" });
+  assert.equal(await cards.count(), n);
+  assert.deepEqual(await place(), lies, "undone");
+  assert.ok(await undo.isDisabled(), "one step");
+}, { viewport: { width: 700, height: 800 }, hasTouch: true });
