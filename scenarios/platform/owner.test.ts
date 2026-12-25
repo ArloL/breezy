@@ -311,6 +311,38 @@ for (const engine of ENGINES) test(`a card being written as its tab is closed is
   assert.deepEqual(thrown, []);
 }));
 
+// Firefox aborts the script that runs as a process's last tab closes, and runs the listeners after it: `pagehide`'s was so
+// ended in 180 of 450 closes on a busy CI (run 51857658895). Here an error ends it, in each browser, and Firefox aborts
+// nothing: its one abort may come after the error, and end the listener that makes up for it
+const unaborted = demo({ firefoxUserPrefs: { "dom.abort_script_on_child_shutdown": false } });
+for (const engine of ENGINES) for (const at of ["blur", "structuredClone", "postMessage", "posted"] as const) test(`a card being written as its tab is closed is the last step in the other, once, though what the closing tab does is cut short, at ${at}, in ${engine}`, () => unaborted(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a);
+  await writeCard(b, "written older");
+  await newCard(b, "written last");
+  await b.waitForTimeout(500);
+  await b.evaluate((at) => {
+    const on = (at === "blur" ? HTMLElement.prototype : at === "structuredClone" ? globalThis : BroadcastChannel.prototype) as unknown as { [name: string]: (...args: any[]) => unknown };
+    const name = at === "posted" ? "postMessage" : at, was = on[name]!;
+    addEventListener("pagehide", () => {
+      on[name] = function (...args) {
+        if (name === "postMessage" && !args[0].news) return was.apply(this, args);
+        on[name] = was;
+        if (at === "posted") was.apply(this, args);
+        throw new Error("cut short");
+      };
+    }, { capture: true });
+  }, at);
+  await b.close();
+  await goTo(a);
+  await owns(a);
+  await shows(a, ["written last", "written older"]);
+  for (const left of [["written older"], []]) {
+    await press(a, "Meta+z");
+    await shows(a, left);
+  }
+  assert.deepEqual(thrown.filter((e) => !e.includes("cut short")), []);
+}));
+
 for (const engine of ENGINES) test(`Undo is on in the other tab while a board's first change is typed, and takes it back at the first click, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a), undo = a.locator('[data-act="undo"]');
   assert.equal(await undo.isEnabled(), false);

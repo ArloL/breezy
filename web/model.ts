@@ -126,8 +126,12 @@ export class Model {
     if (!start) return;
     // one that changed nothing stacks nothing, as a click on the Mac, which begins one (#558)
     if (!same(start, this.board)) this.restack(this.board);
+    const step = same(start, this.board) ? null : { from: structuredClone(this.board), to: start, name }, { undos, redos } = this;
+    if (step) redos.length = 0;
+    // these two at once, though Firefox aborts the script as the tab closes: else no step, or the same twice
+    if (step) undos.push(step);
     this.start = null;
-    if (!same(start, this.board)) this.record(start, name);
+    if (undos.length > UNDO_LIMIT) undos.shift();
     this.onChange();
   }
 

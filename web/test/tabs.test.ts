@@ -23,8 +23,12 @@ class Tab {
     this.spaces = spaces;
   }
 
+  noted() {
+    return this.spaces.groups().map((g) => ({ key: g.key, about: g.about, records: g.store.state.records }));
+  }
+
   tell(): News | null {
-    const news = this.ledger.note(this.spaces.groups().map((g) => ({ key: g.key, about: g.about, records: g.store.state.records })), this.histories.boards);
+    const news = this.ledger.note(this.noted(), this.histories.boards);
     // as a message is
     return structuredClone(news);
   }
@@ -208,6 +212,25 @@ test("steps are told one by one, undone and redone too, and either tab goes on w
   a.histories.prune(() => false);
   b.hear(a.tell());
   assert.equal(b.histories.boards.size, 0);
+});
+
+test("news whose telling is cut short, before it went out or right after, is told by the next, and heard once", async () => {
+  for (const out of [false, true]) {
+    const { a, b } = await two(), model = new Model({ cards: [], lanes: [] }), heard: string[] = [];
+    model.steps = a.histories.of("x");
+    const add = (name: string) => model.perform(name, (b) => void b.cards.push(card(name, 0)));
+    const tell = (post: (news: News) => void) => a.ledger.tell(a.noted(), a.histories.boards, {}, post);
+    const send = (news: News) => void heard.push(b.hear(structuredClone(news)));
+    add("one");
+    assert.throws(() => tell((news) => {
+      if (out) send(news);
+      throw new Error("cut short");
+    }), /cut short/);
+    add("two");
+    tell(send);
+    tell(send);
+    assert.deepEqual([heard, b.histories.of("x").undos.map((s) => s.name)], [out ? ["heard", "old", "heard"] : ["heard", "heard"], ["one", "two"]]);
+  }
 });
 
 test("a card opened as its last words from the other tab were on their way is opened again with them, no copy made", async () => {
