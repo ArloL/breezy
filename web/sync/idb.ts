@@ -48,7 +48,9 @@ export function loadAll(): Promise<{ [key: string]: unknown }> {
     q.onsuccess = () => {
       const c = q.result;
       if (!c) return resolve(out);
-      if (!String(c.key).startsWith(TURN)) out[c.key as string] = c.value;
+      // past them all at once, however many
+      if (String(c.key).startsWith(TURN)) return c.continue(`${TURN}\uffff`);
+      out[c.key as string] = c.value;
       c.continue();
     };
     q.onerror = () => reject(q.error);
@@ -83,10 +85,9 @@ function change(d: IDBDatabase, apply: (s: IDBObjectStore) => void, { commit = t
  * lost all and Chromium 17, and none committed at once. So a save commits at once and adds its turn's key, by turns one
  * of two, taking the other away; whoever takes the boards leaves both keys of the tab before, and adding a key that is
  * there fails the transaction. The turn goes last: of a committed transaction Firefox heeds the last request's error alone.
+ * The keys stay for good, two for each page that had the boards: whether a tab still sleeps, no clock or count tells.
  */
 const TURN = "turn:";
-/** How long a tab may sleep and still find on waking that it lost the boards. */
-const TURNS_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 const turnOf = (id: string, n: number) => `${TURN}${id}:${n % 2}`;
 let me: string | null = null, turns = 0;
 
@@ -97,26 +98,36 @@ export class NotOwner extends Error {
   }
 }
 
-/** Makes `id`, this tab, the boards' owner: from here on it alone can save, and the tab that had them cannot. What it
- * loads afterwards has all that tab saved. */
-export function takeBoards(id: string): Promise<void> {
+/** Makes `id`, this tab, the boards' owner, once it resolves: from then on it alone can save, and the tab that had them
+ * cannot. What it loads afterwards has all that tab saved. A failed write is tried again each second, however long: a tab
+ * told it has the boards, though the store says otherwise, would be refused each save. Fails with `NotOwner` where yet
+ * another tab took them meanwhile, and as reading does where the store can't be read either. */
+export async function takeBoards(id: string): Promise<void> {
   me = id;
-  return attempt((d) => change(d, (s) => {
-    const owner = s.get("owner"), now = Date.now();
-    owner.onsuccess = () => {
-      const was: unknown = owner.result;
-      if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(now, turnOf(was, n));
-      for (const n of [0, 1]) s.delete(turnOf(id, n));
-      s.put(id, "owner");
-    };
-    const old = s.openCursor(IDBKeyRange.bound(TURN, `${TURN}\uffff`));
-    old.onsuccess = () => {
-      const c = old.result;
-      if (!c) return;
-      if (now - (c.value as number) > TURNS_KEPT_MS) c.delete();
-      c.continue();
-    };
-  }, { commit: false }));
+  let from: { owner: unknown } | null = null;
+  for (;;) {
+    let gone = false;
+    try {
+      await attempt((d) => change(d, (s) => {
+        const owner = s.get("owner");
+        owner.onsuccess = () => {
+          const was: unknown = owner.result;
+          if ((gone = !!from && was !== id && was !== from.owner)) return;
+          if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(true, turnOf(was, n));
+          for (const n of [0, 1]) s.delete(turnOf(id, n));
+          s.put(id, "owner");
+        };
+      }, { commit: false }));
+      if (gone) throw new NotOwner();
+      return;
+    } catch (error) {
+      if (error instanceof NotOwner) throw error;
+      console.warn("boards not taken", error);
+      const owner = await loadState("owner");
+      from ??= { owner };
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
 }
 
 /** `apply` by this tab as the boards' owner; by any, where none was named. */
@@ -127,7 +138,7 @@ async function asOwner(apply: (s: IDBObjectStore) => void): Promise<void> {
       apply(s);
       if (!id) return;
       s.delete(turnOf(id, turns++));
-      s.add(Date.now(), turnOf(id, turns));
+      s.add(true, turnOf(id, turns));
     }));
   } catch {
     // once more on a reopened database; what failed may have been written all the same, its turn too, so `owner` says

@@ -68,6 +68,7 @@ class Device {
   }
 
   post(from: Tab, data: unknown) {
+    if (this.asleep.has(from)) return;
     for (const t of this.tabs) if (t !== from) setTimeout(() => this.asleep.get(t)?.push(data) ?? t.channel.onmessage?.({ data }), 0);
   }
 
@@ -138,7 +139,8 @@ function open(device: Device, { slow = false, inPlace = false, name = "" } = {})
     locks: tab.locks,
     channel: tab.channel,
     page: tab.page,
-    stamp: device.stamp,
+    // a sleeping tab's timers don't run: it gets no answer to what they ask here
+    stamp: { ...device.stamp, read: () => (device.asleep.has(tab) ? new Promise(() => {}) : device.stamp.read()) },
     waiting: (useHere) => {
       seen.waited = true;
       seen.useHere = useHere;
@@ -504,4 +506,54 @@ test("a tab that gave the boards and is shown again from the back-forward cache 
   a.useHere();
   await settled();
   assert.deepEqual([a.events, b.events], [["given", "back, changed, with b's"], ["given"]]);
+});
+
+test("a tab that gave the boards stays without them once they were taken", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { inPlace: true, name: "a" });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" });
+  await pass(t, 10);
+  b.useHere();
+  await pass(t, 5000);
+  assert.deepEqual([a.events, b.owns, b.events], [["given"], true, []]);
+});
+
+test("a tab stolen from while it saved gives nobody the boards that a third is still saving", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { inPlace: true, name: "a", slow: true });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" }), c = open(device, { inPlace: true, name: "c", slow: true });
+  await pass(t, 10);
+  b.useHere();
+  await pass(t, 2100);
+  c.useHere();
+  await pass(t, 50);
+  assert.deepEqual([b.events, c.owns], [["given"], true]);
+  b.useHere();
+  await pass(t, 50);
+  a.saved();
+  await pass(t, 50);
+  assert.deepEqual([b.events, c.events], [["given"], []]);
+  c.saved();
+  await pass(t, 50);
+  assert.deepEqual([b.events, c.events], [["given", "back, changed, with c's"], ["given"]]);
+});
+
+test("a tab that slept from asking on takes nothing from the owner who went on meanwhile", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const device = new Device(), a = open(device, { inPlace: true, name: "a" });
+  await pass(t, 10);
+  const b = open(device, { inPlace: true, name: "b" });
+  await pass(t, 10);
+  b.useHere();
+  const wake = device.sleep(b.tab);
+  await pass(t, 3000);
+  now += 3000;
+  assert.deepEqual(a.events, ["given", "back"]);
+  wake();
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns], [["given", "back"], false]);
 });

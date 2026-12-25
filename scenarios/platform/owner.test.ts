@@ -45,6 +45,57 @@ async function shows(page: Page, written: string[], when = "") {
   assert.equal(String(await cards(page)), String(written), when);
 }
 
+/** Has writes of who owns the boards fail in `page` while `broken`, which is true at first. */
+const breakTakes = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { broken: boolean }, { put } = IDBObjectStore.prototype;
+  w.broken = true;
+  IDBObjectStore.prototype.put = function (...args) {
+    const request = put.apply(this, args);
+    if (w.broken && args[1] === "owner") this.transaction.abort();
+    return request;
+  };
+});
+const mend = (page: Page) => page.evaluate(() => void ((window as unknown as { broken: boolean }).broken = false));
+
+for (const engine of ENGINES) test(`a tab whose taking of the boards fails takes them once it can, unless another did, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const b = await a.context().newPage(), c = await a.context().newPage();
+  for (const page of [b, c]) await page.goto(a.url());
+  await take(a, "a");
+  await take(b, "b");
+  await breakTakes(a);
+  let taken = take(a, "a");
+  await a.waitForTimeout(300);
+  await mend(a);
+  await taken;
+  for (const n of ["1", "2", "3"]) assert.equal(await save(a, "local", `a${n}`), "saved");
+  assert.equal(await save(b, "local", "b1"), REFUSED);
+  await take(b, "b");
+  await a.evaluate(() => void ((window as unknown as { broken: boolean }).broken = true));
+  taken = take(a, "a").catch((e: Error) => assert.match(e.message, new RegExp(REFUSED)));
+  await a.waitForTimeout(300);
+  await take(c, "c");
+  await mend(a);
+  await taken;
+  assert.equal(await read(c, "owner"), "c");
+  assert.equal(await save(c, "local", "c1"), "saved");
+}));
+
+for (const engine of ENGINES) test(`a tab that lost the boards saves nothing however much later, by a wrong clock too, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const b = await a.context().newPage(), c = await a.context().newPage();
+  for (const page of [b, c]) await page.goto(a.url());
+  await take(a, "a");
+  assert.equal(await save(a, "local", "a1"), "saved");
+  await b.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() - 400 * 86_400_000;
+  });
+  await take(b, "b");
+  await take(c, "c");
+  assert.equal(await save(c, "local", "c1"), "saved");
+  for (const n of ["2", "3"]) assert.equal(await save(a, "local", `a${n}`), REFUSED);
+  assert.equal(await read(c, "local"), "c1");
+}));
+
 // a save that reads who owns the boards first lost all 24 of these in Firefox and 17 in Chromium; headless WebKit keeps
 // none of what a page writes as it goes, checked or not
 for (const engine of ENGINES.filter((e) => e !== "webkit")) test(`what was typed right before a tab is closed or loaded again is there, in ${engine}`, () => open(engine, "?demo", async (a) => {
@@ -152,4 +203,33 @@ for (const engine of ENGINES) test(`a tab that stood still as another took the b
   await a.getByText("“written kept unsaved”").waitFor();
   await useHere(a);
   await shows(a, ["written by b", "written kept"]);
+}));
+
+for (const engine of ENGINES) test(`a tab that can't take the boards opens none and says so, and has them once it can, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const site = new URL("/", a.url()).href, b = await a.context().newPage();
+  b.setDefaultTimeout(10_000);
+  await a.goto(site);
+  await a.locator(".boards-list .open").first().click();
+  await a.waitForSelector(".cards .card");
+  await b.goto(site);
+  await useHere(b);
+  await b.click('[data-act="add"]');
+  await b.click('[data-act="new-card"]');
+  await b.waitForSelector(".card.editing");
+  await b.keyboard.type("written by b");
+  await breakTakes(a);
+  await a.bringToFront();
+  await a.getByRole("button", { name: "Use Here" }).click();
+  await a.getByText("Boards haven’t loaded yet").waitFor();
+  assert.equal(await a.evaluate(() => document.body.dataset.screen), "opening");
+  await mend(a);
+  await a.waitForFunction(() => document.body.dataset.screen === "board" && document.getElementById("sheet")!.hidden);
+  await shows(a, ["written by b"]);
+  await a.click('[data-act="add"]');
+  await a.click('[data-act="new-card"]');
+  await a.waitForSelector(".card.editing");
+  await a.keyboard.type("written by a");
+  await a.keyboard.press("Escape");
+  await useHere(b);
+  await shows(b, ["written by a", "written by b"]);
 }));
