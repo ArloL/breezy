@@ -912,6 +912,8 @@ extension SelfTest {
     }
     /// A card the zoom leaves half out, double-clicked before the zoom is done, comes into view and stays there.
     func editedAmid(then: @escaping @MainActor () -> Void) {
+      let asked = Spring.less
+      Spring.less = false
       let b = d.canvas.doc(d.canvas.frontRect(d.board.card("b")!)), size = d.canvas.showing.size
       d.wc.place(origin: NSPoint(x: b.midX - size.width / 2 - size.width / 0.4 / 2, y: b.midY - size.height / 0.4 / 2), zoom: 0.4)
       d.key("0", code: 29, mods: .command)
@@ -927,6 +929,7 @@ extension SelfTest {
               if !d.canvas.showing.contains(b) { finish(name, "edited amid ⌘0, the card at \(b) is partly out of \(d.canvas.showing)") }
               d.canvas.endEditing()
               d.canvas.selection = []
+              Spring.less = asked
               then()
             }
           }
@@ -941,7 +944,11 @@ extension SelfTest {
         if d.canvas.selection != ["a"] { finish(name, "a click selected \(d.canvas.selection)") }
         still("⌘0", [("0", 29)], to: 1, of: middle) {
           still("⌘−", [("-", 27)], to: 0.8, of: middle) {
+            // nothing is amid a zoom with less motion, which CI's Macs ask for
+            let asked = Spring.less
+            Spring.less = false
             still("⌘+, then ⌘0 amid it", [("+", 24), ("0", 29)], to: 1, of: middle) {
+              Spring.less = asked
               whole("at the edge") {
                 d.canvas.selection = []
                 d.wc.place(origin: NSPoint(x: -700, y: -500), zoom: 0.5)
