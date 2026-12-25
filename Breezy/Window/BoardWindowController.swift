@@ -171,6 +171,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   // by a name of its own: AppKit's controller has a windowWillClose of its own, which closes the document
   @objc private func closes() {
+    // a board's name being typed
+    list.endRename()
     Library.shared.closed(self)
   }
 
