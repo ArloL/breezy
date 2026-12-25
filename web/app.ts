@@ -56,8 +56,10 @@ export class App {
   touching: boolean;
   /** The selection a finger's Duplicate made, until the next one: a card in it moves only after a hold (#629). */
   copies: ReadonlySet<string> | null = null;
+  /** What `tell` last gave for an edit ended from outside. */
+  private told: void | Promise<void> = undefined;
   /** Says what its person could not know, in a title and a line: a sheet in a browser, which Esc or its button closes. */
-  tell: (title: string, message: string) => void = () => {};
+  tell: (title: string, message: string) => void | Promise<void> = () => {};
   state: State;
   model: Model;
   view: ViewPort;
@@ -396,12 +398,15 @@ export class App {
   }
 
   /** Someone else has the card being edited: its edit ends with the board as `b`, what was typed `kept` in a copy. The
-   * keys its person goes on typing do nothing until `endEditing`, as a press or Esc brings, which they are told. */
+   * keys its person goes on typing do nothing until `endEditing`, as a press or Esc brings, which they are told; nor
+   * while a sheet tells them, which takes those keys itself: once it is closed, the board has its keys again. */
   blocked(b: Board, kept = false) {
     this.cancelEditing(b);
     this.state.blocked = true;
     this.select([]);
-    this.tell("This card was changed on another device", `Your edit has ended.${kept ? " What you typed is in a copy beside it." : ""}`);
+    const told = (this.told = this.tell("This card was changed on another device", `Your edit has ended.${kept ? " What you typed is in a copy beside it." : ""}`));
+    // not a sheet that a later one replaced
+    if (told instanceof Promise) void told.then(() => this.told === told && (this.state.blocked = false));
   }
 
   /** Someone else got there first with `ids`: the drag or rename under way on any of them goes back as it began. An edit

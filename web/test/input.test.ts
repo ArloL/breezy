@@ -229,7 +229,7 @@ test("keys typed on after an edit ended by itself, as another device has the car
     const theirs = board();
     theirs.cards[0]!.text = "theirs";
     const told: string[][] = [];
-    a.tell = (...words) => told.push(words);
+    a.tell = (...words) => void told.push(words);
     a.blocked(theirs, what !== "Escape");
     // #534, 12: its person is told, as the keys do nothing from here
     assert.deepEqual(told, [["This card was changed on another device", what === "Escape" ? "Your edit has ended." : "Your edit has ended. What you typed is in a copy beside it."]]);
@@ -243,6 +243,34 @@ test("keys typed on after an edit ended by itself, as another device has the car
     key(a, mouse, "l");
     assert.equal(a.model.board.lanes.length, 2, what);
   }
+});
+
+test("once the sheet that tells of an edit ended by itself is closed, the board has its keys again; a sheet that a later one replaced gives none back", async () => {
+  const key = (a: App, m: Mouse, key: string) => {
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+    if (cmd) perform(a, cmd, m);
+  };
+  const { app: a, mouse } = app();
+  const closes: (() => void)[] = [];
+  a.tell = () => new Promise<void>((close) => closes.push(close));
+  for (const sheet of [0, 1]) {
+    a.beginEdit("a");
+    a.blocked(board());
+    await null;
+    key(a, mouse, "l");
+    assert.equal(a.model.board.lanes.length, 1, "while the sheet is up");
+    // the first sheet's end, as the second takes its place
+    closes[0]!();
+    await new Promise((r) => setTimeout(r));
+    key(a, mouse, "l");
+    assert.equal(a.model.board.lanes.length, 1 + (sheet ? 0 : 1), "the first sheet closed");
+    if (sheet) continue;
+    a.undo();
+  }
+  closes[1]!();
+  await new Promise((r) => setTimeout(r));
+  key(a, mouse, "l");
+  assert.equal(a.model.board.lanes.length, 2);
 });
 
 test("keys typed after a refused edit do nothing until a press, Esc, an arrow, or a pause once the other lets go", () => {
