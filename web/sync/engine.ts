@@ -73,6 +73,9 @@ export interface Pushed {
 
 export type SyncState = "local" | "synced" | "offline" | "unreachable" | "notInSpace";
 
+/** Whether the server is out of reach, as the last request found it. */
+export const unreached = (s: SyncState) => s === "offline" || s === "unreachable";
+
 export interface Status {
   state: SyncState;
   at: number | null;

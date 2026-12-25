@@ -102,10 +102,14 @@ export class UI {
     this.update();
   }
 
-  /** The ⋯ menu's status: the open board's space, and whether boards can be saved. */
+  /** The ⋯ menu's status: the open board's space, and whether boards can be saved; and the sign on the board while its
+   * server is out of reach. */
   updateSync() {
     const lib = this.app.library;
     if (!lib) return;
+    const sign = this.$(".offline"), away = lib.unreached();
+    sign.hidden = !away;
+    if (away) sign.ariaLabel = away;
     const status = this.$(".menu.more .status");
     const text = lib.statusLines().join("\n");
     if (text === status.textContent) return;

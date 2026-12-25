@@ -113,7 +113,7 @@ import Foundation
       guard let self, let g else { return }
       // the server answers again, so the network is back: the relay is tried now, not at its back-off's end (#523)
       if failing, status.state == .synced { g.live?.check() }
-      failing = status.state == .offline || status.state == .unreachable
+      failing = status.unreached
       onStatus?(g)
     }
     engine.flushLocal = { [weak self] in self?.flushLocal?() }

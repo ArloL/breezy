@@ -22,7 +22,7 @@ Bugs used to reach the owner first, by hand, some long after they were made. Her
 | 3c fuzzer seeds and scenarios pass | Main | |
 | 4a my card shows ≤ 5 s after her launch | the case "a card made while the other device was away shows on it within 5 s of its launch", on the browsers and Android; `late-pull` (L6) | an hour away, for which its app closed for a moment stands in |
 | 4b boards open and edit offline | the offline case on real devices; `no-snapshot` (L6) | the iPhone cannot go offline here |
-| 4c sync.php or the relay down | the case "a card dragged into a lane while the servers are down…" on real devices, the iPhone among them, which stops both; the fuzzer's faults: captive portals, relay restarts; `outage-unsaid` (L6) | the Mac acting in it, as the case drags by touch |
+| 4c sync.php or the relay down | the case "a card dragged into a lane while the servers are down…" on real devices, the iPhone among them, which stops both; the fuzzer's faults: captive portals, relay restarts; `outage-unsaid` (L6); the sign on the board, `scenarios/platform/offline.test.ts` (L5) and the self-test `offline` | the Mac acting in it, as the case drags by touch |
 
 ## Bug classes
 

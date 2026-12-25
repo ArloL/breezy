@@ -64,6 +64,7 @@ enum SelfTest {
     case "fades": MainActor.assumeIsolated { fades(d) }
     case "diagonal-pan": diagonalPan(d)
     case "people": people(d)
+    case "offline": MainActor.assumeIsolated { offline(d) }
     case "pointer-name": MainActor.assumeIsolated { pointerName(d) }
     case "other-above": MainActor.assumeIsolated { otherAbove(d) }
     default: finish(name, "unknown check")
@@ -1109,8 +1110,9 @@ extension SelfTest {
     Library.shared.changed(group, [board], remote: true)
   }
 
-  /// A server that answers no request until `release`, which fails them all.
+  /// A server that answers no request until `release`, which fails them all; from `answers` on it takes and has nothing.
   private final class HeldServer: URLProtocol {
+    static var answers = false
     private static var held: [HeldServer] = []
 
     @MainActor static func space() -> Spaces.Group {
@@ -1127,7 +1129,15 @@ extension SelfTest {
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "held.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() { DispatchQueue.main.async { Self.held.append(self) } }
+    override func startLoading() {
+      DispatchQueue.main.async {
+        guard Self.answers else { return Self.held.append(self) }
+        let ok = HTTPURLResponse(url: self.request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        self.client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
+        self.client?.urlProtocol(self, didLoad: Data(#"{"accepted": [], "refused": [], "records": [], "cursor": 0, "epoch": "e"}"#.utf8))
+        self.client?.urlProtocolDidFinishLoading(self)
+      }
+    }
     override func stopLoading() {}
   }
 
@@ -2838,5 +2848,63 @@ extension SelfTest {
       }
     }
     d.later(0.5) { next() }
+  }
+}
+
+extension SelfTest {
+  /// The sign in the toolbar for a server out of reach (F21): not as the board connects, there once the first request has
+  /// failed, gone with the first answer, never on a board of this Mac alone; New Lane stays where it is. With
+  /// -BreezyShots <dir> it captures both.
+  @MainActor fileprivate static func offline(_ d: Driver) {
+    let name = "offline"
+    let space = HeldServer.space(), id = space.store.createBoard(title: "Shared", contents: Board())
+    guard let wc = Library.shared.open(id), let window = wc.window else { finish(name, "the board does not open") }
+    func item(_ w: NSWindow, _ id: NSToolbarItem.Identifier) -> NSToolbarItem? { w.toolbar?.items.first { $0.itemIdentifier == id } }
+    /// What the sign tells VoiceOver; nil while there is none.
+    func sign(_ w: NSWindow) -> String? {
+      guard let i = item(w, .offline) else { finish(name, "the toolbar has no such item") }
+      return i.isHidden ? nil : (i.view as? NSImageView)?.image?.accessibilityDescription ?? ""
+    }
+    /// The toolbar's end, where New Lane is.
+    func newLane() -> NSBitmapImageRep {
+      let image = DebugLaunch.image(of: window)!, scale = window.backingScaleFactor
+      let w = 64 * scale, h = (window.frame.height - window.contentLayoutRect.height) * scale
+      return NSBitmapImageRep(cgImage: image.cropping(to: CGRect(x: CGFloat(image.width) - w, y: 0, width: w, height: h))!)
+    }
+    func moved(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Bool {
+      (0..<a.pixelsWide).contains { x in
+        (0..<a.pixelsHigh).contains { y in
+          let p = a.colorAt(x: x, y: y)!, q = b.colorAt(x: x, y: y)!
+          // moved, its lines and letters differ by far more than another shade of its glass does
+          return max(abs(p.redComponent - q.redComponent), abs(p.greenComponent - q.greenComponent), abs(p.blueComponent - q.blueComponent)) > 0.1
+        }
+      }
+    }
+    d.later(1) {
+      MainActor.assumeIsolated {
+        skipUnlessVisible(name, Driver(wc))
+        if let s = sign(window) { finish(name, "“\(s)” shows as the board connects") }
+        let before = newLane()
+        shot(Driver(wc), "connecting")
+        if !HeldServer.release() { finish(name, "no sync was waiting") }
+        d.later(1) {
+          MainActor.assumeIsolated {
+            let says = space.engine.status.lines().first
+            if sign(window) == nil || sign(window) != says { finish(name, "the server out of reach, the sign says \(sign(window) ?? "nothing"), want \(says ?? "")") }
+            if let s = sign(d.window) { finish(name, "a board of this Mac alone shows “\(s)”") }
+            if moved(before, newLane()) { finish(name, "New Lane moved as the sign came") }
+            shot(Driver(wc), "out-of-reach")
+            HeldServer.answers = true
+            Library.shared.spaces.retryAll(changed: true)
+            d.later(1) {
+              MainActor.assumeIsolated {
+                if let s = sign(window) { finish(name, "“\(s)” still shows with the server back, the status \(space.engine.status.state)") }
+                finish(name, moved(before, newLane()) ? "New Lane moved as the sign went" : nil)
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

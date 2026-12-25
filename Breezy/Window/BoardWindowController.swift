@@ -4,6 +4,7 @@ import BreezyKit
 extension NSToolbarItem.Identifier {
   static let newLane = Self("newLane")
   static let people = Self("people")
+  static let offline = Self("offline")
 }
 
 /// One board window: the toolbar, the scroll view with the canvas, the dot grid behind it and the
@@ -97,6 +98,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     finder.findBarContainer = scrollView
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
+    NotificationCenter.default.addObserver(self, selector: #selector(showOffline), name: .syncStatusChanged, object: nil)
     window.onTouch = { [weak self] in self?.touched = true }
     NotificationCenter.default.addObserver(self, selector: #selector(menuChosen), name: NSMenu.willSendActionNotification, object: nil)
     window.beforeKey = { [weak self] e in
@@ -339,8 +341,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     viewMoved()
   }
 
-  // the space keeps New Lane from moving 2 pt as People beside it comes and goes
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .people, .space, .newLane] }
+  // the space keeps New Lane from moving 2 pt as People beside it comes and goes; what comes left of both moves neither
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, .offline, .people, .space, .newLane] }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -364,9 +366,33 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       // no glass behind what isn't a button
       item.isBordered = false
       return item
+    case .offline:
+      let item = NSToolbarItem(itemIdentifier: id)
+      item.label = "Offline"
+      item.view = NSImageView()
+      item.isBordered = false
+      // in a window too narrow for all, it goes rather than New Lane
+      item.visibilityPriority = .low
+      show(offline: item)
+      return item
     default:
       return nil
     }
+  }
+
+  /// The sign for a server out of reach, as the Boards window's bar and the Breezy menu say it.
+  @objc private func showOffline() {
+    if let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == .offline }) { show(offline: item) }
+  }
+
+  private func show(offline item: NSToolbarItem) {
+    let status = Library.shared.spaces.group(of: boardID)?.engine.status
+    let away = status?.unreached == true ? status?.lines().first : nil
+    item.isHidden = away == nil
+    guard let away, let sign = item.view as? NSImageView else { return }
+    sign.image = NSImage(systemSymbolName: "icloud.slash", accessibilityDescription: away)
+    sign.contentTintColor = .secondaryLabelColor
+    sign.toolTip = away
   }
 
   /// The initials of the others on this board, in their colours.
