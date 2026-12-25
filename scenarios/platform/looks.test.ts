@@ -210,6 +210,7 @@ for (const engine of ENGINES) test(`each sheet's field asks for the keyboard tha
   await page.click(".boards-list .new");
   await sheet();
   await page.click(".boards-list .edit");
+  await page.click('[data-act="rename-board"]');
   await sheet();
   await more("new-space");
   await sheet("Ada");

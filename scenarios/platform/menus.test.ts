@@ -105,6 +105,9 @@ for (const engine of ENGINES) {
     await start(page, "camera");
     await toList(page);
     await page.click(".boards-list li .edit");
+    await page.click('[data-act="rename-board"]');
+    // the press that follows is none of the menu's
+    await page.waitForTimeout(600);
     const at = await middle(page.locator(`[data-sheet="${button}"]`));
     const row = page.locator(".boards-list .open", { hasText: "Sample" });
     // the list moved to have the board's row under the button

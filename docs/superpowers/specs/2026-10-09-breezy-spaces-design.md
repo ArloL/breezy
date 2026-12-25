@@ -51,7 +51,7 @@ Each space's engine runs its own cycles at the same moments as now: a board of t
 
 - The board list has a section per group. A space's header shows its name and first status line and has a ⋯ with Rename Space, Share Invite and Leave Space. Each section ends with a New Board row; the button below the list goes.
 - An invite link opened asks for a name, if there is none, then whether to join. Until it is joined, or refused at the second question, the list offers **Join “name”** above its sections, after a reload too: refusing the name loses nothing.
-- A board row's ⋯ gains Move to…, a sheet listing the other groups.
+- A board row's ⋯ opens a menu: Rename Board, Move to…, a sheet listing the other groups, and Delete Board.
 - The top ⋯ menu has New Space and Join Space; Share Invite leaves it. On a board it shows that board's space status; on the list, only "Boards can’t be saved on this device" when that applies.
 
 ## Mac app
