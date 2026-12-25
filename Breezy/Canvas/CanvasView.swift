@@ -41,6 +41,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var aimed: Hit?
   /// Where the pointer is during a drag, in window coordinates.
   var dragPoint: NSPoint?
+  /// While a drag ends whose pointer is over the sidebar.
+  var droppedAside = false
   /// Whether the pointer shows the hand it has over a link.
   var hand = false
   var edgeScrolling: (link: CADisplayLink, since: CFTimeInterval, last: CFTimeInterval)?

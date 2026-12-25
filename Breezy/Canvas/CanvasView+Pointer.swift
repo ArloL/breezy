@@ -55,10 +55,18 @@ extension CanvasView {
   override func mouseDragged(with event: NSEvent) {
     onPointer?(world(event))
     guard drag != nil else { return }
-    dragPoint = event.locationInWindow
+    dragPoint = onBoard(event.locationInWindow)
     dragged()
     if drag?.moved == true { showHand(false) }
     edgeScroll()
+  }
+
+  /// `p`, in the window, or what is beside it on the board's left edge when it is over the sidebar: a card or lane stays
+  /// in sight at that edge.
+  private func onBoard(_ p: NSPoint) -> NSPoint {
+    guard let clip = enclosingScrollView?.contentView else { return p }
+    let left = clip.convert(clip.bounds, to: nil).minX
+    return NSPoint(x: left > 0 ? max(p.x, left) : p.x, y: p.y)
   }
 
   /// Carries the drag to where the pointer is; the board may have scrolled under it.
@@ -122,7 +130,9 @@ extension CanvasView {
     dragPoint = nil
     stopEdgeScroll()
     marquee.isHidden = true
+    droppedAside = onBoard(event.locationInWindow) != event.locationInWindow
     core.release()
+    droppedAside = false
     placeLanes()
     layoutCards()
   }
@@ -141,9 +151,13 @@ extension CanvasView {
 }
 
 extension CanvasView {
-  /// Glides the view after cards, or a lane, let go at `was`, where the drop sent them out of sight.
+  /// Glides the view after cards, or a lane, let go at `was`, where the drop sent them out of sight, or, let go over the
+  /// sidebar, wherever they are partly out of it.
   func followDrop(_ was: [Origin]) {
-    follow("drop") { core.followDropShift(was, in: $0, zoom: $1) }
+    follow("drop") { area, z in
+      let held = droppedAside ? was.map { Origin(id: $0.id, x: area.x / z, y: area.y / z) } : was
+      return core.followDropShift(held, in: area, zoom: z)
+    }
   }
 
   /// Goes to what an undo or redo of the board `was` changed out of sight.
