@@ -7,7 +7,7 @@ A native Mac app for the Breezy whiteboard: sticky-note cards and lanes on an in
 ### Canvas
 - Infinite board on a 24 pt dot grid; positions snap to it.
 - Two-finger scroll pans, with momentum. Pinch or ⌘-scroll zooms around the pointer, from 25 % to 200 %.
-- While the zoom changes, a capsule at the top of the board shows it and fades a second after, as in Freeform. ⌘0 or ⇧0 (matched by key position) returns to 100 % around the window centre; ⌘+ and ⌘− zoom in steps. These commands spring there, and a scroll or pinch catches them.
+- While the zoom changes, a capsule at the top of the board shows it and fades a second after, as in Freeform. ⌘0 or ⇧0 (matched by key position) returns to 100 %; ⌘+ and ⌘− zoom in steps; all about what is selected or written in, which stays where it is, moved only so far that what fits ends wholly in the window, else about the window centre. These commands spring there, and a scroll or pinch catches them.
 - Dragging empty space draws a selection box; ⇧-drag adds to the selection. A drag within 24 pt of the visible area's edge, or past it, scrolls the board as Freeform does: a crawl for most of a second, then a sharp speed-up.
 
 ### Cards

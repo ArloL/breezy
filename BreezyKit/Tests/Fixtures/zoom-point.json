@@ -1,0 +1,18 @@
+{
+  "about": "Where a zoom by a key or a menu holds still: the middle of what is selected and at least partly in view, or on the view's edge nearest it; moved, where that would leave it partly out though it fits, so that it ends just wholly in the view, on each axis by itself. `by` is the zoom's factor, `ends` where the first of `selected` is after a zoom about `point`; null for none, a zoom about the view's middle.",
+  "cases": [
+    { "name": "a card holds its middle", "view": [0, 0, 1200, 800], "selected": [[200, 100, 240, 48]], "by": 2, "point": [320, 124], "ends": [80, 76, 480, 96] },
+    { "name": "zoomed out too", "view": [0, 0, 1200, 800], "selected": [[200, 100, 240, 48]], "by": 0.5, "point": [320, 124], "ends": [260, 112, 120, 24] },
+    { "name": "grown past the left edge, it ends on it", "view": [0, 0, 1200, 800], "selected": [[0, 100, 240, 48]], "by": 2, "point": [0, 124], "ends": [0, 76, 480, 96] },
+    { "name": "grown past the right and the bottom", "view": [0, 0, 1200, 800], "selected": [[900, 740, 240, 48]], "by": 2, "point": [1080, 776], "ends": [720, 704, 480, 96] },
+    { "name": "in a view that begins elsewhere", "view": [-1000, 500, 1200, 800], "selected": [[-1000, 600, 240, 48]], "by": 2, "point": [-1000, 624], "ends": [-1000, 576, 480, 96] },
+    { "name": "partly out, it comes in", "view": [0, 0, 1200, 800], "selected": [[-120, 100, 240, 48]], "by": 0.5, "point": [120, 124], "ends": [0, 112, 120, 24] },
+    { "name": "at the zoom's limit nothing moves", "view": [0, 0, 1200, 800], "selected": [[-120, 100, 240, 48]], "by": 1, "point": [0, 124], "ends": [-120, 100, 240, 48] },
+    { "name": "too tall once zoomed, it holds its middle and comes in sideways", "view": [0, 0, 1200, 800], "selected": [[0, 50, 288, 600]], "by": 2, "point": [0, 350], "ends": [0, -250, 576, 1200] },
+    { "name": "too tall, its middle far above the view: its end stays in view", "view": [0, 0, 1200, 800], "selected": [[400, -2800, 288, 3000]], "by": 0.5, "point": [544, 0], "ends": [472, -1400, 144, 1500] },
+    { "name": "out of view", "view": [0, 0, 1200, 800], "selected": [[1200, 100, 240, 48]], "by": 2, "point": null, "ends": null },
+    { "name": "nothing selected", "view": [0, 0, 1200, 800], "selected": [], "by": 2, "point": null, "ends": null },
+    { "name": "several hold the middle of them all", "view": [0, 0, 1200, 800], "selected": [[300, 200, 240, 48], [700, 400, 240, 100]], "by": 1.25, "point": [620, 350], "ends": [220, 162.5, 300, 60] },
+    { "name": "of several, those out of view don't count", "view": [0, 0, 1200, 800], "selected": [[200, 100, 240, 48], [5000, 100, 240, 48]], "by": 2, "point": [320, 124], "ends": [80, 76, 480, 96] }
+  ]
+}

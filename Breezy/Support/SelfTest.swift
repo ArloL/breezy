@@ -35,6 +35,7 @@ enum SelfTest {
     case "close-blank-card": closeBlankCard(d)
     case "turn-and-tab": turnAndTab(d)
     case "zoom-and-state": zoomAndState(d)
+    case "zoom-keys": MainActor.assumeIsolated { zoomKeys(d) }
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
@@ -576,7 +577,7 @@ extension SelfTest {
         d.wc.zoomOut(nil)
         rest {
           let now = d.canvas.visibleRect.center
-          // the zoom's spring alone drifts up to 5 pt; a glide going on moves over 100
+          // a glide going on moves over 100
           if abs(now.x - mid.x) > 20 || abs(now.y - mid.y) > 20 { finish(name, "glided on under a zoom key, from \(mid) to \(now) at \(clip.bounds)") }
           finish(name, nil)
         }
@@ -868,6 +869,76 @@ extension SelfTest {
 }
 
 extension SelfTest {
+  /// ⌘0, ⌘+ and ⌘− hold the selected card's middle still on the screen, all through the zoom and pressed again amid it;
+  /// one at the window's edge ends wholly in view, Find open or not; with none selected the window's middle holds (#648).
+  @MainActor fileprivate static func zoomKeys(_ d: Driver) {
+    let name = "zoom-keys", sv = d.wc.scrollView
+    let card = d.canvas.frontRect(d.board.card("a")!)
+    func rect() -> NSRect { d.canvas.convert(d.canvas.doc(card), to: nil) }
+    func still(_ what: String, _ keys: [(key: String, code: UInt16)], to zoom: CGFloat, of point: @escaping @MainActor () -> NSPoint, then: @escaping @MainActor () -> Void) {
+      let was = point()
+      for (i, k) in keys.enumerated() { d.later(Double(i) * 0.1) { MainActor.assumeIsolated { d.key(k.key, code: k.code, mods: .command) } } }
+      var off = 0.0, zooms: Set<CGFloat> = []
+      let watch = Timer(timeInterval: 0.008, repeats: true) { _ in
+        MainActor.assumeIsolated {
+          off = max(off, hypot(point().x - was.x, point().y - was.y))
+          zooms.insert(sv.magnification)
+        }
+      }
+      RunLoop.main.add(watch, forMode: .common)
+      d.later(1.5) {
+        MainActor.assumeIsolated {
+          watch.invalidate()
+          if abs(sv.magnification - zoom) > 0.001 { finish(name, "\(what): the zoom is \(sv.magnification), not \(zoom)") }
+          if zooms.count < 5, !Spring.reduced { finish(name, "\(what): no zoom was watched") }
+          // AppKit puts the scroll position on whole pixels
+          if off > 1.5 { finish(name, "\(what): moved \(off) pt on the screen, from \(was) to \(point())") }
+          then()
+        }
+      }
+    }
+    func whole(_ what: String, then: @escaping @MainActor () -> Void) {
+      d.wc.place(origin: NSPoint(x: -20, y: -20), zoom: 0.5)
+      d.key("0", code: 29, mods: .command)
+      d.later(1.5) {
+        MainActor.assumeIsolated {
+          let clip = sv.contentView, i = clip.contentInsets, v = clip.convert(clip.bounds, to: nil), r = rect()
+          if abs(sv.magnification - 1) > 0.001 { finish(name, "\(what): the zoom is \(sv.magnification)") }
+          if abs(r.minX - v.minX - i.left) > 1 || abs(v.maxY - i.top - r.maxY) > 1 { finish(name, "\(what): the card is at \(r) in \(v)") }
+          then()
+        }
+      }
+    }
+    d.wc.place(origin: NSPoint(x: -1400, y: -900), zoom: 0.4)
+    d.click(NSPoint(x: 30, y: 20))
+    let middle = { @MainActor in NSPoint(x: rect().midX, y: rect().midY) }
+    d.later(0.5) {
+      MainActor.assumeIsolated {
+        if d.canvas.selection != ["a"] { finish(name, "a click selected \(d.canvas.selection)") }
+        still("⌘0", [("0", 29)], to: 1, of: middle) {
+          still("⌘−", [("-", 27)], to: 0.8, of: middle) {
+            still("⌘+, then ⌘0 amid it", [("+", 24), ("0", 29)], to: 1, of: middle) {
+              whole("at the edge") {
+                d.canvas.selection = []
+                d.wc.place(origin: NSPoint(x: -700, y: -500), zoom: 0.5)
+                let mid = NSPoint(x: d.canvas.showing.midX, y: d.canvas.showing.midY)
+                still("⌘0, none selected", [("0", 29)], to: 1, of: { d.canvas.convert(mid, to: nil) }) {
+                  d.key("f", code: 3, mods: .command)
+                  d.later(0.6) {
+                    MainActor.assumeIsolated {
+                      d.canvas.selection = ["a"]
+                      whole("at the edge with Find open") { finish(name, nil) }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   /// ⇧0 returns to 100 %; scrolling never edits the document; position and zoom survive window
   /// restoration, but not out of sight of every card.
   fileprivate static func zoomAndState(_ d: Driver) {

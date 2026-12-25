@@ -378,3 +378,21 @@ test("an animated zoom asked for while one is under way goes on from where that 
   const at = s.c.toScreen(w);
   assert.ok(Math.hypot(at.x - focus.x, at.y - focus.y) < 0.1, JSON.stringify(at));
 });
+
+test("an animated zoom holds its point still all the way, not only at its end", () => {
+  // far from the world's origin, where x, y and the zoom on springs of their own swung it 200 pt off and back
+  const s = setup({ x: 500 - 3000 * 0.28, y: 400 - 1000 * 0.28, zoom: 0.28 });
+  const held = (c: { x: number; y: number }, w: { x: number; y: number }) => {
+    const at = s.c.toScreen(w);
+    assert.ok(Math.hypot(at.x - c.x, at.y - c.y) < 0.01, `${JSON.stringify(at)} at ${s.c.cam.zoom}`);
+  };
+  const w = s.c.toWorld(focus);
+  s.c.zoomAround(focus, 1, true);
+  for (let i = 0; i < 10; i++) (s.tick(), held(focus, w));
+  assert.ok(s.c.camera.moving && s.c.cam.zoom > 0.3, `${s.c.cam.zoom}`);
+  // where it is going stays known, for a second press
+  assert.deepEqual(s.c.camera.goal(), { x: focus.x - w.x, y: focus.y - w.y, zoom: 1 });
+  for (let i = 0; i < 200; i++) (s.tick(), held(focus, w));
+  assert.ok(!s.c.camera.moving);
+  assert.equal(s.c.cam.zoom, 1);
+});

@@ -237,6 +237,13 @@ public struct Hit: Sendable {
     }
   }
 
+  /// Where a zoom by factor `by`, asked for by a key or the menu, holds still in `view`: at what is selected, and the card
+  /// or lane being written in; nil with none of it in view.
+  public func zoomPoint(in view: Rect, by: Double, writing: String?) -> Point? {
+    let b = shown(), mine = { [selection] (id: String) in selection.contains(id) || id == writing }
+    return Rect.zoomPoint(b.cards.filter { mine($0.id) }.map(drawnRect) + b.lanes.filter { mine($0.id) }.map(\.rect), in: view, by: by)
+  }
+
   // MARK: gestures
 
   /// A press at `p` takes `seen`, what showed there before the press ended an edit: the merge that waited for its end can

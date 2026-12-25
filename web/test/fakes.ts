@@ -301,7 +301,9 @@ export class FakeView implements ViewPort {
   zoomAround(c: Point, zoom: number, animate = false) {
     const z = clampZoom(zoom);
     const from = animate ? this.camera.goal() : this.cam, w = { x: (c.x - from.x) / from.zoom, y: (c.y - from.y) / from.zoom };
-    this.setCamera({ x: c.x - w.x * z, y: c.y - w.y * z, zoom: z }, animate);
+    const to = { x: c.x - w.x * z, y: c.y - w.y * z, zoom: z };
+    if (animate) this.camera.zoomTo(to);
+    else this.setCamera(to);
   }
 
   centre(): Point {

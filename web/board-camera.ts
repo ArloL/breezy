@@ -84,7 +84,11 @@ export class BoardCamera {
 
   /** Moves the camera at once, or with a spring that a touch can catch. Gestures pass zooms past the limits on purpose. */
   setCamera(cam: Cam, animate = false) {
-    if (animate && !this.ports.reducedMotion?.()) this.camera.springTo({ ...cam, zoom: clampZoom(cam.zoom) });
+    this.move(cam, animate, (to) => this.camera.springTo(to));
+  }
+
+  private move(cam: Cam, animate: boolean, spring: (to: Cam) => void) {
+    if (animate && !this.ports.reducedMotion?.()) spring({ ...cam, zoom: clampZoom(cam.zoom) });
     else this.camera.set(animate ? { ...cam, zoom: clampZoom(cam.zoom) } : cam);
     // what the app moves to is where the camera rests; a gesture's moves are not
     if (animate && !this.camera.moving) this.rest();
@@ -141,7 +145,7 @@ export class BoardCamera {
     this.zoom.end();
     const to = { x: c.x - w.x * z, y: c.y - w.y * z, zoom: z };
     this.takeIn(to);
-    this.setCamera(to, animate);
+    this.move(to, animate, (c) => this.camera.zoomTo(c));
   }
 
   /** A ⌃-wheel's zoom by `factor` about `c`: a trackpad's stretches past a limit until the stream rests, a mouse's
