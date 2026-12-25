@@ -152,12 +152,12 @@ import BreezyKit
 
   func endRename() { if renaming { view.window?.makeFirstResponder(outline) } }
 
-  /// Has `board`'s name ready to be typed over.
-  func rename(_ board: String) {
+  /// Has `board`'s name ready to be typed over, its row marked if `marked`.
+  func rename(_ board: String, marked: Bool = true) {
     endRename()
     guard let group = Library.shared.spaces.group(of: board), let i = index(group, board) else { return }
     view.window?.makeFirstResponder(outline)
-    mark(i)
+    if marked { mark(i) }
     outline.scrollRowToVisible(i)
     outline.layoutSubtreeIfNeeded()
     rename(i)
@@ -275,6 +275,13 @@ import BreezyKit
     Library.shared.open(id)
   }
 
+  /// The context menu's Rename: the board shown stays the one marked. The menu can be another window's than the key one.
+  @objc private func renameClicked(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+    view.window?.makeKeyAndOrderFront(nil)
+    rename(id, marked: false)
+  }
+
   /// The + button and a space's New Board.
   @objc private func addBoard(_ sender: Any?) {
     endRename()
@@ -301,8 +308,8 @@ import BreezyKit
     }
   }
 
-  /// A board's Open in New Window, Move to and Delete, or a group's New Board and a space's Rename, Share and Leave, for
-  /// the clicked row: the window goes on showing its board.
+  /// A board's Open in New Window, Rename, Move to and Delete, or a group's New Board and a space's Rename, Share and
+  /// Leave, for the clicked row: the window goes on showing its board.
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     guard let row = outline.item(atRow: outline.clickedRow) as? Row else { return }
@@ -312,6 +319,10 @@ import BreezyKit
       open.target = self
       open.representedObject = b.id
       menu.addItem(open)
+      let rename = NSMenuItem(title: "Rename", action: #selector(renameClicked(_:)), keyEquivalent: "")
+      rename.target = self
+      rename.representedObject = b.id
+      menu.addItem(rename)
       let targets = NSMenu()
       for g in Library.shared.spaces.groups where g !== row.group {
         let i = NSMenuItem(title: g.name, action: #selector(AppDelegate.moveBoard(_:)), keyEquivalent: "")
