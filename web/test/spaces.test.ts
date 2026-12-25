@@ -365,11 +365,45 @@ test("while live is connected, a change made during a back-off is pushed by the 
   g.store.deleteBoard(id);
   await g.engine.sync();
   assert.ok(g.store.pending().length);
-  now += 6_000;
+  now += 10_000;
   spaces.syncAll({ polling: true });
   await g.engine.running;
   assert.deepEqual(g.store.pending(), []);
   assert.equal(g.engine.status.state, "synced");
+});
+
+test("within 10 s of the server answering again after minutes, a change made meanwhile is pushed, the relay never having gone", async () => {
+  // row F4: sync.php alone hung on 2026-12-20 (#506); the back-off had grown to 60 s, and nothing but time ended it
+  const srv = servers(), relay = new FakeRelay();
+  let now = 1_000_000, down = false;
+  const transport = (s: StoreState) => {
+    const t = srv.transport(s);
+    if (down) t.failure = "unreachable";
+    return t;
+  };
+  const spaces = await Spaces.open(new MemoryStorage(), { transport, socket: () => relay.connect(), now: () => now });
+  const g = spaces.newSpace(SERVER, "Work");
+  srv.server(g.space).relay = "wss://relay.example/";
+  await g.engine.sync();
+  await settleLive(g);
+  g.live!.connect();
+  await relay.run();
+  await g.engine.running;
+  /** The app's poll, every 5 s. */
+  const poll = async () => {
+    now += 5000;
+    spaces.syncAll({ polling: true });
+    await g.engine.running;
+  };
+  down = true;
+  g.store.createBoard("Plans");
+  await g.engine.sync();
+  for (let s = 0; s < 200; s += 5) await poll();
+  assert.equal(g.engine.status.state, "unreachable");
+  down = false;
+  let took = 0;
+  for (; g.store.pending().length && took < 120; took += 5) await poll();
+  assert.ok(took <= 10, `pushed ${took} s after the server answered again`);
 });
 
 test("a push is announced, and an announced push is pulled at once", async () => {
@@ -441,7 +475,7 @@ test("a push sent again after its answer was lost, refused as held, is announced
   const seen: number[] = [];
   const pull = server.pull.bind(server);
   server.pull = (since) => (seen.push(since), pull(since));
-  now += 6_000;
+  now += 10_000;
   await ga.engine.sync();
   assert.equal(ga.engine.status.state, "synced");
   await relay.run();
