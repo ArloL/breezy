@@ -22,6 +22,7 @@ import { NativeSurface } from "./native/surface.ts";
 import { wireTouch } from "./native/touch-wiring.ts";
 import type { CameraSurface } from "./surface.ts";
 import { repaintStrip } from "./strip.ts";
+import { followTextSize } from "./text-size.ts";
 
 /** Safari's trackpad pinch. */
 interface GestureEvent extends UIEvent {
@@ -103,6 +104,7 @@ function record(app: App) {
   };
 }
 
+followTextSize();
 const params = new URLSearchParams(location.search);
 const askedPan = params.get("pan");
 if (askedPan === "native" || askedPan === "camera") storePan(askedPan);

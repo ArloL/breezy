@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- Chrome 160 tells env(preferred-text-scale) to a page with this alone, 145 to any; it scales rem too, which style.css has none of -->
+<meta name="text-scale" content="scale">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Breezy">
@@ -145,5 +147,6 @@
 <div id="keys" hidden><button data-act="key-turn">Turn</button><button data-act="key-done" class="strong">Done</button></div>
 
 <div class="measure" aria-hidden="true"></div>
+<div class="text-size" aria-hidden="true"></div>
 </body>
 </html>
