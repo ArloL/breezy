@@ -245,14 +245,14 @@ body:has(#find:not([hidden])) #zoom-level { top: calc(var(--screen-top, 0px) + e
 #find > button[data-act="prev"], #find > button[data-act="next"] { min-width: 36px; padding: 0; }
 #find > button[data-act="close-find"] { padding: 0 8px; }
 #find .clear svg { width: 20px; height: 20px; fill: var(--ink3); stroke: var(--paper); stroke-width: 2; }
-/* a finger's targets, 48 px: the arrows' meet halfway between them and reach outwards, Clear's ends where Previous's begins */
+/* a finger's targets, 48 px: the arrows' meet halfway between them and reach outwards, as far as Clear and Cancel */
 @media (pointer: coarse) {
   #find .field { padding-right: 8px; }
   #find :is(.clear, [data-act="prev"], [data-act="next"]) { position: relative; }
   #find :is(.clear, [data-act="prev"], [data-act="next"])::after { content: ""; position: absolute; width: 48px; height: 48px; top: calc(50% - 24px); }
   #find .clear::after { right: 1px; }
-  #find [data-act="prev"]::after { right: -1px; }
-  #find [data-act="next"]::after { left: -1px; }
+  #find [data-act="prev"]::after { right: -1px; width: min(48px, 100% + 11px); }
+  #find [data-act="next"]::after { left: -1px; width: min(48px, 100% + 3px); }
 }
 #keys { transition: top 0.25s cubic-bezier(0.25, 0.1, 0.25, 1); }
 #find .count { color: var(--ink3); font-size: calc(15px * var(--text)); font-variant-numeric: tabular-nums; padding: 0 4px; }
