@@ -2,9 +2,9 @@
 //
 //   node scripts/uikit-score.ts [--in <dir>] [--keep <build>]
 //
-// Prints, for each stroke, how far UIKit's repeats part from one another, which sets its tolerances, how far each mode's
+// Prints, for each stroke, how far UIKit's repeats part from one another, which sets its tolerances, how far the web app's
 // part from UIKit's, the rules that find something and in how many repeats, and what each did. --keep writes the repeat
-// nearest the others, of UIKit and of each mode, to scripts/test/fixtures/uikit/ for scripts/test/uikit.test.ts.
+// nearest the others, of UIKit and of the web app, to scripts/test/fixtures/uikit/ for scripts/test/uikit.test.ts.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { check, RECORDED } from "./frames/check.ts";
@@ -45,11 +45,6 @@ export function did(t: FrameTrack) {
   return { start: ts[moved] ?? NaN, still: ts[last] ?? NaN, travel: Math.hypot(at(n)[0]! - from[0]!, at(n)[1]! - from[1]!), lift: z[Math.max(0, lift)]!, far };
 }
 
-/** In native mode a page reads its scroll this many ms after the screen shows it, a frame: measured in a screen recording
- * of five pans and flicks with a bar drawn where the page read the scroll, 16 to 17 ms behind one in the content in the
- * pans, and 33 in the coasts. A pinch there is the page's own drawing. */
-const READ_LATE = 17;
-
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[(v.length - 1) >> 1]!;
 /** The one of `runs` whose gaps to the others are least. */
 function middle(runs: FrameTrack[]): FrameTrack {
@@ -60,8 +55,7 @@ function middle(runs: FrameTrack[]): FrameTrack {
 function main() {
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const repo = new URL("..", import.meta.url).pathname, dir = arg("--in") ?? `${repo}build/uikit`, build = arg("--keep");
-  const runsOf = (target: string, s: string) => Array.from({ length: 20 }, (_, i) => `${dir}/${target}-${i + 1}/${s}.json`).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")) as FrameTrack & { stall: number }).filter((t) => t.stall <= STALLED)
-    .map((t) => (target === "native" && !s.startsWith("pinch") ? { ...t, touched: READ_LATE } : t));
+  const runsOf = (target: string, s: string) => Array.from({ length: 20 }, (_, i) => `${dir}/${target}-${i + 1}/${s}.json`).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")) as FrameTrack & { stall: number }).filter((t) => t.stall <= STALLED);
   const kept = `${repo}scripts/test/fixtures/uikit`, spreads: Record<string, Gaps> = {};
   const keep = (set: string, s: string, { fields, rows, touched }: FrameTrack) => {
     if (!build) return;
@@ -77,14 +71,12 @@ function main() {
     spreads[s] = Object.fromEntries(KEYS.map((k) => [k, Math.round(g[k] * 1000) / 1000])) as unknown as Gaps;
     keep("reference", s, ref);
     console.log(`${s}\n  uikit ×${uikit.length}: zoom ${g.curve.toFixed(3)}, path ${g.path.toFixed(1)}, rest ${g.rest.toFixed(1)} pt apart; ${say(uikit.map(did))}`);
-    for (const mode of ["camera", "native"]) {
-      const runs = runsOf(mode, s);
-      if (!runs.length) continue;
-      keep(`${build}-${mode}`, s, middle(runs));
-      const m = KEYS.map((k) => median(runs.map((t) => gaps(t, ref)[k]))), count: Record<string, number> = {};
-      for (const t of runs) for (const r of new Set(judge(t, ref, g).map((x) => x.rule))) count[r] = (count[r] ?? 0) + 1;
-      console.log(`  ${mode} ×${runs.length}: zoom ${m[0]!.toFixed(3)}, path ${m[1]!.toFixed(1)}, rest ${m[2]!.toFixed(1)} pt off; ${say(runs.map(did))}; finds ${Object.entries(count).map(([r, n]) => `${r} ${n}/${runs.length}`).join(", ") || "nothing"}`);
-    }
+    const runs = runsOf("camera", s);
+    if (!runs.length) continue;
+    keep(`${build}-camera`, s, middle(runs));
+    const m = KEYS.map((k) => median(runs.map((t) => gaps(t, ref)[k]))), count: Record<string, number> = {};
+    for (const t of runs) for (const r of new Set(judge(t, ref, g).map((x) => x.rule))) count[r] = (count[r] ?? 0) + 1;
+    console.log(`  camera ×${runs.length}: zoom ${m[0]!.toFixed(3)}, path ${m[1]!.toFixed(1)}, rest ${m[2]!.toFixed(1)} pt off; ${say(runs.map(did))}; finds ${Object.entries(count).map(([r, n]) => `${r} ${n}/${runs.length}`).join(", ") || "nothing"}`);
   }
   if (build) writeFileSync(`${kept}/spread.json`, JSON.stringify(spreads, null, 1) + "\n");
 }

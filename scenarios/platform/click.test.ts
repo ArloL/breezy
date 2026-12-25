@@ -71,7 +71,7 @@ for (const engine of ENGINES) {
 
   // Safari and Firefox zoom the page to the element a trackpad's two-finger double tap hits, and no test can make one
   // headless: what they would zoom to
-  for (const pan of ["camera", "native"]) test(`E9 over a card, a lane and the board a double tap finds nothing smaller than the window to zoom to, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  test(`E9 over a card, a lane and the board a double tap finds nothing smaller than the window to zoom to, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const card = await middleOf(page, "dates"), lane = (await page.locator('[data-id="l-doing"]').boundingBox())!;
     for (const p of [card, { x: lane.x + 5, y: lane.y + 100 }, { x: lane.x - 20, y: lane.y + 100 }]) {
       const hit = await page.evaluate(({ x, y }) => {

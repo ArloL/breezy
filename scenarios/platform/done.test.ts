@@ -11,7 +11,7 @@ import { demo, doubleClick, ENGINES, still } from "./page.ts";
 const open = demo();
 const ID = "c-hiring", TEXT = "Review the hiring loop", DONE = '[data-act="key-done"]';
 
-/** Where the board is on the screen, by a lane of it, and each card in it: a native board's camera is its scroll. */
+/** Where the board is on the screen, by a lane of it, and each card in it. */
 const drawn = (page: Page) => page.evaluate((id) => {
   const board = document.querySelector('[data-id="l-todo"]')!.getBoundingClientRect(), card = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!, r = card.getBoundingClientRect();
   return {
@@ -59,18 +59,16 @@ const swipeUp = (finger: Finger, { x, y }: Point) => finger.gesture([[0, "down",
 const PHONE = { hasTouch: true, viewport: { width: 390, height: 780 } };
 
 for (const engine of ENGINES) {
-  for (const pan of ["camera", "native"]) test(`on a phone, a swipe on the card just written scrolls the board after Done, and Undo takes the words back, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  test(`on a phone, a swipe on the card just written scrolls the board after Done, and Undo takes the words back, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const finger = new BrowserDevice(engine, page);
     await write(page, doubleTap(finger), () => page.tap(DONE));
     const was = await drawn(page);
-    // not the words themselves: on a native board Chromium's double tap selects one, which the typing replaces
-    assert.notEqual(was.text, TEXT);
+    assert.equal(was.text, `${TEXT}!`);
     await swipeUp(finger, was.at);
     await still(page);
     const now = await drawn(page);
     assert.deepEqual(now.places, was.places);
-    // WebKit's and Firefox's fingers are pointer events dispatched to the page, which a browser's own panning ignores
-    if (pan === "camera" || engine === "chromium") assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
+    assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
     assert.equal(now.text, was.text);
     await page.tap('[data-act="undo"]');
     // drawn with the next frame

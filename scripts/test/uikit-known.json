@@ -40,26 +40,5 @@
   "curve": [
    "pinch-pan"
   ]
- },
- "pinch-start-native": {
-  "coverage": [
-   "edge-flick",
-   "pinch-corner"
-  ],
-  "continuity": [
-   "flick-caught",
-   "flick-diagonal"
-  ],
-  "flicker": [
-   "pinch-corner"
-  ],
-  "rest": [
-   "pinch-corner",
-   "pinch-finger-left",
-   "pinch-pan"
-  ],
-  "curve": [
-   "pinch-pan"
-  ]
  }
 }

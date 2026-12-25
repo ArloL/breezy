@@ -81,7 +81,7 @@ for (const engine of ENGINES) {
   for (const [where, height, low] of [["low in the list", 800, 60], ["on a low screen", 180, 60]] as const) {
     test(`a space's menu ${where} opens whole, in ${engine}`, () => open(engine, "?demo", async (page) => {
       site(page);
-      await keeping(page, "camera", [[0, 0]], undefined, true);
+      await keeping(page, [[0, 0]], undefined, true);
       await page.setViewportSize({ width: 375, height });
       const more = page.locator(".boards-group header .edit");
       await page.addStyleTag({ content: `.boards-groups { padding-top: ${height - low - (await more.boundingBox())!.y}px }` });
@@ -91,7 +91,7 @@ for (const engine of ENGINES) {
   }
 
   for (const touch of [false, true]) test(`a ${touch ? "tap" : "click"} beside the list's menu only closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
-    await start(page, "camera");
+    await start(page);
     await toList(page);
     const press = async (at: Locator) => {
       const { x, y } = await middle(at);
@@ -108,7 +108,7 @@ for (const engine of ENGINES) {
   }, { hasTouch: touch }));
 
   test(`Esc closes a menu on the list, in ${engine}`, () => open(engine, "?demo", async (page) => {
-    await start(page, "camera");
+    await start(page);
     await toList(page);
     await page.click('#boards [data-act="more"]');
     await page.locator(".menu.more").waitFor();
@@ -118,7 +118,7 @@ for (const engine of ENGINES) {
 
   if (engine === "chromium") test(`a scroll that starts on a board's dots opens no menu, and a tap there does, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
-    await start(page, "camera");
+    await start(page);
     await toList(page);
     const finger = await fingerOn(page), dots = page.locator(".boards-list li .edit").first();
     await page.evaluate(() => {
@@ -159,7 +159,7 @@ for (const engine of ENGINES) {
     skip: MACOS && "Chromium on a Mac sends such a tap its click",
   }, () => open(engine, "?demo", async (page) => {
     site(page);
-    await start(page, "camera");
+    await start(page);
     await toList(page);
     // dots under the finger wherever the list has got to
     await page.addStyleTag({ content: ".boards-list li .edit { height: 9000px }" });
@@ -193,7 +193,7 @@ for (const engine of ENGINES) {
   // Chrome on Android sends a tap that stops a gliding list a pointerup and no click; Chromium on a Mac sends both
   test(`a list's dots open their menu to a finger's click, not to its pointerup, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
-    await keeping(page, "camera", [[0, 0]], undefined, true);
+    await keeping(page, [[0, 0]], undefined, true);
     for (const [dots, menu] of [[".boards-list li .edit", ".menu.board"], [".boards-group header .edit", ".menu.space"]] as const) {
       const opened = await page.locator(dots).first().evaluate((el, menu) => {
         const { x, y, width, height } = el.getBoundingClientRect();
@@ -227,7 +227,7 @@ for (const engine of ENGINES) {
 
   // Android often calls a double tap's second click a first
   for (const button of ["cancel", "ok"]) for (const counted of [true, false]) test(`a double ${counted ? "click" : "tap, uncounted,"} on a sheet's ${button} opens nothing beneath, in ${engine}`, () => open(engine, "?demo", async (page) => {
-    await start(page, "camera");
+    await start(page);
     await toList(page);
     await page.click(".boards-list li .edit");
     await page.click('[data-act="rename-board"]');

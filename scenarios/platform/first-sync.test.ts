@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { each, move, pick, start, toList, keeping, slowSync, arrive, shows, FAR } from "./left.ts";
 
-each("cards that come with the first sync are shown, once", async (page, pan) => {
+each("cards that come with the first sync are shown, once", async (page) => {
   for (const failing of [false, true]) {
-    await keeping(page, pan, []);
+    await keeping(page, []);
     await slowSync(page, FAR, failing);
     await pick(page, "Kept");
     assert.equal((await shows(page)).of, 0);
@@ -16,7 +16,7 @@ each("cards that come with the first sync are shown, once", async (page, pan) =>
   }
 });
 
-each("cards that come with the first sync move no view its person has touched", async (page, pan) => {
+each("cards that come with the first sync move no view its person has touched", async (page) => {
   const touches: { [what: string]: () => Promise<void> } = {
     "panned and back": async () => {
       await page.mouse.wheel(0, 60);
@@ -28,7 +28,7 @@ each("cards that come with the first sync move no view its person has touched", 
     typed: () => page.keyboard.press("a"),
   };
   for (const [what, touch] of Object.entries(touches)) {
-    await keeping(page, pan, []);
+    await keeping(page, []);
     await page.mouse.move(600, 400);
     await slowSync(page, FAR);
     await pick(page, "Kept");
@@ -40,8 +40,8 @@ each("cards that come with the first sync move no view its person has touched", 
   }
 });
 
-each("deleting the cards in view, a slow first sync moves nothing", async (page, pan) => {
-  await keeping(page, pan, [[0, 0], [9000, 9000]], { x: 9120, y: 9024, zoom: 1 });
+each("deleting the cards in view, a slow first sync moves nothing", async (page) => {
+  await keeping(page, [[0, 0], [9000, 9000]], { x: 9120, y: 9024, zoom: 1 });
   await slowSync(page, []);
   await pick(page, "Kept");
   assert.equal((await shows(page)).shown, 1);
@@ -52,8 +52,8 @@ each("deleting the cards in view, a slow first sync moves nothing", async (page,
   assert.deepEqual([(await shows(page)).shown, (await shows(page)).of], [0, 1]);
 });
 
-each("a board whose cards all turn out to have moved away goes to them", async (page, pan) => {
-  await start(page, pan);
+each("a board whose cards all turn out to have moved away goes to them", async (page) => {
+  await start(page);
   await move(page, 130, 90);
   await toList(page);
   // the first sync after opening brings the others' changes

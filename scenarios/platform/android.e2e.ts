@@ -293,29 +293,16 @@ test("D13 on android: Tab turns the card over, and types nothing", { skip }, asy
   assert.deepEqual([await notes(), await front()], [before, "Plan the offsite\nVenue, dates, budget"]);
 });
 
-/** The sample in a panning mode, each context menu the page is asked for noted with whether it refused it. */
-async function sample(pan: string) {
-  await page.goto(`http://localhost:${WEB}/?demo&pan=${pan}`);
+/** The sample, each context menu the page is asked for noted with whether it refused it. */
+async function sample() {
+  await page.goto(`http://localhost:${WEB}/?demo`);
   await page.waitForSelector(".card");
   await page.evaluate(() => addEventListener("contextmenu", (e) => ((window as { menu?: boolean[] }).menu ??= []).push(e.defaultPrevented)));
 }
 /** The page's zoom, what is selected, and whether every menu asked for was refused. */
 const calm = () => page.evaluate(() => [visualViewport!.scale, getSelection()!.toString(), ((window as { menu?: boolean[] }).menu ?? []).every(Boolean)]);
-/** The camera's panning, which ?pan= keeps for the next page, back once `body` ran in each. */
-async function eachPan(body: (pan: string) => Promise<void>) {
-  try {
-    for (const pan of ["camera", "native"]) await body(pan);
-  } finally {
-    // after a failure a reload or Back can still be under way, which a goto then fails on
-    for (let i = 0; i < 3; i++) {
-      await sleep(1500);
-      if (await page.goto(`http://localhost:${WEB}/?demo&pan=camera`).then(() => true, () => false)) break;
-    }
-  }
-}
-
-test("E8 on android: a double tap on the board zooms nothing", { skip }, () => eachPan(async (pan) => {
-  await sample(pan);
+test("E8 on android: a double tap on the board zooms nothing", { skip }, async () => {
+  await sample();
   const was = await calm(), scale = was[0] as number, spot = await bare();
   // the touchscreen's points are the page's at its own size
   const at = { x: spot.x * scale, y: spot.y * scale };
@@ -323,17 +310,17 @@ test("E8 on android: a double tap on the board zooms nothing", { skip }, () => e
   await sleep(80);
   await tap(at);
   await sleep(800);
-  assert.deepEqual(await calm(), was, pan);
-}));
+  assert.deepEqual(await calm(), was);
+});
 
-test("E8 on android: a long press on the board or a card selects nothing and brings no menu", { skip }, () => eachPan(async (pan) => {
+test("E8 on android: a long press on the board or a card selects nothing and brings no menu", { skip }, async () => {
   for (const [what, at] of [["the board", bare], ["a card", () => middleOf(page, "Plan the offsite")]] as const) {
-    await sample(pan);
+    await sample();
     await tap(await at(), 1200);
     await sleep(800);
-    assert.deepEqual([await calm(), phonesMenu()], [[1, "", true], null], `${what}, ${pan}`);
+    assert.deepEqual([await calm(), phonesMenu()], [[1, "", true], null], what);
   }
-}));
+});
 
 /** A note on the page that a reload or leaving it takes away. */
 const stay = () => page.evaluate(() => void ((window as { here?: boolean }).here = true));
@@ -351,13 +338,11 @@ test("E7 on android: pulling the board down reloads nothing", { skip }, async ()
   do await down();
   while (!await page.waitForFunction(() => !("here" in window), null, { timeout: 4000 }).catch(() => null) && ++pulls < 4);
   assert.ok(pulls < 4, "no pull reloads a bare page");
-  await eachPan(async (pan) => {
-    await sample(pan);
-    await stay();
-    for (let i = 0; i <= pulls + 1; i++) await down();
-    await sleep(2000);
-    assert.deepEqual(await here(), [true, `?demo&pan=${pan}`], pan);
-  });
+  await sample();
+  await stay();
+  for (let i = 0; i <= pulls + 1; i++) await down();
+  await sleep(2000);
+  assert.deepEqual(await here(), [true, "?demo"]);
 });
 
 /** The first board this Chrome keeps, opened from the list of boards, or by the app, which had it open last. */

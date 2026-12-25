@@ -12,7 +12,7 @@ const open = demo();
 const ID = "c-hiring", LANE = "l-todo";
 const PHONE = { hasTouch: true, viewport: { width: 390, height: 780 } };
 
-/** Where the board is on the screen, by a lane of it, and each card in it: a native board's camera is its scroll. */
+/** Where the board is on the screen, by a lane of it, and each card in it. */
 const drawn = (page: Page, id: string) => page.evaluate(([id, lane]) => {
   const r = document.querySelector(`[data-id="${id}"]`)!.getBoundingClientRect();
   return {
@@ -29,28 +29,19 @@ const drag = (finger: BrowserDevice, { x, y }: Point, dy: number, hold = 16) => 
   [16, "up", [[0, { x, y: y + dy }]]],
 ]);
 
-/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board: `still` alone may see a native
- * board's coast stand on a busy page, so its end is awaited too. A short one: a native board
- * coasts by the page's pace, and after 120 points the card at times lay under the top bar, which took the next touch. */
-async function scrolls(page: Page, finger: BrowserDevice, id: string, seen = true) {
+/** A swipe up begun on card `id` leaves every card in its place, and scrolls the board. */
+async function scrolls(page: Page, finger: BrowserDevice, id: string) {
   await still(page);
   const was = await drawn(page, id);
-  // a finger down before the browser's own scroll has ended catches the board, and pans it whatever it goes on to do
-  const coasts = seen && await page.evaluate(() => {
-    const board = document.getElementById("board")!;
-    board.addEventListener("scrollend", () => (board.dataset.ended = ""), { once: true });
-    return board.classList.contains("native");
-  });
   await drag(finger, was.at, -80);
-  if (coasts) await page.waitForFunction(() => "ended" in document.getElementById("board")!.dataset);
   await still(page);
   const now = await drawn(page, id);
   assert.deepEqual(now.places, was.places);
-  if (seen) assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
+  assert.ok(now.board < was.board - 60, `the board went from ${was.board} to ${now.board}`);
 }
 
 for (const engine of ENGINES) {
-  for (const pan of ["camera", "native"]) test(`on a phone, a swipe on a card just dropped scrolls the board, and a hold moves it again, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  test(`on a phone, a swipe on a card just dropped scrolls the board, and a hold moves it again, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const finger = new BrowserDevice(engine, page);
     const carry = async () => {
       await still(page);
@@ -61,8 +52,7 @@ for (const engine of ENGINES) {
       if (place === was.places[ID]) assert.fail(`the card stayed at ${place}, held at ${JSON.stringify(was.at)}: ${JSON.stringify((await page.evaluate(readFlight))?.entries.filter(([, kind]) => kind === "input"))}`);
     };
     await carry();
-    // WebKit's and Firefox's fingers are pointer events dispatched to the page, which a browser's own panning ignores
-    await scrolls(page, finger, ID, pan === "camera" || engine === "chromium");
+    await scrolls(page, finger, ID);
     await carry();
   }, PHONE));
 
@@ -78,7 +68,7 @@ for (const engine of ENGINES) {
   }, PHONE));
 
   for (const under of [true, false]) for (const [pace, ms] of [["quickly", 0], ["slowly", 700]] as const) test(`on a phone, Duplicate tapped two and three times ${pace} makes a copy each time, ${under ? "a" : "no"} card under the button, in ${engine}`, async () => {
-    for (const taps of [2, 3]) await open(engine, "?demo&pan=camera", async (page) => {
+    for (const taps of [2, 3]) await open(engine, "?demo", async (page) => {
       const finger = new BrowserDevice(engine, page);
       const card = await drawn(page, ID);
       await page.touchscreen.tap(card.at.x, card.at.y);

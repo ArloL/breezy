@@ -127,12 +127,12 @@ jobs:
         name: plants-L5-L6
         path: build/plants
     # the browsers' whole set on a Mac, whose WebKit is nearer to the iPhone's than Linux's: the platform rows and trace
-    # replays and native panning, which Main plays on Linux for every pull request, with a Mac's own keys here, and the
+    # replays, which Main plays on Linux for every pull request, with a Mac's own keys here, and the
     # cases only macOS can play among them
-    - name: Platform rows, trace replays and native panning
+    - name: Platform rows and trace replays
       if: ${{ !cancelled() }}
       timeout-minutes: 25
-      run: node --test --test-force-exit scenarios/platform/*.test.ts scenarios/native.e2e.ts
+      run: node --test --test-force-exit scenarios/platform/*.test.ts
     # passing too, as a failure is read against a pass; after the page tests, which leave a red case's record there
     - if: ${{ always() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -367,7 +367,6 @@ jobs:
     # what touches the iPhone: idb's companion, from mise.ios.toml, and uv for scripts/sim-hid.py's fb-idb
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - name: Boot an iPhone
-      id: boot
       timeout-minutes: 15
       run: node scripts/ios.ts ${{ matrix.kind == 'ios-home' && '--home' || '' }}
     - name: Scenarios on iOS
@@ -375,11 +374,6 @@ jobs:
       env:
         SCENARIO_PAIRS: ${{ matrix.kind }}:chromium chromium:${{ matrix.kind }}
       run: node --test --test-force-exit scenarios/browsers.e2e.ts
-    # Safari's own panning under Breezy's pinch, holds and drags, whatever the scenarios above came to
-    - name: Native panning on iOS
-      if: ${{ !cancelled() && matrix.kind == 'ios-safari' && steps.boot.outcome == 'success' }}
-      timeout-minutes: 10
-      run: node --test --test-force-exit scenarios/native-ios.e2e.ts
     # a passing job's too, as the control (#414)
     - name: Keep what CoreSimulator says of an iPhone going down
       if: ${{ always() }}
@@ -395,13 +389,6 @@ jobs:
         if-no-files-found: ignore
         name: scenarios-${{ matrix.kind }}-${{ matrix.slug }}
         path: build/scenarios
-    # a failing case's flight recording and screen, apart from the cases' records that the report compares
-    - if: ${{ !cancelled() && matrix.kind == 'ios-safari' }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        if-no-files-found: ignore
-        name: native-ios-${{ matrix.slug }}
-        path: build/native-ios
   feel:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'measures' }}
     runs-on: ubuntu-latest

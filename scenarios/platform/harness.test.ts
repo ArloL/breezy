@@ -87,20 +87,3 @@ test("a camera whose browser draws no frame has not stood still", () => inTime(a
   }
 }, 30_000));
 
-test("a native board still scrolling has not stood still", () => inTime(async () => {
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    await page.setContent('<div class="native" style="overflow: auto; height: 100px"><div class="world" style="height: 1000px"></div></div>');
-    await still(page);
-    // as a coast, which leaves the camera's transform alone
-    await page.evaluate(() => {
-      const board = document.querySelector(".native")!, step = () => void (++board.scrollTop < 30 && requestAnimationFrame(step));
-      step();
-    });
-    await still(page);
-    assert.equal(await page.evaluate(() => document.querySelector(".native")!.scrollTop), 30);
-  } finally {
-    await browser.close();
-  }
-}));

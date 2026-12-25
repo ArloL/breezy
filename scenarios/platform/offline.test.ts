@@ -39,10 +39,10 @@ const bar = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#
   return { x, y, width, height };
 }));
 
-each("a board shows that its server is out of reach until it is back, not as it connects", async (page, pan) => {
+each("a board shows that its server is out of reach until it is back, not as it connects", async (page) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await serve(page);
-  await keeping(page, pan, [[0, 0]], undefined, true);
+  await keeping(page, [[0, 0]], undefined, true);
   await pick(page, "Kept");
   await page.evaluate(async () => {
     const { chip } = (await import("/presence.js" as string)) as typeof import("../../web/presence.ts");
@@ -65,9 +65,9 @@ each("a board shows that its server is out of reach until it is back, not as it 
   assert.deepEqual(await bar(page), before);
 });
 
-each("a board on this device alone shows nothing of a server out of reach", async (page, pan) => {
+each("a board on this device alone shows nothing of a server out of reach", async (page) => {
   await serve(page);
-  await keeping(page, pan, [[0, 0]]);
+  await keeping(page, [[0, 0]]);
   // a space beside it, whose server is out of reach
   await page.evaluate(async () => {
     const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");

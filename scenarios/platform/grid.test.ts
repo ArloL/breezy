@@ -8,7 +8,7 @@ import { demo, ENGINES } from "./page.ts";
 
 const open = demo();
 
-for (const engine of ENGINES) test(`a zoom changes no background of the board, and draws its dots, in ${engine}`, () => open(engine, "?demo&pan=camera", async (page) => {
+for (const engine of ENGINES) test(`a zoom changes no background of the board, and draws its dots, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const now = () => page.evaluate(() => {
     const board = document.getElementById("board")!, grid = board.querySelector<HTMLCanvasElement>(".grid")!;
     const at = [board, ...board.querySelectorAll<HTMLElement>(".grid, .world, .lanes, .cards")].map((e) => {
@@ -89,8 +89,8 @@ async function scrolls(page: Page) {
   return { x: to.x - from.x, y: to.y - from.y };
 }
 
-for (const engine of ENGINES) for (const pan of ["camera", "native"])
-  test(`a new board opened from the list has its dots over the whole window, and stays put at a small scroll, panning by ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+for (const engine of ENGINES)
+  test(`a new board opened from the list has its dots over the whole window, and stays put at a small scroll, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const wrong: string[] = [];
     const look = async (what: string) => {
       const { bare: n, of } = await bare(page), { x, y } = await scrolls(page);

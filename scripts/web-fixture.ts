@@ -1,16 +1,15 @@
-// Replays the owner's reference strokes into a Firefox that Playwright launches, never the owner's, native panning on or
-// off, and keeps each page's frames for the rules over frames (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md,
+// Replays the owner's reference strokes into a Firefox that Playwright launches, never the owner's, and keeps each page's frames for the rules over frames (docs/superpowers/plans/2026-11-26-breezy-feel-levels.md,
 // Task 3), as scripts/frames-fixture.ts does for the Mac app:
 //
-//   node scripts/web-fixture.ts --build <name> [--pan native|camera] [--strokes <dir>] [--only <prefix>] [--list a,b] [--smoke] [--wide] [--repeats 1]
+//   node scripts/web-fixture.ts --build <name> [--strokes <dir>] [--only <prefix>] [--list a,b] [--smoke] [--wide] [--repeats 1]
 //
 // --list captures just those strokes again, as a calibration that failed names them (web/test/feel-levels.test.ts).
 //
 // The site is built and served here. Each stroke opens the reference's empty board where the stroke began, in a view of
 // the reference's size, as Breezy/Support/Replay.swift places it, and is posted as fresh events by
 // scripts/post-stroke.swift, moved from the reference's view onto the page's. The first replay goes to
-// scripts/test/fixtures/web-pinch/<build>-<pan>/<stroke>.json, the others to build/web-pinch/<build>-<pan>-<n>/; with
-// three or more, each stroke's spread, how far its repeats' zoom parted, goes to …/<build>-<pan>-spread.json. Replays
+// scripts/test/fixtures/web-pinch/<build>-camera/<stroke>.json, the others to build/web-pinch/<build>-camera-<n>/; with
+// three or more, each stroke's spread, how far its repeats' zoom parted, goes to …/<build>-camera-spread.json. Replays
 // move the cursor and take the front window: leave the Mac alone while they run.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -50,7 +49,7 @@ export function offsetOf([x, y, , h]: number[], inner: { x: number; y: number })
 }
 
 /** `t` from the frame before `from` on, the page's clock: the stroke and the state it began in, not the page's setup.
- * Until #384, camera mode took in a view opened past the board's edge only at its first rest, which the rules read as
+ * Until #384, the page took in a view opened past the board's edge only at its first rest, which the rules read as
  * grey and a flicker before the gesture. */
 export function strokeOf(t: FrameTrack, from: number): FrameTrack {
   const i = t.rows.findIndex((r) => (r[0] ?? 0) >= from);
@@ -91,8 +90,8 @@ export function mergeSpread(old: Record<string, number>, now: Record<string, num
 async function main() {
   const repo = new URL("..", import.meta.url).pathname;
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-  const build = arg("--build"), pan = arg("--pan") ?? "native";
-  if (!build || !["native", "camera"].includes(pan)) throw new Error("usage: web-fixture.ts --build <name> [--pan native|camera] [--strokes <dir>] [--only <prefix>] [--smoke] [--repeats 1]");
+  const build = arg("--build");
+  if (!build) throw new Error("usage: web-fixture.ts --build <name> [--strokes <dir>] [--only <prefix>] [--smoke] [--repeats 1]");
   const strokes = arg("--strokes") ?? join(repo, "scripts/reference-strokes/pinches"), only = arg("--only") ?? "", repeats = Number(arg("--repeats") ?? 1);
   const smoke = process.argv.includes("--smoke"), list = arg("--list")?.split(",");
   // --wide: a board as wide as the reference app's, for pans that travel past an empty board's edge (web/sample.ts)
@@ -146,7 +145,7 @@ async function main() {
       const s: Stroke = JSON.parse(readFileSync(join(strokes, name), "utf8")), kept: FrameTrack[] = [];
       for (let n = 1; n <= repeats; n++) {
         const c = startCam(s);
-        await page.goto(`http://localhost:58571/?reference=${c.x},${c.y},${c.zoom}&pan=${pan}${wide}`);
+        await page.goto(`http://localhost:58571/?reference=${c.x},${c.y},${c.zoom}${wide}`);
         await page.waitForFunction(() => (globalThis as { breezyFlight?: unknown }).breezyFlight, null, { timeout: 15_000 });
         await front();
         const inner = await page.evaluate(() => ({ x: (window as unknown as { mozInnerScreenX: number }).mozInnerScreenX, y: (window as unknown as { mozInnerScreenY: number }).mozInnerScreenY }));
@@ -164,7 +163,7 @@ async function main() {
         if (!t) throw new Error(`${name}: the page kept no frames`);
         if (Date.now() - since <= 1500) throw new Error(`${name}: the view never stood still in 20 s`);
         if (missed(t, began, said)) throw new Error(`${name}: ${said}, and no frame after it took any: the page never got the stroke`);
-        const dir = n === 1 ? join(repo, "scripts/test/fixtures/web-pinch", `${build}-${pan}`) : join(repo, "build/web-pinch", `${build}-${pan}-${n}`);
+        const dir = n === 1 ? join(repo, "scripts/test/fixtures/web-pinch", `${build}-camera`) : join(repo, "build/web-pinch", `${build}-camera-${n}`);
         mkdirSync(dir, { recursive: true });
         t = strokeOf(t, began);
         const posted = postedAt(said, origin), w = (await wheels()).filter(([at]) => at >= (t.rows[0]?.[0] ?? 0));
@@ -175,7 +174,7 @@ async function main() {
       const up = (say: string) => Number(/up to ([0-9.]+)/.exec(say)?.[1] ?? 0);
       if (kept.length >= 3) spread[name.replace(".json", "")] = Math.round(Math.max(0, ...kept.slice(1).flatMap((k) => curve(k, kept[0], "zoom", 0).map((f) => up(f.say)))) * 1000) / 1000;
     }
-    const sp = join(repo, "scripts/test/fixtures/web-pinch", `${build}-${pan}-spread.json`);
+    const sp = join(repo, "scripts/test/fixtures/web-pinch", `${build}-camera-spread.json`);
     if (Object.keys(spread).length) writeFileSync(sp, JSON.stringify(mergeSpread(existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : {}, spread), null, 1) + "\n");
   } finally {
     await browser.close();

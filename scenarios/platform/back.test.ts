@@ -137,15 +137,9 @@ each("the list's button and a board picked in the same moment leave no trail", a
   await leaves(page, before);
 });
 
-each("the panning switched, which loads the page again, leaves no trail", async (page, before, site) => {
-  // its address says how, which the switch takes out
-  await page.goto("about:blank");
-  await page.goto(before);
-  await page.goto(`${site}?pan=camera`);
-  await loaded(page);
+each("the page loaded again on a board leaves no trail", async (page, before) => {
   await pick(page);
-  await page.click('[data-act="more"]');
-  await Promise.all([page.waitForEvent("load"), page.click('[data-act="pan-mode"]')]);
+  await page.reload();
   await loaded(page);
   await shows(page, "board");
   await page.mouse.click(20, 780);
@@ -168,8 +162,8 @@ each("an app that starts on the board last open has the list behind it once anyt
 });
 
 // Playwright's Firefox is no phone
-for (const engine of ENGINES.filter((e) => e !== "firefox")) for (const pan of ["camera", "native"]) test(`a tap on a phone puts the list behind the board the app started on, panning by ${pan}, in ${engine}`, () => open(engine, "?demo", async (page) => {
-  const site = new URL(`/?pan=${pan}`, page.url()).href;
+for (const engine of ENGINES.filter((e) => e !== "firefox")) test(`a tap on a phone puts the list behind the board the app started on, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  const site = new URL("/", page.url()).href;
   await page.goto(site);
   await loaded(page);
   await pick(page);

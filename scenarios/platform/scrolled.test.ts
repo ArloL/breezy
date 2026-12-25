@@ -1,6 +1,6 @@
 // The board's own box and the page stay where they are while text is typed faster than the camera follows, on a phone,
 // in headless Chromium, Firefox and WebKit: a browser scrolls any box it can to the caret, and what is drawn then lies
-// off from where taps are taken. A native board's scroll is its camera, and is the browser's to move: not tried here.
+// off from where taps are taken.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";

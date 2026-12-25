@@ -58,11 +58,8 @@ const doubleTap = (engine: Engine, page: Page, p: Point) => new BrowserDevice(en
 for (const engine of ENGINES) for (const [phone, s] of [["a Pixel", ANDROID], ["an iPhone 13 mini", MINI]] as const) {
   const options = { hasTouch: true, viewport: { width: s.w, height: s.h } };
   // 18 lines fit until the keyboard is up
-  for (const pan of ["camera", "native"]) for (const lines of [40, 18]) {
-    // Chromium's own double tap on a native board then selects the word under the finger, off by what the board moved to
-    // show the card whole
-    if (engine === "chromium" && pan === "native" && lines === 18) continue;
-    test(`a double tap near the top of a card of ${lines} lines leaves the caret and the board there, on ${phone}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+  for (const lines of [40, 18]) {
+    test(`a double tap near the top of a card of ${lines} lines leaves the caret and the board there, on ${phone}, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await grown(page, lines);
     const p = await middleOf(page, "line 13", ID);
     await doubleTap(engine, page, p);

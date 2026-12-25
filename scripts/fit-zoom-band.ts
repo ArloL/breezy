@@ -1,5 +1,5 @@
 // Fits the trackpad pinch's zoom band, how far past a limit it stretches and how fast it springs back, to AppKit's
-// replays of the owner's pinches that pass a limit: each stroke's camera-mode capture replayed through level 2
+// replays of the owner's pinches that pass a limit: each stroke's capture replayed through level 2
 // (web/test/helpers/stroke-replay.ts), its zoom held to AppKit's frame by frame (scripts/frames/gaps.ts's zoomGap).
 //
 //   node scripts/fit-zoom-band.ts

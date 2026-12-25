@@ -181,8 +181,8 @@ async function rested(page: Page) {
 const ID = "c-hiring", LONG = Array.from({ length: 61 }, (_, i) => `line ${i + 10} of it${i % 3 ? "" : ", which goes on for longer than the card is wide"}`).join("\n");
 const SIZES = { "a wide window": { viewport: { width: 1600, height: 1000 } }, "an iPhone 13 mini": { viewport: { width: 375, height: 664 }, hasTouch: true } };
 // a wide window differs from a phone's in no more than what fits, so that one browser does for it
-const VIEWS = [["chromium", "a wide window", "camera"], ...ENGINES.flatMap((e) => ["camera", "native"].map((pan) => [e, "an iPhone 13 mini", pan] as const))] as const;
-for (const [engine, where, pan] of VIEWS) test(`a search shows its hit wherever it is in a card longer than the window, on its front and its back, on ${where}, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+const VIEWS = [["chromium", "a wide window"], ...ENGINES.map((e) => [e, "an iPhone 13 mini"] as const)] as const;
+for (const [engine, where] of VIEWS) test(`a search shows its hit wherever it is in a card longer than the window, on its front and its back, on ${where}, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const write = async (side: "front" | "notes", text: string) => {
     await page.waitForFunction((side) => document.activeElement?.classList.contains(side), side);
     await page.keyboard.press("ControlOrMeta+a");
@@ -195,7 +195,7 @@ for (const [engine, where, pan] of VIEWS) test(`a search shows its hit wherever 
   await ends(page, ID);
   // typed on as fast as here, before the board and the turn rest, Chromium and Firefox scroll the board's own element, and
   // it stays so: a bug of its own
-  if (pan === "camera") await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
+  await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
   /** Where the card's top is once the hit `q` shows, and that it does. */
   const find = async (q: string, how = "") => {
     await page.fill("#find input", q);
@@ -228,7 +228,6 @@ for (const [engine, where, pan] of VIEWS) test(`a search shows its hit wherever 
   for (const q of ["line 14", "line 40", "note 70", "note 40"]) await finds(q);
   const from = await finds("line 66");
   const to = await finds("line 65");
-  // WebKit's native board settles a pixel off
   if (from !== undefined && to !== undefined) assert.ok(Math.abs(to - from) <= 1, `the board went from ${from} to ${to} for a hit in view`);
   if (where !== "a wide window") {
     await page.setViewportSize({ width: 375, height: 352 });
@@ -244,7 +243,7 @@ for (const [engine, where, pan] of VIEWS) test(`a search shows its hit wherever 
 // Zoomed past about 149 % a phone's window is narrower than a card, and a hit at a line's start was cut off at the left: a
 // caret there may be measured at the end of the line before, after a line break in Firefox, and at a wrap in Chromium too.
 const WORDS = Array.from({ length: 40 }, (_, i) => Array.from({ length: 9 }, (_, j) => `w${i + 10}${"abcdefghi"[j]}`).join(" ")).join("\n");
-for (const engine of ENGINES) test(`a search shows a hit at a line's start and at a wrap, on either side of a long card at any zoom, and pans no more than it must, in ${engine}`, () => open(engine, "?demo&pan=camera", async (page) => {
+for (const engine of ENGINES) test(`a search shows a hit at a line's start and at a wrap, on either side of a long card at any zoom, and pans no more than it must, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await doubleClick(page, await middleOf(page, "hiring", ID));
   for (const side of ["front", "notes"]) {
     if (side === "notes") await page.keyboard.press("Tab");
@@ -301,7 +300,7 @@ for (const engine of ENGINES) test(`a search shows a hit at a line's start and a
 }, { viewport: { width: 390, height: 780 }, hasTouch: true }));
 
 // as iOS scrolls the page under its keyboard, which no headless browser has, and the page made shorter for the keyboard
-for (const engine of ENGINES) for (const pan of ["camera", "native"]) test(`a search shows its hit in a long card while the page is scrolled up under its keyboard, panning ${pan}, in ${engine}`, () => open(engine, `?demo&pan=${pan}`, async (page) => {
+for (const engine of ENGINES) test(`a search shows its hit in a long card while the page is scrolled up under its keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await doubleClick(page, await middleOf(page, "hiring", ID));
   await page.waitForFunction(() => document.activeElement?.classList.contains("front"));
   await page.keyboard.press("ControlOrMeta+a");
@@ -404,7 +403,7 @@ for (const engine of ENGINES) test(`after Esc in Find ⌫ takes the card found, 
   await page.waitForSelector(`.cards > .card[data-id="${LOWER}"]`, { state: "detached" });
 }));
 
-for (const engine of ENGINES) test(`Find's count, line and arrows follow the board while the view stays, in ${engine}`, () => open(engine, "?demo&pan=camera", async (page) => {
+for (const engine of ENGINES) test(`Find's count, line and arrows follow the board while the view stays, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const bar = () => page.evaluate(() => ({
     count: document.querySelector("#find .count")!.textContent,
     none: Boolean(document.querySelector("#find-none")!.textContent),
