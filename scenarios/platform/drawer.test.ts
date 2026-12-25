@@ -65,29 +65,70 @@ each("the drawer is open at first, stands beside the board, and its button hides
   alike(await rested(page), was, "loaded again with the drawer");
 });
 
-each("sliding, the drawer and the board go as one, never change the zoom, and turned about on the way lose nothing", async (page) => {
+// as on a slow machine too, whose frames come late, and one very late
+for (const [how, late] of [["", []], [", its frames late", [0, 250, 90, 90, 90]]] as const) each(`sliding, the drawer and the board go as one, never change the zoom, and turned about on the way lose nothing${how}`, async (page) => {
   await pick(page, "Sample");
   const was = await rested(page);
-  const frames = page.evaluate((text) => new Promise<{ edge: number; x: number; w: number }[]>((done) => {
-    const out: { edge: number; x: number; w: number }[] = [], card = [...document.querySelectorAll(".cards > .card")].find((c) => c.textContent!.includes(text))!;
-    const t0 = performance.now(), look = () => {
-      const list = document.querySelector("#boards")!.getBoundingClientRect(), r = card.getBoundingClientRect();
-      out.push({ edge: list.width ? list.right : 0, x: r.x, w: r.width });
-      if (performance.now() - t0 < 900) requestAnimationFrame(look);
-      else done(out);
+  if (late.length) await page.evaluate(async () => {
+    const { View } = (await import("/view.js" as string)) as typeof import("../../web/view.ts"), { takeIn } = View.prototype;
+    // the click's own work is slow too, once the drawer was told to slide
+    View.prototype.takeIn = function (cam) {
+      for (const t = performance.now(); performance.now() - t < 60;);
+      takeIn.call(this, cam);
     };
+  });
+  const frames = page.evaluate(([text, late]) => new Promise<{ edge: number; x: number; w: number }[]>((done) => {
+    const out: { edge: number; x: number; w: number }[] = [], card = [...document.querySelectorAll(".cards > .card")].find((c) => c.textContent!.includes(text))!;
+    const t0 = performance.now();
+    let slid = 0;
+    // in a task of its own, once all that a frame moves has moved
+    const look = () => setTimeout(() => {
+      const list = document.querySelector("#boards")!.getBoundingClientRect(), r = card.getBoundingClientRect(), t = performance.now();
+      out.push({ edge: list.width ? list.right : 0, x: r.x, w: r.width });
+      if ("sliding" in document.body.dataset) for (const ms = late[slid++] ?? 0; performance.now() - t < ms;);
+      if (t - t0 < 1500) requestAnimationFrame(look);
+      else done(out);
+    });
     requestAnimationFrame(look);
-  }), CARD);
+  }), [CARD, late] as const);
   await toggle(page);
   const seen = await frames;
   assert.ok(seen.some((f) => f.edge > 5 && f.edge < WIDTH - 5), "it slides");
   for (const f of seen) {
     assert.ok(Math.abs(f.w - was.w!) < 0.1, `a card ${f.w} wide, ${was.w} before`);
-    assert.ok(Math.abs(f.x - f.edge - (was.x! - WIDTH)) < 40, `the card at ${f.x} with the drawer's edge at ${f.edge}`);
+    assert.ok(Math.abs(f.x - f.edge - (was.x! - WIDTH)) < 2, `the card at ${f.x} with the drawer's edge at ${f.edge}; edge and gap by frame: ${JSON.stringify(seen.filter((s) => s.edge).map((s) => [s.edge, s.x - s.edge - (was.x! - WIDTH)].map(Math.round)))}`);
   }
   for (let i = 0; i < 3; i++) await toggle(page);
   await page.waitForFunction(() => !("sliding" in document.body.dataset));
   alike(await rested(page), was, "after three more", { x: 0, y: 0 });
+}, { reducedMotion: "no-preference" });
+
+each("as the drawer slides, what the bars hold goes straight from where it stands to where it will stand", async (page) => {
+  await pick(page, "Sample");
+  await page.click('#top [data-act="search"]');
+  await rested(page);
+  for (const way of ["closing", "opening"]) {
+    const places = page.evaluate(() => new Promise<Record<string, number[]>>((done) => {
+      const out: Record<string, number[]> = {};
+      let slid = false;
+      const look = () => setTimeout(() => {
+        for (const what of ['#top [data-act="boards"]', '#top [data-act="more"]', '#bottom [data-act="add"]', "#find .field", "#find > :last-child"]) {
+          const r = document.querySelector(what)!.getBoundingClientRect();
+          for (const side of ["left", "right"] as const) (out[`${what} ${side}`] ??= []).push(r[side]);
+        }
+        const sliding = "sliding" in document.body.dataset;
+        if (slid && !sliding) done(out);
+        else requestAnimationFrame(look);
+        slid ||= sliding;
+      });
+      look();
+    }));
+    await toggle(page);
+    for (const [what, xs] of Object.entries(await places)) {
+      const by = Math.sign(xs.at(-1)! - xs[0]!), back = xs.findIndex((x, i) => i && (by ? (x - xs[i - 1]!) * by < -0.5 : Math.abs(x - xs[0]!) > 0.5));
+      assert.equal(back, -1, `${way}, ${what} goes ${xs.map(Math.round)}`);
+    }
+  }
 }, { reducedMotion: "no-preference" });
 
 each("a click shows a board where it was left, Back the one shown before, past one deleted, and then leaves", async (page, before) => {

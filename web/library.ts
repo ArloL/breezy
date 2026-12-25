@@ -16,7 +16,7 @@ import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import * as R from "./rules.ts";
-import { BESIDE, drawerWidth, setDrawer } from "./drawer.ts";
+import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
 import type { Person } from "./presence.ts";
@@ -340,6 +340,7 @@ export class Library {
         view.takeIn(to);
         view.setCamera(to, true);
         this.app.revealEditing();
+        slideWith(view.camera);
       } else view.openAt(to);
       // where it is going, as a page loaded again at once may save nothing more
       this.keepPlace(to);
