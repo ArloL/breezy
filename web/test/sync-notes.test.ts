@@ -44,7 +44,10 @@ test("a failure is noted with its kind and how long it backs off, and a cycle it
   a.transport.online = false;
   a.edit(id, (x) => R.addCard(x, 0, 0));
   await a.engine.sync();
-  assert.deepEqual(notes.find(([w]) => w === "failed")?.[1], { kind: "offline", failures: 1, backoff: 5000, waiting: 1 });
+  // counted from the cycle's start, a few reads of the clock before
+  const { backoff, ...failed } = notes.find(([w]) => w === "failed")![1]!;
+  assert.deepEqual(failed, { kind: "offline", failures: 1, waiting: 1 });
+  assert.ok((backoff as number) > 7490 && (backoff as number) <= 7500, `${backoff}`);
   await a.engine.sync();
   assert.equal(notes.at(-1)?.[0], "skipped");
   assert.equal(notes.at(-1)?.[1]?.why, "backing off");

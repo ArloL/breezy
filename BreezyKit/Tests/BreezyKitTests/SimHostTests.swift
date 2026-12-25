@@ -148,14 +148,14 @@ private func subprocess(_ url: URL) async throws -> [String] {
     #expect(late.contains(#""out":[]"#))
   }
 
-  @MainActor @Test func aRequestTheHubNeverAnswersTimesOutAfter20s() async {
+  @MainActor @Test func aRequestTheHubNeverAnswersTimesOutAfter5sAndAMomentForWhatItSends() async {
     let host = SimHost(root: FileManager.default.temporaryDirectory.appendingPathComponent("sim-test-\(UUID().uuidString)"))
     defer { host.close() }
     _ = await host.handle(#"{"cmd":"new","dev":0,"me":{"device":"AQEBAQEBAQEBAQEBAQEBAQ","name":"A"},"seed":1}"#)
     _ = await host.handle(#"{"cmd":"op","dev":0,"op":{"op":"newSpace","server":"http://127.0.0.1:8080/sync.php","name":"S"}}"#)
-    _ = await host.handle(#"{"cmd":"time","t":19999}"#)
+    _ = await host.handle(#"{"cmd":"time","t":4999}"#)
     #expect(!(await host.handle(#"{"cmd":"fire","dev":0}"#)).contains("http-cancel"))
-    _ = await host.handle(#"{"cmd":"time","t":20000}"#)
+    _ = await host.handle(#"{"cmd":"time","t":5100}"#)
     #expect(await host.handle(#"{"cmd":"fire","dev":0}"#).contains(#""ev":"http-cancel","req":1"#))
     #expect(await host.handle(#"{"cmd":"state","dev":0}"#).contains(#""status":"unreachable""#))
   }

@@ -125,7 +125,7 @@ The status reads "Synced just now", "Offline — 3 changes waiting", "Can't reac
 
 | Problem | Behaviour |
 |---|---|
-| network failure, timeout, 5xx | pending changes wait; retry after 5 s, doubling to 60 s |
+| network failure, timeout, 5xx | pending changes wait; retried by the second 5 s poll after, about 10 s on, however often it failed, as nothing tells of the server's return (#507, #523); a request unanswered for 5 s, and 1 ms more for every 20 bytes it sends, is given up |
 | 401 | syncing stops; "Not in this space any more"; local boards stay; Join Space starts again |
 | a record fails to decrypt or parse | skipped and counted ("2 unreadable changes"); the cursor moves on |
 | a record's `format` is newer than the app | kept unapplied; "Update Breezy to see all changes"; unknown fields in a known format are kept and ignored |

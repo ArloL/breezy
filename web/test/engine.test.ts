@@ -705,6 +705,37 @@ test("a stalled request is sent again at once, twice, then backs off", async () 
   assert.deepEqual(a.store.pending(), []);
 });
 
+test("a server that cannot be reached is asked again by the second poll after each failure, however many, told offline or not, and however long the failure took", async () => {
+  // #507, #523: nothing tells of a server's return, or of a dead line's; the wait grew to a minute
+  for (const told of [false, true]) {
+    for (const silent of [0, 5000]) {
+      const { a, id } = await pair(newID);
+      let steady = 0;
+      const engine = new SyncEngine(a.store, { transport: () => a.transport, now: () => 1_000_000, clock: () => steady });
+      if (told) a.transport.online = false;
+      else a.transport.failure = "unreachable";
+      // unanswered for 5 s, as on a dead line: the poll that came meanwhile asks for another cycle
+      a.transport.beforePush = async () => {
+        if (silent) void engine.sync();
+        steady += silent;
+      };
+      a.edit(id, (x) => R.addCard(x, 0, 0));
+      await engine.sync();
+      for (let i = 0; i < 8; i++) {
+        a.transport.calls = 0;
+        if (!silent) {
+          steady += 5000;
+          await engine.sync();
+          assert.equal(a.transport.calls, 0, "the first poll after");
+        }
+        steady += 5000;
+        await engine.sync();
+        assert.equal(a.transport.calls, 1, "the second, and no cycle at once for the poll that came meanwhile");
+      }
+    }
+  }
+});
+
 test("a back-off waits on the steady clock: a wall clock set back holds back no retry", async () => {
   const { a, id } = await pair(newID);
   let wall = 1_000_000, steady = 0;
@@ -715,7 +746,7 @@ test("a back-off waits on the steady clock: a wall clock set back holds back no 
   assert.equal(engine.status.state, "offline");
   a.transport.online = true;
   wall -= 3_600_000;
-  steady += 6_000;
+  steady += 10_000;
   await engine.sync();
   assert.deepEqual(a.store.pending(), []);
 });
