@@ -41,6 +41,80 @@ test("text edited on both sides ends as two cards", async () => {
   for (const d of [a, b]) assert.deepEqual(d.store.board(id).cards.map((c) => c.text).sort(), ["from a", "from b"]);
 });
 
+/** `a` and `b` with card `c` changed by both, `b` also having changed what is around it, and synced. */
+async function parted(at: [number, number], lanes: Board["lanes"], around: (b: Board) => void) {
+  const p = await pair(newID), c = p.a.store.board(p.id).cards[0].id;
+  p.a.edit(p.id, (x) => (Object.assign(x.cards[0], { x: at[0], y: at[1] }), x.lanes.push(...lanes)));
+  await p.a.engine.sync();
+  await p.b.engine.sync();
+  p.a.edit(p.id, (x) => (x.cards[0].text = "mine"));
+  p.b.edit(p.id, (x) => (around(x), (x.cards.find((k) => k.id === c)!.text = "theirs")));
+  await p.b.engine.sync();
+  return { ...p, c };
+}
+const other = (x: number, y: number) => ({ id: newID(), x, y, w: 240, text: "new", color: 1 });
+/** The other adds a card above one near the end of its lane. */
+const added = () => parted([24, 168], [{ id: newID(), x: 0, y: 0, w: 288, h: 240, title: "" }], (b) => {
+  Object.assign(b.cards[0], { y: 240 });
+  Object.assign(b.lanes[0], { h: 312 });
+  b.cards.push(other(24, 72));
+});
+
+test("the copy of a refused card is placed among all that came with it", async () => {
+  for (const [p, want] of [
+    [await added(), [24, 264]],
+    [await parted([0, 0], [], (b) => b.cards.push(other(264, 0))), [264, -72]],
+  ] as const) {
+    await p.a.engine.sync();
+    const copy = p.a.store.board(p.id).cards.find((c) => c.text === "mine")!;
+    assert.deepEqual([copy.x, copy.y], want);
+    assert.deepEqual(p.a.store.pending(), []);
+  }
+});
+
+test("a device ended at any point of a push refused keeps both texts, once each", async () => {
+  const { server, a, id } = await added(), ends: StoreState[] = [], before = server.snapshot();
+  const end = () => void ends.push(structuredClone(a.store.state));
+  a.engine.flushLocal = a.engine.persist = end as () => any;
+  await a.engine.sync();
+  assert.ok(ends.length > 4);
+  const { epoch } = server;
+  for (const state of ends.filter((s) => s.cursor <= before.version)) {
+    // as if nothing sent after that had come
+    Object.assign(server, { records: new Map(before.records), written: new Map(before.written), version: before.version, epoch });
+    const again = device(server);
+    again.store.state = state;
+    await again.engine.sync();
+    assert.deepEqual(again.store.board(id).cards.map((c) => c.text).sort(), ["mine", "new", "theirs"]);
+    assert.deepEqual(again.store.pending(), []);
+  }
+});
+
+test("a refused card beyond the page that came with the refusal is merged once", async () => {
+  const p = await parted([0, 0], [], () => {}), fill = () => p.b.store.createBoard("Big", { cards: Array.from({ length: 600 }, (_, i) => other(0, i * 24)), lanes: [] });
+  fill();
+  await p.b.engine.sync();
+  p.b.edit(p.id, (x) => (x.cards[0].text = "theirs still"));
+  await p.b.engine.sync();
+  await p.a.engine.sync();
+  assert.deepEqual(p.a.store.board(p.id).cards.map((c) => c.text).sort(), ["mine", "theirs still"]);
+  assert.equal(p.a.store.state.cursor, p.server.version);
+});
+
+test("a card refused three times is merged before the engine backs off", async () => {
+  const { a, b, id } = await pair(newID);
+  let n = 0;
+  a.transport.beforePush = async () => {
+    b.edit(id, (x) => (x.cards[0].x = 24 * ++n));
+    await b.engine.sync();
+  };
+  a.edit(id, (x) => (x.cards[0].color = 3));
+  await a.engine.sync();
+  assert.equal(a.engine.status.state, "unreachable");
+  assert.deepEqual(a.store.board(id).cards.map((c) => [c.x, c.color]), [[72, 3]]);
+  assert.equal(a.store.pending().length, 1);
+});
+
 test("offline changes wait and are counted", async () => {
   const { a, id } = await pair(newID);
   a.transport.online = false;
