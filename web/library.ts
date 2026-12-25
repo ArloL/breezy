@@ -262,8 +262,11 @@ export class Library {
       return c ? app.view.frontHeight(c.text, c.w) : 0;
     }, app.model.beside);
     const hide = () => {
+      // a page closed is hidden only after this: the step goes to the other tabs while it still can
+      if (this.tabs) app.hidden();
       this.keepPlace();
       this.binding?.flush();
+      this.tell();
       spaces.flushAll();
     };
     document.addEventListener("visibilitychange", () => document.hidden && hide(), { signal });
