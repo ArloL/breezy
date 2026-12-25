@@ -173,17 +173,32 @@ for (const engine of ENGINES) {
     assert.equal(parseInvite(text!)?.space, "A".repeat(22));
   }));
 
-  test(`Delete Board chosen by keys takes no second Enter, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`a board's dots open a menu of Rename and Delete, each with its own sheet, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await page.goto(new URL("/", page.url()).href);
     await loaded(page);
     await page.click(".boards-list li .edit");
-    await page.focus('#sheet [data-sheet="danger"]');
-    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.locator(".menu.board button:visible").allTextContents(), ["Rename Board", "Delete Board"]);
+    await page.click('[data-act="rename-board"]');
+    await asks(page, "Rename Board");
+    assert.deepEqual(await page.locator("#sheet button:visible").allTextContents(), ["Cancel", "Rename"]);
+    await page.click('#sheet [data-sheet="cancel"]');
+    await page.click(".boards-list li .edit");
+    await page.click('[data-act="delete-board"]');
     await asks(page, /^Delete/);
     assert.match((await page.textContent("#sheet .sheet-message"))!, /can’t be undone/);
+  }));
+
+  test(`a red button chosen by keys takes no second Enter, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.evaluate(async () => {
+      const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+      void ask({ title: "Delete?", ok: null, danger: "Delete" }).then(() => ask({ title: "Really?", ok: null, danger: "Delete" }));
+    });
+    await page.focus('#sheet [data-sheet="danger"]');
+    await page.keyboard.press("Enter");
+    await asks(page, "Really\\?");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(100);
-    assert.match((await title(page))!, /^Delete/);
+    assert.equal(await title(page), "Really?");
   }));
 
   test(`a report without a space says so, in ${engine}`, () => open(engine, "?demo", async (page) => {

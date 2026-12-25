@@ -247,6 +247,7 @@ const PAGE = `<script>
     el.dispatchEvent(new PointerEvent("pointerdown", at));
     el.dispatchEvent(new PointerEvent("pointerup", at));
   };
+  const tap = (el) => { const r = el.getBoundingClientRect(); press(el, r.x + r.width / 2, r.y + r.height / 2); };
   const escape = () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   async function toList() {
     if (document.body.dataset.screen === "board") {
@@ -311,8 +312,9 @@ const PAGE = `<script>
     }
     const row = rowOf(op.title);
     if (!row) return { skipped: true };
-    row.querySelector(".edit").click();
-    await until("the board's sheet", () => sheetTitle() === "Rename Board");
+    tap(row.querySelector(".edit"));
+    tap(document.querySelector('[data-act="' + (op.edit === "rename" ? "rename" : "delete") + '-board"]'));
+    await until("the board's sheet", () => sheetTitle()?.startsWith(op.edit === "rename" ? "Rename" : "Delete"));
     if (op.edit === "rename") {
       const input = document.querySelector("#sheet input");
       input.value = op.to;
@@ -320,8 +322,6 @@ const PAGE = `<script>
       clickSheet("ok");
       await until("the rename", () => rowOf(op.to));
     } else {
-      clickSheet("danger");
-      await until("the delete sheet", () => sheetTitle()?.startsWith("Delete"));
       clickSheet("danger");
       await until("the delete", () => !rowOf(op.title));
     }

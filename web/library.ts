@@ -78,6 +78,7 @@ export class Library {
   binding: Binding | null;
   session: Session | null;
   menuGroup: Group | null;
+  menuBoard = "";
   holds: GestureHolds;
   collabs: WeakMap<Group, Collab>;
   restack: (b: Board) => void;
@@ -409,8 +410,7 @@ export class Library {
       more.className = "edit";
       more.setAttribute("aria-label", `${g.name} options`);
       more.innerHTML = MORE;
-      more.addEventListener("pointerdown", () => this.pointMenu(more, g));
-      this.app.ui.menus.attach(more, document.querySelector<HTMLElement>(".menu.space")!);
+      this.attachMenu(more, ".menu.space", () => (this.menuGroup = g));
       header.append(more);
     }
     const ul = document.createElement("ul");
@@ -437,7 +437,10 @@ export class Library {
     edit.className = "edit";
     edit.setAttribute("aria-label", `Rename, move or delete ${title || "Untitled"}`);
     edit.innerHTML = MORE;
-    edit.addEventListener("click", () => this.edit(id));
+    this.attachMenu(edit, ".menu.board", () => {
+      this.menuBoard = id;
+      document.querySelector<HTMLElement>('[data-act="move-board"]')!.hidden = this.spaces.groups().length < 2;
+    });
     li.dataset.board = id;
     const people = document.createElement("span");
     people.className = "people";
@@ -601,11 +604,19 @@ export class Library {
     }
   }
 
-  /** Puts the space menu under `button`, for `group`; where the screen ends too soon, above it, or as near as it is whole. */
-  pointMenu(button: HTMLElement, group: Group) {
-    this.menuGroup = group;
+  /** Makes `button` open the menu at `selector` beside it, `aim` saying first what the menu is for. */
+  private attachMenu(button: HTMLButtonElement, selector: string, aim: () => void) {
+    const menu = document.querySelector<HTMLElement>(selector)!;
+    button.addEventListener("pointerdown", () => {
+      aim();
+      this.pointMenu(button, menu);
+    });
+    this.app.ui.menus.attach(button, menu);
+  }
+
+  /** Puts `menu` under `button`; where the screen ends too soon, above it, or as near as it is whole. */
+  pointMenu(button: HTMLElement, menu: HTMLElement) {
     const r = button.getBoundingClientRect();
-    const menu = document.querySelector<HTMLElement>(".menu.space")!;
     const was = menu.hidden;
     menu.hidden = false;
     const h = menu.offsetHeight;
@@ -630,15 +641,19 @@ export class Library {
     if (title && this.spaces.groups().includes(group)) this.open(group.store.createBoard(title));
   }
 
-  async edit(id: string) {
+  async renameBoard(id = this.menuBoard) {
     const group = this.spaces.groupOf(id);
     const title = group?.store.title(id);
     if (title == null || !group) return;
-    const others = this.spaces.groups().filter((g) => g !== group);
-    const r = await ask({ title: "Rename Board", value: title, takes: "title", ok: "Rename", danger: "Delete Board", choices: others.length ? ["Move to…"] : [] });
-    if (r?.choice === 0) return this.move(id, group, others);
-    if (r?.value?.trim() && r.value.trim() !== title) return group.store.renameBoard(id, r.value.trim());
-    if (!r?.danger) return;
+    const r = await ask({ title: "Rename Board", value: title, takes: "title", ok: "Rename" });
+    const name = r?.value?.trim();
+    if (name && name !== title) group.store.renameBoard(id, name);
+  }
+
+  async deleteBoard(id = this.menuBoard) {
+    const group = this.spaces.groupOf(id);
+    const title = group?.store.title(id);
+    if (title == null || !group) return;
     const sure = await ask({
       title: `Delete “${title}”?`,
       message: group.space ? `It is deleted on every device in “${group.name}”. This can’t be undone.` : "This can’t be undone.",
@@ -647,8 +662,11 @@ export class Library {
     if (sure?.danger) group.store.deleteBoard(id);
   }
 
-  async move(id: string, group: Group, others: Group[]) {
-    const title = group.store.title(id);
+  async moveBoard(id = this.menuBoard) {
+    const group = this.spaces.groupOf(id);
+    const title = group?.store.title(id);
+    if (title == null || !group) return;
+    const others = this.spaces.groups().filter((g) => g !== group);
     const r = await ask({ title: `Move “${title}” to`, choices: others.map((g) => g.name), ok: null });
     const target = others[r?.choice ?? -1];
     if (!target || !this.spaces.groups().includes(target)) return;

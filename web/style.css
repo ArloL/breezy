@@ -324,7 +324,7 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .boards-group .status { margin: 0; color: var(--ink2); font-size: 13px; line-height: 18px; }
 .boards-group header .edit { width: 44px; height: 44px; color: var(--ink3); }
 .boards-list .new { flex: 1; height: 52px; padding: 0 16px; text-align: left; }
-.menu.space { position: fixed; max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); left: auto; translate: none; }
+.menu.space, .menu.board { position: fixed; max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); left: auto; translate: none; }
 #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.2); }
 .sheet-card { box-sizing: border-box; width: min(100%, 320px); padding: 20px 16px 12px; border-radius: 26px; background: var(--sheet); box-shadow: var(--lift); text-align: center; }
 .sheet-title { margin: 0; font-weight: 600; }
@@ -337,8 +337,8 @@ body:not([data-screen="boards"]) #boards { display: none; }
 .sheet-buttons { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-buttons button { flex: 1; height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .sheet-buttons .strong { background: var(--accent); color: #fff; }
-.sheet-buttons .danger { color: #d93a2b; }
-@media (prefers-color-scheme: dark) { .sheet-buttons .danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
+.sheet-buttons .danger, .menu button.danger { color: #d93a2b; }
+@media (prefers-color-scheme: dark) { .sheet-buttons .danger, .menu button.danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-choices button { height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: 15px; line-height: 20px; white-space: pre-line; }
