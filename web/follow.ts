@@ -39,6 +39,8 @@ export interface Told {
   follow?: { stream: string; n: number };
   /** Of boards that tabs without the boards show, what others have in hand there; one left out is not known of now. */
   live?: { [board: string]: InHand };
+  /** The board on which something was typed that is no step yet, told with `live`. */
+  writing?: string | null;
   /** Tab `tab`, without the boards, shows `board`. */
   shows?: { tab: string; board: string | null };
 }
