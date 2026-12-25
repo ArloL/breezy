@@ -2,13 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { doubleClick, ENGINES } from "./page.ts";
+import { doubleClick, ENGINES, NARROW } from "./page.ts";
 import { alike, CARD, each, keeping, kept, loaded, move, open, origin, pick, reload, rested, seen, site, start, toList } from "./left.ts";
 
 each("a board opens where it was left, after the list and after a reload, and the list if that was open", async (page) => {
   const first = await start(page);
-  // its lanes' 720 pt and 48 pt around them, in the 666 between the bars
-  assert.ok(Math.abs(first.w! - (240 * 666) / 816) < 1, `a first opening shows all of the board, its card ${first.w} wide`);
+  // its 1248 pt and 48 pt around them, in the window's 700
+  assert.ok(Math.abs(first.w! - (240 * 700) / 1344) < 1, `a first opening shows all of the board, its card ${first.w} wide`);
   const left = await move(page, 130, 90);
   await toList(page);
   await pick(page, "Sample");
@@ -23,19 +23,19 @@ each("a board opens where it was left, after the list and after a reload, and th
   assert.equal((await rested(page)).screen, "boards", "the list was open");
   await pick(page, "Sample");
   alike(await rested(page), left, "from the list after a reload");
-});
+}, NARROW);
 
 each("in a window of another size, what was in the middle is in the middle", async (page) => {
   await start(page);
   const left = await move(page, 130, 90);
   await toList(page);
-  await page.setViewportSize({ width: 900, height: 700 });
-  await page.waitForFunction(() => innerWidth === 900);
+  await page.setViewportSize({ width: 560, height: 700 });
+  await page.waitForFunction(() => innerWidth === 560);
   await pick(page, "Sample");
-  alike(await rested(page), left, "in a smaller window", { x: -150, y: -50 });
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await page.waitForFunction(() => innerWidth === 1200);
-});
+  alike(await rested(page), left, "in a smaller window", { x: -70, y: -50 });
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.waitForFunction(() => innerWidth === 700);
+}, NARROW);
 
 each("a board with nothing where it was left opens as at first", async (page) => {
   const first = await start(page);
@@ -85,7 +85,7 @@ each("a device that had chosen native panning opens its board where it was left,
     await pick(page, "Sample");
   }
   assert.deepEqual(errors, []);
-});
+}, NARROW);
 
 each("a start on a board shows no list before it", async (page) => {
   await start(page);
@@ -110,7 +110,7 @@ each("a start on a board shows no list before it", async (page) => {
   }
   await toList(page);
   assert.equal((await frames()).at(-1), "list", "left on the list, it shows");
-});
+}, NARROW);
 
 // what of the strip's colour (#655) a browser without that strip can show
 each("the top bar is there from the first frame, empty but on a board", async (page) => {
@@ -133,7 +133,7 @@ each("the top bar is there from the first frame, empty but on a board", async (p
   const frames = new Set(await page.evaluate(() => (window as unknown as { frames: string[] }).frames));
   frames.delete("opening,1,false"); // over before the first frame on a fast start
   assert.deepEqual([...frames].sort(), ["board,1,true", "boards,1,false"]);
-});
+}, NARROW);
 
 // iOS shortens the Home Screen app by the keyboard, 812 pt to 596. Playwright's Firefox is no phone, and its WebKit phone takes no wheel
 test("a board left with a phone's keyboard up opens at the same place without it, in chromium", () => open("chromium", "?demo", async (page) => {
@@ -163,7 +163,7 @@ for (const engine of ENGINES) test(`an invite's link shows the list and its ques
   await kept(page, () => ["open", { tab: "another", open: "a board deleted since" }]);
   assert.deepEqual(await rested(page), { screen: "boards" });
   assert.equal(await page.locator("#sheet:not([hidden])").count(), 0, "nothing is said of it");
-}));
+}, NARROW));
 
 for (const engine of ENGINES) test(`two tabs each come back to their own board, in ${engine}`, () => open(engine, "?demo", async (page) => {
   site(page);
@@ -188,7 +188,7 @@ for (const engine of ENGINES) test(`two tabs each come back to their own board, 
   await other.waitForSelector('#sheet:not([hidden]) [data-sheet="ok"]');
   await useHere(other);
   assert.deepEqual(await rested(other), { screen: "board" }, "the other tab its own, with no card on it");
-}));
+}, NARROW));
 
 each("one's cursor is taken off a board one leaves for the list", async (page) => {
   await keeping(page, [[0, 0]]);
@@ -206,4 +206,4 @@ each("one's cursor is taken off a board one leaves for the list", async (page) =
   await toList(page);
   const sent = await page.evaluate(() => (window as unknown as { sent: boolean[] }).sent);
   assert.deepEqual([sent.includes(true), sent.at(-1)], [true, false]);
-});
+}, NARROW);

@@ -32,7 +32,7 @@ for (const engine of ENGINES) test(`a zoom changes no background of the board, a
   await page.keyboard.up("Control");
 }));
 
-/** How many squares of the window, 60 px a side and clear of the bars and the card, are without dots or on another ground
+/** How many squares of the window, 60 px a side and clear of the drawer, the bars and the card, are without dots or on another ground
  * than most, as past the board's edge, and how many it has. */
 async function bare(page: Page) {
   // once two in a row are alike: WebKit's first may come before its canvas is drawn, and what fades changes them
@@ -49,7 +49,7 @@ async function bare(page: Page) {
     const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }), to = canvas.getContext("2d")!;
     to.drawImage(image, 0, 0);
     // the bars' shadows reach 40 px at most
-    const over = [...document.querySelectorAll("#top > *, #bottom > *, .cards .card")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const over = [...document.querySelectorAll("#boards, #top > *, #bottom > *, .cards .card")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
     const grounds: (string | null)[] = [];
     for (let y = 0; y + 60 <= image.height; y += 60) for (let x = 0; x + 60 <= image.width; x += 60) {
       if (over.some((r) => x < r.right + 40 && x + 60 > r.left - 40 && y < r.bottom + 40 && y + 60 > r.top - 40)) continue;
@@ -90,7 +90,7 @@ async function scrolls(page: Page) {
 }
 
 for (const engine of ENGINES)
-  test(`a new board opened from the list has its dots over the whole window, and stays put at a small scroll, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`a new board has its dots over all the drawer leaves of the window, and stays put at a small scroll, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const wrong: string[] = [];
     const look = async (what: string) => {
       const { bare: n, of } = await bare(page), { x, y } = await scrolls(page);
@@ -102,11 +102,9 @@ for (const engine of ENGINES)
       await page.click("button.new");
       await page.locator("#sheet input").fill(title);
       await page.keyboard.press("Enter");
-      await page.waitForFunction(() => document.body.dataset.screen === "board");
-    };
-    const list = async () => {
-      await page.click('[data-act="boards"]');
-      await page.waitForSelector(".boards-list .open");
+      await page.waitForFunction((t) => document.title.startsWith(t), title);
+      // a click as near the last, at once after a sheet, is taken for one meant for the sheet
+      await page.waitForTimeout(600);
     };
     const site = new URL("/", page.url()).href;
     await page.goto("about:blank");
@@ -115,16 +113,15 @@ for (const engine of ENGINES)
       await page.setViewportSize({ width, height });
       await made(`At ${width}`);
       await look(`an empty board at ${width}`);
-      await list();
       await made(`Card at ${width}`);
-      await page.mouse.dblclick(200, 200);
+      await page.mouse.dblclick(600, 300);
       await page.keyboard.type("Milk");
       await page.keyboard.press("Escape");
-      await list();
+      await page.locator(".boards-list .open", { hasText: new RegExp(`^At ${width}`) }).click();
+      await page.waitForSelector(".cards .card", { state: "detached" });
       await page.locator(".boards-list .open", { hasText: `Card at ${width}` }).click();
       await page.waitForSelector(".cards .card");
       await look(`a board with a card at ${width}`);
-      await list();
     }
     await page.setViewportSize({ width: 1000, height: 800 });
     await made("Widened");

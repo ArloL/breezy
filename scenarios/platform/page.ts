@@ -22,6 +22,9 @@ export type { Engine };
 /** The browsers this test file plays in. */
 export const ENGINES = browsersOf(process.argv[1]!);
 
+/** A computer's window with no room for the drawer: its list is a page of its own, as a phone's. */
+export const NARROW: BrowserContextOptions = { viewport: { width: 700, height: 800 } };
+
 /** The sample board's first card, which ?demo=edit has open, its caret at the end. */
 export const CARD = "c-offsite";
 export const TEXT = "Plan the offsite\nVenue, dates, budget";

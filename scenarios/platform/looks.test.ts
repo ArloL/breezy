@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { CARD, demo, ENGINES, ends, middleOf, press } from "./page.ts";
+import { CARD, demo, ENGINES, ends, middleOf, press, NARROW } from "./page.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 
 const open = demo();
@@ -60,7 +60,7 @@ for (const engine of ENGINES) {
     assert.deepEqual([...new Set(low.map((r) => `${r.part} on ${r.sheet} is at ${r.ratio.toFixed(2)}`))], []);
   }, { colorScheme }));
 
-  for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: the list's dots stand out 3:1, as WCAG asks of an icon, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  for (const where of ["on its page", "in the drawer"]) for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: the list's dots ${where} stand out 3:1, as WCAG asks of an icon, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await page.goto(new URL("/", page.url()).href);
     const ratio = await page.locator(".boards-list li .edit").first().evaluate((dots) => {
       const light = (...colours: string[]) => {
@@ -72,12 +72,12 @@ for (const engine of ENGINES) {
         const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
       };
-      const paper = getComputedStyle(dots.closest("ul")!).backgroundColor;
+      const paper = getComputedStyle(dots.closest(document.body.dataset.drawer ? "#boards" : "ul")!).backgroundColor;
       const [hi, lo] = [light(paper), light(paper, getComputedStyle(dots).color)].sort((a, b) => b - a);
       return (hi! + 0.05) / (lo! + 0.05);
     });
     assert.ok(ratio >= 3, ratio.toFixed(2));
-  }, { colorScheme }));
+  }, { colorScheme, ...(where === "on its page" && NARROW) }));
 
   test(`a faint icon is one even grey, where its strokes cross too, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await press(page, "Meta+f");
@@ -201,7 +201,7 @@ for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as con
   const colour = (q: string) => page.locator(q).first().evaluate((e) => getComputedStyle(e).color);
   assert.equal(await colour(".boards-list .open"), await colour(".boards-top h1"), "a board's name");
   await page.click(".boards-list .new");
-  for (const q of [".sheet-card", ".boards-list", ".menu.more"]) assert.match(await page.locator(q).first().evaluate((e) => getComputedStyle(e).backgroundColor), /^rgb\(/, `${q} is opaque`);
+  for (const q of [".sheet-card", "#boards", ".menu.more"]) assert.match(await page.locator(q).first().evaluate((e) => getComputedStyle(e).backgroundColor), /^rgb\(/, `${q} is opaque`);
   const sheet = await placeholder(page, "#sheet input", [".sheet-card", "#sheet input"]);
   assert.ok(sheet >= 4.5, `a sheet's placeholder is at ${sheet.toFixed(2)}`);
 }, { colorScheme }));

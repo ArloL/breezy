@@ -346,8 +346,8 @@ export class Library {
       // a turned card is as wide as the board has room
       view.invalidate();
     }
-    if (this.listShows) this.renderList();
     this.updateLive();
+    if (this.listShows) this.renderList();
   }
 
   open(id: string) {

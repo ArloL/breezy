@@ -3,7 +3,7 @@
 // took 312 s there (run 51457242539), so those of the first sync are first-sync.test.ts's.
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { doubleClick } from "./page.ts";
+import { doubleClick, NARROW } from "./page.ts";
 import { each, move, pick, reload, toList, keeping, slowSync, arrive, shows, lies, FAR, type Item } from "./left.ts";
 
 
@@ -47,14 +47,16 @@ each("a board filled where it opened empty opens there again, after the list and
     await fill(page);
     const left = await lies(page);
     assert.ok(left.length);
+    // its place is kept each second: WebKit loses one written only as the page goes
+    if (again === reload) await page.waitForTimeout(1100);
     await again(page);
     assert.deepEqual(await lies(page), left, `${fill.name}, ${again.name}, left before at ${JSON.stringify(place)}`);
   }
-});
+}, NARROW);
 
 each("a board opened empty and left before its cards came opens on all of them", async (page) => {
   await keeping(page, []);
-  await slowSync(page, [[0, 0], [3000, 0]]);
+  await slowSync(page, [[0, 0], [2000, 0]]);
   await pick(page, "Kept");
   await shows(page);
   await toList(page);
@@ -63,7 +65,7 @@ each("a board opened empty and left before its cards came opens on all of them",
   await pick(page, "Kept");
   const now = await shows(page);
   assert.deepEqual([now.shown, now.of], [2, 2]);
-});
+}, NARROW);
 
 /** The open board's first sync brings nothing; from then on `push` brings lanes and cards as the relay's pushed records
  * do, with no word of the sync's own. */
@@ -149,4 +151,4 @@ each("a board opened empty, left and opened again still goes to the first things
   const went = await lies(page);
   await listAndBack(page);
   assert.deepEqual(await lies(page), went);
-});
+}, NARROW);

@@ -1,9 +1,10 @@
-// The browser's Back and Forward between a board and the list of boards (#628), in headless Chromium, Firefox and WebKit.
+// The browser's Back and Forward between a board and the list of boards (#628), in a window with no room for
+// both, as drawer.test.ts's has, in headless Chromium, Firefox and WebKit.
 // Playwright's Back is history's own: that a browser's button skips what a page added with nothing pressed shows by hand only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, ENGINES } from "./page.ts";
+import { demo, doubleClick, ENGINES, NARROW } from "./page.ts";
 
 const open = demo();
 const CARD = "Plan the offsite";
@@ -44,7 +45,7 @@ const each = (name: string, body: (page: Page, before: string, site: string) => 
     await page.goto(site);
     await loaded(page);
     await body(page, before, site);
-  }));
+  }, NARROW));
 };
 
 each("Back goes from a board to the list and from there leaves, and Forward returns to the board at its place", async (page, before) => {

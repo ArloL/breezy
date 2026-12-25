@@ -1,5 +1,6 @@
 // A board open as its first sync comes, in headless Chromium, Firefox and WebKit: on-cards.test.ts's, split off.
 import assert from "node:assert/strict";
+import { NARROW } from "./page.ts";
 import { each, move, pick, start, toList, keeping, slowSync, arrive, shows, FAR } from "./left.ts";
 
 each("cards that come with the first sync are shown, once", async (page) => {
@@ -45,7 +46,8 @@ each("deleting the cards in view, a slow first sync moves nothing", async (page)
   await slowSync(page, []);
   await pick(page, "Kept");
   assert.equal((await shows(page)).shown, 1);
-  await page.mouse.click(600, 400);
+  // the middle of what the drawer leaves
+  await page.mouse.click(730, 400);
   await page.keyboard.press("Delete");
   await page.waitForFunction(() => document.querySelectorAll(".cards > .card").length === 1);
   await arrive(page);
@@ -53,7 +55,7 @@ each("deleting the cards in view, a slow first sync moves nothing", async (page)
 });
 
 each("a board whose cards all turn out to have moved away goes to them", async (page) => {
-  await start(page);
+  const first = await start(page);
   await move(page, 130, 90);
   await toList(page);
   // the first sync after opening brings the others' changes
@@ -74,5 +76,5 @@ each("a board whose cards all turn out to have moved away goes to them", async (
   assert.ok((await shows(page)).shown, "where it was left, before the changes come");
   await page.waitForTimeout(500);
   const now = await shows(page);
-  assert.deepEqual([now.shown, now.wide], [now.of, 196]);
-});
+  assert.deepEqual([now.shown, now.wide], [now.of, Math.round(first.w!)]);
+}, NARROW);

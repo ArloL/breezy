@@ -2,7 +2,7 @@
 // board, and what a person sees of them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Page } from "playwright-core";
+import type { BrowserContextOptions, Page } from "playwright-core";
 import { demo, ENGINES } from "./page.ts";
 
 export const open = demo();
@@ -86,17 +86,17 @@ export async function start(page: Page) {
   await page.goto("about:blank");
   await page.goto(new URL("/", site(page)).href);
   await loaded(page);
-  assert.equal((await seen(page)).screen, "boards", "a first launch shows the list");
+  assert.equal((await seen(page)).screen, "boards", "a first launch opens no board");
   await pick(page, "Sample");
   return rested(page);
 }
 export let origin = "";
 export const site = (page: Page) => (page.url().startsWith("http") ? (origin = new URL("/", page.url()).href) : origin);
-export const each = (name: string, run: (page: Page) => Promise<void>) => {
+export const each = (name: string, run: (page: Page) => Promise<void>, options?: BrowserContextOptions) => {
   for (const engine of ENGINES) test(`${name}, in ${engine}`, () => open(engine, "?demo", async (page) => {
     site(page);
     await run(page);
-  }));
+  }, options));
 };
 
 export type Item = [x: number, y: number];

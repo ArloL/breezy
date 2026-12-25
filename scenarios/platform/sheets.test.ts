@@ -200,7 +200,6 @@ for (const engine of ENGINES) {
     await page.click(".boards-list .new");
     await page.locator("#sheet input").fill("Plans");
     await page.keyboard.press("Enter");
-    await page.click('[data-act="boards"]');
     const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.act);
     for (const [dots, key, first, asked] of [
       ['.boards-list li .edit', "Enter", "rename-board", "Rename Board"],
