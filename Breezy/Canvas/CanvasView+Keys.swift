@@ -33,7 +33,7 @@ extension CanvasView {
 
   func setColor(_ color: Int) { core.setColor(color) }
 
-  /// A lane right of the last one made, else near `p`; with the pointer there, the last one counts only while seen, its name ready to type; nothing during a drag.
+  /// A lane right of the last one made, else of the others, else near `p`; with the pointer there, the last one counts only while seen, its name ready to type; nothing during a drag.
   func addLane(at p: NSPoint, pointed: Bool = false) {
     endEditing()
     guard !model.inGesture else { return }

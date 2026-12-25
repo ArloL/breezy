@@ -330,7 +330,7 @@ export class App {
     return R.laneUnder(this.view.shown(), this.showing());
   }
 
-  /** A lane right of the last one made, else centred on the middle of the view; at world point `at`, where a pointer is, the last one counts only while seen and else the lane is centred there; its name ready to type; nothing during a drag. */
+  /** A lane right of the last one made, else of the others, else centred on the middle of the view; at world point `at`, where a pointer is, the last one counts only while seen and else the lane is centred there; its name ready to type; nothing during a drag. */
   newLane(at?: Point) {
     const p = at ?? this.view.toWorld(this.view.centre());
     this.endEditing();
