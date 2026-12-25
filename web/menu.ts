@@ -8,7 +8,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * Pull-down menus as UIKit has them: a menu opens on touch-down and grows out of its button; the finger that opened
  * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it. `pick(item)` runs an item;
  * `hover(item)` hears each item the finger slides onto. A list's menu opens to a finger only as it lifts, which one that
- * scrolls the list does not.
+ * scrolls the list does not, and to Enter or Space on its button, with the focus in it.
  */
 type Item = (item: HTMLElement) => void;
 
@@ -88,6 +88,12 @@ export class Menus {
     };
     opener.addEventListener("pointerup", end);
     opener.addEventListener("pointercancel", end);
+    // a key's click says 0
+    if (aim) opener.addEventListener("click", (e) => {
+      if (e.detail) return;
+      toggle();
+      if (this.menu === menu) menu.querySelector<HTMLElement>("button:not([hidden])")?.focus();
+    });
   }
 
   open(opener: HTMLElement, menu: HTMLElement) {

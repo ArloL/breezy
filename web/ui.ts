@@ -61,6 +61,8 @@ export class UI {
       const menu = MENUS[b.dataset.act!];
       if (menu) this.menus.attach(b, this.$(menu));
       track(b, { act: () => menu || this.act(b.dataset.act, b) });
+      // and by keys, whose click says 0, a list's menus' entries
+      if (b.closest(".menu.board, .menu.space")) b.addEventListener("click", (e) => e.detail || this.act(b.dataset.act, b));
     }
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
