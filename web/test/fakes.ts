@@ -406,7 +406,7 @@ export class FakeView implements ViewPort {
 
 export class FakeUI implements UIPort {
   app: App;
-  menus = { attach() {} };
+  menus = { attach() {}, open() {} };
   haptics = 0;
   haptic() {
     this.haptics++;

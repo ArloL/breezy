@@ -49,7 +49,7 @@ export type ViewPort = Pick<View,
 
 /** What the app uses of the bars, menus and find around the board. */
 export type UIPort = Pick<UI, "haptic" | "phone" | "textSize" | "update" | "updateSync" | "updateZoom" | "area" | "menuOpen" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "refind" | "act">
-  & { menus: Pick<Menus, "attach"> };
+  & { menus: Pick<Menus, "attach" | "open"> };
 
 /** What the app uses of others' cursors and carets. */
 export type PresencePort = Pick<Presence, "place" | "show">;
