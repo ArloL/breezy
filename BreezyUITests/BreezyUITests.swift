@@ -171,6 +171,13 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS space-dialogs")
   }
 
+  func testAnEndedEditsSheetWaitsForItsWindow() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(empty, ["-BreezySelfTest", "edit-ended-behind", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS edit-ended-behind")
+  }
+
   func testCreateTypeAndUndoACard() {
     open(empty)
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleClick()
