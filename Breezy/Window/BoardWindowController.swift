@@ -148,10 +148,31 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     window.setContentSize(NSSize(width: size.width, height: size.height + window.frame.height - window.contentLayoutRect.height))
   }
 
+  /// Gives the window, new, the size of `other`, down and right of it as AppKit cascades, clear of `all`, and less what
+  /// would go past the screen.
+  func cascade(from other: NSWindow, clearOf all: [NSWindow]) {
+    guard let window, let area = (other.screen ?? .main)?.visibleFrame else { return }
+    shouldCascadeWindows = false
+    let top = { (w: NSWindow) in NSPoint(x: w.frame.minX, y: w.frame.maxY) }
+    // where the next one would go; it moves none
+    var at = other.cascadeTopLeft(from: .zero)
+    let step = NSSize(width: at.x - top(other).x, height: at.y - top(other).y)
+    while all.contains(where: { abs(top($0).x - at.x) < 1 && abs(top($0).y - at.y) < 1 }) {
+      at.x += step.width
+      at.y += step.height
+    }
+    at = NSPoint(x: max(at.x, area.minX), y: min(at.y, area.maxY))
+    if area.maxX - at.x < window.minSize.width || at.y - area.minY < window.minSize.height { at = NSPoint(x: area.minX, y: area.maxY) }
+    let size = NSSize(width: min(other.frame.width, area.maxX - at.x), height: min(other.frame.height, at.y - area.minY))
+    window.setFrame(NSRect(x: at.x, y: at.y - size.height, width: size.width, height: size.height), display: false)
+  }
+
   @objc private func occlusionChanged() { board?.occlusionChanged() }
 
   // by a name of its own: AppKit's controller has a windowWillClose of its own, which closes the document
-  @objc private func closes() { Library.shared.closed(self) }
+  @objc private func closes() {
+    Library.shared.closed(self)
+  }
 
   func place(origin: NSPoint, zoom: CGFloat) { board?.place(origin: origin, zoom: zoom) }
 

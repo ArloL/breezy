@@ -282,7 +282,10 @@ extension Notification.Name {
         if window === boardless { boardless = nil }
         doc.take(window)
       } else {
+        let old = windows.compactMap(\.window), from = front?.window
         doc.makeWindowControllers()
+        // a restored window has its own frame; scenarios keep their size
+        if display, DebugLaunch.control == nil, let from { doc.windowController?.cascade(from: from, clearOf: old) }
       }
       wire(doc)
       // what came while the app was closed may have moved all away from where the board opened; once its person has

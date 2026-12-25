@@ -77,7 +77,7 @@ enum SelfTest {
   /// leaves its name alone; on the board shown it does nothing. A slow click on the selected name,
   /// or Return, renames, and after Esc out of it a click followed by ↑ does not. Esc puts the stored name back, and after
   /// a rename by Return or Tab the list has the keyboard. Its clicks go through the app's queue, as AppKit reads the
-  /// event it is handling.
+  /// event it is handling. Each new window lies clear of those there, in sight as a whole.
   @MainActor private static func boardsRename(_ d: Driver) {
     let name = "boards-rename", boards = BoardsDriver(d), w = boards.window, o = boards.outline
     let editing = boards.editing, stroke = boards.stroke, enter = boards.enter
@@ -158,7 +158,25 @@ enum SelfTest {
       }))
       steps.append((0.3, { if !editing() { finish(name, "Return after a rename by \(key) did not rename again") } }))
     }
-    steps.append((0, { finish(name, nil) }))
+    var third = "", windows: [NSWindow] = []
+    steps.append((0.3, {
+      stroke("\u{1b}", 53)
+      third = store.createBoard(title: "Third")
+      Library.shared.open(mine, in: d.wc)
+      let area = w.screen!.visibleFrame
+      w.setFrame(area, display: true)
+      windows = [w]
+      for id in [other, third] {
+        w.orderFront(nil)
+        guard let new = Library.shared.open(id)?.window else { finish(name, "no window of its own") }
+        if !area.contains(new.frame) { finish(name, "a new window at \(new.frame) is not all in \(area)") }
+        for old in windows where abs(old.frame.minX - new.frame.minX) < 20 || abs(old.frame.maxY - new.frame.maxY) < 20 {
+          finish(name, "a new window at \(new.frame) lies over the one at \(old.frame)")
+        }
+        windows.append(new)
+      }
+    }))
+    steps.append((0.3, { finish(name, nil) }))
     func next() {
       let (wait, step) = steps.removeFirst()
       d.later(wait) { MainActor.assumeIsolated { step(); if !steps.isEmpty { next() } } }
