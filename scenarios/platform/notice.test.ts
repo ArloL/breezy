@@ -40,11 +40,18 @@ test("a sheet with a question to answer is not closed by Escape", () => open("ch
 for (const engine of ENGINES) test(`what tells of an edit ended elsewhere stays through the keys of someone typing on, and its OK closes it, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await page.evaluate(async () => {
     const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+    // what happened to the sheet, for a failure to say which key closed it and how
+    const sheet = document.getElementById("sheet")!, seen: string[] = (window as unknown as { seen: string[] }).seen = [];
+    const at = () => `${Math.round(performance.now())} ms, focus on ${document.activeElement?.tagName}.${document.activeElement?.className}`;
+    for (const type of ["keydown", "keyup", "click", "submit", "focusin"]) addEventListener(type, (e) => seen.push(`${type} ${(e as KeyboardEvent).key ?? ""} on ${(e.target as Element).tagName}.${(e.target as Element).className} ${(e.target as HTMLElement).dataset?.sheet ?? ""} at ${at()}`), true);
+    new MutationObserver(() => seen.push(`sheet ${sheet.hidden ? "hidden" : "shown"} at ${at()}`)).observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
     void ask({ title: "This card was changed on another device", message: "Your edit has ended. What you typed is in a copy beside it.", cancel: null, notice: false });
+    seen.push(`asked at ${at()}, sheet ${sheet.hidden ? "hidden" : "shown"}`);
   });
   for (const key of ["a", "Space", "Enter", "Backspace", "Escape", "l"]) await page.keyboard.press(key);
   await page.waitForTimeout(200);
-  assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), false, "closed by a key");
+  const seen = async () => (await page.evaluate(() => [location.href, ...((window as unknown as { seen?: string[] }).seen ?? ["a new document: nothing seen"])])).join("\n");
+  assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), false, `closed by a key:\n${await seen()}`);
   await page.click('#sheet [data-sheet="ok"]');
   assert.equal(await page.evaluate(() => document.getElementById("sheet")!.hidden), true);
 }));
