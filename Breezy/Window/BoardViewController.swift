@@ -99,6 +99,11 @@ final class BoardViewController: NSViewController {
   /// Ends what goes on here and keeps its place, before its window closes or shows another board.
   func leave() {
     canvas.endEditing()
+    // its window can go in mid-drag, and another on the board would find the drag still under way
+    if canvas.drag != nil {
+      canvas.core.cancel()
+      canvas.dragCancelled()
+    }
     // a display link keeps what it draws, and without a window never gets to its end
     canvas.stopPresence()
     canvas.stopTurning()

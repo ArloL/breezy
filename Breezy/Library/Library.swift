@@ -38,7 +38,7 @@ extension Notification.Name {
     spaces.flushLocal = { [weak self] in self?.documents.forEach { $0.binding.flush() } }
     spaces.onLive = { [weak self] g in self?.liveChanged(g) }
     spaces.onRefused = { [weak self] g, ids in
-      for d in self?.documents ?? [] where g.store.title(of: d.boardID) != nil { d.windowController?.canvas.refused(ids) }
+      for d in self?.documents ?? [] where g.store.title(of: d.boardID) != nil { for c in d.canvases { c.refused(ids) } }
     }
     liveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
@@ -94,7 +94,7 @@ extension Notification.Name {
     }
   }
 
-  private var windows: [BoardWindowController] { documents.compactMap(\.windowController) + [boardless].compactMap { $0 } }
+  private var windows: [BoardWindowController] { documents.flatMap(\.boardWindows) + [boardless].compactMap { $0 } }
 
   /// The key window, else the one furthest in front, else one in the Dock.
   private var front: BoardWindowController? {
@@ -156,9 +156,9 @@ extension Notification.Name {
     group.store.deleteBoard(id)
   }
 
-  /// Closes `doc`, whose board goes, and its window, unless that is the last one: it stays, with no board.
+  /// Closes `doc`, whose board goes, and its windows, unless there is no other: the front one stays, with no board.
   private func end(_ doc: BoardDocument) {
-    guard windows.count == 1, let wc = doc.windowController else { return doc.close() }
+    guard windows.count == doc.boardWindows.count, let wc = doc.front else { return doc.close() }
     boardless = wc
     doc.removeWindowController(wc)
     doc.close()
@@ -183,8 +183,10 @@ extension Notification.Name {
   /// the rest goes at the next launch.
   func quit() {
     for d in documents {
-      d.windowController?.canvas.endEditing()
-      d.windowController?.board?.keepPlace()
+      for c in d.canvases { c.endEditing() }
+      // a board has one place, the front window's
+      for wc in d.boardWindows where wc !== d.front { wc.board?.keepPlace() }
+      d.front?.board?.keepPlace()
       d.binding.flush()
     }
     // a board's name being typed in a list
@@ -237,13 +239,13 @@ extension Notification.Name {
           continue
         }
         if remote {
-          d.windowController?.canvas.staying { d.binding.pull() } ?? d.binding.pull()
-          d.windowController?.board?.arrived()
+          d.writing?.staying { d.binding.pull() } ?? d.binding.pull()
+          for wc in d.boardWindows { wc.board?.arrived() }
         } else {
-          d.windowController?.board?.touched = true
+          for wc in d.boardWindows { wc.board?.touched = true }
         }
       }
-      d.windowController?.synchronizeWindowTitleWithDocumentName()
+      for wc in d.boardWindows { wc.synchronizeWindowTitleWithDocumentName() }
     }
     // after the windows, as the edit a closing one ends writes what was typed last
     if !boards.filter({ group.store.rescue($0) != nil }).isEmpty {
@@ -266,46 +268,49 @@ extension Notification.Name {
   }
 
   /// Board `id`'s window: the one that shows it, else `window`, which leaves its board for this one, else the one
-  /// without a board, else a new one; nil when there is no such board. A board has one window at most, so one shown
-  /// elsewhere comes forward there.
+  /// without a board, else a new one; nil when there is no such board.
   @discardableResult
   func open(_ id: String, in window: BoardWindowController? = nil, display: Bool = true) -> BoardWindowController? {
-    let doc: BoardDocument
-    if let open = documents.first(where: { $0.boardID == id }) {
-      doc = open
-    } else {
-      guard let group = spaces.group(of: id) else { return nil }
-      let window = window ?? boardless
-      doc = BoardDocument(boardID: id, store: group.store, history: spaces.history(of: id))
-      NSDocumentController.shared.addDocument(doc)
-      if let window {
-        if window === boardless { boardless = nil }
-        doc.take(window)
-      } else {
-        let old = windows.compactMap(\.window), from = front?.window
-        doc.makeWindowControllers()
-        // a restored window has its own frame; scenarios keep their size
-        if display, DebugLaunch.control == nil, let from { doc.windowController?.cascade(from: from, clearOf: old) }
-      }
+    show(id, in: documents.first { $0.boardID == id }?.front ?? window ?? boardless, display: display)
+  }
+
+  /// Shows board `id` in `window`, which leaves its own for it, else in a new one, whatever other windows show it; nil when
+  /// there is no such board.
+  @discardableResult
+  func show(_ id: String, in window: BoardWindowController?, display: Bool = true) -> BoardWindowController? {
+    guard let group = spaces.group(of: id) else { return nil }
+    let open = documents.first { $0.boardID == id }
+    let doc = open ?? BoardDocument(boardID: id, store: group.store, history: spaces.history(of: id))
+    let old = windows.compactMap(\.window), from = front?.window
+    let wc = window ?? BoardWindowController()
+    if open == nil { NSDocumentController.shared.addDocument(doc) }
+    if wc.boardID != id {
+      if wc === boardless { boardless = nil }
+      doc.take(wc)
+      // a restored window has its own frame; scenarios keep their size
+      if window == nil, display, DebugLaunch.control == nil, let from { wc.cascade(from: from, clearOf: old) }
+      wire(wc.canvas, to: doc)
+    }
+    if open == nil {
       wire(doc)
       // what came while the app was closed may have moved all away from where the board opened; once its person has
       // touched it, nothing moves the view under them, as on the web
       if let was = places[id] {
-        Task { [weak doc] in
+        Task { [weak doc, weak wc] in
           await group.engine.sync()
           // an edit made without a click or a key, as by VoiceOver, tells of itself as it reaches the store
           doc?.binding.flush()
-          if let board = doc?.windowController?.board, !board.touched, places[id] == was, board.shown(was) == nil { board.fit() }
+          if let board = wc?.board, board.boardID == id, !board.touched, places[id] == was, board.shown(was) == nil { board.fit() }
         }
       }
     }
-    if let g = spaces.group(of: id) { liveChanged(g) }
+    liveChanged(group)
     if display {
-      doc.showWindows()
+      wc.showWindow(nil)
       shownLast = id
     }
     syncNow()
-    return doc.windowController
+    return wc
   }
 
   /// This Mac as others see it: an id made once, and the macOS account's name until it is changed.
@@ -321,11 +326,12 @@ extension Notification.Name {
     spaces.me = Person(device: spaces.me.device, name: name)
   }
 
-  /// Hooks board `doc`'s window to its space's live layer, looked up each time, as the layer may come and go.
-  private func wire(_ doc: BoardDocument) {
+  /// Hooks `canvas`, one of board `doc`'s, to its space's live layer, looked up each time, as the layer may come and go.
+  private func wire(_ canvas: CanvasView, to doc: BoardDocument) {
     let id = doc.boardID
-    guard let canvas = doc.windowController?.canvas else { return }
-    canvas.onPointer = { [weak self] p in
+    canvas.onPointer = { [weak self, weak doc, weak canvas] p in
+      // others see one pointer
+      guard let canvas, doc?.front?.board?.canvas === canvas else { return }
       self?.spaces.group(of: id)?.live?.sendCursor(board: id, x: p.map { Double($0.x) }, y: p.map { Double($0.y) })
     }
     canvas.onSelection = { [weak self] in self?.updateLive() }
@@ -334,21 +340,28 @@ extension Notification.Name {
       return (CanvasPresence(live, board: id, overlay: doc?.session?.overlay() ?? [:]), live.animating(on: id))
     }
     canvas.hold = { [weak doc] ids in doc?.session?.hold(ids) }
-    doc.binding.editing = { [weak canvas] in canvas?.editing?.id }
-    doc.binding.blocked = { [weak self, weak canvas] b, kept in
+    canvas.onFloat = { [weak doc] in doc?.session?.edited() }
+  }
+
+  /// Hooks what board `doc`'s windows share to the space's live layer; what it asks is answered by the window written in
+  /// or dragged in.
+  private func wire(_ doc: BoardDocument) {
+    let id = doc.boardID
+    doc.binding.editing = { [weak doc] in doc?.writing?.editing?.id }
+    doc.binding.blocked = { [weak self, weak doc] b, kept in
+      weak var canvas = doc?.writing ?? doc?.front?.board?.canvas
       canvas?.cancelEditing(to: b)
       // the keys typed on went to no one, then to the sheet: once it is closed, the board has them again, as on the web
       self?.tell(Told.editEnded(kept: kept), on: canvas?.window) {
         if let canvas, let window = canvas.window, window.firstResponder === window { window.makeFirstResponder(canvas) }
       }
     }
-    canvas.onFloat = { [weak doc] in doc?.session?.edited() }
     if let g = spaces.group(of: id) {
       doc.session = collab(g).open(
-        id, model: doc.model, binding: doc.binding, caret: { [weak doc] in doc?.windowController?.canvas.caret() },
-        items: { [weak canvas] start, now, ids, id in
+        id, model: doc.model, binding: doc.binding, caret: { [weak doc] in doc?.writing?.caret() },
+        items: { [weak doc] start, now, ids, id in
           let items = Records.liveFields(from: start, to: now, ids: ids, board: id)
-          guard let canvas else { return items }
+          guard let doc, let canvas = doc.canvases.first(where: { $0.core.view === doc.model.acting }) else { return items }
           return Records.floated(items, board: now, held: canvas.held.ids.intersection(ids), by: canvas.floating)
         })
       // what others finished meanwhile is in the board by now, no longer over it
@@ -373,14 +386,15 @@ extension Notification.Name {
   func updateLive() {
     let visible = visibleWindows
     let listShown = visible.contains { ($0.windowController as? BoardWindowController)?.listShown == true }
-    let shown = visible.compactMap { ($0.windowController?.document as? BoardDocument)?.boardID }
-    let key = (NSApp.keyWindow?.windowController?.document as? BoardDocument)?.boardID
+    var shown: [String] = []
+    for case let id? in visible.map({ ($0.windowController as? BoardWindowController)?.boardID }) where !shown.contains(id) { shown.append(id) }
+    let front = (NSApp.keyWindow?.windowController as? BoardWindowController)?.board, key = front?.boardID
     for g in spaces.spaces {
       guard let live = g.live else { continue }
       if listShown || shown.contains(where: { g.store.title(of: $0) != nil }) { collab(g).show() } else { collab(g).hide() }
       let board = key.flatMap { g.store.title(of: $0) != nil ? $0 : nil }
       let others = shown.filter { $0 != board && g.store.title(of: $0) != nil }
-      let selection = board.flatMap { b in documents.first { $0.boardID == b }?.windowController?.canvas.selection }
+      let selection = board == nil ? nil : front?.canvas.selection
       live.setPresence(board: board, boards: (board.map { [$0] } ?? []) + others, selection: selection.map { $0.sorted() } ?? [])
     }
   }
@@ -390,11 +404,12 @@ extension Notification.Name {
     updateLive()
     for d in documents where g.store.title(of: d.boardID) != nil {
       d.binding.held()
-      guard let canvas = d.windowController?.canvas else { continue }
-      // while the display link runs, it shows the presence each frame
-      if !canvas.animatingPresence { canvas.presence = CanvasPresence(g.live, board: d.boardID, overlay: d.session?.overlay() ?? [:]) }
-      if g.live?.animating(on: d.boardID) == true { canvas.animatePresence() }
-      d.windowController?.showPeople(g.live?.people(on: d.boardID) ?? [])
+      for canvas in d.canvases {
+        // while the display link runs, it shows the presence each frame
+        if !canvas.animatingPresence { canvas.presence = CanvasPresence(g.live, board: d.boardID, overlay: d.session?.overlay() ?? [:]) }
+        if g.live?.animating(on: d.boardID) == true { canvas.animatePresence() }
+      }
+      for wc in d.boardWindows { wc.showPeople(g.live?.people(on: d.boardID) ?? []) }
     }
     // the list follows only when who is on which board changes, not with every cursor
     let seen = spaces.spaces.flatMap { g in
@@ -406,18 +421,25 @@ extension Notification.Name {
     }
   }
 
-  /// Moves board `id` to `target`; its window, if open, goes on with the copy where it was.
+  /// Moves board `id` to `target`; its windows, if open, go on with the copy, each where it was.
   func move(_ id: String, to target: Spaces.Group) {
-    let doc = documents.first { $0.boardID == id }
-    doc?.windowController?.canvas.endEditing()
+    let doc = documents.first { $0.boardID == id }, front = doc?.front
+    for c in doc?.canvases ?? [] { c.endEditing() }
     doc?.binding.flush()
-    doc?.windowController?.board?.keepPlace()
+    front?.board?.keepPlace()
+    let others = (doc?.boardWindows ?? []).filter { $0 !== front }.compactMap { wc in wc.board.map { (wc, $0.here) } }
     // the original's end leaves its window be
     closing.insert(id)
     defer { closing.remove(id) }
     guard let new = spaces.move(id, to: target) else { return }
-    places[new] = places[id]
-    if let doc { open(new, in: doc.windowController, display: false) }
+    let place = places[id]
+    // a board opens in a window where it was left
+    for (wc, here) in others {
+      places[new] = here
+      show(new, in: wc, display: false)
+    }
+    places[new] = place
+    if let front { show(new, in: front, display: false) }
   }
 
   /// Closes `group`'s boards and forgets its space on this Mac.

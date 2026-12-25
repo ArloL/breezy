@@ -1,7 +1,9 @@
 import AppKit
 import BreezyKit
 
-/// One board's window, while it shows this board, and undo, without a file: the board lives in the library's store.
+/// One board's windows, while they show it, and undo, without a file: the board lives in the library's store. The windows
+/// share the model, its binding and session, as one person does one thing at a time on a board (`BoardModel.act`); each has
+/// a canvas of its own, with its place, selection and Find.
 /// AppKit's documents still give the window its undo manager and title.
 final class BoardDocument: NSDocument {
   let boardID: String
@@ -22,23 +24,40 @@ final class BoardDocument: NSDocument {
     undoManager = model.undoManager
   }
 
-  var windowController: BoardWindowController? { windowControllers.first as? BoardWindowController }
+  var boardWindows: [BoardWindowController] { windowControllers.compactMap { $0 as? BoardWindowController } }
+  var canvases: [CanvasView] { boardWindows.compactMap { $0.board?.canvas } }
 
-  override func makeWindowControllers() { take(BoardWindowController()) }
+  /// The window that had the keys last: the one others see the pointer in.
+  var front: BoardWindowController? {
+    get { boardWindows.first { $0 === last } ?? boardWindows.first }
+    set {
+      let old = front
+      last = newValue
+      if old !== front, let c = front?.board?.canvas { c.onPointer?(c.core.pointer.map { NSPoint(x: $0.x, y: $0.y) }) }
+    }
+  }
+  private weak var last: BoardWindowController?
+  var windowController: BoardWindowController? { front }
+
+  /// Where a card is being written.
+  var writing: CanvasView? { canvases.first { $0.editing != nil } }
 
   /// Shows this board in `wc`, whose own board, if any, closes without its window.
   func take(_ wc: BoardWindowController) {
     if let old = wc.document as? BoardDocument {
       old.removeWindowController(wc)
-      old.close()
+      if old.windowControllers.isEmpty { old.close() }
     }
     wc.show(BoardViewController(model: model, boardID: boardID))
     addWindowController(wc)
     // AppKit has just made these its document controller's
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
     wc.window?.restorationClass = BoardRestorer.self
-    binding.restack = { [weak canvas = wc.canvas] b in canvas?.restack(&b) }
+    stack(as: wc.canvas)
   }
+
+  /// All canvases measure alike; one that goes measures on until another takes over.
+  private func stack(as canvas: CanvasView) { binding.restack = { [weak canvas] b in canvas?.restack(&b) } }
 
   override var displayName: String! {
     get {
@@ -58,10 +77,11 @@ final class BoardDocument: NSDocument {
   override func removeWindowController(_ windowController: NSWindowController) {
     (windowController as? BoardWindowController)?.board?.leave()
     super.removeWindowController(windowController)
+    if let c = canvases.first { stack(as: c) }
   }
 
   override func close() {
-    windowController?.canvas.endEditing()
+    for c in canvases { c.endEditing() }
     binding.flush()
     session?.close()
     super.close()
