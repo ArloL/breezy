@@ -175,11 +175,11 @@ for (const engine of ENGINES) {
     assert.equal(parseInvite(text!)?.space, "A".repeat(22));
   }));
 
-  test(`a board's dots open a menu of Rename and Delete, each with its own sheet, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`a board's dots open a menu of Open in New Tab, Rename and Delete, the last two each with its own sheet, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await page.goto(new URL("/", page.url()).href);
     await loaded(page);
     await page.click(".boards-list li .edit");
-    assert.deepEqual(await page.locator(".menu.board button:visible").allTextContents(), ["Rename Board", "Delete Board"]);
+    assert.deepEqual(await page.locator(".menu.board button:visible").allTextContents(), ["Open in New Tab", "Rename Board", "Delete Board"]);
     await page.click('[data-act="rename-board"]');
     await asks(page, "Rename Board");
     assert.deepEqual(await page.locator("#sheet button:visible").allTextContents(), ["Cancel", "Rename"]);
@@ -203,14 +203,14 @@ for (const engine of ENGINES) {
     await page.locator("#sheet input").fill("Plans");
     await page.keyboard.press("Enter");
     const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.act);
-    for (const [dots, key, first, asked] of [
-      ['.boards-list li .edit', "Enter", "rename-board", "Rename Board"],
-      ['.boards-list li .edit', "Space", "rename-board", "Rename Board"],
-      ['.boards-group header .edit', "Enter", "rename-space", "Rename Space"],
+    for (const [dots, key, first, rename, asked] of [
+      ['.boards-list li .edit', "Enter", "open-tab", "rename-board", "Rename Board"],
+      ['.boards-list li .edit', "Space", "open-tab", "rename-board", "Rename Board"],
+      ['.boards-group header .edit', "Enter", "rename-space", "rename-space", "Rename Space"],
     ] as const) {
       await page.locator(dots).first().press(key);
       assert.equal(await focused(), first);
-      await page.keyboard.press("Enter");
+      await page.locator(`[data-act="${rename}"]`).press("Enter");
       await asks(page, asked);
       await page.keyboard.press("Escape");
     }
