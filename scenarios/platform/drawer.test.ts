@@ -207,6 +207,41 @@ each("a card comes where the pointer is, and a zoom holds still what is under it
   assert.deepEqual(await at(), now);
 });
 
+each("what is dragged over the drawer is held at the board's edge and let go beside it, and a key's new lane is never under it", async (page) => {
+  await pick(page, "Sample");
+  await page.keyboard.press("Escape");
+  const of = (what: string, title: string) => page.locator(what, { hasText: title }).first();
+  const settled = async (what: string, title: string) => {
+    await rested(page);
+    return (await of(what, title).boundingBox())!;
+  };
+  /** Takes it `in` px from its left, 12 down, and lets it go over the drawer after `ms`. */
+  const drag = async (what: string, title: string, at: number, ms: number) => {
+    const from = await settled(what, title);
+    await page.mouse.move(from.x + at, from.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(from.x + at - 40, from.y + 12);
+    await page.mouse.move(110, from.y + 12, { steps: 3 });
+    await page.waitForTimeout(ms);
+    const x = (await of(what, title).boundingBox())!.x + at;
+    assert.ok(Math.abs(x - WIDTH) < 14, `${title}, held where the pointer would be at ${x}`);
+    await page.mouse.up();
+    const now = await settled(what, title);
+    assert.ok(now.x >= WIDTH && now.x + now.width <= WIDE.width, `${title} let go at ${JSON.stringify(now)}`);
+  };
+  await drag(".cards > .card", CARD, 130, 0);
+  await drag(".cards > .card", CARD, 130, 500);
+  await page.keyboard.press("Escape");
+  await drag(".lanes > .lane", await page.locator(".lanes > .lane").last().textContent() ?? "", 150, 0);
+  // the pointer has not moved since the drop
+  const lanes = await page.locator(".lanes > .lane").count();
+  await page.keyboard.press("l");
+  await page.waitForFunction((n) => document.querySelectorAll(".lanes > .lane").length > n, lanes);
+  await page.keyboard.type("Placed");
+  await page.keyboard.press("Enter");
+  assert.ok((await settled(".lanes > .lane", "Placed")).x >= WIDTH, "a lane by a key");
+});
+
 each("with the open board deleted here, or by the other with the drawer hidden, the drawer is open and the rest empty", async (page) => {
   await pick(page, "Sample");
   await add(page, "Other");

@@ -186,6 +186,12 @@ export class Input {
     this.beginDrag(action, h, p0, action === "pan" ? p : now, []);
   }
 
+  /** Where a drag at screen point `p` holds what it moves: over the drawer, which hides the board there, at its edge. */
+  private beside(p: Point) {
+    const { left } = this.app.view.stage();
+    return left && p.x < left ? { ...p, x: left } : p;
+  }
+
   /** Starts drag `action` on hit `h`, pressed at screen point `p0` and now at `p`. A box adds to selection `base`. */
   beginDrag(action: DragAction, h: Hit, p0: Point, p: Point, base = [...this.app.state.selection]) {
     const app = this.app;
@@ -204,7 +210,7 @@ export class Input {
       app.view.invalidate();
       return;
     }
-    const d: Drag = { action, id: h.id, p0, w0: app.view.toWorld(p0), cam0: { ...app.view.cam }, sel0: [...s.selection], last: p };
+    const d: Drag = { action, id: h.id, p0, w0: app.view.toWorld(p0), cam0: { ...app.view.cam }, sel0: [...s.selection], last: action === "pan" ? p : this.beside(p) };
     if (action === "pan") {
       d.limits = app.view.hold();
       d.raw0 = unbanded(d.cam0, d.limits, app.view.stage());
@@ -258,7 +264,7 @@ export class Input {
   dragMove(p: Point, now = p) {
     const d = this.drag;
     if (!d) return;
-    if (d.action !== "pan") p = now;
+    if (d.action !== "pan") p = this.beside(now);
     d.last = p;
     const app = this.app;
     if (d.action === "pan") {
@@ -344,7 +350,7 @@ export class Input {
         else R.land(b, ids, room);
       });
       app.model.end("Move");
-      app.followDrop(was);
+      app.followDrop(was, this.beside(p) !== p);
       this.app.ui.haptic();
     }
     if (d.action === "lane") {
@@ -354,7 +360,7 @@ export class Input {
       if (l && (l.x !== o.x || l.y !== o.y)) app.model.update((b) => R.clearLane(b, o.id, d.origins!.map((c) => c.id), app.lanesBeside(o.id)));
       // a loose card the lane came over now belongs to it: the step's end stacks it
       app.model.end("Move Lane");
-      app.followDrop(was);
+      app.followDrop(was, this.beside(p) !== p);
     }
     if (d.action === "resize") {
       // as every other device shows it: no shorter than its stack, a loose card it now takes in at its place, and again
