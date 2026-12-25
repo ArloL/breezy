@@ -39,6 +39,13 @@ for (const engine of ENGINES) {
     assert.equal(await page.locator(".menu.more").isHidden(), true);
   }));
 
+  test(`a mouse's triple click on a closed card opens it with the line selected, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const at = await middleOf(page, "dates");
+    await page.mouse.click(at.x, at.y, { clickCount: 3 });
+    await page.waitForSelector(".card.editing");
+    assert.equal((await selected(page)).replace(/\n$/, ""), "Venue, dates, budget");
+  }));
+
   // Chromium alone counts taps as clicks, and only CDP's touches are the browser's own gesture
   if (engine === "chromium") test(`a third quick tap on a card selects no text, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const at = await middleOf(page, "dates"), touch = await page.context().newCDPSession(page);

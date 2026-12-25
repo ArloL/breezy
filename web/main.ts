@@ -157,7 +157,7 @@ const mouse = new Mouse(app);
 const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="plaintext-only"]');
 /** A mouse press that began on the board, not in an editor, though its double-click may have opened one under it. */
 let boardClick = false;
-/** When a press that counts on from one on the board last came. */
+/** When a finger's press that counts on from one on the board last came. */
 let pressedBoard = -Infinity;
 // what the frames keep of the pointers: every finger, and where a mouse is; on a native board the fingers come as touches
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
@@ -189,9 +189,10 @@ board.addEventListener("pointerdown", (e) => {
 });
 // A touch's compatibility mousedown comes after pointerup and would take focus from an editor that tap just opened. The
 // mousedown of a double-click that opened an editor would select the word under the pointer, which typing replaces.
-// So would a third quick tap, or a fourth, select all the text of the card the second opened.
+// So would a third quick tap, or a fourth, select all the text of the card the second opened; a mouse's third click
+// selects the line, as in a text.
 board.addEventListener("mousedown", (e) => {
-  const on = e.detail > 1 && !boardClick && e.timeStamp - pressedBoard < DOUBLE_MS;
+  const on = app.touching && e.detail > 1 && e.timeStamp - pressedBoard < DOUBLE_MS;
   if (on) pressedBoard = e.timeStamp;
   if (!editor(e) || boardClick || on) e.preventDefault();
 });
