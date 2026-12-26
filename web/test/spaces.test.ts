@@ -199,6 +199,34 @@ test("a move whose copy can't be saved leaves the board where it was", async () 
   assert.equal(spaces.saveFailed, true);
 });
 
+test("boards count as unsaved once a second write fails, are tried again without a change, and a tab that follows hears of it", async () => {
+  const storage = new MemoryStorage(), spaces = await Spaces.open(storage), other = await Spaces.open(storage, { following: true }), told: unknown[] = [];
+  spaces.onUnsaved = () => told.push(spaces.unsaved);
+  const tell = (unsaved: "failing" | null) => other.heard(Object.fromEntries(spaces.groups().map((g) => [g.key, { about: { ...g.about, ...(unsaved && { unsaved }) }, records: {} }])));
+  storage.failing = true;
+  const id = spaces.local.store.createBoard("Plans");
+  await spaces.flushAll();
+  assert.equal(spaces.unsaved, null, "one alone may be made good");
+  spaces.saveAgain();
+  await spaces.flushAll();
+  assert.equal(spaces.unsaved, "failing");
+  tell(spaces.unsaved);
+  assert.equal(other.unsaved, "failing");
+  assert.ok(!("unsaved" in other.local.store.state), "it is no part of what is saved");
+  storage.failing = false;
+  spaces.saveAgain();
+  await spaces.flushAll();
+  assert.equal(spaces.unsaved, null);
+  assert.ok((storage.data.get("local") as StoreState).records[id]);
+  tell(spaces.unsaved);
+  assert.equal(other.unsaved, null);
+  assert.deepEqual(told, ["failing", null]);
+});
+
+test("boards that couldn't be read count as unsaved", () => {
+  assert.equal(new Spaces(new MemoryStorage(), {}, { readOnly: true }).unsaved, "unread");
+});
+
 test("a device in two spaces moving boards ends like each space", async () => {
   const { server, transport } = servers();
   const a = await Spaces.open(new MemoryStorage(), { transport });
