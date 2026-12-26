@@ -360,6 +360,62 @@ func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bo
   #expect(!c.key(code: 0, chars: "a"))
 }
 
+@MainActor @Test func aLetterOpensTheOneCardSelectedAndNothingElse() {
+  let c = canvas(board([card("a", 0, 0), card("b", 300, 0)], [lane("l", 0, 600)]))
+  for (selection, want) in [([], nil), (["a"], "a"), (["a", "b"], nil), (["l"], nil), (["a", "l"], nil)] as [(Set<String>, String?)] {
+    c.selection = selection
+    #expect(c.opens(at: 0) == want)
+  }
+  c.selection = ["a"]
+  c.press(at: Point(x: 10, y: 10))
+  #expect(c.opens(at: 0) == nil, "the card under a pressed button")
+  c.release()
+  #expect(c.refused == nil)
+  // the other takes the card selected here
+  c.taken = { ["a"] }
+  c.lose(["a"])
+  #expect(c.selection.isEmpty && c.lost == "a")
+  #expect(c.opens(at: 0) == nil)
+  #expect(c.refused == "a")
+  #expect(c.swallows(code: 37, at: 1), "the rest of what is typed goes nowhere")
+  c.endRefusal()
+  #expect(c.lost == nil)
+  let after: [(String, () -> Void)] = [
+    ("a click on the ground", { c.press(at: Point(x: 900, y: 900)); c.release() }),
+    ("Esc", { c.key(code: 53, chars: "\u{1b}") }),
+    ("another selected, then none", { c.selection = ["b"]; c.selection = [] }),
+    ("the other lets go", { c.taken = { [] } }),
+  ]
+  for (what, act) in after {
+    c.taken = { [] }
+    c.selection = ["a"]
+    c.taken = { ["a"] }
+    c.lose(["a"])
+    #expect(c.lost == "a")
+    act()
+    #expect(c.lost == nil, "\(what)")
+  }
+}
+
+@MainActor @Test func whatTypesIsACharacterOrADeadKey() {
+  for s in ["a", "L", "9", "ß", "@", "д", "かな", "🙂", ""] { #expect(CanvasCore.types(s)) }
+  for s in ["\r", "\t", "\u{1b}", "\u{7f}", "\u{3}", "\u{f700}", "\u{f728}"] { #expect(!CanvasCore.types(s)) }
+}
+
+@MainActor @Test func turnOverInTheMenuTurnsTheSelectedCardWhereverThePointerIs() {
+  let c = canvas(board([card("a", 0, 0), card("b", 300, 0)]))
+  c.hover(at: Point(x: 310, y: 10))
+  c.selection = ["a"]
+  c.turnSelected()
+  #expect(c.turned == "a")
+  c.turnSelected()
+  #expect(c.turned == nil)
+  c.turnSelected()
+  c.selection = []
+  c.turnSelected()
+  #expect(c.turned == nil)
+}
+
 /// D8: Russian's д is on L's key and Arabic's ٣ on 3's; ł and é are Latin letters of their own.
 @MainActor @Test func theBoardsKeysWorkByTheirPlaceOnALayoutOfAnotherScript() {
   #expect(CanvasCore.latin("д", code: 37) == "l")

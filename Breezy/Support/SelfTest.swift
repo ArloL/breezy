@@ -29,6 +29,7 @@ enum SelfTest {
     case "space-dialogs": MainActor.assumeIsolated { spaceDialogs(d) }
     case "edit-ended-behind": MainActor.assumeIsolated { editEndedBehind(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
+    case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -845,6 +846,132 @@ extension SelfTest {
     d.key("z", code: 6, mods: .command)
     if d.board.card("a")?.x != 24 { finish(name, "undo did not restore the pile") }
     finish(name, nil)
+  }
+}
+
+extension SelfTest {
+  /// Typing on the one card selected opens it with all that is typed at its end, and L makes a lane only with nothing
+  /// selected; the Board menu names the keys and takes none of them from what is being written. The keys go to the app, as
+  /// a keyboard's do, so that its menus see them first.
+  @MainActor fileprivate static func typeOnCard(_ d: Driver) {
+    let name = "type-on-card"
+    let codes: [Character: UInt16] = ["l": 37, "L": 37, "1": 18, "3": 20, " ": 49, "a": 0, "@": 37, "\u{1b}": 53]
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    func keys(_ text: String, _ mods: NSEvent.ModifierFlags = [], chars: String? = nil) {
+      for k in text {
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: d.window.windowNumber, context: nil, characters: chars ?? String(k), charactersIgnoringModifiers: String(k), isARepeat: false, keyCode: codes[k] ?? 0)!)
+      }
+    }
+    func centre(_ id: String) -> NSPoint {
+      let r = d.canvas.drawnRect(d.board.card(id)!)
+      return NSPoint(x: r.x + r.w / 2, y: r.y + r.h / 2)
+    }
+    func text(_ id: String) -> String { d.board.card(id)?.text ?? "none" }
+    func lanes() -> [String] { d.board.lanes.map(\.title) }
+    func undo() { d.key("z", code: 6, mods: .command) }
+    func item(_ title: String) -> NSMenuItem {
+      let menu = NSApp.mainMenu!.item(withTitle: "Board")!.submenu!
+      return menu.item(withTitle: title) ?? menu.item(withTitle: "Colour")!.submenu!.item(withTitle: title)!
+    }
+    func on() -> [String] { ["New Card", "New Lane", "Turn Over", "Pink"].filter { d.wc.validateMenuItem(item($0)) } }
+    func choose(_ title: String) { _ = d.wc.perform(item(title).action!, with: item(title)) }
+
+    let named = ["New Lane", "Turn Over", "Yellow", "Pink", "Blue", "Green", "Grey"].map { item($0).keyEquivalent }
+    check(named == ["l", " ", "1", "2", "3", "4", "5"], "the menu names \(named)")
+    check(on() == ["New Card", "New Lane"], "with nothing selected the menu has \(on())")
+
+    // l and 1 as well, first and amid the word
+    for word in ["Lal 1 la", "al 3"] {
+      d.click(centre("a"))
+      keys(word)
+      check(text("a") == "Milk" + word, "“\(word)” typed on the card made “\(text("a"))”")
+      check(on() == ["New Card", "New Lane"], "while a card is written the menu has \(on())")
+      keys("\u{1b}")
+      check(d.canvas.editing == nil && d.canvas.selection == ["a"], "Esc left \(d.canvas.selection) selected")
+      undo()
+      check(text("a") == "Milk", "one undo left “\(text("a"))”")
+    }
+    keys("L", .option, chars: "@")
+    check(text("a") == "Milk@", "⌥L, which types @, made “\(text("a"))”")
+    keys("\u{1b}")
+    undo()
+    // a key that waits for the next opens the card and is no step
+    keys("a", chars: "")
+    check(d.canvas.editing?.id == "a", "a dead key did not open the card")
+    keys("\u{1b}")
+    check(d.undoes()[0] == "-", "a dead key alone left “\(d.undoes()[0])”")
+
+    // the keys there were, on the card and from the menu
+    keys("3")
+    check(d.board.card("a")?.color == 3 && d.canvas.editing == nil, "3 did not colour the card")
+    check(on() == ["New Card", "New Lane", "Turn Over", "Pink"], "with a card selected the menu has \(on())")
+    check(d.wc.validateMenuItem(item("Blue")) && item("Blue").state == .on, "Blue has no mark")
+    choose("Pink")
+    check(d.board.card("a")?.color == 2, "Pink made the colour \(d.board.card("a")!.color)")
+    keys(" ")
+    check(d.canvas.turned == "a", "Space did not turn the card")
+    keys("al")
+    check(d.board.card("a")?.notes == "Backal" && text("a") == "Milk", "typed on a turned card: \(text("a")) / \(d.board.card("a")?.notes ?? "nil")")
+    keys("\u{1b}")
+    choose("Turn Over")
+    check(d.canvas.turned == nil, "Turn Over did not turn it back")
+
+    // someone else writes in it: nothing typed goes anywhere
+    d.canvas.presence.taken = ["a": Person(device: "AA", name: "Ida")]
+    keys("Lal 3")
+    check(d.canvas.editing == nil && text("a") == "Milk" && d.board.card("a")?.color == 2 && lanes() == ["Doing"], "typed on a card another has: “\(text("a"))”, colour \(d.board.card("a")?.color ?? 0), lanes \(lanes()), edited \(d.canvas.editing?.id ?? "none")")
+    d.canvas.presence = CanvasPresence()
+    d.click(NSPoint(x: 700, y: 600))
+
+    for selection in [["a", "b"], ["l"], ["a", "l"]] as [Set<String>] {
+      d.canvas.selection = selection
+      keys("lL")
+      check(lanes() == ["Doing"] && d.canvas.editing == nil && d.canvas.renaming == nil, "l with \(selection) selected: \(lanes())")
+    }
+    d.canvas.selection = ["a", "l"]
+    check(on() == ["New Card", "New Lane", "Pink"], "with a card and a lane selected the menu has \(on())")
+    // nothing has the keyboard, as after another took a card from under its writer
+    d.canvas.selection = ["a"]
+    d.window.makeFirstResponder(nil)
+    let was = d.board
+    keys("l 1")
+    // nor does the bar take them when asked, which AppKit does only in an app in front
+    for k in ["l", " ", "1"] {
+      check(!NSApp.mainMenu!.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: d.window.windowNumber, context: nil, characters: k, charactersIgnoringModifiers: k, isARepeat: false, keyCode: codes[Character(k)]!)!),
+        "the menu bar takes “\(k)”")
+    }
+    check(d.board == was && d.canvas.turned == nil, "the menu took keys: lanes \(lanes()), colour \(d.board.card("a")!.color), turned \(d.canvas.turned ?? "none")")
+    d.window.makeFirstResponder(d.canvas)
+    d.canvas.selection = []
+    // the second l is typed in the new lane's name
+    keys("ll 1")
+    check(d.canvas.renaming?.field.currentEditor()?.string == "l 1", "the new lane is named “\(d.canvas.renaming?.field.currentEditor()?.string ?? "nothing")”")
+    keys("\u{1b}")
+    check(lanes() == ["Doing", "l 1"], "the lanes are \(lanes())")
+    undo()
+
+    let had = Set(d.board.cards.map(\.id))
+    choose("New Card")
+    keys("l 1")
+    guard let made = d.board.cards.first(where: { !had.contains($0.id) }) else { finish(name, "New Card made none") }
+    check(made.text == "l 1", "the new card reads “\(made.text)”")
+    let r = d.canvas.drawnRect(made)
+    check(!d.board.cards.contains { $0.id != made.id && d.canvas.drawnRect($0).intersects(r) }, "the new card covers another")
+    keys("\u{1b}")
+    d.canvas.selection = []
+
+    d.key("f", code: 3, mods: .command)
+    d.later(0.5) {
+      MainActor.assumeIsolated {
+        guard let field = d.window.firstResponder as? NSTextView else { finish(name, "⌘F did not focus a find field") }
+        field.selectAll(nil)
+        keys("l 1")
+        check(field.string == "l 1" && lanes() == ["Doing"], "typed in Find: “\(field.string)”, lanes \(lanes())")
+        finish(name, nil)
+      }
+    }
   }
 }
 

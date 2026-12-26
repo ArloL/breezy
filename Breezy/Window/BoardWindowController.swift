@@ -210,6 +210,10 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   @objc func actualSize(_ sender: Any?) { board?.zoom(to: 1) }
 
   @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
+  @objc func newCard(_ sender: Any?) { board?.canvas.addCardAtCentre() }
+  @objc func turnOver(_ sender: Any?) { board?.canvas.core.turnSelected() }
+  /// Gives the cards selected the colour that is the menu item's tag.
+  @objc func colour(_ sender: NSMenuItem) { board?.canvas.setColor(sender.tag) }
 
   /// What waits for this window to be gone to.
   var whenKey: [() -> Void] = []
@@ -265,6 +269,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     guard board != nil else { return false }
     if item.action == #selector(findOnBoard(_:)) || item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
       return finder.validateAction(action)
+    }
+    if item.action == #selector(turnOver(_:)) { return !canvas.writing && canvas.drag == nil && (canvas.core.selectedCard ?? canvas.turned) != nil }
+    if item.action == #selector(colour(_:)) {
+      let colours = Set(canvas.selection.compactMap { canvas.board.card($0)?.color })
+      item.state = !colours.contains(item.tag) ? .off : colours.count == 1 ? .on : .mixed
+      return !canvas.writing && !colours.isEmpty
     }
     return true
   }

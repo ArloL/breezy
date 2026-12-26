@@ -107,6 +107,18 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS new-lane")
   }
 
+  /// The app's own check of typing on a selected card, and that the Board menu's keys take nothing from what is written.
+  func testTypingOnASelectedCardOpensIt() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [{"id": "l", "x": 0, "y": 240, "w": 288, "h": 240, "title": "Doing"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Milk", "notes": "Back", "color": 1},
+               {"id": "b", "x": 480, "y": 0, "w": 240, "text": "Bread", "color": 2}]}
+    """#, ["-BreezySelfTest", "type-on-card", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS type-on-card")
+  }
+
   /// The app's own check of what a click on a link opens, which must open no page.
   func testAClickOpensTheLinkDrawnThere() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")

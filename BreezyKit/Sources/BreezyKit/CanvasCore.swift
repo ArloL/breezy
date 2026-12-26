@@ -110,6 +110,7 @@ public struct Hit: Sendable {
     didSet {
       let t = taken()
       if !selection.isDisjoint(with: t) { selection.subtract(t) }
+      if !selection.isEmpty { losing = nil }
       if selection != oldValue { onSelection() }
     }
   }
@@ -258,6 +259,7 @@ public struct Hit: Sendable {
   /// A press at `p` takes `seen`, what showed there before the press ended an edit: the merge that waited for its end can
   /// have moved another card there. What went with the end, as a card left blank, leaves the board.
   public func press(at p: Point, on seen: Hit? = nil, clickCount: Int = 1, shift: Bool = false, option: Bool = false) {
+    losing = nil
     // on the screen, as the web app notes a press, not on the board
     let cam = camera()
     flight.note(.input, "press", ["x": .number((p.x * cam.zoom + cam.x).rounded()), "y": .number((p.y * cam.zoom + cam.y).rounded()),
@@ -589,7 +591,7 @@ public struct Hit: Sendable {
   @discardableResult public func key(code: UInt16, chars: String) -> Bool {
     switch (code, chars) {
     case (49, _): turnCard()
-    case (53, _): if let d = drag, d.moved { cancel() } else if turned != nil { turn(nil) } else { selection = [] }
+    case (53, _): if let d = drag, d.moved { cancel() } else if turned != nil { turn(nil) } else { (selection, losing) = ([], nil) }
     case (51, _), (117, _): deleteSelection()
     case (_, "1"), (_, "2"), (_, "3"), (_, "4"), (_, "5"): setColor(Int(chars)!)
     default: return false
@@ -602,6 +604,47 @@ public struct Hit: Sendable {
     let ids = Array(selection)
     let id = hovered ?? (ids.count == 1 && board.card(ids[0]) != nil ? ids[0] : nil)
     turn(id == turned ? nil : id)
+  }
+
+  /// Turns over the one card selected, wherever the pointer is; with none, turns back the one in hand.
+  public func turnSelected() { turn(selectedCard == turned ? nil : selectedCard) }
+
+  /// The card selected, when it is all that is; nil during a drag.
+  public var selectedCard: String? {
+    guard drag == nil, selection.count == 1 else { return nil }
+    return selection.first.flatMap(board.card)?.id
+  }
+
+  /// Whether a key with `chars` types something into a text; so does one with none, a dead key, which waits for the next.
+  /// Return, Tab, Esc, the arrows and function keys don't.
+  public static func types(_ chars: String) -> Bool {
+    guard let c = chars.unicodeScalars.first else { return true }
+    return c.properties.generalCategory != .control && !(0xF700..<0xF8FF).contains(c.value)
+  }
+
+  /// The card selected until someone else took it, which they still have, with nothing done since: what is typed is meant
+  /// for it, not for the board.
+  public var lost: String? {
+    guard selection.isEmpty, drag == nil, let losing, taken().contains(losing) else { return nil }
+    return losing
+  }
+  private var losing: String?
+
+  /// Someone else takes `ids`, which are selected here no longer.
+  public func lose(_ ids: Set<String>) {
+    guard !selection.isDisjoint(with: ids) else { return }
+    losing = selectedCard
+    selection.subtract(ids)
+  }
+
+  /// The card that a key typed at `t` opens for writing, the one selected; nil, and what is typed goes nowhere, while
+  /// someone else has it, as after a double-click.
+  public func opens(at t: Double) -> String? {
+    guard let id = selectedCard ?? lost else { return nil }
+    guard taken().contains(id) else { return id }
+    refuse(id, at: t)
+    losing = nil
+    return nil
   }
 
   /// Nothing during a drag, whose step it would end.
