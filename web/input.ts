@@ -114,6 +114,7 @@ export class Input {
     const s = app.state;
     const h = this.hit(p);
     if (s.editing && s.editing.id === h.id) return;
+    app.losing = null;
     app.endEditing();
     if (s.turned && h.id !== s.turned) app.turn(null);
     app.select(h.kind === "empty" ? [] : [h.id]);

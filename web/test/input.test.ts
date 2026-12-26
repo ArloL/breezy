@@ -783,8 +783,8 @@ test("R3 a letter on a selected card opens the side facing up, Undo takes back w
   key("n");
   assert.deepEqual([a.state.editing?.back, a.model.board.cards[0]!.notes, a.model.board.cards[0]!.text], [true, "n", "a"]);
   a.endEditing();
-  // held by someone since it was selected
-  a.state.taken = new Map([["a", { device: "b", name: "B", colour: "#000" }]]);
+  // someone takes it while it is selected
+  a.others(new Map([["a", { device: "b", name: "B", colour: "#000" }]]), new Map());
   for (const k of "no 3l") key(k);
   assert.deepEqual([a.state.editing, a.state.refused, a.model.board.cards[0]!.text, a.model.board.cards[0]!.color, a.model.board.lanes.length], [null, "a", "a", 1, 1]);
 });
@@ -799,5 +799,22 @@ test("R3 several cards, a lane, or a card with a lane selected leave a letter no
     assert.equal(a.chosen, "other");
     a.writeOn();
     assert.equal(a.state.editing, null);
+  }
+});
+
+test("a card another takes while selected stays meant by what is typed, until a press or Esc, or they let go", () => {
+  const who = new Map([["a", { device: "b", name: "B", colour: "#000" }]]);
+  const ends: Record<string, (a: App, m: Mouse) => void> = {
+    "a press": (_, m) => (m.down({ x: 700, y: 400, shiftKey: false, altKey: false }, 0), m.up({ x: 700, y: 400 })),
+    Esc: (a, m) => press(a, m, "Escape"),
+    "the other lets go": (a) => a.others(new Map(), new Map()),
+  };
+  for (const [what, end] of Object.entries(ends)) {
+    const { app: a, mouse } = app();
+    a.select(["a"]);
+    a.others(new Map(who), new Map());
+    assert.deepEqual([a.state.selection.size, a.chosen], [0, "card"], what);
+    end(a, mouse);
+    assert.equal(a.chosen, null, what);
   }
 });

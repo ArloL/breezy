@@ -89,6 +89,8 @@ export class App {
   private beforeFind: string | null | undefined;
   /** When a key last came, an edit was refused, or the other let go of what was refused. */
   private typed = 0;
+  /** The card selected until someone else took it, with nothing done since. */
+  losing: string | null = null;
   /** Where in its text a finger opened the card being edited, until it is typed in or its caret moved: the caret goes
    * there once the card does not fit, which may be only once the keyboard is up; at the text's end, as on a card that
    * fits, it took the board there (#625). */
@@ -163,6 +165,7 @@ export class App {
     this.turn(null);
     this.ui.closeFind();
     this.state.selection = new Set();
+    this.losing = null;
     this.made = [];
     this.view.ready = false;
     this.model.replace(board, steps);
@@ -175,7 +178,14 @@ export class App {
 
   /** What a letter finds selected. */
   get chosen(): Chosen {
-    return !this.state.selection.size ? null : this.state.selection.size === 1 && this.selectedCards().length === 1 ? "card" : "other";
+    // a letter meant for a lost card is not the board's
+    return !this.state.selection.size ? this.lost ? "card" : null : this.state.selection.size === 1 && this.selectedCards().length === 1 ? "card" : "other";
+  }
+
+  /** The card selected until someone else took it, which they still have. */
+  private get lost() {
+    const { selection, taken } = this.state;
+    return this.losing && !selection.size && !this.input.drag && taken.has(this.losing) ? this.losing : null;
   }
 
   selectedLanes() {
@@ -185,6 +195,7 @@ export class App {
   /** Selects `ids`, leaving out what someone else holds. */
   select(ids: Iterable<string>) {
     this.state.selection = new Set([...ids].filter((id) => !this.state.taken.has(id)));
+    if (this.state.selection.size) this.losing = null;
     this.view.invalidate();
     this.ui.update();
     this.onSelect();
@@ -413,6 +424,11 @@ export class App {
     const s = this.state;
     if (s.refused && s.taken.has(s.refused) && !taken.has(s.refused)) this.typed = performance.now();
     [s.taken, s.seen] = [taken, seen];
+    // another takes what is selected: it is no longer, as on the Mac
+    if ([...s.selection].some((id) => taken.has(id))) {
+      this.losing = this.chosen === "card" && !this.input.drag ? [...s.selection][0]! : null;
+      this.select(s.selection);
+    }
   }
 
   /** Before a key at `t` does anything: once the other has let go, a pause of 2 s gives the board its keys back, so that a
@@ -508,8 +524,11 @@ export class App {
   /** Edits the one card selected, as a letter typed on it asks; not during a drag. */
   writeOn() {
     if (this.chosen !== "card" || this.input.drag) return;
+    const id = this.lost ?? this.selectedCards()[0]!.id;
+    this.losing = null;
     this.ui.closeMenu();
-    this.beginEdit(this.selectedCards()[0]!.id);
+    // refused while someone else has it
+    this.beginEdit(id);
   }
 
   /** Lanes only grow as one types; typing `stepped` back or on puts everything where it stood then. */

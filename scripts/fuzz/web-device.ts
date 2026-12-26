@@ -457,6 +457,8 @@ class WebDevice {
       case "key": {
         // as main.ts hands a key to the app, on a Mac
         const a = this.open!.app;
+        // the page has heard what others hold before a key comes
+        this.noteTaken();
         const f = (a.view as FakeView).focused;
         if (o.meta && (o.key === "c" || o.key === "x" || o.key === "v")) {
           // the field with the keyboard copies and pastes its text, as the focused element does in a browser; the board,
@@ -520,7 +522,8 @@ class WebDevice {
   /** What others hold, as library.ts gives it to the app. */
   noteTaken() {
     const live = this.group?.live;
-    this.open!.app.state.taken = new Map<string, Person>([...(live?.taken() ?? [])].map((id) => [id, live!.holderOf(id)!]));
+    const a = this.open!.app;
+    a.others(new Map<string, Person>([...(live?.taken() ?? [])].map((id) => [id, live!.holderOf(id)!])), a.state.seen);
   }
 
   /** Types `text` key by key over what the field with the keyboard holds, then ends the edit; nothing when no edit began. */

@@ -73,6 +73,30 @@ for (const kind of ["web", "swift"] as const) {
   }
 }
 
+test("what is typed for a selected card that the other opens goes nowhere (web → web)", async () => {
+  const w = await World.start(["web", "web"]);
+  try {
+    const [a, b] = w.devices as [SimDevice, SimDevice];
+    const id = await b.addCard(96, 96);
+    await b.typeInto(id, "x");
+    await w.settle();
+    const r = (await a.scene()).cards.find((c) => c.id === id)!;
+    await a.click({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    await doubleClick(b, id);
+    await w.wait(1000);
+    for (const k of "let's go 3") await a.key(k);
+    await b.key("Escape");
+    await w.settle();
+    for (const d of [a, b]) {
+      const { cards, lanes } = await d.board();
+      assert.deepEqual([cards.map((c) => [c.text, c.color]), lanes, cards.filter((c) => c.id !== id)], [[["x", 1]], [], []]);
+    }
+    assert.equal((await a.scene()).turned ?? null, null, "turned");
+  } finally {
+    w.stop();
+  }
+});
+
 for (const kind of ["web", "swift"] as const) {
   for (const cutOff of [false, true]) {
     test(`what a device ${cutOff ? "cut off" : "holding the card"} typed shows on both, on a board of its own, once the other deleted the board (#551, web → ${kind})`, async () => {
