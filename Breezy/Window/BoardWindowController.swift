@@ -9,7 +9,7 @@ extension NSToolbarItem.Identifier {
 
 /// One board window: its toolbar, the list of boards in its sidebar, and the board it shows, which can change
 /// (`Library.open(_:in:)`) or be missing (`Library.boardless`).
-final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
+final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation, NSPopoverDelegate {
   private(set) var board: BoardViewController?
   var boardID: String? { board?.boardID }
   // the board's, for who comes by its document or has asked whether there is one
@@ -28,6 +28,11 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   private var sized = false
   private let people = NSStackView()
   private var shownPeople: [Person]?
+  private(set) lazy var keptPopover = makeKeptPopover()
+  let keptLine = NSTextField(labelWithString: "")
+  private var keptEnd: DispatchWorkItem?
+  /// When the popover began to close, by the system's uptime.
+  private var keptClosed = -1.0
 
   init() {
     let window = BoardWindow(
@@ -307,8 +312,9 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     case .offline:
       let item = NSToolbarItem(itemIdentifier: id)
       item.label = "Offline"
-      item.view = NSImageView()
       item.isBordered = false
+      item.target = self
+      item.action = #selector(sayKept(_:))
       // in a window too narrow for all, it goes rather than New Lane
       item.visibilityPriority = .low
       show(offline: item)
@@ -327,10 +333,46 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     let status = boardID.flatMap { Library.shared.spaces.group(of: $0) }?.engine.status
     let away = status?.unreached == true ? status?.lines().first : nil
     item.isHidden = away == nil
-    guard let away, let sign = item.view as? NSImageView else { return }
-    sign.image = NSImage(systemSymbolName: "icloud.slash", accessibilityDescription: away)
-    sign.contentTintColor = .secondaryLabelColor
-    sign.toolTip = away
+    if keptLine.stringValue != status?.kept { keptPopover.close() }
+    guard let away else { return }
+    item.image = NSImage(systemSymbolName: "icloud.slash", accessibilityDescription: away)?
+      // smaller than a button's: it is a sign first
+      .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+    item.toolTip = away
+  }
+
+  /// Says at the sign what becomes of what is written while the server is out of reach, until the next click or 6 s later.
+  @objc private func sayKept(_ sender: Any?) {
+    // the press that closed it was on the sign
+    if ProcessInfo.processInfo.systemUptime - keptClosed < 0.3 { return }
+    guard let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == .offline }), !item.isHidden,
+      let line = boardID.flatMap({ Library.shared.spaces.group(of: $0) })?.engine.status.kept
+    else { return }
+    keptLine.stringValue = line
+    keptPopover.show(relativeTo: item)
+    NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: line, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    keptEnd?.cancel()
+    let end = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.keptPopover.close() } }
+    keptEnd = end
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: end)
+  }
+
+  func popoverWillClose(_ notification: Notification) { keptClosed = ProcessInfo.processInfo.systemUptime }
+
+  private func makeKeptPopover() -> NSPopover {
+    let view = NSView(), popover = NSPopover()
+    keptLine.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(keptLine)
+    NSLayoutConstraint.activate([
+      keptLine.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14), keptLine.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+      keptLine.topAnchor.constraint(equalTo: view.topAnchor, constant: 10), keptLine.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -10),
+    ])
+    let content = NSViewController()
+    content.view = view
+    popover.contentViewController = content
+    popover.behavior = .transient
+    popover.delegate = self
+    return popover
   }
 
   /// The initials of the others on this board, in their colours.

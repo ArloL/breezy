@@ -6,7 +6,7 @@ export const BESIDE = "(min-width: 720px) and (not (pointer: coarse))";
 /** As wide as style.css draws it, in px. */
 const WIDTH = 260;
 /** What style.css lays out from --drawer, where the board begins. */
-const BARS = "#top, #zoom-level, #find, #find-none, #bottom, #keys";
+const BARS = "#top, #zoom-level, #find, #find-none, #kept, #bottom, #keys";
 
 /** How much of the window's left the drawer takes, in px: where the board begins. */
 export const drawerWidth = () => (document.body.dataset.drawer === "open" ? WIDTH : 0);
