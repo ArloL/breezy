@@ -1,9 +1,11 @@
 // The browser's Back and Forward between a board and the list of boards (#628), in a window with no room for
 // both, as drawer.test.ts's has, in headless Chromium, Firefox and WebKit.
-// Playwright's Back is history's own: that a browser's button skips what a page added with nothing pressed shows by hand only.
+// Playwright's Back is history's own, as a computer's button; Android's, which first asks what is open to close, is
+// played below, and by the emulator in android.e2e.ts. That a browser's button skips what a page added with nothing pressed shows by hand only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
+import type {} from "../../web/back.ts";
 import { demo, doubleClick, ENGINES, NARROW } from "./page.ts";
 
 const open = demo();
@@ -191,7 +193,118 @@ each("what is being typed when Back is pressed is kept", async (page) => {
   await page.waitForFunction(() => document.querySelector(".cards")!.textContent!.includes("budget typed"));
 });
 
-each("Back with a menu or Find open goes to the list, and neither is open after", async (page) => {
+/** Runs `body` as Chrome on a phone, on the sample's board, with Android's Back: it closes what the page has a
+ * CloseWatcher for, which Esc asks here with the page kept from hearing it, and with none goes back a page. */
+const phone = (name: string, body: (page: Page, back: () => Promise<void>, before: string) => Promise<void>) => test(`${name}, in chromium`, () => open("chromium", "?demo", async (page) => {
+  await page.addInitScript(() => {
+    addEventListener("keydown", (e) => e.key === "Escape" && e.stopImmediatePropagation(), { capture: true });
+    const all = (globalThis as unknown as { watched: Set<object> }).watched = new Set();
+    globalThis.CloseWatcher = class extends globalThis.CloseWatcher! {
+      constructor() {
+        super();
+        all.add(this);
+        this.addEventListener("close", () => all.delete(this));
+      }
+      override destroy() {
+        all.delete(this);
+        super.destroy();
+      }
+    };
+  });
+  const site = new URL("/", page.url()).href, before = `${site}place.js`;
+  await page.goto(before);
+  await page.goto(site);
+  await loaded(page);
+  await page.locator(".boards-list .open", { hasText: "Sample" }).tap();
+  await shows(page, "board");
+  await body(page, async () => {
+    const asks = await page.evaluate(() => {
+      // a search field takes Esc to clear itself
+      (document.activeElement as HTMLElement | null)?.blur();
+      return (globalThis as unknown as { watched: Set<object> }).watched.size;
+    });
+    if (asks) await page.keyboard.press("Escape");
+    else await go(page, -1);
+    await page.waitForTimeout(100);
+  }, before);
+}, { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true }));
+const seen = (page: Page, sel: string) => page.locator(sel).isVisible();
+const title = (page: Page) => page.evaluate(() => document.querySelector("#sheet:not([hidden]) .sheet-title")?.textContent ?? null);
+
+phone("Android's Back closes a menu and Find, one at a time, then gives the list, then leaves", async (page, back, before) => {
+  await page.locator('[data-act="more"]').first().tap();
+  assert.ok(await seen(page, ".menu.more"));
+  await back();
+  assert.deepEqual([await seen(page, ".menu.more"), await screen(page)], [false, "board"]);
+  // a swipe from the side, whose touch the page gets and loses again; one that ends there is a tap
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchEnd" | "touchCancel") => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 3, y: 500 }] : [] });
+  await page.locator('[data-act="more"]').first().tap();
+  await touch("touchStart");
+  await touch("touchCancel");
+  await back();
+  assert.deepEqual([await seen(page, ".menu.more"), await screen(page)], [false, "board"], "a swipe");
+  await page.locator('[data-act="more"]').first().tap();
+  await touch("touchStart");
+  await touch("touchEnd");
+  assert.equal(await seen(page, ".menu.more"), false, "a tap at the side");
+  await page.locator('[data-act="search"]').tap();
+  await page.keyboard.type("plan");
+  // over Find, and nothing pressed between the two
+  await page.locator('[data-act="add"]').tap();
+  assert.ok(await seen(page, ".add .menu"));
+  await back();
+  assert.deepEqual([await seen(page, ".add .menu"), await seen(page, "#find"), await screen(page)], [false, true, "board"]);
+  await back();
+  assert.deepEqual([await seen(page, "#find"), await screen(page)], [false, "board"]);
+  // closed by their own buttons, they leave nothing for Back to close
+  await page.locator('[data-act="search"]').tap();
+  await page.locator('[data-act="close-find"]').tap();
+  for (let i = 0; i < 2; i++) await page.locator('[data-act="more"]').first().tap();
+  assert.equal(await seen(page, ".menu.more"), false);
+  await back();
+  assert.equal(await screen(page), "boards");
+  await back();
+  await page.waitForURL(before);
+});
+
+phone("Android's Back is a question's Cancel and a notice's OK, and leaves a sheet with neither", async (page, back, before) => {
+  await back();
+  assert.equal(await screen(page), "boards");
+  const menu = page.getByLabel("Rename, move or delete Sample");
+  await menu.tap();
+  await page.locator('[data-act="delete-board"]').tap();
+  assert.match((await title(page))!, /^Delete/);
+  await back();
+  assert.deepEqual([await title(page), await screen(page)], [null, "boards"]);
+  await menu.tap();
+  await page.locator('[data-act="rename-board"]').tap();
+  await page.locator("#sheet input").fill("Other");
+  await back();
+  assert.deepEqual([await title(page), await page.locator(".boards-list .open", { hasText: "Sample" }).count()], [null, 1]);
+  type Sheets = typeof import("../../web/sheet.ts");
+  await page.evaluate(async () => void ((await import("/sheet.js" as string)) as Sheets).tell("Not saved here", "The last change here wasn’t saved."));
+  assert.equal(await title(page), "Not saved here");
+  await back();
+  assert.deepEqual([await title(page), await screen(page)], [null, "boards"]);
+  await page.locator(".boards-list .open", { hasText: "Sample" }).tap();
+  await shows(page, "board");
+  await page.evaluate(async () => void ((await import("/sheet.js" as string)) as Sheets).ask({ title: "Breezy is open in another tab", ok: "Use Here", cancel: null }));
+  await back();
+  assert.deepEqual([await title(page), await screen(page)], ["Breezy is open in another tab", "boards"]);
+  await back();
+  await page.waitForURL(before);
+});
+
+phone("Find open as its board goes leaves nothing for Android's Back to close on the list", async (page, back, before) => {
+  await page.locator('[data-act="search"]').tap();
+  await go(page, -1);
+  await shows(page, "boards");
+  await back();
+  await page.waitForURL(before);
+});
+
+each("a computer's Back with a menu or Find open goes to the list, and neither is open after", async (page) => {
   await pick(page);
   const visible = (sel: string) => page.locator(sel).isVisible();
   await page.click('[data-act="more"]');

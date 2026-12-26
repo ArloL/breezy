@@ -1,5 +1,6 @@
 import * as R from "./rules.ts";
 import { track } from "./press.ts";
+import { closed, opened } from "./back.ts";
 import { Menus } from "./menu.ts";
 import { keepPressesFromSheets } from "./sheet.ts";
 import { haptic } from "./haptics.ts";
@@ -284,6 +285,7 @@ export class UI {
   /** Opens the find bar, with `text` to find if given. */
   openFind(text?: string) {
     this.closeMenu();
+    opened("find", () => this.closeFind());
     swap(this.$("#find"), true, { y: -24, opacity: 0, scale: 0.96 });
     const field = this.$<HTMLInputElement>("#find input");
     if (text !== undefined) {
@@ -302,6 +304,7 @@ export class UI {
   }
 
   closeFind(select = false) {
+    closed("find");
     swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 });
     this.$("#find input").blur();
     this.matches = [];
