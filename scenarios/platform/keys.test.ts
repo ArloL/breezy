@@ -192,6 +192,24 @@ for (const engine of ENGINES) {
     assert.equal(await textOf(page), TEXT);
   }));
 
+  test(`Tab and ⇧Tab leave a selected card's hidden field, and typing is back after a click on it, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const focus = () => page.evaluate(() => document.activeElement === document.body ? "body" : (document.activeElement as HTMLElement).className);
+    // a second click soon after the first would be a double-click
+    const again = async () => { await page.waitForTimeout(600); await clicked(page); };
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await again();
+      assert.equal(await focus(), "first-key", key);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(100);
+      assert.notEqual(await focus(), "first-key", key);
+    }
+    await page.keyboard.press("Tab");
+    await again();
+    assert.equal(await focus(), "first-key");
+    await page.keyboard.type("ok");
+    assert.equal(await ends(page), `${TEXT}ok`);
+  }));
+
   test(`R10 the icons say what they do and their key under a mouse, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const mac = onMac(await page.evaluate(() => navigator.userAgent));
     const titles = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#board ~ * [data-act][aria-label]")].map((b) => b.title));

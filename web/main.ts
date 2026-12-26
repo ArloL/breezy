@@ -170,8 +170,8 @@ board.addEventListener("pointerdown", (e) => {
   app.library?.pointerAt(onBoard(e));
   if (e.pointerType === "mouse") {
     if (e.button !== 0) return;
-    // a click on the board takes the keyboard from the find field, as clicking the canvas does on the Mac
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    // a click on the board takes the keyboard from the find field or a button, as clicking the canvas does on the Mac
+    if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     board.setPointerCapture(e.pointerId);
     return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey }, e.timeStamp);
   }

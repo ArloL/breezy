@@ -9,6 +9,8 @@ export class FirstKey {
   /** ⌘ or Ctrl is down: the page has the keyboard, for ⌘← and the clipboard to be the browser's as with no field. */
   private held = false;
   private composing = false;
+  /** Tab has taken the keyboard on, to the buttons or out of the page: not taken back until another key or a press. */
+  private tabbed = false;
   private readonly wanted: () => boolean;
 
   /** `wanted`: whether a character would open a card; `write` opens it with that text typed. */
@@ -36,6 +38,8 @@ export class FirstKey {
     field.addEventListener("input", (e) => (e as InputEvent).isComposing || this.composing || take());
     const key = (e: KeyboardEvent) => {
       this.held = e.metaKey || e.ctrlKey;
+      // ⇧Tab's ⇧ comes up after its Tab
+      if (e.key !== "Shift") this.tabbed = e.key === "Tab" && !this.composing;
       this.settle();
     };
     for (const type of ["keydown", "keyup"] as const) addEventListener(type, key, { capture: true });
@@ -43,6 +47,7 @@ export class FirstKey {
       this.held = false;
       this.settle();
     });
+    addEventListener("pointerdown", () => (this.tabbed = false), { capture: true, passive: true });
     // a sheet closed, or Find
     document.addEventListener("focusout", () => queueMicrotask(() => this.settle()));
   }
@@ -52,6 +57,6 @@ export class FirstKey {
     const at = document.activeElement, has = at === this.host;
     if (this.composing) return;
     if (this.held || !this.wanted()) return has ? this.field.blur() : undefined;
-    if (!has && (!at || at === document.body)) this.field.focus({ preventScroll: true });
+    if (!has && !this.tabbed && (!at || at === document.body)) this.field.focus({ preventScroll: true });
   }
 }
