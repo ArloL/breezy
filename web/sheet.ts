@@ -86,6 +86,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     b.textContent = label ?? "";
     b.hidden = !label;
   }
+  okButton.parentElement!.toggleAttribute("data-three", Boolean(ok && danger && cancel));
   sheet.hidden = false;
   changes++;
   if (!field.hidden) field.focus();

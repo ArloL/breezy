@@ -84,8 +84,6 @@
   </form>
 </div>
 
-<div id="zoom-level" hidden></div>
-
 <div class="menu more" hidden>
   <p class="status" hidden></p>
   <button data-act="new-space">New Space</button>
@@ -120,6 +118,8 @@
   <button data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
   <button data-act="close-find">Cancel</button>
 </div>
+<!-- after Find, which style.css has it stand under, and before the line that nothing has it, which lies over it -->
+<div id="zoom-level" hidden></div>
 <!-- never hidden: a screen reader may say nothing of a status that appears with its text -->
 <div id="find-none" role="status"></div>
 

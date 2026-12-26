@@ -14,3 +14,9 @@ test("the controls' text follows the phone's from its default to one and a half 
 test("no size in the stylesheet is in rem, which Chrome scales by the phone's text size as well", () => {
   assert.doesNotMatch(readFileSync(new URL("../style.css", import.meta.url), "utf8"), /[\d.]rem\b/);
 });
+
+test("no :has() in the stylesheet looks for [hidden], as each card added has hidden parts", () => {
+  // Chromium then looks through a card's ancestors at each: two such rules had 500 cards open 30 and 20 ms later on a Mac
+  // slowed 4×, and `> [hidden]`, `button[hidden]` and `#find:not([hidden])` cost as much
+  assert.doesNotMatch(readFileSync(new URL("../style.css", import.meta.url), "utf8"), /:has\([^{,]*\[hidden\]/);
+});
