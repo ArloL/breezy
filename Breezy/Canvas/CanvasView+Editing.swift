@@ -42,6 +42,11 @@ extension CanvasView {
       if p.y < l.y + Metrics.laneHeader { return beginRename(l.id) }
       if p.x > l.x + l.w - 20 && p.y > l.y + l.h - 20 { return }
     }
+    addCard(at: p)
+  }
+
+  /// A card at `p`, ready to type.
+  func addCard(at p: NSPoint) {
     model.begin()
     var id = ""
     model.beside = Beside(shown, over: board) { overlayHeights[$0] ?? height($0) }
@@ -175,9 +180,9 @@ extension CanvasView {
 
   /// Ends what goes on here, nothing lost, as another window goes on to change the board.
   func finish() {
-    let writing = editing != nil || renaming != nil
+    let wrote = writing
     endEditing()
-    if writing { window?.makeFirstResponder(self) }
+    if wrote { window?.makeFirstResponder(self) }
     if drag != nil { letGo() }
   }
 

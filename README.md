@@ -23,14 +23,14 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | Spaces | Breezy → New Space…, Join Space…, Share Invite, Rename Space…, Leave Space…; right-click a board in the list to move it to another space |
 | Pan / zoom | scroll / pinch or ⌘-scroll; ⌘0 or ⇧0 return to 100 % |
 | Select | click; ⇧-click to add; drag on empty space for a box |
-| New card | double-click empty space; on the web also + → Card, each below the last one made so, or in a lane made since, while that is seen and until one pans to another lane, else at the end of the lane in the middle of the view, else in the nearest clear space |
-| Edit card | double-click it; Esc or ⌘↩ to finish; the first line is the title |
+| New card | double-click empty space; on the Mac also Board → New Card, at the end of the lane in the middle of the view, else in the nearest clear space; on the web also + → Card, each below the last one made so, or in a lane made since, while that is seen and until one pans to another lane, else at the end of the lane in the middle of the view, else in the nearest clear space |
+| Edit card | double-click it, or select it and type: that goes to the end of its text; Esc or ⌘↩ to finish; the first line is the title |
 | Card back | Space over a card, or a double-click or double tap on its corner, turns it over; Tab while editing turns it too; a crease in the corner means nothing on the back, a fold means notes |
 | Stack | cards in a lane float up their column and make room where you drag one in, which lands centred in its column; ⌥-drag takes a card with those below it |
-| Colour | `1`–`5` |
+| Colour | `1`–`5`; on the Mac also Board → Colour |
 | Delete | ⌫ |
 | Copy | ⌘C, ⌘X and ⌘V copy, cut and paste cards; a copy goes below its original in a lane, else in the nearest clear space; cards cut go back where they stood while that is free; text or a link copied in another app pastes as one card, in the clear space nearest the middle of the view; Duplicate in the selection bar does both in one tap, without the clipboard |
-| New lane | `L`, or New Lane in the toolbar; it goes right of the last one made that is still there, else right of the lane furthest right, else in the nearest space clear of cards and lanes; with `L` and the pointer on the board, that one counts only while it is seen, and the space is by the pointer; its name is ready to type |
+| New lane | `L` with nothing selected, or New Lane in the toolbar; it goes right of the last one made that is still there, else right of the lane furthest right, else in the nearest space clear of cards and lanes; with `L` and the pointer on the board, that one counts only while it is seen, and the space is by the pointer; its name is ready to type |
 | Lane | drag the header to move it with its cards, the corner to resize, as far as a grid short of the next lane that way and no narrower than one grid step wider than its widest card, its cards going along in their column, double-click the header to rename |
 | Find | ⌘F searches fronts, backs and lane titles |
 | Undo / redo | ⌘Z / ⇧⌘Z |

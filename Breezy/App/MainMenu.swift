@@ -4,7 +4,7 @@ import Sparkle
 /// The menu bar, built in code.
 enum MainMenu {
   static func make() -> NSMenu {
-    let main = NSMenu()
+    let main = MenuBar()
     let app = submenu("Breezy", [
       item("About Breezy", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       updates(),
@@ -57,7 +57,13 @@ enum MainMenu {
       .separator(),
       item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
     ]))
-    main.addItem(submenu("Board", [item("New Lane", #selector(BoardWindowController.newLane(_:)))]))
+    main.addItem(submenu("Board", [
+      item("New Card", #selector(BoardWindowController.newCard(_:))),
+      item("New Lane", #selector(BoardWindowController.newLane(_:)), "l", []),
+      .separator(),
+      item("Turn Over", #selector(BoardWindowController.turnOver(_:)), " ", []),
+      submenu("Colour", ["Yellow", "Pink", "Blue", "Green", "Grey"].enumerated().map { colour($1, $0 + 1) }),
+    ]))
     let window = submenu("Window", [
       item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
       item("Zoom", #selector(NSWindow.performZoom(_:))),
@@ -85,6 +91,12 @@ enum MainMenu {
     return i
   }
 
+  private static func colour(_ title: String, _ n: Int) -> NSMenuItem {
+    let i = item(title, #selector(BoardWindowController.colour(_:)), "\(n)", [])
+    i.tag = n
+    return i
+  }
+
   private static func finder(_ title: String, _ action: NSTextFinder.Action, _ key: String,
                              _ selector: Selector = #selector(BoardWindowController.findOnBoard(_:)),
                              mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -99,5 +111,15 @@ enum MainMenu {
     items.forEach(m.addItem)
     top.submenu = m
     return top
+  }
+}
+
+/// The Board menu names the board's keys, L, Space and 1 to 5, but the board itself takes them. AppKit gives the menu what
+/// nobody else in the window took, as when a card was taken from under its writer, who types on into nothing.
+final class MenuBar: NSMenu {
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    // the arrows and function keys, which someone may have given an item in System Settings, have .function
+    if event.modifierFlags.isDisjoint(with: [.command, .control, .option, .function]) { return false }
+    return super.performKeyEquivalent(with: event)
   }
 }
