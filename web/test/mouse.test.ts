@@ -20,6 +20,7 @@ function fakeApp(hits: Record<string, Hit> = {}, links: Record<string, string> =
     toggle: (id: string) => calls.push(["toggle", id]),
     turn: (id: string | null) => { app.state.turned = id; calls.push(["turn", id]); },
     endEditing: () => {},
+    losing: null as string | null,
     ui: { closeMenu: () => {} },
     input: {
       drag: null as { action: DragAction } | null,

@@ -17,6 +17,7 @@ export type KeyEvent = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey
 export interface KeyApp {
   state: { selection: ReadonlySet<string>; turned: string | null };
   chosen: Chosen;
+  losing: string | null;
   library?: { lookedOff(): Promise<boolean> };
   ui: { openFind(text?: string): void; findStep(d: number): void; menuOpen(): boolean; closeMenu(): void };
   view: { toWorld(p: Point): Point };
@@ -148,7 +149,9 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
       if (ui.menuOpen()) return ui.closeMenu();
       const d = app.input.drag;
       if (d && d.action !== "pan") return app.input.dragCancel();
-      return s.turned ? app.flip(null) : app.select([]);
+      if (s.turned) return app.flip(null);
+      app.losing = null;
+      return app.select([]);
     }
     case "delete": return s.selection.size && app.removeSelection();
     // the key's character then goes to the card's field, which has the keyboard by now

@@ -26,6 +26,7 @@ export interface MouseApp {
     dragCancel(): void;
     stopCoast(): void;
   };
+  losing: string | null;
   ui: { closeMenu(): void };
   endEditing(): void;
   turn(id: string | null): void;
@@ -72,6 +73,7 @@ export class Mouse {
     this.press = null;
     app.input.stopCoast();
     app.ui.closeMenu();
+    app.losing = null;
     // what one sees there, before the edit's end moves it; a card that goes with the end, as a new one left blank, is not pressed
     const seen = app.input.hit(p, false), link = shiftKey || altKey ? null : app.input.linkAt(p);
     app.endEditing();

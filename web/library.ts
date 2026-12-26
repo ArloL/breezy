@@ -1035,7 +1035,6 @@ export class Library {
       this.presenceKey = key;
       this.app.others(taken, seen);
       this.app.stay();
-      if ([...s.selection].some((x) => s.taken.has(x))) this.app.select(s.selection);
       if (inFrame) this.app.view.render();
       else this.app.view.invalidate();
     }
