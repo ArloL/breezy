@@ -626,7 +626,9 @@ if (only.has("launch")) {
   const known = [];
   for (let r = 0; r < RUNS; r++) {
     // b starts again, as a phone does after the system ended it, on the board list: the app opens on the board its tab
-    // had open, here none, as in scripts/launch.ts
+    // had open, here none, as in scripts/launch.ts; said from a page of the site without the app, which keeps its own as
+    // it goes
+    await b.go("http://localhost:58565/style.css");
     await b.run(`sessionStorage.setItem("breezy.tab", JSON.stringify({ tab: crypto.randomUUID(), open: null }))`);
     await b.go("http://localhost:58565/");
     const t = await b.run<number>("performance.timeOrigin");
