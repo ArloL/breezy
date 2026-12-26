@@ -92,7 +92,7 @@ export type Message =
   | { cmd: "peer-msg"; peer: string; text?: string; bytes?: string }
   | { cmd: "peer-candidate"; peer: string; candidate: Candidate | null };
 
-export type DeviceCommand = Message | { cmd: "op"; op: Op } | { cmd: "fire" } | { cmd: "state" } | { cmd: "scene" } | { cmd: "new"; me: Me; seed: number }
+export type DeviceCommand = Message | { cmd: "op"; op: Op } | { cmd: "fire" } | { cmd: "state" } | { cmd: "news" } | { cmd: "scene" } | { cmd: "new"; me: Me; seed: number }
   // web devices only, for scenarios: a phone's screen, what of it shows the edited card, whether it stands still, and
   // its camera set, for the cores' conformance at the Swift core's
   | { cmd: "screen"; screen: Screen } | { cmd: "sight" } | { cmd: "still" } | { cmd: "flight" } | { cmd: "camera"; cam: Cam };
@@ -108,6 +108,12 @@ export interface PeerEvent {
   candidate?: unknown;
   text?: string;
   bytes?: string;
+}
+
+/** What a device keeps as new, and the records that were there at its first sync or that it had as deleted since. */
+export interface News {
+  unseen: string[];
+  old: string[];
 }
 
 /** What a device sends out. */
@@ -1311,6 +1317,11 @@ export class Hub {
       const d = this.devices[i];
       if (canon(s) !== want) problems.push({ dev: i, problem: "boards differ from device 0's", diff: firstDiff(snaps[0].boards, s.boards) });
       if (stable(s.makers) !== stable(snaps[0].makers)) problems.push({ dev: i, problem: "cards are by others than on device 0", diff: firstDiff(snaps[0].makers, s.makers) });
+      // nothing is seen in a run: new is all the others added since this device's first sync
+      const { unseen, old } = (await this.command(d, { cmd: "news" })) as News, before = new Set(old), got = new Set(unseen);
+      const due = new Set(Object.entries(s.makers).filter(([id, by]) => by !== d.me.name && !before.has(id)).map(([id]) => id));
+      const missed = [...due].filter((id) => !got.has(id)), extra = unseen.filter((id) => !due.has(id));
+      if (missed.length || extra.length) problems.push({ dev: i, problem: "keeps other cards as new than the others added since its first sync", diff: { path: "", missing: missed, extra } });
       if (s.pending) problems.push({ dev: i, problem: `${s.pending} records pending` });
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
       // each stacks for itself, and all measure alike here: what one shows of a board, the others do
