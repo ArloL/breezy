@@ -1,7 +1,7 @@
 // Clicks on a card's text (docs/platform-expectations.md, D6 and E6), in headless Chromium, Firefox and WebKit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demo, doubleClick, editor, ENGINES, ends, middleOf, quickTaps, selected, still, TEXT } from "./page.ts";
+import { demo, doubleClick, editor, ENGINES, ends, MACOS, middleOf, selected, still, TEXT } from "./page.ts";
 
 const open = demo();
 
@@ -47,14 +47,14 @@ for (const engine of ENGINES) {
   }));
 
   // Chromium alone counts taps as clicks, and only CDP's touches are the browser's own gesture
-  if (engine === "chromium") test(`a third quick tap on a card selects no text, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  if (engine === "chromium") test(`a third quick tap on a card selects no text, in ${engine}`, {
+    skip: MACOS && "no Mac has a touch screen, and GitHub's brings the taps too far apart",
+  }, () => open(engine, "?demo", async (page) => {
     const at = await middleOf(page, "dates"), touch = await page.context().newCDPSession(page);
-    await quickTaps(page, async () => {
-      for (let i = 0; i < 3; i++) {
-        await touch.send("Input.synthesizeTapGesture", { x: at.x, y: at.y, tapCount: 1, gestureSourceType: "touch" });
-        await page.waitForTimeout(80);
-      }
-    });
+    for (let i = 0; i < 3; i++) {
+      await touch.send("Input.synthesizeTapGesture", { x: at.x, y: at.y, tapCount: 1, gestureSourceType: "touch" });
+      await page.waitForTimeout(80);
+    }
     await page.waitForSelector(".card.editing");
     assert.equal(await selected(page), "");
     await page.keyboard.type("!");
