@@ -444,6 +444,29 @@ const chaos = (input: "mouse" | "touch"): Case => ({
       }
       throw new Error("no board shows clear of the cards to tap");
     };
+    /** Where the caret of a card holding `text`, just opened at world point `p`, should be: at its end, but beside the
+     * character tapped where a finger opened a card too tall to show whole above the keyboard (#625). */
+    const opened = async (text: string, p: Point): Promise<Want> => {
+      const last = { text, at: text.length };
+      if (input === "mouse") return last;
+      await a.until("the edit to begin", async () => !!(await a.editor()));
+      await keyboard();
+      await a.still("the keyboard and the board to stand still");
+      const e = await a.editor(), at = await a.screen(p);
+      // the board shows a card 16 pt in from its edges
+      if (!e?.card || e.card.h + 32 <= e.board.h) return last;
+      const chars = e.chars.filter((c) => !!c), y = Math.min(Math.max(at.y, e.origin.y), mid(chars.at(-1)!)), before = e.chars[e.at - 1];
+      assert.ok(e.caret, "no caret is drawn");
+      /** Whether a caret at `k` is in the line tapped, beside the character of it nearest the tap. */
+      const beside = (k: Box) => {
+        const xs = chars.filter((c) => Math.abs(mid(c) - mid(k)) < e.line / 2).flatMap((c) => [c.x, c.x + c.w]);
+        return Math.abs(mid(k) - y) <= e.line / 2 + 2 && Math.abs(k.x - at.x) <= Math.min(...xs.map((x) => Math.abs(x - at.x)), Math.abs(e.origin.x - at.x)) + 2;
+      };
+      // past the end of a line that wraps, it is drawn where the next one starts
+      assert.ok(beside(e.caret) || before && beside({ ...before, x: before.x + before.w }),
+        `the caret ${JSON.stringify(e.caret)} of a card too tall to show is not where it was tapped, at ${JSON.stringify(at)}`);
+      return { text, at: e.at };
+    };
     const end = async () => {
       log.push(input === "touch" ? "tap the board" : "Esc");
       tapped = null;
@@ -472,7 +495,7 @@ const chaos = (input: "mouse" | "touch"): Case => ({
             log.push(`open ${c}`);
             id = c;
             await (input === "touch" ? a.doubleTap(p) : a.doubleClick(p));
-            want = { text: kept.get(c)!, at: kept.get(c)!.length };
+            want = await opened(kept.get(c)!, p);
             await shows(a, c, want, `opening ${c}, step ${log.length}`);
             // as a person waits to see it open: a tap just after a double tap is a triple tap, which selects the line
             if (input === "touch") await a.wait(600);
