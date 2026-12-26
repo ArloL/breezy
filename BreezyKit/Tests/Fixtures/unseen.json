@@ -1,0 +1,110 @@
+[
+ {"name": "a card the other adds is new, this person's own is not, by whatever device, case or spaces", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ada"}, "c3": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": " ADA "}}, "unseen": ["c1"], "new": ["c1"], "cards": {"b": ["c1"]}},
+  {"make": {"c4": {"format": 1, "kind": "card", "board": "b", "text": "t"}}, "unseen": ["c1"]}
+ ]},
+ {"name": "a name written with an accent of its own is the same name", "me": "Zo\u00eb", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Zoe\u0308"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Zoe"}}, "unseen": ["c2"]}
+ ]},
+ {"name": "a card without a maker, a lane and the space's name are not new", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "  "}, "l": {"format": 1, "kind": "lane", "board": "b", "title": "Doing", "by": "Ben"}, "s": {"format": 1, "kind": "space", "name": "Home", "by": "Ben"}}, "unseen": []}
+ ]},
+ {"name": "on a device without a name, whatever has a maker is by the other", "me": "", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t"}}, "unseen": ["c1"]}
+ ]},
+ {"name": "a first pull marks nothing, whatever its pages, what comes after it does", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ben"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": []},
+  {"reload": true},
+  {"pull": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": []},
+  {"caughtUp": true, "unseen": []},
+  {"reload": true},
+  {"pull": {"c3": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "more", "by": "Ben"}}, "unseen": ["c3"], "cards": {"b": ["c3"]}},
+  {"reload": true, "unseen": ["c3"]}
+ ]},
+ {"name": "in a space begun here all the other adds is new, from the first pull on", "me": "Ada", "steps": [
+  {"begin": true},
+  {"make": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c1"]},
+  {"caughtUp": true, "unseen": ["c1"]}
+ ]},
+ {"name": "an edit, a move or a colour by the other makes nothing new", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ada"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "theirs", "by": "Ada", "pos": [48, 96], "color": 3}}, "unseen": []}
+ ]},
+ {"name": "what is seen is new no more, nor after the other's next edit", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c1", "c2"]},
+  {"seen": ["c1", "none"], "unseen": ["c2"], "new": ["c2"]},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "more", "by": "Ben"}}, "unseen": ["c2"]},
+  {"reload": true, "unseen": ["c2"]}
+ ]},
+ {"name": "what is deleted, by either, is new no more, nor brought back; nor is a card first heard of as deleted", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c3": {"format": 1, "kind": "card", "deleted": true, "by": "Ben"}}, "unseen": ["c1", "c2"]},
+  {"pull": {"c1": {"format": 1, "kind": "card", "deleted": true, "by": "Ben"}}, "unseen": ["c2"]},
+  {"delete": {"c2": "card"}, "unseen": []},
+  {"make": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c3": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": []}
+ ]},
+ {"name": "a new board is new itself, its cards not one by one, also when its record comes after theirs", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "n", "text": "t", "by": "Ben"}}, "unseen": ["c1"], "new": []},
+  {"pull": {"n": {"format": 1, "kind": "board", "title": "Trip", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "n", "text": "t", "by": "Ben"}}, "unseen": ["c1", "c2", "n"], "new": ["n"], "cards": {"n": []}},
+  {"pull": {"d": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "new": ["d", "n"]},
+  {"seen": ["n"], "unseen": ["d"], "new": ["d"], "cards": {"n": []}},
+  {"pull": {"c3": {"format": 1, "kind": "card", "board": "n", "text": "t", "by": "Ben"}}, "unseen": ["c3", "d"], "new": ["c3", "d"], "cards": {"n": ["c3"], "b": ["d"]}}
+ ]},
+ {"name": "opening a board that is not new leaves its new cards", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}},
+  {"seen": ["b"], "unseen": ["c1"]}
+ ]},
+ {"name": "a board deleted shows nothing new, though it left a card behind", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"n": {"format": 1, "kind": "board", "title": "Trip", "by": "Ben"}, "c1": {"format": 1, "kind": "card", "board": "n", "text": "t", "by": "Ben"}}},
+  {"seen": ["n"]},
+  {"pull": {"c2": {"format": 1, "kind": "card", "board": "n", "text": "t", "by": "Ben"}}, "new": ["c2"]},
+  {"pull": {"n": {"format": 1, "kind": "board", "deleted": true, "by": "Ben"}}, "new": [], "cards": {"n": []}}
+ ]},
+ {"name": "pulled again after the server came back from a backup, what was seen stays so, and what is unknown is new", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}},
+  {"seen": ["c1"]},
+  {"epoch": "e2", "unseen": ["c2"]},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "c3": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c2", "c3"]},
+  {"caughtUp": true},
+  {"resynced": true, "unseen": ["c2", "c3"]}
+ ]},
+ {"name": "in boards stored before this was kept nothing is new, but what the other adds from then on", "me": "Ada", "state": {"server": "https://example.com/breezy/sync.php", "space": "AAAAAAAAAAAAAAAAAAAAAA", "secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "cursor": 7, "held": {}, "unreadable": 0, "records": {"b": {"base": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "version": 1, "current": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}, "c1": {"base": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "version": 1, "current": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}}}, "steps": [
+  {"unseen": []},
+  {"pull": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c2"], "cards": {"b": ["c2"]}}
+ ]}
+]
