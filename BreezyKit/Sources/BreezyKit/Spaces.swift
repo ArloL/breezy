@@ -100,6 +100,7 @@ import Foundation
       ?? SyncEngine(store: store, now: now, clock: steady(uptime), schedule: schedule)
     let g = Group(store: store, engine: engine, file: file(for: store.state.space))
     let file = g.file
+    store.maker = { [weak self] in self?.me.name ?? "" }
     store.onDirty = { [weak store] in
       guard let store else { return }
       file.scheduleSave { store.state }

@@ -14,6 +14,9 @@ export interface SyncRecord {
   kind?: string;
   board?: string;
   deleted?: boolean;
+  /** Your Name on the device that made this card or board; none on one from before it was kept. A deleted one keeps it,
+   * for the undo. */
+  by?: unknown;
   [field: string]: unknown;
 }
 

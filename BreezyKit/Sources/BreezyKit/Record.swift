@@ -1,6 +1,7 @@
 import Foundation
 
-/// A board, lane or card as it syncs: the JSON object its blob decrypts to.
+/// A board, lane or card as it syncs: the JSON object its blob decrypts to. A card's or board's `by` is Your Name on the
+/// device that made it; none on one from before it was kept. A deleted one keeps it, for the undo.
 public struct Record: Codable, Equatable, Sendable {
   public static let format = 1
   public var fields: [String: JSONValue]
@@ -18,6 +19,14 @@ public struct Record: Codable, Equatable, Sendable {
   public var deleted: Bool { self["deleted"] == .bool(true) }
   public var format: Int { self["format"]?.number.map { Int(min(max($0, -1e9), 1e9)) } ?? 0 }
   public var board: String? { self["board"]?.string }
+
+  /// Itself, what becomes of `was`, by whoever that was by.
+  func by(as was: Record) -> Record {
+    guard let by = was["by"] else { return self }
+    var r = self
+    r["by"] = by
+    return r
+  }
 
   /// What stays of a deleted record, for good.
   public static func marker(_ kind: String) -> Record {

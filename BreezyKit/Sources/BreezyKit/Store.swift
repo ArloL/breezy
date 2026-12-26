@@ -85,6 +85,8 @@ public final class Store {
   public var onDirty: (() -> Void)?
   /// Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it.
   var keeps: (_ id: String) -> Bool = { _ in false }
+  /// This device's name, for `by`; "" for none.
+  var maker: () -> String = { "" }
   /// The records whose version the server took from this device, until it tells of another: of a card made while cut
   /// off, the pull that follows its push may tell that its board was deleted before.
   private var own: Set<String> = []
@@ -145,6 +147,15 @@ public final class Store {
     apply(changes)
   }
 
+  /// `record`, new here: a space's card or board is by this device, whoever made what it is a copy of.
+  private func made(_ record: Record) -> Record {
+    let own = state.space != nil && (record.kind == "card" || record.kind == "board")
+    let by = own ? maker().trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    var r = record
+    r["by"] = by.isEmpty ? nil : .string(by)
+    return r
+  }
+
   /// Local edits. A deleted record comes back only whole, as an undo writes it; partial fields for an unknown record,
   /// and new records on a deleted board, are dropped.
   public func apply(_ changes: [String: Change]) {
@@ -154,14 +165,14 @@ public final class Store {
       case .deleted(let kind):
         guard var s = state.records[id], !s.current.deleted else { continue }
         boards.insert(s.current.board ?? id)
-        s.current = .marker(kind)
+        s.current = Record.marker(kind).by(as: s.current)
         state.records[id] = s
       case .fields(let f):
         if var s = state.records[id] {
           if s.current.deleted {
             // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
             guard f["kind"] != nil, !(f["board"]?.string.flatMap { state.records[$0]?.current.deleted } ?? false) else { continue }
-            s.current = Record(f)
+            s.current = Record(f).by(as: s.current)
             state.records[id] = s
             boards.insert(f["board"]?.string ?? id)
             continue
@@ -171,7 +182,7 @@ public final class Store {
           boards.insert(s.current.board ?? id)
         } else {
           guard f["kind"] != nil, !(f["board"]?.string.flatMap { state.records[$0]?.current.deleted } ?? false) else { continue }
-          state.records[id] = StoredRecord(base: nil, version: 0, current: Record(f))
+          state.records[id] = StoredRecord(base: nil, version: 0, current: made(Record(f)))
           boards.insert(f["board"]?.string ?? id)
         }
       }
@@ -230,7 +241,7 @@ public final class Store {
   /// Adds `copy`, of what was typed into card `id`, by where the cards are now.
   private func add(_ copy: Record, of id: String) {
     let at = newID()
-    state.records[at] = StoredRecord(base: nil, version: 0, current: copy)
+    state.records[at] = StoredRecord(base: nil, version: 0, current: made(copy))
     guard let b = copy.board.map(board), let c = b.card(at) else { return }
     let p = b.copySpot(of: id, c)
     state.records[at]!.current["pos"] = Records.pair(p.x, p.y)
@@ -252,7 +263,7 @@ public final class Store {
     }
     if left.isEmpty { return nil }
     let id = newID()
-    state.records[id] = StoredRecord(base: nil, version: 0, current: Records.board(title: Self.kept))
+    state.records[id] = StoredRecord(base: nil, version: 0, current: made(Records.board(title: Self.kept)))
     for card in left.keys {
       state.records[card]?.current["board"] = .string(id)
       held[card] = nil

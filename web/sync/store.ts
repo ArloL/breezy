@@ -72,6 +72,9 @@ const SENT_KEPT = 100;
 /** The title of a board made for what a deleted one left behind. */
 export const KEPT = "Kept from a deleted board";
 
+/** `record`, what becomes of `was`, by whoever that was by. */
+const byAs = (was: SyncRecord, record: SyncRecord): SyncRecord => ("by" in was ? { ...record, by: was.by } : record);
+
 export class Store {
   state: StoreState;
   /** After a change to what boards show, with the boards concerned and whether it came from the server. */
@@ -80,6 +83,8 @@ export class Store {
   onDirty: () => void;
   /** Whether card `id` is being typed in and held here: a `merge` puts what others typed into it unawares beside it. */
   keeps: (id: string) => boolean = () => false;
+  /** This device's name, for `by`; "" for none. */
+  maker: () => string = () => "";
   /** The records whose version the server took from this device, until it tells of another: of a card made while cut
    * off, the pull that follows its push may tell that its board was deleted before. */
   private own = new Set<string>();
@@ -158,6 +163,12 @@ export class Store {
     this.apply(out);
   }
 
+  /** `record`, new here: a space's card or board is by this device, whoever made what it is a copy of. */
+  private made({ by: _, ...record }: SyncRecord): SyncRecord {
+    const by = this.state.space && (record.kind === "card" || record.kind === "board") ? this.maker().trim() : "";
+    return by ? { ...record, by } : record;
+  }
+
   /** Local edits. A deleted record comes back only whole, as an undo writes it; partial fields for an unknown record, and new
    * records on a deleted board, are dropped. */
   apply(edits: Edits): void {
@@ -167,12 +178,12 @@ export class Store {
       if (change.deleted) {
         if (!s || s.current.deleted === true) continue;
         boards.add(s.current.board ?? id);
-        this.state.records[id] = { ...s, current: deletedRecord(change.deleted) };
+        this.state.records[id] = { ...s, current: byAs(s.current, deletedRecord(change.deleted)) };
       } else if (s) {
         if (s.current.deleted === true) {
           // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
           if (!change.fields!.kind || this.state.records[change.fields!.board!]?.current.deleted === true) continue;
-          this.state.records[id] = { ...s, current: change.fields! };
+          this.state.records[id] = { ...s, current: byAs(s.current, change.fields!) };
           boards.add(change.fields!.board ?? id);
           continue;
         }
@@ -181,7 +192,7 @@ export class Store {
         boards.add(current.board ?? id);
       } else {
         if (!change.fields!.kind || this.state.records[change.fields!.board!]?.current.deleted === true) continue;
-        this.state.records[id] = { base: null, version: 0, current: change.fields! };
+        this.state.records[id] = { base: null, version: 0, current: this.made(change.fields!) };
         boards.add(change.fields!.board ?? id);
       }
     }
@@ -203,8 +214,8 @@ export class Store {
   }
 
   /** Adds `copy`, of what was typed into card `id`, by where the cards are now. */
-  private addCopy(id: string, copy: SyncRecord): void {
-    const at = newID();
+  private addCopy(id: string, of: SyncRecord): void {
+    const at = newID(), copy = this.made(of);
     this.state.records[at] = { base: null, version: 0, current: copy };
     const b = this.board(copy.board!), c = card(b, at);
     if (!c) return;
@@ -223,7 +234,7 @@ export class Store {
     const left = Object.entries(this.state.records).filter(([id, s]) => s.current.kind === "card" && s.current.deleted !== true && s.current.board === board && typed(id, s));
     if (!left.length) return null;
     const id = newID();
-    this.state.records[id] = { base: null, version: 0, current: boardRecord(KEPT) };
+    this.state.records[id] = { base: null, version: 0, current: this.made(boardRecord(KEPT)) };
     for (const [card, s] of left) {
       this.state.records[card] = { ...s, current: { ...s.current, board: id } };
       this.held.delete(card);

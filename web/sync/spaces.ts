@@ -250,6 +250,7 @@ export class Spaces {
     engine.stopped = this.following;
     Object.assign(g, { store, engine, saver });
     saver.onError = (error) => this.onSaveError(error);
+    store.maker = () => this.me.name;
     store.onDirty = () => {
       saver.schedule();
       this.onDirty();

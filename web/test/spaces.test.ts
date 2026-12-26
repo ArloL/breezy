@@ -268,6 +268,36 @@ test("a device has a name and an id, kept", async () => {
   assert.deepEqual(again.me, { device: spaces.me.device, name: "Ana" });
 });
 
+test("a board and its cards moved into a space are by this device, as it is named then, and by nobody once back among its own", async () => {
+  const spaces = await Spaces.open(new MemoryStorage()), work = spaces.newSpace(SERVER, "Work");
+  const by = (g: Group, id: string) => [id, ...g.store.board(id).cards.map((c) => c.id)].map((r) => g.store.state.records[r].current.by);
+  const id = spaces.local.store.createBoard("Plans", { cards: [card("a", "first")], lanes: [] });
+  assert.deepEqual(by(spaces.local, id), [undefined, undefined]);
+  await spaces.setName("Ada");
+  const there = (await spaces.move(id, work))!;
+  assert.deepEqual(by(work, there), ["Ada", "Ada"]);
+  await spaces.setName("Ada L.");
+  assert.deepEqual(by(work, work.store.createBoard("More", { cards: [card("b", "x")], lanes: [] })), ["Ada L.", "Ada L."]);
+  assert.deepEqual(by(work, there), ["Ada", "Ada"]);
+  assert.deepEqual(by(spaces.local, (await spaces.move(there, spaces.local))!), [undefined, undefined]);
+});
+
+test("what a tab that follows makes and brings back is by the same names once it has the boards", async () => {
+  const storage = new MemoryStorage(), first = await Spaces.open(storage);
+  await first.setName("Ada");
+  const work = first.newSpace(SERVER, "Work"), id = work.store.createBoard("Plans", { cards: [card("a", "first")], lanes: [] });
+  // as if someone else had made it
+  work.store.state.records.a.current = { ...work.store.state.records.a.current, by: "Ben" };
+  for (const p of work.store.pending()) work.store.accepted(p.id, 1, p.record);
+  await first.flushAll();
+  const second = await Spaces.open(storage, { following: true }), g = second.spaces[0], before = g.store.board(id);
+  g.store.apply(changes(before, { cards: [card("n", "new")], lanes: [] }, id, g.store.orders(id)));
+  g.store.apply(changes({ cards: [], lanes: [] }, before, id, {}));
+  await first.stop();
+  second.own(await storage.loadAll());
+  assert.deepEqual(["a", "n"].map((r) => g.store.state.records[r].current.by), ["Ben", "Ada"]);
+});
+
 test("a relay gives the space a live layer", async () => {
   const srv = servers(), relay = new FakeRelay();
   const spaces = await liveSpaces(srv, relay);
