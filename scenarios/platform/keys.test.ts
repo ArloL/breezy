@@ -140,6 +140,71 @@ for (const engine of ENGINES) {
   }));
 }
 
+/** Selects the sample's first card with the mouse. */
+async function clicked(page: Page) {
+  const at = await middleOf(page, TITLE);
+  await page.mouse.click(at.x, at.y);
+  await page.waitForSelector(`[data-id="${CARD}"].selected`);
+}
+
+const textOf = (page: Page, id = CARD) => page.evaluate((id) => document.querySelector(`[data-id="${id}"] .front`)!.textContent, id);
+
+for (const engine of ENGINES) {
+  test(`R3 typing on a selected card writes at its end, no letter lost, and Undo takes it back, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await clicked(page);
+    const lanes = await page.locator(".lane").count();
+    await page.keyboard.type("lisa's 3 calls?");
+    assert.equal((await editor(page)).text, `${TEXT}lisa's 3 calls?`);
+    assert.equal(await page.locator(".lane").count(), lanes);
+    assert.equal(await ends(page), `${TEXT}lisa's 3 calls?`);
+    // Esc left it selected
+    await page.keyboard.type("é/");
+    assert.equal(await ends(page), `${TEXT}lisa's 3 calls?é/`);
+    await press(page, "Meta+z");
+    await press(page, "Meta+z");
+    await page.waitForFunction(([id, text]) => document.querySelector(`[data-id="${id}"] .front`)!.textContent === text, [CARD, TEXT]);
+    // held
+    for (let i = 0; i < 3; i++) await page.keyboard.down("x");
+    await page.keyboard.up("x");
+    assert.equal(await ends(page), `${TEXT}xxx`);
+  }));
+
+  test(`R3 with several cards or a lane selected letters do nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await clicked(page);
+    await press(page, "Meta+a");
+    await still(page);
+    const drawn = () => page.evaluate(() => document.querySelector(".world")!.innerHTML), before = await drawn();
+    await page.keyboard.type("lab6");
+    await page.waitForTimeout(150);
+    assert.equal(await drawn(), before);
+    assert.equal(await page.evaluate(() => getSelection()!.toString()), "");
+  }));
+
+  test(`R3 the board keeps its keys and clipboard while a card waits for a letter, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await clicked(page);
+    await press(page, "4", "Space");
+    await page.waitForSelector(`[data-id="${CARD}"].turned .sheet.c4`);
+    const cards = await page.locator(".card").count(), count = (n: number) => page.waitForFunction((n) => document.querySelectorAll(".card").length === n, n);
+    await press(page, "Meta+c", "Meta+v");
+    await count(cards + 1);
+    await press(page, "Backspace");
+    await count(cards);
+    assert.equal(await textOf(page), TEXT);
+  }));
+}
+
+test("R3 a dead key's accent goes with the letter it is for into a selected card, in chromium", () => open("chromium", "?demo", async (page) => {
+  await clicked(page);
+  // as Chrome composes German's ´ and e; that Firefox, Safari and Chrome do so from a keyboard was tried by hand
+  const keyboard = await page.context().newCDPSession(page);
+  await keyboard.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+  assert.equal(await textOf(page), TEXT);
+  await keyboard.send("Input.insertText", { text: "é" });
+  await page.keyboard.type("tude");
+  assert.equal((await editor(page)).text, `${TEXT}étude`);
+  assert.equal(await ends(page), `${TEXT}étude`);
+}));
+
 /** Double-clicks the sample's first card while someone else has it. */
 async function refused(page: Page) {
   await page.evaluate(async (id) => {

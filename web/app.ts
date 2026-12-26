@@ -1,7 +1,7 @@
 import * as R from "./rules.ts";
 import { Model, type Steps } from "./model.ts";
 import { Input } from "./input.ts";
-import type { Typing } from "./keys.ts";
+import type { Chosen, Typing } from "./keys.ts";
 import type { Ports, PresencePort, SpacePort, UIPort, ViewPort } from "./ports.ts";
 import type { Person } from "./presence.ts";
 import type { Way } from "./history.ts";
@@ -171,6 +171,11 @@ export class App {
 
   selectedCards() {
     return this.model.board.cards.filter((c) => this.state.selection.has(c.id));
+  }
+
+  /** What a letter finds selected. */
+  get chosen(): Chosen {
+    return !this.state.selection.size ? null : this.state.selection.size === 1 && this.selectedCards().length === 1 ? "card" : "other";
   }
 
   selectedLanes() {
@@ -498,6 +503,13 @@ export class App {
     }
     this.ui.update();
     this.revealEditing();
+  }
+
+  /** Edits the one card selected, as a letter typed on it asks; not during a drag. */
+  writeOn() {
+    if (this.chosen !== "card" || this.input.drag) return;
+    this.ui.closeMenu();
+    this.beginEdit(this.selectedCards()[0]!.id);
   }
 
   /** Lanes only grow as one types; typing `stepped` back or on puts everything where it stood then. */

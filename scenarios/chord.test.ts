@@ -15,15 +15,15 @@ function pressed(keys: string) {
 for (const [name, macOS, ua] of [["WebKit off the Mac", false, WEBKIT], ["Chromium off the Mac", false, CHROMIUM_LINUX], ["WebKit on the Mac", true, WEBKIT]] as const) {
   test(`⌘Z and ⇧⌘Z undo and redo in ${name}`, () => {
     const mac = onMac(ua);
-    assert.equal(command(pressed(chord("z", { meta: true }, { macOS, pageMac: mac })), { mac, typing: null }), "undo");
-    assert.equal(command(pressed(chord("z", { meta: true, shift: true }, { macOS, pageMac: mac })), { mac, typing: "card" }), "redo");
+    assert.equal(command(pressed(chord("z", { meta: true }, { macOS, pageMac: mac })), { mac, typing: null, chosen: null }), "undo");
+    assert.equal(command(pressed(chord("z", { meta: true, shift: true }, { macOS, pageMac: mac })), { mac, typing: "card", chosen: null }), "redo");
   });
 }
 
 test("⌘A selects every card while the board has the keyboard, on and off the Mac", () => {
   for (const [macOS, ua] of [[false, WEBKIT], [false, CHROMIUM_LINUX], [true, WEBKIT]] as const) {
     const mac = onMac(ua);
-    assert.equal(command(pressed(chordOf("Meta+a", { macOS, pageMac: mac, board: true })), { mac, typing: null }), "select-all");
+    assert.equal(command(pressed(chordOf("Meta+a", { macOS, pageMac: mac, board: true })), { mac, typing: null, chosen: null }), "select-all");
   }
 });
 
