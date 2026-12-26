@@ -353,7 +353,8 @@ each("with the last board deleted here, or the open one by the other with the dr
     const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
     SyncEngine.prototype.cycle = async function () {
       SyncEngine.prototype.cycle = async () => {};
-      await new Promise((r) => setTimeout(r, 1500));
+      // once the drawer is hidden: with no board open its button is gone
+      await new Promise((r) => addEventListener("other-deletes", r, { once: true }));
       this.store.deleteBoard(this.store.boards().find((b) => b.title === "Theirs")!.id);
     };
   });
@@ -361,6 +362,7 @@ each("with the last board deleted here, or the open one by the other with the dr
   await add(page, "Theirs");
   await toggle(page);
   assert.equal((await shows(page)).drawer, null);
+  await page.evaluate(() => dispatchEvent(new Event("other-deletes")));
   await titled(page, "");
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
   await reload(page);
