@@ -152,6 +152,8 @@ export interface LaneSnapshot {
 
 export interface Snapshot {
   boards: Record<string, { title: string; cards: CardSnapshot[]; lanes: LaneSnapshot[] }>;
+  /** Who each board and card is by. */
+  makers: Record<string, unknown>;
   pending: number;
   overlays: Record<string, number>;
   mine: number;
@@ -1303,10 +1305,12 @@ export class Hub {
     const problems: Problem[] = [];
     const canon = (s: Snapshot) => stable(s.boards);
     const want = canon(snaps[0]);
-    const ids = this.devices.map((d) => d.me.device);
+    const ids = this.devices.map((d) => d.me.device), names = this.devices.map((d) => d.me.name);
+    for (const [id, by] of Object.entries(snaps[0].makers)) if (!names.includes(by as string)) problems.push({ dev: 0, problem: `${id} is by ${by}, none of the devices` });
     for (const [i, s] of snaps.entries()) {
       const d = this.devices[i];
       if (canon(s) !== want) problems.push({ dev: i, problem: "boards differ from device 0's", diff: firstDiff(snaps[0].boards, s.boards) });
+      if (stable(s.makers) !== stable(snaps[0].makers)) problems.push({ dev: i, problem: "cards are by others than on device 0", diff: firstDiff(snaps[0].makers, s.makers) });
       if (s.pending) problems.push({ dev: i, problem: `${s.pending} records pending` });
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
       // each stacks for itself, and all measure alike here: what one shows of a board, the others do
