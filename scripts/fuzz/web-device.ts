@@ -18,7 +18,7 @@ import type { Board, Clip } from "../../web/types.ts";
 import { encode, decode } from "../../web/sync/base64.ts";
 import { planted } from "../../web/sync/plant.ts";
 import type { Ice, LinkState, PeerTransport } from "../../web/sync/direct.ts";
-import type { Command, DeviceCommand, Event, Me, Op, Pointer, Reply, Snapshot, Target } from "./hub.ts";
+import type { Command, DeviceCommand, Event, Me, News, Op, Pointer, Reply, Snapshot, Target } from "./hub.ts";
 import type { Sight } from "./account.ts";
 
 type Group = Spaces["spaces"][number];
@@ -145,6 +145,9 @@ class WebDevice {
   /** The time a mouse event carries, which tells a double-click from two clicks. */
   clicks = 0;
   merges = 0;
+  /** The records it knew once a sync had first ended, and any it had as deleted since: none of them is news. */
+  known: Set<string> | null = null;
+  gone = new Set<string>();
   /** Its screen: a desktop's, or a phone's that a scenario asks for. */
   screen: Screen = DESKTOP;
 
@@ -184,10 +187,14 @@ class WebDevice {
           if (g.store.title(this.open.id) === null) this.close();
           else if (remote) this.open.binding.pull();
         }
+        this.markGone(g);
         // as web/library.ts: what was typed on a board deleted elsewhere goes to one of its own
         for (const b of boards) g.store.rescue(b);
         if (remote && planted("lost-card")) this.lose(g);
         this.histories.prune((id) => this.spaces.groupOf(id) !== null);
+      };
+      this.spaces.onStatus = (g) => {
+        if (g.engine.status.state === "synced") this.known ??= new Set(Object.keys(g.store.state.records));
       };
       this.spaces.flushLocal = () => this.open?.binding.flush();
       setInterval(() => this.collab?.tick(), 1000);
@@ -207,6 +214,29 @@ class WebDevice {
 
   get group() {
     return this.spaces.spaces[0] ?? null;
+  }
+
+  markGone(g: Group) {
+    const { records } = g.store.state;
+    for (const id in records) if (records[id].current.deleted === true) this.gone.add(id);
+  }
+
+  /** Has what a pull brings looked through too, as a marker for a card it never had changes no board. */
+  noteGone(g: Group) {
+    const pulled = g.engine.onPulled;
+    g.engine.onPulled = (cursor) => {
+      this.markGone(g);
+      pulled(cursor);
+    };
+  }
+
+  /** What it keeps as new, but for what a deleted board left behind, and what the hub is not to expect among it. */
+  news(): News {
+    const g = this.group;
+    if (!g) return { unseen: [], old: [] };
+    const { unseen, records } = g.store.state;
+    const left = (id: string) => records[id]?.current.kind === "card" && records[id].current.deleted !== true && g.store.title(records[id].current.board!) === null;
+    return { unseen: Object.keys(unseen).filter((id) => !left(id)), old: [...(this.known ?? []), ...this.gone] };
   }
 
   /** What the hub's `fetch` does for this device: the request goes out, its answer comes with an `http` command. */
@@ -315,11 +345,14 @@ class WebDevice {
     switch (o.op) {
       case "newSpace": {
         const ng = this.spaces.newSpace(o.server, o.name);
+        this.known = new Set();
+        this.noteGone(ng);
         ng.engine.sync();
         return { invite: ng.store.invite };
       }
       case "join": {
         const jg = this.spaces.join(o.invite);
+        this.noteGone(jg);
         jg.engine.sync();
         return null;
       }
@@ -644,6 +677,8 @@ class WebDevice {
         return this.peer?.onCandidate(c.peer, c.candidate);
       case "state":
         return this.snapshot();
+      case "news":
+        return this.news();
       case "scene":
         return this.scene();
       case "sight-cards":
