@@ -191,6 +191,15 @@ for (const engine of ENGINES) {
     await count(cards);
     assert.equal(await textOf(page), TEXT);
   }));
+
+  test(`R10 the icons say what they do and their key under a mouse, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const mac = onMac(await page.evaluate(() => navigator.userAgent));
+    const titles = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#board ~ * [data-act][aria-label]")].map((b) => b.title));
+    assert.ok(titles.length > 10 && titles.every(Boolean), titles.join(" | "));
+    for (const [act, title] of Object.entries({ undo: mac ? "Undo (⌘Z)" : "Undo (Ctrl+Z)", turn: "Turn over (Space)", "new-lane": "New lane (L)", colours: "Colour (1 to 5)" }))
+      assert.equal(await page.getAttribute(`[data-act="${act}"]`, "title"), title);
+    assert.equal(await page.getAttribute('[data-colour="3"]', "title"), "Blue (3)");
+  }));
 }
 
 test("R3 a dead key's accent goes with the letter it is for into a selected card, in chromium", () => open("chromium", "?demo", async (page) => {
@@ -204,6 +213,11 @@ test("R3 a dead key's accent goes with the letter it is for into a selected card
   assert.equal((await editor(page)).text, `${TEXT}étude`);
   assert.equal(await ends(page), `${TEXT}étude`);
 }));
+
+test("R10 on a phone nothing has a tooltip, and a selected card takes no focus, in chromium", () => open("chromium", "?demo=select", async (page) => {
+  assert.equal(await page.locator("[data-act][title]").count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+}, { isMobile: true, hasTouch: true }));
 
 /** Double-clicks the sample's first card while someone else has it. */
 async function refused(page: Page) {
