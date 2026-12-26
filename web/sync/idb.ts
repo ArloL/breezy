@@ -81,7 +81,7 @@ function change(d: IDBDatabase, apply: (s: IDBObjectStore) => void, { commit = t
 }
 
 /**
- * Whose the boards are, checked by each save where `takeBoards` was called. Reading `owner` first would do, but a save
+ * Whose the boards are, checked by each save where `takeBoards` or `stampBoards` was called. Reading `owner` first would do, but a save
  * waiting for that answer dies with its page: of 24 words typed right before a tab closed or loaded again, Firefox so
  * lost all and Chromium 17, and none committed at once. So a save commits at once and adds its turn's key, by turns one
  * of two, taking the other away; whoever takes the boards leaves both keys of the tab before, and adding a key that is
@@ -130,6 +130,35 @@ export async function takeBoards(id: string, held: () => Promise<boolean>): Prom
   }, { commit: false }));
   if (!has) throw new NotOwner();
   barred = false;
+}
+
+/** As `takeBoards`, for a phone's page: iOS may freeze one as it reads, and one frozen with the store to itself would keep
+ * every other from it, so this writes without reading in the same transaction. A page that stood still since it was asked
+ * whether it has the lock may name itself over the one that stole from it; it saves nothing before it is told, as it has
+ * loaded nothing, and the other's turns stay its own. Where storage takes no changes, the boards open all the same, their
+ * saves unchecked as nothing says whose they are. */
+export async function stampBoards(id: string, held: () => Promise<boolean>): Promise<void> {
+  const write = async () => {
+    const was = await loadState("owner");
+    if (!(await held())) throw new NotOwner();
+    await attempt((d) => change(d, (s) => {
+      if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(true, turnOf(was, n));
+      for (const n of [0, 1]) s.delete(turnOf(id, n));
+      s.put(id, "owner");
+    }));
+  };
+  me = id;
+  try {
+    // once more on a reopened database
+    await write().catch((error) => {
+      if (error instanceof NotOwner) throw error;
+      return write();
+    });
+  } catch (error) {
+    if (error instanceof NotOwner) throw error;
+    me = null;
+    console.warn("boards not stamped", error);
+  }
 }
 
 /** `apply` by this tab as the boards' owner; by any, where none was named. */

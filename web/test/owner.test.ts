@@ -145,13 +145,15 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 
 /** Opens a tab: whether it owns the boards so far, whether it was told to wait, and what happened in order. A `slow` tab
  * saves on handing over only once `saved` is called. One `inPlace` gives its `name` along; without, a tab is as those
- * of the version before, and phones'. */
-function open(device: Device, { slow = false, inPlace = false, name = "", broken = false } = {}) {
+ * of the version before; a `phone`'s is of this one. */
+function open(device: Device, { slow = false, inPlace = false, phone = false, name = "", broken = false } = {}) {
   const tab = device.tab();
   if (broken) device.broken.add(tab);
   const seen = { tab, owns: false, waited: false, idle: true, events: [] } as Partial<Seen> as Seen;
   ownBoards<string>({
     inPlace,
+    phone,
+    kept: () => seen.events.push("kept"),
     idle: () => seen.idle,
     locks: tab.locks,
     channel: tab.channel,
@@ -718,4 +720,101 @@ test("a tab stolen from before its take is written never has the boards, and wai
   b.useHere();
   await pass(t, 50);
   assert.deepEqual([b.owns, b.goods], [true, "a"]);
+});
+
+/** Two pages on a phone, the first with the boards, the second just loaded. */
+async function phones(t: Parameters<typeof pass>[0] & { mock: { timers: { enable(o: { apis: ("setTimeout" | "setInterval")[] }): void } } }, options: { slow?: boolean; before?: boolean } = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const device = new Device(), a = open(device, { phone: !options.before, slow: options.slow });
+  await pass(t, 10);
+  const b = open(device, { phone: true });
+  await pass(t, 10);
+  return { device, a, b };
+}
+
+test("a phone's page out of sight gives the boards to one only shown, and loads again", async (t) => {
+  const { a, b } = await phones(t);
+  b.useHere(true);
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns, b.events], [["saved", "handed over"], true, []]);
+  await pass(t, 3000);
+  assert.deepEqual([a.events, b.events], [["saved", "handed over"], []]);
+});
+
+test("a phone's page in sight keeps the boards from one only shown, which is told at once, and gives them as it is asked for", async (t) => {
+  const { a, b } = await phones(t);
+  a.idle = false;
+  b.useHere(true);
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns, b.events], [[], false, ["kept"]]);
+  await pass(t, 5000);
+  assert.deepEqual([a.events, b.owns, b.events], [[], false, ["kept"]]);
+  b.useHere();
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns], [["saved", "handed over"], true]);
+});
+
+test("a phone's page the system froze is stolen from after 2 s, by one only shown too, and loads again as it wakes", async (t) => {
+  const { device, a, b } = await phones(t);
+  const wake = device.sleep(a.tab);
+  b.useHere(true);
+  await pass(t, 1900);
+  assert.equal(b.owns, false);
+  await pass(t, 200);
+  assert.equal(b.owns, true);
+  wake();
+  await pass(t, 3000);
+  assert.deepEqual([a.events, b.events], [["handed over"], []]);
+});
+
+test("a phone's page that takes long to save isn't stolen from meanwhile, but not for ever", async (t) => {
+  const { a, b } = await phones(t, { slow: true });
+  b.useHere();
+  await pass(t, 5000);
+  assert.deepEqual([a.events, b.owns], [[], false]);
+  a.saved();
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns], [["saved", "handed over"], true]);
+});
+
+test("a phone's page that never ends saving is stolen from in the end", async (t) => {
+  const { b } = await phones(t, { slow: true });
+  b.useHere();
+  await pass(t, 15_000);
+  assert.equal(b.owns, true);
+});
+
+test("a phone's page of the version before gives the boards, and is not stolen from, as it would save on waking", async (t) => {
+  const { device, a, b } = await phones(t, { before: true });
+  const wake = device.sleep(a.tab);
+  b.useHere();
+  await pass(t, 5000);
+  assert.equal(b.owns, false);
+  wake();
+  await pass(t, 50);
+  assert.deepEqual([a.events, b.owns], [["saved", "handed over"], true]);
+});
+
+test("a phone's page frozen as it asked begins again on waking, and steals from nobody who answers", async (t) => {
+  const { a, b } = await phones(t);
+  const { now } = performance;
+  t.after(() => (performance.now = now));
+  a.idle = false;
+  const post = a.tab.channel.postMessage;
+  a.tab.channel.postMessage = () => {};
+  b.useHere(true);
+  await pass(t, 1900);
+  a.tab.channel.postMessage = post;
+  performance.now = () => now.call(performance) + 60_000;
+  await pass(t, 3000);
+  assert.deepEqual([a.events, b.owns, b.events], [[], false, ["kept"]]);
+});
+
+test("of two phone's pages that ask at once one gets the boards, and the other asks no more", async (t) => {
+  const { device, a, b } = await phones(t), c = open(device, { phone: true });
+  await pass(t, 10);
+  b.useHere();
+  c.useHere();
+  await pass(t, 5000);
+  assert.deepEqual([b.owns, c.owns, a.events, b.events, c.events], [true, false, ["saved", "handed over"], [], ["kept"]]);
 });
