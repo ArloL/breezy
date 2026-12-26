@@ -1,6 +1,7 @@
 import * as R from "./rules.ts";
 import { track } from "./press.ts";
 import { closed, opened } from "./back.ts";
+import { FirstKey } from "./first-key.ts";
 import { Menus } from "./menu.ts";
 import { keepPressesFromSheets } from "./sheet.ts";
 import { haptic } from "./haptics.ts";
@@ -49,6 +50,7 @@ export class UI {
   menus: Menus;
   /** Set while the bottom bar is shown again, until the change that did it is through. */
   returning = false;
+  firstKey: FirstKey;
   zoom: number | undefined;
   zoomTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -65,6 +67,12 @@ export class UI {
       // and by keys, whose click says 0, a list's menus' entries
       if (b.closest(".menu.board, .menu.space")) b.addEventListener("click", (e) => e.detail || this.act(b.dataset.act, b));
     }
+    // a finger's would bring up a keyboard
+    this.firstKey = new FirstKey(() => app.chosen === "card" && !app.typing && !app.touching && !this.phone() && this.$("#sheet").hidden && document.body.dataset.screen === "board", (text) => {
+      app.writeOn();
+      // as typed, for Undo
+      if (app.typing === "card") document.execCommand("insertText", false, text);
+    });
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
     keepPressesFromSheets();
@@ -200,6 +208,7 @@ export class UI {
     this.$('[data-act="duplicate"]').hidden = !cards.length;
     this.$("#keys").hidden = !s.editing;
     this.place();
+    this.firstKey.settle();
   }
 
   /** While the zoom changes, but for a board opening at its own, a small capsule shows it, fading a second after it stops, as in Freeform. */

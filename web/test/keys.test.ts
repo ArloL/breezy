@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { command, keyName, perform } from "../keys.ts";
-import type { KeyEvent, Typing } from "../keys.ts";
+import type { Chosen, KeyEvent, Typing } from "../keys.ts";
 
-const key = (k: string, mods: Partial<KeyEvent> = {}, ctx: { mac?: boolean; typing?: Typing } = {}) =>
-  command({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0, ...mods }, { mac: true, typing: null, ...ctx });
+const key = (k: string, mods: Partial<KeyEvent> = {}, ctx: { mac?: boolean; typing?: Typing; chosen?: Chosen } = {}) =>
+  command({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0, ...mods }, { mac: true, typing: null, chosen: null, ...ctx });
 
 test("⌘ shortcuts on the Mac, Ctrl elsewhere", () => {
   assert.equal(key("z", { metaKey: true }), "undo");
@@ -32,7 +32,7 @@ test("zoom keys: ⌘+ or ⌘=, ⌘-, ⌘0 and ⇧0 by position", () => {
   assert.equal(key("+", { metaKey: true, shiftKey: true }), "zoom-in");
   assert.equal(key("-", { metaKey: true }), "zoom-out");
   assert.equal(key("0", { metaKey: true }), "zoom-reset");
-  assert.equal(command({ key: "=", code: "Digit0", metaKey: false, ctrlKey: false, altKey: false, shiftKey: true, isComposing: false, keyCode: 0 }, { mac: true, typing: null }), "zoom-reset");
+  assert.equal(command({ key: "=", code: "Digit0", metaKey: false, ctrlKey: false, altKey: false, shiftKey: true, isComposing: false, keyCode: 0 }, { mac: true, typing: null, chosen: null }), "zoom-reset");
 });
 
 test("board keys", () => {
@@ -44,6 +44,39 @@ test("board keys", () => {
   assert.equal(key("6"), null);
   assert.equal(key("l"), "new-lane");
   assert.equal(key("L", { shiftKey: true }), "new-lane");
+});
+
+test("R3 with one card selected a character opens it, but for the keys the board has", () => {
+  const card = { chosen: "card" as const }, off = { ...card, mac: false };
+  for (const k of ["l", "L", "a", "é", "6", "0", "?", "'", "/", "д", "😀"]) assert.equal(key(k, {}, card), "write", k);
+  // by its place L's and Digit3's: a letter is the card's text, a digit still a colour
+  assert.equal(key("д", { code: "KeyL" }, card), "write");
+  assert.equal(key("\u0663", { code: "Digit3" }, card), "colour-3");
+  for (const [k, cmd] of [[" ", "turn"], ["1", "colour-1"], ["5", "colour-5"], ["Backspace", "delete"], ["Delete", "delete"], ["Escape", "escape"]] as const) assert.equal(key(k, {}, card), cmd, k);
+  assert.equal(key(")", { shiftKey: true, code: "Digit0" }, card), "zoom-reset");
+  for (const k of ["Enter", "Tab", "ArrowLeft", "F5", "Dead", "Shift", "\u00a0"]) assert.equal(key(k, {}, card), null, k);
+  // shortcuts stay
+  assert.equal(key("z", { metaKey: true }, card), "undo");
+  assert.equal(key("l", { metaKey: true }, card), null);
+  assert.equal(key("l", { ctrlKey: true }, card), null);
+  assert.equal(key("f", { altKey: true }, off), null, "Alt opens a menu off the Mac");
+  // ⌥ types on the Mac, as German's ⌥L, and AltGr elsewhere, with which Windows says Ctrl and Alt
+  assert.equal(key("@", { altKey: true, code: "KeyL" }, card), "write");
+  assert.equal(key("@", { ctrlKey: true, altKey: true, code: "KeyQ", getModifierState: (m) => m === "AltGraph" }, off), "write");
+  assert.equal(key("@", { ctrlKey: true, altKey: true, code: "KeyQ" }, off), null);
+  // a key held since before, and an input method's
+  assert.equal(key("a", { repeat: true }, card), null);
+  assert.equal(key("a", { isComposing: true }, card), null);
+  assert.equal(key("a", { keyCode: 229 }, card), null);
+  // what is being written has its keys
+  for (const typing of ["card", "lane", "field", "refused"] as const) assert.equal(key("a", {}, { ...card, typing }), null, typing);
+});
+
+test("R3 L makes a lane only with nothing selected; with several cards or a lane a letter does nothing", () => {
+  for (const k of ["l", "L", "a", "6"]) assert.equal(key(k, {}, { chosen: "other" }), null, k);
+  assert.equal(key("3", {}, { chosen: "other" }), "colour-3");
+  assert.equal(key("a"), null);
+  assert.equal(key("l"), "new-lane");
 });
 
 test("⇧1 types '!' and colours nothing; ⌥ and ⌘ leave board keys alone", () => {

@@ -3,16 +3,20 @@ import type { Card, Point } from "./types.ts";
 
 export type Command =
   | "undo" | "redo" | "select-all" | "find" | "find-next" | "find-previous" | "find-selection"
-  | "zoom-in" | "zoom-out" | "zoom-reset" | "end-edit" | "switch-side" | "turn" | "escape" | "delete" | "new-lane" | "looked-off"
+  | "zoom-in" | "zoom-out" | "zoom-reset" | "end-edit" | "switch-side" | "turn" | "escape" | "delete" | "new-lane" | "write" | "looked-off"
   | `colour-${string}`;
 
 export type Typing = "card" | "lane" | "field" | "refused" | null;
 
-export type KeyEvent = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing" | "keyCode"> & { repeat?: boolean };
+/** What is selected, as far as a letter cares: one card, which it is written in, or more or a lane. */
+export type Chosen = "card" | "other" | null;
+
+export type KeyEvent = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing" | "keyCode"> & Partial<Pick<KeyboardEvent, "repeat" | "getModifierState">>;
 
 /** What `perform` uses of the app. */
 export interface KeyApp {
   state: { selection: ReadonlySet<string>; turned: string | null };
+  chosen: Chosen;
   library?: { lookedOff(): Promise<boolean> };
   ui: { openFind(text?: string): void; findStep(d: number): void; menuOpen(): boolean; closeMenu(): void };
   view: { toWorld(p: Point): Point };
@@ -31,6 +35,7 @@ export interface KeyApp {
   select(ids: string[]): void;
   removeSelection(): void;
   newLane(p?: Point): void;
+  writeOn(): void;
   colour(n: number): void;
 }
 
@@ -51,12 +56,21 @@ function latin(e: KeyEvent) {
 
 const ANYWHERE = new Set<Command>(["find", "find-next", "find-previous", "zoom-in", "zoom-out", "zoom-reset"]);
 
+/** Whether `e` types a character and is no shortcut: ⌥ types on the Mac (German's ⌥L is @), and
+ * AltGr elsewhere, which Windows hands to the page as Ctrl and Alt too. */
+function types(e: KeyEvent, mac: boolean) {
+  if (/^\s$/.test(e.key) || [...e.key].length !== 1) return false;
+  const plain = !e.ctrlKey && !e.altKey;
+  return !e.metaKey && (plain || (mac ? !e.ctrlKey : !!e.getModifierState?.("AltGraph")));
+}
+
 /**
  * The command for key event `e`, as the Mac app's keys and menus have them, or null to leave the key alone. `typing` is
- * what has the keyboard: null for the board, "card", "lane" or "field" (the find field).
+ * what has the keyboard: null for the board, "card", "lane" or "field" (the find field); `chosen`, what is selected.
  */
-export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Typing }): Command | null {
+export function command(e: KeyEvent, { mac, typing, chosen }: { mac: boolean; typing: Typing; chosen: Chosen }): Command | null {
   if (composingKey(e)) return null;
+  const write = !typing && chosen === "card" && !e.repeat && types(e, mac) ? "write" : null;
   const mod = mac ? e.metaKey : e.ctrlKey;
   const other = mac ? e.ctrlKey : e.metaKey;
   const key = latin(e);
@@ -73,7 +87,7 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
     if (cmd === "undo" || cmd === "redo") return typing === "field" ? null : cmd;
     return typing ? null : cmd;
   }
-  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  if (e.metaKey || e.ctrlKey || e.altKey) return write;
   if (typing === "refused") return k === "Escape" || k.startsWith("Arrow") ? "end-edit" : null;
   if (typing === "card") return k === "Escape" ? "end-edit" : k === "Tab" && !e.shiftKey ? "switch-side" : null;
   if (typing === "lane") return k === "Tab" || k === "Escape" ? "end-edit" : null;
@@ -83,9 +97,9 @@ export function command(e: KeyEvent, { mac, typing }: { mac: boolean; typing: Ty
   if (k === " ") return "turn";
   if (k === "Escape") return "escape";
   if (k === "Backspace" || k === "Delete") return "delete";
-  if (k === "l") return "new-lane";
   if (/^[1-5]$/.test(k)) return `colour-${k}`;
-  return null;
+  if (k === "l" && !chosen) return "new-lane";
+  return write;
 }
 
 /** A key as the recorder keeps it: its name, or "char" for a key that types, as what is typed into a card is its words. */
@@ -137,6 +151,8 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
       return s.turned ? app.flip(null) : app.select([]);
     }
     case "delete": return s.selection.size && app.removeSelection();
+    // the key's character then goes to the card's field, which has the keyboard by now
+    case "write": return app.writeOn();
     case "new-lane": return app.newLane(mouse.pointer ? app.view.toWorld(mouse.pointer) : undefined);
     default:
       if (cmd.startsWith("colour-")) return app.colour(Number(cmd.slice(7)));

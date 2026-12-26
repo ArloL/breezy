@@ -294,6 +294,8 @@ each("what is dragged over the drawer is held at the board's edge and let go bes
   await drag(".cards > .card", CARD, 130, 500);
   await add(page, "Other");
   const lane = async (title: string) => {
+    // what was made or dragged last is selected, and L makes a lane with nothing selected
+    await page.keyboard.press("Escape");
     await page.keyboard.press("l");
     await page.waitForFunction(() => document.querySelector('.lanes [contenteditable="plaintext-only"]'));
     await page.keyboard.type(title);

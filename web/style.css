@@ -226,6 +226,9 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
   -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
 }
 .offline svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* unseen, and under every press (first-key.ts) */
+.first-key { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+
 /* under the top bar, whose middle the others' initials take */
 #zoom-level {
   position: fixed; left: calc(50% + var(--drawer, 0px) / 2); top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px); translate: -50% 0; pointer-events: none;

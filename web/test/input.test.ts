@@ -146,7 +146,7 @@ test("a pan goes as far as the finger, though iOS scrolls the page under its key
 
 test("keys typed on after an edit ended by itself, as another device has the card, do nothing until a press, Esc or ⌘Z", () => {
   const key = (a: App, m: Mouse, key: string, metaKey = false) => {
-    const cmd = command({ key, code: "", metaKey, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+    const cmd = command({ key, code: "", metaKey, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
     if (cmd) perform(a, cmd, m);
   };
   const press = (_: App, m: Mouse) => (m.down({ x: 700, y: 400, shiftKey: false, altKey: false }, 0), m.up({ x: 700, y: 400 }));
@@ -179,7 +179,7 @@ test("keys typed on after an edit ended by itself, as another device has the car
 
 test("once the sheet that tells of an edit ended by itself is closed, the board has its keys again; a sheet that a later one replaced gives none back", async () => {
   const key = (a: App, m: Mouse, key: string) => {
-    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
     if (cmd) perform(a, cmd, m);
   };
   const { app: a, mouse } = app();
@@ -208,7 +208,7 @@ test("once the sheet that tells of an edit ended by itself is closed, the board 
 test("keys typed after a refused edit do nothing until a press, Esc, an arrow, or a pause once the other lets go", () => {
   const key = (a: App, m: Mouse, key: string, t: number) => {
     a.keyed(t);
-    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
     if (cmd) perform(a, cmd, m);
   };
   const who = new Map([["a", { device: "b", name: "B", colour: "#000" }]]);
@@ -244,7 +244,7 @@ test("keys typed after a double-click on a card or lane the other has only just 
     let t = Math.ceil(performance.now());
     for (const key of ["a", "b", "c", " ", "3", " ", "l", " ", "x", "Backspace"]) {
       a.keyed((t += 300));
-      const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+      const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
       if (cmd) perform(a, cmd, mouse);
     }
     assert.deepEqual(a.model.board, board(), made);
@@ -259,7 +259,7 @@ test("a sentence typed on while the other lets go of the card runs no shortcuts"
   const t0 = performance.now();
   for (let t = t0 + 100; t < t0 + 5000; t += 300) {
     a.keyed(t);
-    assert.equal(command({ key: "l", code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing }), null);
+    assert.equal(command({ key: "l", code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen }), null);
   }
 });
 
@@ -702,7 +702,7 @@ test("a double tap off the notes being cleared, on a card with no title, takes t
 });
 
 const press = (a: App, m: Mouse, key: string) => {
-  const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing });
+  const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
   if (cmd) perform(a, cmd, m);
 };
 
@@ -763,4 +763,41 @@ test("zoom keys pressed faster than the zoom moves each take their whole step", 
   for (let i = 0; i < 3; i++) perform(a, "zoom-out", mouse);
   assert.ok(Math.abs(a.view.camera.goal().zoom - zoom / 1.25 ** 3) < 1e-9, `${a.view.camera.goal().zoom}`);
   a.view.camera.stop();
+});
+
+test("R3 a letter on a selected card opens the side facing up, Undo takes back what was typed, and a card someone has stays shut", () => {
+  const { app: a, mouse } = app(), field = () => (a.view as FakeView).focused;
+  const key = (key: string) => {
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: a.typing, chosen: a.chosen });
+    if (cmd) perform(a, cmd, mouse);
+    // the page's browser types it
+    if (!cmd || cmd === "write" && a.typing === "card") field()?.type(key);
+  };
+  a.select(["a"]);
+  for (const k of "l 3x") key(k);
+  assert.deepEqual([a.state.editing?.id, a.state.editing?.back, a.model.board.cards[0]!.text, a.model.board.lanes.length], ["a", false, "al 3x", 1]);
+  a.endEditing();
+  a.undo();
+  assert.equal(a.model.board.cards[0]!.text, "a");
+  key(" ");
+  key("n");
+  assert.deepEqual([a.state.editing?.back, a.model.board.cards[0]!.notes, a.model.board.cards[0]!.text], [true, "n", "a"]);
+  a.endEditing();
+  // held by someone since it was selected
+  a.state.taken = new Map([["a", { device: "b", name: "B", colour: "#000" }]]);
+  for (const k of "no 3l") key(k);
+  assert.deepEqual([a.state.editing, a.state.refused, a.model.board.cards[0]!.text, a.model.board.cards[0]!.color, a.model.board.lanes.length], [null, "a", "a", 1, 1]);
+});
+
+test("R3 several cards, a lane, or a card with a lane selected leave a letter nothing to open", () => {
+  const { app: a } = app();
+  assert.equal(a.chosen, null);
+  a.select(["a"]);
+  assert.equal(a.chosen, "card");
+  for (const ids of [["l"], ["a", "l"]]) {
+    a.select(ids);
+    assert.equal(a.chosen, "other");
+    a.writeOn();
+    assert.equal(a.state.editing, null);
+  }
 });

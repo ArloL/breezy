@@ -279,15 +279,16 @@ addEventListener("keydown", (e) => {
   const s = app.state;
   app.keyed(e.timeStamp);
   const typing = (e.target as Element).closest?.("input, textarea") ? "field" : app.typing;
-  const cmd = command(e, { mac, typing });
+  const cmd = command(e, { mac, typing, chosen: app.chosen });
   // not each key typed into a card, which would push the rest out of the ring
   const key = keyName(e.key);
   if (cmd || !typing || key !== "char") app.flight.note("decision", "key", { key, typing, command: cmd, selected: s.selection.size, editing: s.editing?.id ?? null });
   // a space would scroll the board, and ⌫ goes back a page in some browsers
   if (typing === "refused" && !cmd && [" ", "Backspace"].includes(e.key)) e.preventDefault();
   if (!cmd) return;
-  e.preventDefault();
   perform(app, cmd, mouse);
+  // what opened a card is typed into it by the browser, but not where someone else has the card
+  if (cmd !== "write" || app.typing !== "card") e.preventDefault();
 });
 // ⌘C, ⌘X and ⌘V, which keydown leaves to the browser: an editor or a field copies and pastes its text
 const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen === "board" && !app.typing && !(e.target as Element).closest?.("input, textarea");

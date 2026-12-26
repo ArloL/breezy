@@ -1039,12 +1039,14 @@ export class BrowserDevice extends Device {
     return this.made(before, "cards");
   }
 
-  /** As a person makes one: L with the pointer there, and Esc to leave it its name; a world's first goes in the nearest
+  /** As a person makes one: L with the pointer there and nothing selected, and Esc to leave it its name; a world's first goes in the nearest
    * space clear of the rest, one more right of the last. */
   async addLane(x: number, y: number): Promise<string> {
     const before = await this.scene();
     const p = await this.screen({ x, y });
     await this.page.mouse.move(p.x, p.y);
+    // with something selected L is a letter; Esc puts a turned card back first
+    for (let n = 0; n < 2 && await this.page.locator(".card.selected, .lane.selected").count(); n++) await this.page.keyboard.press("Escape");
     await this.page.keyboard.press("l");
     const id = await this.made(before, "lanes");
     await this.endEdit();

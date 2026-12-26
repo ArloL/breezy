@@ -132,7 +132,7 @@ test("a page hidden with no edit open leaves an edit that ended by itself, or wa
   e.app.hidden();
   assert.equal(e.app.state.blocked, true);
   for (const key of ["Backspace", "l", "3"]) {
-    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: e.app.typing });
+    const cmd = command({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0 }, { mac: true, typing: e.app.typing, chosen: e.app.chosen });
     if (cmd) perform(e.app, cmd, null as never);
   }
   assert.deepEqual(e.app.model.board, theirs);
