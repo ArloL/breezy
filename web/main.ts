@@ -15,7 +15,7 @@ import type { Goods } from "./library.ts";
 import type { Told } from "./follow.ts";
 import { ownBoards, speaks } from "./owner.ts";
 import { begin } from "./place.ts";
-import { bar, loadState, saveState, takeBoards } from "./sync/idb.ts";
+import { bar, loadState, stampBoards, takeBoards } from "./sync/idb.ts";
 import { ask, putAway } from "./sheet.ts";
 import { View, WHEEL_REST } from "./view.ts";
 import { WheelFrames } from "./frames.ts";
@@ -38,6 +38,11 @@ declare global {
     gestureend: GestureEvent;
   }
 }
+
+/** Where a phone's page notes that it gave the boards and loads again. */
+const GAVE = "breezy.gave";
+/** How long a phone's page waits for the boards before it asks its person: longer than it takes to steal them. */
+const SILENT_MS = 3000;
 
 /** Notes in the app's recorder what only the page knows: which device and build, its lifecycle, what of the screen it
  * shows, a frame at a time, and its errors; and lets a scenario or an upload read the recorder. */
@@ -367,7 +372,8 @@ if (demo === "add") app.ui.act("add");
 
 if (!scratch) {
   begin();
-  // a phone's tab waits behind a sheet, and loads again once another took the boards; a computer's follow the one with them
+  // a phone's page takes the boards as it comes into sight, and loads again once another took them; a computer's tabs
+  // follow the one with them
   const phone = matchMedia("(pointer: coarse)").matches || !globalThis.BroadcastChannel || !navigator.locks;
   const wire = globalThis.BroadcastChannel && new BroadcastChannel("breezy-boards");
   const channel: Pick<BroadcastChannel, "onmessage" | "postMessage"> = { onmessage: null, postMessage: (data) => wire.postMessage(data) };
@@ -409,9 +415,25 @@ if (!scratch) {
     if (same) useHere(soft);
     else if (!soft) void say(false);
   };
+  /** This page loaded again as it gave the boards: in sight still, it doesn't take them back by itself. */
+  let gave = false;
+  try {
+    gave = phone && !!sessionStorage.getItem(GAVE);
+    if (gave) sessionStorage.removeItem(GAVE);
+  } catch {}
+  /** A phone's page is in sight: it asks for the boards, `soft` where another in sight may keep them. */
+  const seen = (soft: boolean) => {
+    if (owns || !useHere || document.hidden) return;
+    const wait = waits;
+    useHere(soft);
+    setTimeout(() => wait === waits && !sheet && !document.hidden && void say(false), SILENT_MS);
+  };
   const tabs = phone ? undefined : { post: (told: Told) => wire.postMessage(told), ask: (soft?: boolean) => void go(soft) };
   if (wire) wire.onmessage = (e: MessageEvent<Told>) => (e.data.news || e.data.follow || e.data.live || e.data.shows ? library?.hear(e.data) : channel.onmessage?.call(wire, e));
-  if (!phone) {
+  if (phone) {
+    addEventListener("focus", () => seen(false));
+    document.addEventListener("visibilitychange", () => (document.hidden ? useHere && unsay() : seen(!document.hasFocus())));
+  } else {
     bar();
     addEventListener("focus", () => void go());
     for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => void go(), { capture: true, passive: true });
@@ -429,14 +451,13 @@ if (!scratch) {
     channel,
     page: globalThis,
     inPlace: !phone,
+    phone,
     idle: () => document.hidden,
     stamp: {
       write: (id, held) => {
         unsay();
         const wait = ++waits;
-        // no phone checks it: a page iOS froze as it read first would keep every other from the store
-        if (phone) return void saveState("owner", id).catch(() => {});
-        return answered(app, takeBoards(id, held), () => wait === waits && putAway());
+        return answered(app, (phone ? stampBoards : takeBoards)(id, held), () => wait === waits && putAway());
       },
       read: owner,
     },
@@ -445,7 +466,11 @@ if (!scratch) {
       [useHere, asking, owns] = [use, false, false];
       unsay();
       if (failed) app.flight.note("decision", "boards not taken");
-      if (failed || phone) return say(failed);
+      if (failed) return say(true);
+      if (phone) {
+        seen(gave || !document.hasFocus());
+        return void (gave = false);
+      }
       if (!(await alike())) return wait === waits && say(false);
       await next(async () => {
         if (wait !== waits) return;
@@ -457,6 +482,7 @@ if (!scratch) {
       else if (wanted) void go();
       shown = wanted = false;
     },
+    kept: () => void (sheet || document.hidden || say(false)),
     handOver: async (stays) => {
       // what is typed here from now on asks for them back
       [useHere, asking, owns] = [undefined, false, false];
@@ -464,7 +490,12 @@ if (!scratch) {
       app.flight.note("decision", "boards given");
       return next(() => library!.give());
     },
-    handedOver: () => location.reload(),
+    handedOver: () => {
+      try {
+        if (phone) sessionStorage.setItem(GAVE, "1");
+      } catch {}
+      location.reload();
+    },
     lost: () => {
       app.flight.note("decision", "boards lost");
       void next(() => library!.lose());
