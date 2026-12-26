@@ -414,6 +414,7 @@ export class FakeUI implements UIPort {
   update() {}
   updateSync() {}
   updateZoom() {}
+  lanePassed() {}
   textSize() {
     return (this.app.view as FakeView).screen.text ?? 1;
   }

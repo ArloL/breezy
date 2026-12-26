@@ -112,7 +112,10 @@ export class App {
     this.view = ports.view(this);
     this.view.shown = () => this.drawn();
     this.presence = ports.presence(this.view);
-    this.view.onRender = () => this.presence.place();
+    this.view.onRender = () => {
+      this.presence.place();
+      this.ui.lanePassed();
+    };
     /** After the selection changes, for others to see. */
     this.onSelect = () => {};
     R.gravity(this.model.board, this.view.heightOf);
@@ -130,6 +133,7 @@ export class App {
     this.view.onCamera = () => {
       this.frames.wake();
       this.ui.updateZoom();
+      this.ui.lanePassed();
       this.presence.place();
       if (this.state.turned) this.view.invalidate();
       // one who comes back to a lane from another means that lane
@@ -319,6 +323,12 @@ export class App {
     this.select([id]);
     this.beginEdit(id, "New Card");
     if (anchor === "open") this.made.push({ id, under: this.under() });
+  }
+
+  /** The lane that a card made now with + goes into, if any. */
+  laneForPlus() {
+    const [shown, heightOf] = this.shown(), w = this.view.toWorld(this.view.centre());
+    return R.cardLane(shown, w.x - R.CARD_W / 2, w.y - R.GRID, heightOf, this.made, this.showing());
   }
 
   /** What of the world shows once the camera gets where it is going. */

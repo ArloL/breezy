@@ -32,7 +32,7 @@ Also:
 ### Bars
 Top, below the safe area: undo and redo, search, and a … menu whose Version entry shows the release the page was published from.
 
-Bottom, above the home indicator: a **+** button offering Card or Lane. A new card goes below the last one made so while that is seen, else to the end of the lane at the screen's middle, else in the clear space nearest it, and the view glides to it. A new lane from + goes right of the last one made, in view or not, else right of the lane furthest right, else to the clear space nearest the middle. While cards are selected, it gives way to the selection bar: a colour button whose menu offers the five colours, Turn and Delete.
+Bottom, above the home indicator: a **+** button offering Card or Lane. A new card goes below the last one made so while that is seen, else to the end of the lane at the screen's middle, else in the clear space nearest it, and the view glides to it. Beside the + stands which lane that is, "New card in To do", and nothing where it is none. A new lane from + goes right of the last one made, in view or not, else right of the lane furthest right, else to the clear space nearest the middle. While cards are selected, it gives way to the selection bar: a colour button whose menu offers the five colours, Turn and Delete.
 
 ### Editing
 - Editing zooms the board to at least 100 % around the card and keeps it above the keyboard.
