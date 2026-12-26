@@ -358,6 +358,9 @@ async function board() {
 async function typedOnBoard(...keys: string[]) {
   await board();
   adb("shell", "ime", "set", keyboard);
+  // while Android changes keyboards, Chrome drops touches: 5 double taps of 120 right after the change, none of 120
+  // after 2 s (run 51898159808)
+  await sleep(2000);
   // a board made from the sample has ids of its own
   const id = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card")].find((c) => c.textContent!.includes("Plan the offsite"))!.dataset.id!);
   const at = await middleOf(page, "Plan the offsite", id);
