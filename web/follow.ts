@@ -43,6 +43,8 @@ export interface Told {
   writing?: string | null;
   /** Tab `tab`, without the boards, shows `board`. */
   shows?: { tab: string; board: string | null };
+  /** Your Name, as it was changed in the tab with the boards. */
+  name?: string;
 }
 
 /** What others have not finished on a board. */
