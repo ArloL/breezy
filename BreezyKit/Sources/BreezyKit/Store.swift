@@ -37,6 +37,10 @@ public struct SpaceState: Codable, Equatable, Sendable {
   public var invitedName: String?
   /// The relay the server last named, so that the live layer can connect before the first sync.
   public var relay: String?
+  /// The cards and boards the other person added since, not yet seen on this device.
+  public var unseen: Set<String> = []
+  /// Until the first pull of a space just joined is through: what it brings was there before.
+  public var first = false
 
   public init() {}
 
@@ -47,7 +51,7 @@ public struct SpaceState: Codable, Equatable, Sendable {
 }
 
 extension SpaceState {
-  /// Files from before `epoch` and `resync` read as not resyncing.
+  /// Files from before `epoch` and `resync` read as not resyncing, those from before `unseen` as with nothing new.
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     server = try c.decodeIfPresent(String.self, forKey: .server)
@@ -61,6 +65,8 @@ extension SpaceState {
     resync = try c.decodeIfPresent(Bool.self, forKey: .resync) ?? false
     invitedName = try c.decodeIfPresent(String.self, forKey: .invitedName)
     relay = try c.decodeIfPresent(String.self, forKey: .relay)
+    unseen = try c.decodeIfPresent(Set<String>.self, forKey: .unseen) ?? []
+    first = try c.decodeIfPresent(Bool.self, forKey: .first) ?? false
   }
 }
 
@@ -167,6 +173,7 @@ public final class Store {
         boards.insert(s.current.board ?? id)
         s.current = Record.marker(kind).by(as: s.current)
         state.records[id] = s
+        state.unseen.remove(id)
       case .fields(let f):
         if var s = state.records[id] {
           if s.current.deleted {
@@ -277,6 +284,10 @@ public final class Store {
   /// behind are told of again, for `rescue`.
   public func caughtUp() {
     whole = state.cursor
+    if state.first {
+      state.first = false
+      onDirty?()
+    }
     var boards = Set<String>()
     for id in own {
       guard let r = state.records[id]?.current, r.kind == "card", !r.deleted, let b = r.board,
@@ -318,10 +329,44 @@ public final class Store {
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }
       state.records[item.id] = StoredRecord(base: item.record, version: item.version, current: current)
       own.remove(item.id)
+      if current.deleted {
+        state.unseen.remove(item.id)
+      } else if old == nil, !state.first, byOther(current) {
+        state.unseen.insert(item.id)
+      }
     }
     for (id, copy) in copies { add(copy, of: id) }
     onDirty?()
     if !boards.isEmpty { onChange?(boards, true) }
+  }
+
+  /// Whether `r` is a card or board someone else made: one without a maker's name is from before it was kept.
+  private func byOther(_ r: Record) -> Bool {
+    guard r.kind == "card" || r.kind == "board", let by = r["by"]?.string else { return false }
+    let plain = { (name: String) in name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    return !plain(by).isEmpty && plain(by) != plain(maker())
+  }
+
+  /// Whether board or card `id` shows as new: on a board that is new itself, no card does.
+  public func isNew(_ id: String) -> Bool {
+    guard state.unseen.contains(id), let r = state.records[id]?.current else { return false }
+    if r.kind == "board" { return title(of: id) != nil }
+    return r.board.map { !state.unseen.contains($0) && title(of: $0) != nil } ?? false
+  }
+
+  /// The cards on `board` that show as new.
+  public func newCards(on board: String) -> [String] {
+    state.unseen.filter { state.records[$0]?.current.board == board && isNew($0) }
+  }
+
+  /// These were seen here; a new board, as it is opened, with all cards on it by now.
+  public func seen(_ ids: some Sequence<String>) {
+    var any = false
+    for id in ids where state.unseen.remove(id) != nil {
+      any = true
+      if state.records[id]?.current.kind == "board" { state.unseen = state.unseen.filter { state.records[$0]?.current.board != id } }
+    }
+    if any { onDirty?() }
   }
 
   public func advance(to cursor: Int) {
@@ -390,6 +435,7 @@ public final class Store {
     state.space = invite.space
     state.secret = invite.secret
     state.invitedName = invite.name
+    state.first = true
     onDirty?()
     onChange?(boards, true)
   }

@@ -48,10 +48,14 @@ export interface StoreState {
   epoch: string | null;
   resync: boolean;
   invitedName: string | null;
+  /** The cards and boards the other person added since, not yet seen on this device. */
+  unseen: { [id: string]: true };
+  /** Until the first pull of a space just joined is through: what it brings was there before. */
+  first: boolean;
 }
 
 export const emptyState = (): StoreState => ({
-  server: null, space: null, secret: null, relay: null, cursor: 0, records: {}, held: {}, unreadable: 0, epoch: null, resync: false, invitedName: null,
+  server: null, space: null, secret: null, relay: null, cursor: 0, records: {}, held: {}, unreadable: 0, epoch: null, resync: false, invitedName: null, unseen: {}, first: false,
 });
 
 /** `s` as a tab has it that follows the one with the boards: no more than what shows, that tab for its server. */
@@ -71,6 +75,9 @@ const empty = (): Board => ({ cards: [], lanes: [] });
 const SENT_KEPT = 100;
 /** The title of a board made for what a deleted one left behind. */
 export const KEPT = "Kept from a deleted board";
+
+/** `name` as two devices' names are compared. */
+const plain = (name: string) => name.trim().toLowerCase().normalize();
 
 /** `record`, what becomes of `was`, by whoever that was by. */
 const byAs = (was: SyncRecord, record: SyncRecord): SyncRecord => ("by" in was ? { ...record, by: was.by } : record);
@@ -96,6 +103,8 @@ export class Store {
 
   constructor(state = emptyState()) {
     this.state = state;
+    // from before it was kept
+    state.unseen ??= {};
     this.onChange = () => {};
     this.onDirty = () => {};
   }
@@ -179,6 +188,7 @@ export class Store {
         if (!s || s.current.deleted === true) continue;
         boards.add(s.current.board ?? id);
         this.state.records[id] = { ...s, current: byAs(s.current, deletedRecord(change.deleted)) };
+        delete this.state.unseen[id];
       } else if (s) {
         if (s.current.deleted === true) {
           // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
@@ -248,6 +258,10 @@ export class Store {
    * behind are told of again, for `rescue`. */
   caughtUp(): void {
     this.whole = this.state.cursor;
+    if (this.state.first) {
+      this.state.first = false;
+      this.onDirty();
+    }
     const boards = new Set<string>();
     for (const id of this.own) {
       const r = this.state.records[id]?.current;
@@ -300,9 +314,10 @@ export class Store {
   /**
    * Records from the server, merged three ways into those with local changes. While resyncing, a stale record this device
    * has seen at least as new becomes its base, so that what the device has since is pushed. A record's `prior` keeps its
-   * version from before the resync, to tell a backup newer than this device from an older one.
+   * version from before the resync, to tell a backup newer than this device from an older one. What is `told` by the tab
+   * with the boards leaves `unseen` to that tab.
    */
-  merge(items: Item[]): void {
+  merge(items: Item[], told = false): void {
     if (!items.length) return;
     const boards = new Set<string>(), copies: [string, SyncRecord][] = [];
     for (const { id, version, record, stale } of items) {
@@ -328,10 +343,43 @@ export class Store {
       if (record.kind === "board" || record.kind === "space") boards.add(id);
       this.state.records[id] = { base: record, version, current };
       this.own.delete(id);
+      if (current.deleted === true) delete this.state.unseen[id];
+      else if (!old && !told && !this.state.first && this.byOther(current)) this.state.unseen[id] = true;
     }
     for (const [id, copy] of copies) this.addCopy(id, copy);
     this.onDirty();
     if (boards.size) this.onChange(boards, true);
+  }
+
+  /** Whether `r` is a card or board someone else made: one without a maker's name is from before it was kept. */
+  private byOther(r: SyncRecord): boolean {
+    const by = (r.kind === "card" || r.kind === "board") && typeof r.by === "string" ? plain(r.by) : "";
+    return by !== "" && by !== plain(this.maker());
+  }
+
+  /** Whether board or card `id` shows as new: on a board that is new itself, no card does. */
+  isNew(id: string): boolean {
+    const { unseen, records } = this.state, r = records[id]?.current;
+    if (!unseen[id] || !r) return false;
+    return r.kind === "board" ? this.title(id) !== null : !unseen[r.board!] && this.title(r.board!) !== null;
+  }
+
+  /** The cards on `board` that show as new. */
+  newCards(board: string): string[] {
+    return Object.keys(this.state.unseen).filter((id) => this.state.records[id]?.current.board === board && this.isNew(id));
+  }
+
+  /** These were seen here; a new board, as it is opened, with all cards on it by now. */
+  seen(ids: Iterable<string>): void {
+    const { unseen, records } = this.state;
+    let any = false;
+    for (const id of ids) {
+      if (!unseen[id]) continue;
+      any = true;
+      delete unseen[id];
+      if (records[id]?.current.kind === "board") for (const c of Object.keys(unseen)) if (records[c]?.current.board === id) delete unseen[c];
+    }
+    if (any) this.onDirty();
   }
 
   /** Records as the tab with the boards has them, in one that follows it; `all` there are, when the rest go. */
@@ -341,7 +389,7 @@ export class Store {
       gone.add(current.board ?? id);
       delete mine[id];
     }
-    this.merge(Object.entries(records).filter(([id, r]) => !equalRecords(mine[id]?.base, r)).map(([id, record]) => ({ id, version: (mine[id]?.version ?? 0) + 1, record })));
+    this.merge(Object.entries(records).filter(([id, r]) => !equalRecords(mine[id]?.base, r)).map(([id, record]) => ({ id, version: (mine[id]?.version ?? 0) + 1, record })), true);
     if (gone.size) this.onChange(gone, true);
   }
 
@@ -353,6 +401,7 @@ export class Store {
       const { base } = mine.state.records[id]!, s = this.state.records[id];
       const m = !s || equalRecords(base, s.current) ? { record, copy: null } : mergeRecord(base, record, s.current);
       this.state.records[id] = { ...(s ?? { base: null, version: 0 }), current: m.record };
+      if (m.record.deleted === true) delete this.state.unseen[id];
       if (m.copy) copies.push([id, m.copy]);
       boards.add(record.board ?? id);
     }
@@ -418,7 +467,7 @@ export class Store {
   /** This device's boards give way to the space `invite` names. */
   join({ server, space, secret, name }: Invite): void {
     const boards = new Set(this.boards().map((b) => b.id));
-    this.state = { ...emptyState(), server, space, secret, invitedName: name ?? null };
+    this.state = { ...emptyState(), server, space, secret, invitedName: name ?? null, first: true };
     this.onDirty();
     this.onChange(boards, true);
   }

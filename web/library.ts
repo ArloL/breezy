@@ -523,7 +523,8 @@ export class Library {
   }
 
   /** What another tab `told`. */
-  hear({ news, follow, live, writing = null, shows }: Told): void {
+  hear({ news, follow, live, writing = null, shows, name }: Told): void {
+    if (name !== undefined) this.spaces.heardName(name);
     if (shows) {
       const was = this.shown.get(shows.tab) ?? "";
       this.shown.hear(shows.tab, shows.board ?? "");
@@ -1141,7 +1142,10 @@ export class Library {
     const r = await ask({ title: "Your Name", message: "Others in your spaces see it beside your cursor.", value: this.spaces.me.name, placeholder: "Name", takes: "person", ok: "OK" });
     const name = r?.value?.trim();
     await this.had();
-    if (name) await this.spaces.setName(name);
+    if (name) {
+      await this.spaces.setName(name);
+      this.tabs?.post({ name });
+    }
     return !!this.spaces.me.name;
   }
 
