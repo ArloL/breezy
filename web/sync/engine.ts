@@ -195,7 +195,7 @@ export function statusLines(s: Status, now = Date.now()): string[] {
     local: "Not syncing",
     synced: minutes < 1 ? "Synced just now" : `Synced ${minutes} min ago`,
     offline: s.waiting ? `Offline — ${count(s.waiting, "change", "changes")} waiting` : "Offline",
-    unreachable: "Can’t reach server",
+    unreachable: s.waiting ? `Can’t reach server — ${count(s.waiting, "change", "changes")} waiting` : "Can’t reach server",
     notInSpace: "Not in this space any more",
   }[s.state]];
   if (s.unreadable) out.push(count(s.unreadable, "unreadable change", "unreadable changes"));
@@ -203,6 +203,9 @@ export function statusLines(s: Status, now = Date.now()): string[] {
   if (s.tooLong) out.push("Card too long to sync");
   return out;
 }
+
+/** What becomes of what is written while the server is out of reach; null while it is not. */
+export const kept = (s: SyncState) => s === "offline" ? "Kept here, sent when you’re back online" : s === "unreachable" ? "Kept here, sent when the server is back" : null;
 
 export class SyncEngine {
   store: Store;
@@ -313,6 +316,8 @@ export class SyncEngine {
 
   /** A cycle a second from now, once however many changes come meanwhile. */
   changed() {
+    // what waits is counted now, not at the next try
+    if (!this.stopped && unreached(this.status.state) && this.store.pending().length !== this.status.waiting) this.update(this.status.state);
     // the gesture's end syncs
     if (this.holdBack()) return this.say("held back", { why: "gesture" });
     clearTimeout(this.timer);

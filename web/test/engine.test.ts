@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeServer, FakeTransport, SERVER, device, pair, mulberry, seededIDs } from "./helpers/fake-server.ts";
-import { statusLines, TransportError, validRelay, HttpTransport, SyncEngine } from "../sync/engine.ts";
+import { kept, statusLines, TransportError, validRelay, HttpTransport, SyncEngine } from "../sync/engine.ts";
 import type { Page } from "../sync/engine.ts";
 import { SpaceKeys } from "../sync/crypto.ts";
 import type { StoreState } from "../sync/store.ts";
@@ -129,6 +129,36 @@ test("offline changes wait and are counted", async () => {
   await a.engine.sync();
   assert.deepEqual(statusLines(a.engine.status), ["Synced just now"]);
   assert.deepEqual(a.store.pending(), []);
+});
+
+test("what waits while the server is out of reach is counted, at each change", async () => {
+  const { a, id } = await pair(newID);
+  a.transport.failure = "unreachable";
+  a.engine.reset();
+  await a.engine.sync();
+  assert.deepEqual(statusLines(a.engine.status), ["Can’t reach server"]);
+  assert.equal(kept(a.engine.status.state), "Kept here, sent when the server is back");
+  const told: string[] = [];
+  a.engine.onStatus = (s) => told.push(statusLines(s)[0]);
+  // no try in between, as while it backs off
+  a.edit(id, (x) => R.addCard(x, 0, 0));
+  a.engine.changed();
+  a.edit(id, (x) => R.addCard(x, 0, 96));
+  a.engine.changed();
+  a.engine.changed();
+  clearTimeout(a.engine.timer);
+  assert.deepEqual(told, ["Can’t reach server — 1 change waiting", "Can’t reach server — 2 changes waiting"]);
+  a.transport.failure = null;
+  a.transport.online = false;
+  a.engine.reset();
+  await a.engine.sync();
+  assert.deepEqual(statusLines(a.engine.status), ["Offline — 2 changes waiting"]);
+  assert.equal(kept(a.engine.status.state), "Kept here, sent when you’re back online");
+  a.transport.online = true;
+  a.engine.reset();
+  await a.engine.sync();
+  assert.deepEqual(statusLines(a.engine.status), ["Synced just now"]);
+  assert.equal(kept(a.engine.status.state), null);
 });
 
 test("a refused token stops syncing", async () => {

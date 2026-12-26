@@ -34,7 +34,7 @@ const line = (page: Page, to: Line) => page.evaluate((to) => {
 
 const sign = (page: Page) => page.locator("#top .offline");
 /** Where the bar's buttons are. */
-const bar = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#top button, #top .person")].map((b) => {
+const bar = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#top button:not(.offline), #top .person")].map((b) => {
   const { x, y, width, height } = b.getBoundingClientRect();
   return { x, y, width, height };
 }));
@@ -54,15 +54,83 @@ each("a board shows that its server is out of reach until it is back, not as it 
   assert.ok(await sign(page).isHidden(), "nothing while the first request waits");
   const before = await bar(page);
   await line(page, "dead");
-  await page.getByRole("img", { name: "Can’t reach server" }).waitFor();
+  await page.getByRole("button", { name: "Can’t reach server — 2 changes waiting" }).waitFor();
   assert.deepEqual(await bar(page), before, "the bar stays as it was");
   const at = (await sign(page).boundingBox())!;
   const over = before.filter((b) => at.x < b.x + b.width && at.x + at.width > b.x);
   assert.deepEqual(over, [], "it lies over none of the bar");
-  assert.ok(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)!.closest("#board"), { x: at.x + 12, y: at.y + 12 }), "a tap on it is the board's");
+  assert.deepEqual([at.width, at.height], [24, 24], "small");
+  // what takes a finger: 44 by 44 at least, and none of the bar's buttons
+  const taken = await page.evaluate(({ x, y }) => {
+    const on = (dx: number, dy: number) => document.elementFromPoint(x + dx, y + dy)?.closest(".offline") ? 1 : 0;
+    let [w, h] = [0, 0];
+    for (let d = -40; d < 40; d++) [w, h] = [w + on(d, 0), h + on(0, d)];
+    return { w, h };
+  }, { x: at.x + 12, y: at.y + 12 });
+  assert.ok(taken.w >= 44 && taken.h >= 44, JSON.stringify(taken));
+  for (const b of before.filter((b) => b.width === 44)) assert.ok(await page.evaluate(({ x, y, width, height }) => [1, width - 1].every((dx) => !document.elementFromPoint(x + dx, y + height / 2)?.closest(".offline")), b), "the bar's buttons keep their presses");
   await line(page, "up");
   await sign(page).waitFor({ state: "hidden" });
   assert.deepEqual(await bar(page), before);
+});
+
+const KEPT = "Kept here, sent when the server is back", AWAY = "Kept here, sent when you’re back online";
+const note = (page: Page) => page.locator("#kept");
+/** Where the last board is in the drawer. */
+const rows = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".boards-list li[data-board]")].at(-1)!.getBoundingClientRect().y);
+const says = (page: Page, text: string) => page.waitForFunction((text) => document.querySelector("#kept")!.textContent === text, text, { timeout: 3000 });
+
+each("the sign of a server out of reach says that what one writes is kept", async (page) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await serve(page);
+  await keeping(page, [[0, 0]], undefined, true);
+  await pick(page, "Kept");
+  await line(page, "dead");
+  await sign(page).waitFor();
+  assert.equal(await note(page).textContent(), "", "nothing unasked");
+  await sign(page).click();
+  await says(page, KEPT);
+  assert.equal(await note(page).getAttribute("role"), "status");
+  const box = (await note(page).boundingBox())!, at = (await sign(page).boundingBox())!;
+  assert.ok(box.x >= 12 && box.x + box.width <= 348 && box.y > at.y + at.height, `under the sign, on the screen: ${JSON.stringify(box)}`);
+  await sign(page).click();
+  await says(page, "");
+  await sign(page).click();
+  await says(page, KEPT);
+  // the device itself loses its network, which the next try finds
+  await page.evaluate(() => Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true }));
+  await line(page, "dead");
+  await says(page, AWAY);
+  await page.mouse.click(180, 600);
+  await says(page, "");
+  // by keys, which are not the board's there
+  await sign(page).focus();
+  for (const [key, text] of [["Enter", AWAY], ["Space", ""], ["Space", AWAY]] as const) {
+    await page.keyboard.press(key);
+    await says(page, text);
+  }
+  await line(page, "up");
+  await sign(page).waitFor({ state: "hidden" });
+  await says(page, "");
+});
+
+each("a card written while the server is out of reach counts at once", async (page) => {
+  await serve(page);
+  await keeping(page, [], undefined, true);
+  await pick(page, "Kept");
+  await line(page, "up");
+  await page.locator(".boards-group .status", { hasText: "Synced just now" }).waitFor({ state: "attached" });
+  await line(page, "dead");
+  await page.getByRole("button", { name: "Can’t reach server", exact: true }).waitFor();
+  const listed = await rows(page);
+  await page.click('[data-act="add"]');
+  await page.click('[data-act="new-card"]');
+  await page.keyboard.type("Milk");
+  await page.getByRole("button", { name: "Can’t reach server — 1 change waiting" }).waitFor({ timeout: 2000 });
+  assert.equal(await rows(page), listed, "the longer line pushes no board down");
+  await page.locator(".boards-group .status", { hasText: "Can’t reach server — 1 change waiting" }).waitFor({ state: "attached" });
+  await line(page, "up");
+  await sign(page).waitFor({ state: "hidden" });
 });
 
 each("a board on this device alone shows nothing of a server out of reach", async (page) => {

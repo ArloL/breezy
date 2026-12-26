@@ -151,6 +151,15 @@ public struct SyncStatus: Equatable, Sendable {
   /// Whether the server is out of reach, as the last request found it.
   public var unreached: Bool { state == .offline || state == .unreachable }
 
+  /// What becomes of what is written while the server is out of reach; nil while it is not.
+  public var kept: String? {
+    switch state {
+    case .offline: "Kept here, sent when you’re back online"
+    case .unreachable: "Kept here, sent when the server is back"
+    default: nil
+    }
+  }
+
   /// As the menus show it, a line each.
   public func lines(now: Date = Date()) -> [String] {
     func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
@@ -161,7 +170,7 @@ public struct SyncStatus: Equatable, Sendable {
       let minutes = Int(now.timeIntervalSince(at ?? now) / 60)
       out = [minutes < 1 ? "Synced just now" : "Synced \(minutes) min ago"]
     case .offline: out = [waiting == 0 ? "Offline" : "Offline — \(count(waiting, "change", "changes")) waiting"]
-    case .unreachable: out = ["Can’t reach server"]
+    case .unreachable: out = [waiting == 0 ? "Can’t reach server" : "Can’t reach server — \(count(waiting, "change", "changes")) waiting"]
     case .notInSpace: out = ["Not in this space any more"]
     }
     if unreadable > 0 { out.append(count(unreadable, "unreadable change", "unreadable changes")) }
@@ -273,6 +282,8 @@ public struct SyncStatus: Equatable, Sendable {
 
   /// A cycle a second from now, once however many changes come meanwhile.
   public func changed() {
+    // what waits is counted now, not at the next try
+    if !stopped, status.unreached, store.pending.count != status.waiting { update(status.state) }
     // the gesture's end syncs
     if holdBack?() == true { return }
     soon += 1
