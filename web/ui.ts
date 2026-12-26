@@ -12,6 +12,8 @@ import { drawerWidth } from "./drawer.ts";
 import type { App, Match } from "./app.ts";
 
 const KEYS_H = 44;
+/** How long the sign's line stays, unless a press takes it away before. */
+const KEPT_MS = 6000;
 const MENUS: Partial<Record<string, string>> = { add: ".add .menu", more: ".menu.more", colours: ".colours .menu" };
 const BAR = { type: "spring", visualDuration: 0.35, bounce: 0.15 };
 const REST: Record<string, string | number> = { x: 0, y: 0, scale: 1, opacity: 1, filter: "blur(0px)" };
@@ -51,6 +53,7 @@ export class UI {
   returning = false;
   zoom: number | undefined;
   zoomTimer: ReturnType<typeof setTimeout> | undefined;
+  private keptTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(app: App) {
     this.app = app;
@@ -68,6 +71,11 @@ export class UI {
     // a press on a grey button, as one tap too many on undo, falls through to its bar and leaves the editor the keyboard
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
     keepPressesFromSheets();
+    const sign = this.$(".offline");
+    // reached by Tab: Enter and Space press it, not the board
+    sign.addEventListener("keydown", (e) => ["Enter", " "].includes(e.key) && !e.metaKey && !e.ctrlKey && e.stopPropagation());
+    sign.addEventListener("click", (e) => e.detail || this.act("kept"));
+    addEventListener("pointerdown", (e) => sign.contains(e.target as Node) || this.sayKept(""), { capture: true, passive: true });
     // and on Find's own glass, where its field is still to be clicked
     this.$("#find").addEventListener("mousedown", (e) => e.target === e.currentTarget && e.preventDefault());
     const field = this.$<HTMLInputElement>("#find input");
@@ -109,12 +117,21 @@ export class UI {
     if (!lib) return;
     const sign = this.$(".offline"), away = lib.unreached();
     sign.hidden = !away;
-    if (away) sign.ariaLabel = away;
+    if (away) sign.ariaLabel = away.says;
+    const line = this.$("#kept");
+    if (line.textContent && line.textContent !== away?.kept) this.sayKept(away?.kept ?? "");
     const status = this.$(".menu.more .status");
     const text = lib.statusLines().join("\n");
     if (text === status.textContent) return;
     status.textContent = text;
     status.hidden = !text;
+  }
+
+  /** Says under the sign what becomes of what is written while the server is out of reach; "" says nothing. */
+  private sayKept(line: string) {
+    clearTimeout(this.keptTimer);
+    if (line) this.keptTimer = setTimeout(() => this.sayKept(""), KEPT_MS);
+    this.$("#kept").textContent = line;
   }
 
   act(name: string | undefined, b?: HTMLElement) {
@@ -124,6 +141,7 @@ export class UI {
       case "undo": return app.undo();
       case "redo": return app.redo();
       case "search": return this.openFind();
+      case "kept": return this.sayKept(this.$("#kept").textContent ? "" : app.library?.unreached()?.kept ?? "");
       case "version": b!.textContent = b!.dataset.next ? `${b!.dataset.version}, ${b!.dataset.next} ready` : b!.dataset.version!; return;
       case "new-space": this.closeMenu(); return app.library?.newSpace();
       case "rename-space": this.closeMenu(); return app.library?.renameSpace();

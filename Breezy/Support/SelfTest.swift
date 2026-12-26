@@ -3864,7 +3864,8 @@ extension SelfTest {
 
 extension SelfTest {
   /// The sign in the toolbar for a server out of reach (F21): not as the board connects, there once the first request has
-  /// failed, gone with the first answer, never on a board of this Mac alone; New Lane stays where it is. With
+  /// failed, gone with the first answer, never on a board of this Mac alone; New Lane stays where it is. It counts what waits, and
+  /// a click has it say that this is kept, until the server is back. With
   /// -BreezyShots <dir> it captures both.
   @MainActor fileprivate static func offline(_ d: Driver) {
     let name = "offline"
@@ -3874,7 +3875,13 @@ extension SelfTest {
     /// What the sign tells VoiceOver; nil while there is none.
     func sign(_ w: NSWindow) -> String? {
       guard let i = item(w, .offline) else { finish(name, "the toolbar has no such item") }
-      return i.isHidden ? nil : (i.view as? NSImageView)?.image?.accessibilityDescription ?? ""
+      return i.isHidden ? nil : i.image?.accessibilityDescription ?? ""
+    }
+    /// What the sign's popover says; nil while it is not open.
+    func line() -> String? { wc.keptPopover.isShown ? wc.keptLine.stringValue : nil }
+    func press() {
+      guard let i = item(window, .offline), let action = i.action else { finish(name, "the sign takes no click") }
+      NSApp.sendAction(action, to: i.target, from: i)
     }
     /// The toolbar's end, where New Lane is.
     func newLane() -> NSBitmapImageRep {
@@ -3905,12 +3912,26 @@ extension SelfTest {
             if let s = sign(d.window) { finish(name, "a board of this Mac alone shows “\(s)”") }
             if moved(before, newLane()) { finish(name, "New Lane moved as the sign came") }
             shot(Driver(wc), "out-of-reach")
-            HeldServer.answers = true
-            Library.shared.spaces.retryAll(changed: true)
+            if let l = line() { finish(name, "unasked, the sign says “\(l)”") }
+            _ = space.store.createBoard(title: "Another")
+            let counts = space.engine.status.lines().first
+            if counts == says || sign(window) != counts { finish(name, "another board made, the sign says \(sign(window) ?? "nothing"), the status \(counts ?? ""), before \(says ?? "")") }
+            let keyboard = window.firstResponder
+            press()
             d.later(1) {
               MainActor.assumeIsolated {
-                if let s = sign(window) { finish(name, "“\(s)” still shows with the server back, the status \(space.engine.status.state)") }
-                finish(name, moved(before, newLane()) ? "New Lane moved as the sign went" : nil)
+                if line() != "Kept here, sent when the server is back" { finish(name, "clicked, the sign says \(line() ?? "nothing")") }
+                if window.firstResponder !== keyboard { finish(name, "the click on the sign took the keyboard") }
+                shot(Driver(wc), "kept")
+                HeldServer.answers = true
+                Library.shared.spaces.retryAll(changed: true)
+                d.later(1) {
+                  MainActor.assumeIsolated {
+                    if let s = sign(window) { finish(name, "“\(s)” still shows with the server back, the status \(space.engine.status.state)") }
+                    if let l = line() { finish(name, "with the server back, the sign still says “\(l)”") }
+                    finish(name, moved(before, newLane()) ? "New Lane moved as the sign went" : nil)
+                  }
+                }
               }
             }
           }

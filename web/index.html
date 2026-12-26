@@ -55,7 +55,7 @@
     <button data-act="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   </div>
   <div class="people" hidden></div>
-  <div class="offline" role="img" hidden><svg viewBox="0 0 24 24"><path d="m3 3 18 18"/><path d="M6.4 6.4A7 7 0 0 0 9 19.5h8.5a4.5 4.5 0 0 0 1.5-.3"/><path d="M21.4 16.7a4.5 4.5 0 0 0-3.9-6.2h-1.8a7 7 0 0 0-5.7-4.9"/></svg></div>
+  <button class="offline" data-act="kept" hidden><svg viewBox="0 0 24 24"><path d="m3 3 18 18"/><path d="M6.4 6.4A7 7 0 0 0 9 19.5h8.5a4.5 4.5 0 0 0 1.5-.3"/><path d="M21.4 16.7a4.5 4.5 0 0 0-3.9-6.2h-1.8a7 7 0 0 0-5.7-4.9"/></svg></button>
   <div class="pill">
     <button data-act="search" aria-label="Find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     <button data-act="more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
@@ -122,6 +122,7 @@
 <div id="zoom-level" hidden></div>
 <!-- never hidden: a screen reader may say nothing of a status that appears with its text -->
 <div id="find-none" role="status"></div>
+<div id="kept" role="status"></div>
 
 <footer id="bottom">
   <div class="add">
