@@ -42,6 +42,9 @@ export function newID(): string {
 export const card = (b: Board, id: string) => b.cards.find((c) => c.id === id);
 export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 
+/** The lane a new card with its top at `y` joins under a pointer at `px`. */
+const laneAt = (b: Board, px: number, y: number) => b.lanes.find((l) => y < l.y + l.h && contains(l, px, y));
+
 /** A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
  * is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
  * clear of other lanes, of cards, tall as `heightOf` says, and of `also`. */
@@ -49,7 +52,7 @@ export function addCard(b: Board, x: number, y: number, px = x, heightOf: Height
   const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
   const at = cardRect(c, 2 * GRID);
   const off = (l: Lane, x: number) => Math.max(l.x - x, x - l.x - l.w, 0);
-  const l = b.lanes.find((l) => y < l.y + l.h && contains(l, px, y))
+  const l = laneAt(b, px, y)
     ?? b.lanes.filter((l) => intersects(l, at)).sort((m, n) => off(m, px) - off(n, px))[0];
   if (l) {
     const beside = { ...at, x: px < l.x ? l.x - CARD_W : l.x + l.w };
@@ -260,7 +263,17 @@ export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(
  * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
  * the first place clear of the rest; at the end of a lane. Else at the end of the lane it would join there, as a card let
  * go there does; else the nearest open spot, so that it covers no card. */
-export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) {
+export const cardSpot = (b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) =>
+  spotInLane(b, x, y, heightOf, made, view) ?? openSpot(b, CARD_W, 2 * GRID, x, y, heightOf);
+
+/** The lane that takes a card put where `cardSpot` says, told without looking for an open spot. */
+export function cardLane(...at: Parameters<typeof cardSpot>) {
+  const s = spotInLane(...at);
+  return s && laneAt(at[0], s.x + CARD_W / 2, snap(s.y));
+}
+
+/** `cardSpot`, but for the open spot, which is in no lane. */
+function spotInLane(b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect): Point | undefined {
   const last = made.findLast((m) => card(b, m.id) ?? lane(b, m.id)), c = last && card(b, last.id);
   const r = c ? cardRect(c, heightOf(c.id)) : last && laneRect(lane(b, last.id)!);
   if (r && seen(r, view)) {
@@ -273,8 +286,7 @@ export function cardSpot(b: Board, x: number, y: number, heightOf: HeightOf, mad
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
   const l = b.lanes.find((l) => inLane(laneRect(l), at));
-  if (l) return laneEnd(l, at);
-  return openSpot(b, at.w, at.h, x, y, heightOf);
+  return l && laneEnd(l, at);
 }
 
 /** Where a card goes to stack last in the column of `l` under `r`. */

@@ -17,7 +17,11 @@ const BAR = { type: "spring", visualDuration: 0.35, bounce: 0.15 };
 const REST: Record<string, string | number> = { x: 0, y: 0, scale: 1, opacity: 1, filter: "blur(0px)" };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Shows or hides `el` the way iOS bars come and go: springing in from `enter`, and out to `from` before hiding. */
+/** How long the lane beside the + may be behind a moving board, in ms. */
+const LANE_MS = 100;
+
+/** Shows or hides `el` the way iOS bars come and go: springing in from `enter`, and out to `from` before hiding. A promise
+ * of its end where it moves. */
 function swap(el: HTMLElement, show: boolean, from: Record<string, string | number>, enter = from) {
   if (show === !el.hidden && !el.dataset.leaving) return;
   if (reduced()) {
@@ -27,10 +31,10 @@ function swap(el: HTMLElement, show: boolean, from: Record<string, string | numb
   if (show) {
     delete el.dataset.leaving;
     el.hidden = false;
-    animate(el, Object.fromEntries(Object.entries(enter).map(([k, v]) => [k, [v, REST[k]]])), BAR);
+    return animate(el, Object.fromEntries(Object.entries(enter).map(([k, v]) => [k, [v, REST[k]]])), BAR);
   } else {
     el.dataset.leaving = "1";
-    animate(el, from, { ...BAR, visualDuration: 0.25, bounce: 0 }).then(() => {
+    return animate(el, from, { ...BAR, visualDuration: 0.25, bounce: 0 }).then(() => {
       if (!el.dataset.leaving) return;
       delete el.dataset.leaving;
       el.hidden = true;
@@ -51,6 +55,7 @@ export class UI {
   returning = false;
   zoom: number | undefined;
   zoomTimer: ReturnType<typeof setTimeout> | undefined;
+  laneTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(app: App) {
     this.app = app;
@@ -186,6 +191,8 @@ export class UI {
       enter(this.$("#bottom .selection"));
     } else {
       this.$("#bottom .selection").hidden = true;
+      // it comes back with the lane as it is now
+      if (this.$("#bottom .add").hidden) this.showLane();
       enter(this.$("#bottom .add"));
     }
     this.$(".colours").hidden = !cards.length;
@@ -216,6 +223,23 @@ export class UI {
     this.zoomTimer = setTimeout(() => swap(level, false, { opacity: 0, scale: 0.9 }), 1000);
   }
 
+  /** The board, its view or the bars changed, and maybe the lane a new card goes into: shown soon, not at each frame, and
+   * not while there is no +, which comes back with it. */
+  lanePassed() {
+    if (!this.$("#bottom .add").hidden) this.laneTimer ??= setTimeout(() => this.showLane(), LANE_MS);
+  }
+
+  /** Says beside the + which lane a new card goes into; nothing where it goes into none. */
+  private showLane() {
+    clearTimeout(this.laneTimer);
+    this.laneTimer = undefined;
+    const into = this.$("#into"), name = into.querySelector("b")!, l = this.app.laneForPlus();
+    const title = l && (l.title.trim() || "unnamed lane");
+    if (into.hidden === !l && name.textContent === (title ?? "")) return;
+    into.hidden = !l;
+    name.textContent = title ?? "";
+  }
+
   /** Puts the keyboard bar on the keyboard, the bars at the top of the screen at its top, and a sheet in what shows
    * above the keyboard, wherever iOS has moved the visual viewport: as the keyboard came, iOS scrolled the page, and the
    * top bar went off the screen with it; centred in the layout, Chrome on Android left a sheet's OK under the keyboard. */
@@ -225,6 +249,7 @@ export class UI {
     document.body.style.setProperty("--screen-top", `${vv.offsetTop}px`);
     document.body.style.setProperty("--screen-height", `${vv.height}px`);
     Object.assign(this.$("#sheet").style, { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: "auto" });
+    this.lanePassed();
   }
 
   /** Puts the page back at its start where nothing covers it and nothing is typed in: it has nothing to scroll for.
@@ -277,6 +302,8 @@ export class UI {
 
   /** More opens under the drawer's button where that asked for it, else at the window's right, as style.css has it. */
   private placeMore(opener: HTMLElement, menu: HTMLElement) {
+    // the lane named as Card is offered is the one it goes into
+    if (menu === this.$(MENUS.add!)) this.showLane();
     if (menu !== this.$(MENUS.more!)) return;
     const r = drawerWidth() && opener.closest("#boards") ? opener.getBoundingClientRect() : null;
     Object.assign(menu.style, r ? { top: `${r.bottom + 6}px`, left: "12px", right: "auto", transformOrigin: `${r.x + r.width / 2 - 12}px 0` } : { top: "", left: "", right: "", transformOrigin: "" });
@@ -286,7 +313,8 @@ export class UI {
   openFind(text?: string) {
     this.closeMenu();
     opened("find", () => this.closeFind());
-    swap(this.$("#find"), true, { y: -24, opacity: 0, scale: 0.96 });
+    // it lowers the middle of what shows, once it has come
+    void swap(this.$("#find"), true, { y: -24, opacity: 0, scale: 0.96 })?.then(() => this.lanePassed());
     const field = this.$<HTMLInputElement>("#find input");
     if (text !== undefined) {
       field.value = text;
@@ -305,7 +333,7 @@ export class UI {
 
   closeFind(select = false) {
     closed("find");
-    swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 });
+    void swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 })?.then(() => this.lanePassed());
     this.$("#find input").blur();
     this.matches = [];
     this.sayNone("");
