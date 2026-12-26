@@ -71,6 +71,8 @@ export const answered = <T>(app: App, answer: Promise<T>, unsay = putAway) => or
   unsay,
 });
 
+const UNSAVED = "Boards can’t be saved on this device";
+
 /** The boards on this device: their groups in IndexedDB, the board list and the open board. */
 export class Library {
   /** `following` when another tab has them. */
@@ -217,7 +219,13 @@ export class Library {
     spaces.onSaveError = (error) => {
       console.warn("boards not saved", error);
       app.flight.note("error", "save failed", thrown(error));
+      // "Kept here" goes at once
       app.ui.updateSync();
+    };
+    spaces.onUnsaved = () => {
+      app.flight.note("decision", "saving", { unsaved: spaces.unsaved });
+      app.ui.updateSync();
+      this.tellSoon();
     };
     spaces.flushLocal = () => this.binding?.flush();
     const signal = this.ended.signal;
@@ -279,6 +287,7 @@ export class Library {
       this.left.leave();
     }, { signal });
     addEventListener("pageshow", () => this.left.stay(), { signal });
+    signal.addEventListener("abort", () => this.askLeaving(false));
     document.querySelector<HTMLElement>('[data-act="boards"]')!.hidden = false;
   }
 
@@ -442,7 +451,8 @@ export class Library {
   }
 
   private noted() {
-    return this.spaces.groups().map((g) => ({ key: g.key, about: g.about, records: g.store.state.records }));
+    const { unsaved } = this.spaces;
+    return this.spaces.groups().map((g) => ({ key: g.key, about: { ...g.about, ...(unsaved && { unsaved }) }, records: g.store.state.records }));
   }
 
   /** Tells the tabs that follow, once this task is done, what changed. */
@@ -607,7 +617,7 @@ export class Library {
     this.session?.close();
     this.session = this.binding = null;
     const s = this.spaces;
-    s.onLive = s.onRefused = s.onChange = s.onStatus = s.onSyncNote = s.onDirty = s.onMoved = s.onSaveError = s.flushLocal = () => {};
+    s.onLive = s.onRefused = s.onChange = s.onStatus = s.onSyncNote = s.onDirty = s.onMoved = s.onSaveError = s.onUnsaved = s.flushLocal = () => {};
     if (this.frame) cancelAnimationFrame(this.frame);
     clearTimeout(this.touchTimer);
     this.ended.abort();
@@ -1078,6 +1088,7 @@ export class Library {
   /** About once a second, each space's Collab tick. */
   tick() {
     this.keepPlace();
+    this.spaces.saveAgain();
     for (const g of this.spaces.spaces) this.collab(g).tick();
     if (!document.hidden) {
       this.tellShown();
@@ -1265,7 +1276,7 @@ export class Library {
       this.open(moved);
     }
     if (moved) return;
-    await ask({ title: "Boards can’t be saved on this device", message: `“${title}” stays in “${group.name}”.`, cancel: null });
+    await ask({ title: UNSAVED, message: `“${title}” stays in “${group.name}”.`, cancel: null });
   }
 
   /** Writes what is still to be written of board `id`, open beside the list, before it goes from where it is. */
@@ -1277,17 +1288,39 @@ export class Library {
 
   /** The ⋯ menu's lines: whether boards can be saved, and the open board's space status. */
   statusLines() {
-    const unsaved = this.spaces.readOnly || this.spaces.saveFailed;
-    return [...(unsaved ? ["Boards can’t be saved on this device"] : []), ...(this.group?.space ? statusLines(this.group.engine.status) : []), ...(this.group?.live?.directStatus() ? [this.group.live.directStatus()] : [])];
+    return [...(this.spaces.unsaved ? [UNSAVED] : []), ...(this.group?.space ? statusLines(this.group.engine.status) : []), ...(this.group?.live?.directStatus() ? [this.group.live.directStatus()] : [])];
   }
 
+  /** That what is written isn't kept, and what one can do; null while it is. */
+  unsaved(): { says: string; hint: string } | null {
+    const { unsaved } = this.spaces;
+    return unsaved && {
+      says: UNSAVED,
+      hint: unsaved === "failing" ? "What you write may be lost when Breezy closes. Keep it open and free up storage."
+        : "What you write is lost when Breezy closes. Close it and open it again before you write more.",
+    };
+  }
+
+  /** Has the browser ask before the page goes with what isn't saved, where it can. Listening only then: a page that always
+   * does is kept out of Firefox's back-forward cache. */
+  askLeaving(on: boolean) {
+    if (on) addEventListener("beforeunload", this.leaving);
+    else removeEventListener("beforeunload", this.leaving);
+  }
+
+  private readonly leaving = (e: Event) => {
+    // not where another tab has the boards, which this one then can't save
+    if (this.owns && this.spaces.groups().some(({ saver }) => saver.dirty && (saver.enabled || this.spaces.readOnly))) e.preventDefault();
+  };
+
   /** That the open board's server is out of reach, as the boards list says it, and what becomes of what is written
-   * meanwhile; null while it is not. */
+   * meanwhile, "" where it isn't kept; null while it is not. */
   unreached(): { says: string; kept: string } | null {
     const s = this.group?.space ? this.group.engine.status : null;
     if (!s || !unreached(s.state)) return null;
-    const unsaved = this.spaces.readOnly || this.spaces.saveFailed;
-    return { says: statusLines(s)[0], kept: unsaved ? "Boards can’t be saved on this device" : kept(s.state)! };
+    // not kept: `unsaved` says so on the board, and a single failure isn't told
+    const failing = this.spaces.unsaved || this.spaces.saveFailed;
+    return { says: statusLines(s)[0], kept: failing ? "" : kept(s.state)! };
   }
 
   async newSpace() {

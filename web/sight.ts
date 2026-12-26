@@ -107,7 +107,7 @@ export function readSight(): Sight | null {
     const b = document.querySelector<HTMLElement>(q);
     return b && !b.hidden && b.getClientRects().length ? b.getBoundingClientRect() : null;
   };
-  const above = bar("#find") ?? bar("#top"), below = [bar("#keys"), bar("#bottom")].filter((b) => b !== null);
+  const above = bar("#find") ?? bar("#unsaved:not(:empty)") ?? bar("#top"), below = [bar("#keys"), bar("#bottom")].filter((b) => b !== null);
   const pin = document.createElement("div");
   pin.style.cssText = "position:fixed;top:0;left:0;width:0;height:0";
   document.body.append(pin);

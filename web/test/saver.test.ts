@@ -127,3 +127,38 @@ test("until a write is issued, what it saves counts as unsaved: Firefox aborts t
   s.flush();
   assert.deepEqual([before, s.dirty], [[true], false]);
 });
+
+test("writes that failed together don't make a saver stuck, one begun after they did does, and the next to land ends it", async () => {
+  const { s, write, settle } = held();
+  const told: boolean[] = [], errors: unknown[] = [];
+  s.onStuck = () => told.push(s.stuck);
+  s.onError = (error) => errors.push(error);
+  await write();
+  await write();
+  await settle(0, "fail");
+  await settle(1, "fail");
+  assert.equal(s.stuck, false);
+  await write();
+  await settle(2, "fail");
+  await write();
+  await settle(3, "fail");
+  assert.equal(s.stuck, true);
+  assert.equal(errors.length, 1, "reported once");
+  await write();
+  await settle(4, "land");
+  assert.deepEqual([s.stuck, told], [false, [true, false]]);
+});
+
+test("what failed is tried again when asked, not while a write is under way", async () => {
+  const { s, write, settle } = held();
+  await write();
+  s.again();
+  assert.equal(s.issued, 1, "nothing failed");
+  await settle(0, "fail");
+  s.again();
+  s.again();
+  assert.equal(s.issued, 2);
+  await settle(1, "land");
+  s.again();
+  assert.deepEqual([s.issued, s.dirty], [2, false]);
+});
