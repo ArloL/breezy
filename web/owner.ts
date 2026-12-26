@@ -143,6 +143,8 @@ export function ownBoards<Goods = never>({
           queue();
         };
         waiting((soft = false) => {
+          // they are here, or on their way: asked on for, they would be taken from the next tab to have them
+          if (show !== shows || holding) return;
           if (soft && inPlace) {
             asked = performance.now();
             return channel.postMessage({ want: me, soft });

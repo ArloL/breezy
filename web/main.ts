@@ -458,7 +458,8 @@ if (!scratch) {
       shown = wanted = false;
     },
     handOver: async (stays) => {
-      [useHere, owns] = [undefined, false];
+      // what is typed here from now on asks for them back
+      [useHere, asking, owns] = [undefined, false, false];
       if (!stays) return next(() => library!.handOver()).then(() => {});
       app.flight.note("decision", "boards given");
       return next(() => library!.give());
