@@ -2,6 +2,7 @@ import * as R from "./rules.ts";
 import { track } from "./press.ts";
 import { closed, opened } from "./back.ts";
 import { FirstKey } from "./first-key.ts";
+import { tipped } from "./tips.ts";
 import { Menus } from "./menu.ts";
 import { keepPressesFromSheets } from "./sheet.ts";
 import { haptic } from "./haptics.ts";
@@ -66,6 +67,7 @@ export class UI {
     this.$ = <E extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<E>(sel)!;
     this.menus = new Menus({ pick: (b) => (haptic(), this.act(b.dataset.act, b)), hover: haptic, place: (opener, menu) => this.placeMore(opener, menu) });
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-act]")) {
+      tipped(b);
       const menu = MENUS[b.dataset.act!];
       if (menu) this.menus.attach(b, this.$(menu));
       track(b, { act: () => menu || this.act(b.dataset.act, b) });

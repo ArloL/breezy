@@ -16,6 +16,7 @@ import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
 import { onMac } from "./keys.ts";
+import { tipped } from "./tips.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
 import { inHand, Ledger, LIVE_MS, Said } from "./follow.ts";
@@ -940,6 +941,7 @@ export class Library {
       more.className = "edit";
       more.setAttribute("aria-label", `${g.name} options`);
       more.innerHTML = MORE;
+      tipped(more);
       this.attachMenu(header, more, ".menu.space", () => (this.menuGroup = g));
       header.append(more);
     }
@@ -975,6 +977,7 @@ export class Library {
     edit.className = "edit";
     edit.setAttribute("aria-label", `Rename, move or delete ${title || "Untitled"}`);
     edit.innerHTML = MORE;
+    tipped(edit);
     this.attachMenu(li, edit, ".menu.board", () => {
       this.menuBoard = id;
       document.querySelector<HTMLElement>('[data-act="open-tab"]')!.hidden = !this.beside;
