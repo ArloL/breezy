@@ -112,6 +112,14 @@ import Testing
   #expect(b.cardsInRect(Rect(x: 228, y: 36, w: 60, h: 60), heightOf: h48).map(\.id) == ["a"])
 }
 
+@Test func cardSpotIsTheLanesEndThereElseClearOfEverything() {
+  let b = board([card("a", 600, 0), card("b", 24, 72)], [lane("l", 0, 0, 288, 720)])
+  let inLane = b.cardSpot(near: 30, 200, heightOf: h48)
+  #expect([inLane.x, inLane.y] == [24, 672])
+  let beside = b.cardSpot(near: 600, 30, heightOf: h48)
+  #expect([beside.x, beside.y] == [600, 72])
+}
+
 @Test func openSpotIsTheNearestPlaceAGridClearOfEverything() {
   let b = board([card("a", 600, 0)], [lane("l", 0, 0, 480, 720)])
   let s = b.openSpot(w: 288, h: 720, near: 120, 0, heightOf: h48)

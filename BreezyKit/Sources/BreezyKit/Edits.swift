@@ -132,6 +132,14 @@ extension Board {
     Board.clearSpot(of: rects(heightOf) + also, w: w, h: h, near: x, y)
   }
 
+  /// Where a new empty card with its top-left near (`x`, `y`) goes when no pointer says where: to the end of the lane there,
+  /// else to the nearest open spot, so that it covers no card. As the web's `cardSpot` with none made yet.
+  public func cardSpot(near x: Double, _ y: Double, heightOf: HeightOf) -> (x: Double, y: Double) {
+    let at = Rect(x: snap(x), y: snap(y), w: Metrics.cardWidth, h: 2 * Metrics.grid)
+    if let l = lanes.first(where: { $0.rect.takes(at) }) { return (l.column(for: at), l.y + l.h - at.h) }
+    return openSpot(w: at.w, h: at.h, near: x, y, heightOf: heightOf)
+  }
+
   /// Where card `copy`, which keeps what was typed into card `id`, goes, so that both can be read: in a lane right below
   /// it; else beside it, or where it stood if it is gone, or the clear place nearest to there. As the board may not be
   /// the one shown, heights are estimates, rather too tall.
