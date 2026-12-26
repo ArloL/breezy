@@ -85,6 +85,7 @@ export class UI {
       e.preventDefault();
       this.step(e.shiftKey ? -1 : 1);
     });
+    new ResizeObserver(() => this.makeRoom()).observe(this.$("#unsaved"));
     visualViewport!.addEventListener("resize", () => {
       this.place();
       this.app.revealEditing();
@@ -102,11 +103,12 @@ export class UI {
     this.update();
   }
 
-  /** The ⋯ menu's status: the open board's space, and whether boards can be saved; and the sign on the board while its
-   * server is out of reach. */
+  /** The ⋯ menu's status: the open board's space, and whether boards can be saved; and on the board the line that they
+   * can't, and the sign while its server is out of reach. */
   updateSync() {
     const lib = this.app.library;
     if (!lib) return;
+    this.sayUnsaved(lib.unsaved());
     const sign = this.$(".offline"), away = lib.unreached();
     sign.hidden = !away;
     if (away) sign.ariaLabel = away;
@@ -115,6 +117,23 @@ export class UI {
     if (text === status.textContent) return;
     status.textContent = text;
     status.hidden = !text;
+  }
+
+  /** Says under the top bar that what is written isn't kept, for as long as it is so. */
+  private sayUnsaved(why: { says: string; hint: string } | null) {
+    const line = this.$("#unsaved"), text = why ? `${why.says}. ${why.hint}` : "";
+    this.app.library!.askLeaving(!!why);
+    if (line.textContent === text) return;
+    line.replaceChildren(...(why ? [Object.assign(document.createElement("strong"), { textContent: `${why.says}.` }), Object.assign(document.createElement("span"), { textContent: ` ${why.hint}` })] : []));
+    this.makeRoom();
+    // not over the card being written
+    this.app.revealEditing();
+  }
+
+  /** Has Find and the lines under the top bar begin below that line. */
+  private makeRoom() {
+    const line = this.$("#unsaved");
+    document.body.style.setProperty("--unsaved", line.textContent && line.offsetHeight ? `${line.offsetHeight + 8}px` : "0px");
   }
 
   act(name: string | undefined, b?: HTMLElement) {
@@ -224,6 +243,8 @@ export class UI {
     this.$("#keys").style.top = `${vv.offsetTop + vv.height - KEYS_H}px`;
     document.body.style.setProperty("--screen-top", `${vv.offsetTop}px`);
     document.body.style.setProperty("--screen-height", `${vv.height}px`);
+    // a phone on its side with its keyboard: no room for all of a line
+    document.body.toggleAttribute("data-low", vv.height < 360);
     Object.assign(this.$("#sheet").style, { top: `${vv.offsetTop}px`, height: `${vv.height}px`, bottom: "auto" });
   }
 
@@ -241,7 +262,7 @@ export class UI {
   /** The part of the screen the board shows through: right of the drawer, below the bars, above the keyboard, the keys bar and the bottom bar. */
   area() {
     const vv = visualViewport!;
-    const above = this.$("#find").hidden ? this.$("#top") : this.$("#find");
+    const above = Math.max(...["#top", "#unsaved:not(:empty)", "#find:not([hidden])"].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0));
     const bar = this.$("#bottom");
     // in the board's own frame, which the camera works in: with the keyboard up iOS scrolled the page, and the board,
     // fixed, went up with it in the page's coordinates, where the bars' rects and the screen are
@@ -249,7 +270,7 @@ export class UI {
     const top = vv.pageTop - scrollY - origin;
     const visible = top + vv.height - (this.app.state.editing ? KEYS_H : 0);
     const bottom = bar.hidden ? visible : Math.min(visible, bar.getBoundingClientRect().top - origin);
-    return { top: Math.max(above.getBoundingClientRect().bottom - origin, top), bottom, left: drawerWidth(), right: innerWidth };
+    return { top: Math.max(above - origin, top), bottom, left: drawerWidth(), right: innerWidth };
   }
 
   /** A light tap on an iPhone or Android phone. */

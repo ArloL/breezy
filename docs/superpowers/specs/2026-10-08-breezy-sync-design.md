@@ -131,7 +131,7 @@ The status reads "Synced just now", "Offline — 3 changes waiting", "Can't reac
 | a record's `format` is newer than the app | kept unapplied; "Update Breezy to see all changes"; unknown fields in a known format are kept and ignored |
 | a record over 64 KB | not pushed; "Card too long to sync" until shortened |
 | the Mac's store fails to write | the standard save-error alert |
-| the web app's store fails to write | the database is reopened and the write tried once more; if that fails too, "Boards can’t be saved on this device" until a write succeeds |
+| the web app's store fails to write | the database is reopened and the write tried once more; if that fails too, again every second, and from the second failure on the board and the ⋯ menu say "Boards can’t be saved on this device" until a write succeeds; the browser asks before the page goes, where it can |
 
 ## Testing
 

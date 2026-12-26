@@ -8,6 +8,7 @@
   --outside: #e3e0d9;
   --side: #e9e6df;
   --accent: #e8620a;
+  --danger: #d93a2b;
   /* behind Find's places, and the one on show */
   --mark: color-mix(in srgb, var(--accent) 32%, transparent);
   --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
@@ -44,6 +45,7 @@
     --outside: #2c2b28;
     --side: #272523;
     --accent: #ff8a3d;
+    --danger: #ff6b5e;
     --mark: color-mix(in srgb, var(--accent) 35%, transparent);
     --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
     --lane: rgb(255 255 255 / 0.04);
@@ -77,7 +79,7 @@ body {
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 
-#find, #find-none, #keys, #boards, #sheet, .menu { font-size: calc(16px * var(--text)); line-height: calc(24px * var(--text)); }
+#find, #find-none, #unsaved, #keys, #boards, #sheet, .menu { font-size: calc(16px * var(--text)); line-height: calc(24px * var(--text)); }
 
 /* clip: a box the browser cannot scroll. `hidden` it scrolled to a caret the camera had not yet followed, and left it so,
    all that is drawn then off from where taps are taken */
@@ -273,6 +275,17 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
   border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
 }
 #find-none:empty { opacity: 0; }
+/* that nothing is saved: opaque, and those that stand there else begin below it, by --unsaved, as ui.ts measures it */
+#unsaved {
+  position: fixed; left: calc(var(--drawer, 0px) + 12px); right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 66px);
+  width: fit-content; max-width: min(480px, 100% - var(--drawer, 0px) - 24px); margin: 0 auto; box-sizing: border-box; padding: 10px 16px; pointer-events: none;
+  border-radius: 18px; background: var(--sheet); border: 2px solid var(--danger); box-shadow: var(--lift);
+  font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text));
+}
+#unsaved:empty { opacity: 0; }
+[data-low] #unsaved span { display: none; }
+#unsaved strong { display: block; font-weight: 600; color: var(--danger); }
+#find, #find-none, #zoom-level { margin-top: var(--unsaved, 0px); }
 #find-none span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 
 #bottom {
@@ -363,7 +376,7 @@ button .strong, button.strong { font-weight: 600; color: var(--accent); }
 }
 
 /* neither, until the boards are read and say which */
-body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #find-none, #keys) { display: none !important; }
+body:not([data-screen="board"]) :is(#board, #bottom, #zoom-level, #find, #find-none, #unsaved, #keys) { display: none !important; }
 /* The bar itself stays: each time it appears, iOS colours the strip behind a Home Screen app's clock from the top of the
    page, be it a card, and keeps that (#655). */
 body:not([data-screen="board"]) #top > * { visibility: hidden; }
@@ -424,8 +437,8 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
 .sheet-buttons { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-buttons button { flex: 1; height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .sheet-buttons .strong { background: var(--accent); color: #fff; }
-.sheet-buttons .danger, .menu button.danger, .selection button.danger { color: #d93a2b; }
-@media (prefers-color-scheme: dark) { .sheet-buttons .danger, .menu button.danger, .selection button.danger { color: #ff6b5e; } .sheet-buttons .strong { color: var(--paper); } }
+.sheet-buttons .danger, .menu button.danger, .selection button.danger { color: var(--danger); }
+@media (prefers-color-scheme: dark) { .sheet-buttons .strong { color: var(--paper); } }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-choices button { height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); white-space: pre-line; }

@@ -44,7 +44,11 @@ export interface SpacesOptions {
 }
 
 /** What a group's records don't say of it, for a tab that follows. */
-export type About = Pick<StoreState, "server" | "space" | "secret" | "invitedName"> & { status: Status };
+export type About = Pick<StoreState, "server" | "space" | "secret" | "invitedName"> & { status: Status; unsaved?: Unsaved };
+
+/** Why nothing is saved: writes fail, though the next may land, or the boards couldn't be read and nothing is written, as
+ * that could overwrite them. */
+export type Unsaved = "failing" | "unread";
 
 export const LOCAL_NAME = "On this device";
 export const UNNAMED = "Shared Space";
@@ -56,6 +60,8 @@ export class Group {
   declare saver: Saver;
   /** The space's live layer, once its server names a relay. */
   live: Live | null;
+  /** In a tab that follows, what the one with the boards said of saving them. */
+  unsaved: Unsaved | null = null;
 
   constructor(key: string) {
     this.key = key;
@@ -109,8 +115,10 @@ export class Spaces {
   onDirty: () => void;
   /** Before board `id` goes from where it was, as it is `to` in another space now. */
   onMoved: (id: string, to: string) => void;
-  /** After a save fails. */
+  /** After a save fails, for the first of those in a row. */
   onSaveError: (error: unknown) => void;
+  /** After `unsaved` may have changed. */
+  onUnsaved: () => void;
   /** Called before merging, so that edits not yet in a store get there first. */
   flushLocal: () => void;
   local: Group;
@@ -165,6 +173,7 @@ export class Spaces {
     this.onDirty = () => {};
     this.onMoved = () => {};
     this.onSaveError = () => {};
+    this.onUnsaved = () => {};
     this.flushLocal = () => {};
     const store = (s?: StoreState | null) => new Store(following && s ? followed(s) : s ?? undefined);
     this.local = this.make("local", store(states.local));
@@ -194,9 +203,10 @@ export class Spaces {
       if (!heard) return [];
       let g = key === "local" ? this.local : this.spaces.find((g) => g.key === key);
       if (!g) this.spaces.push(g = this.make(key, new Store()));
-      const { status, ...about } = heard.about;
+      const { status, unsaved = null, ...about } = heard.about;
       Object.assign(g.store.state, about);
       g.engine.status = status;
+      g.unsaved = unsaved;
       return [[g, heard.records]] as const;
     });
     // a board that went from one to another is where it went first
@@ -248,8 +258,9 @@ export class Spaces {
     saver.enabled = !this.readOnly && !this.following;
     if (before) engine.status = before.status;
     engine.stopped = this.following;
-    Object.assign(g, { store, engine, saver });
+    Object.assign(g, { store, engine, saver, unsaved: null });
     saver.onError = (error) => this.onSaveError(error);
+    saver.onStuck = () => this.onUnsaved();
     store.maker = () => this.me.name;
     store.onDirty = () => {
       saver.schedule();
@@ -326,8 +337,20 @@ export class Spaces {
     return this.spaces.find((g) => g.space === space) ?? null;
   }
 
+  /** Whether a save failed and none landed since, be it a single one. */
   get saveFailed(): boolean {
     return this.groups().some((g) => g.saver.failed);
+  }
+
+  /** Why what is written isn't kept on this device; null while it is, or a single write failed. */
+  get unsaved(): Unsaved | null {
+    if (this.following) return this.groups().find((g) => g.unsaved)?.unsaved ?? null;
+    return this.readOnly ? "unread" : this.groups().some((g) => g.saver.stuck) ? "failing" : null;
+  }
+
+  /** Tries failed saves again, as the next change may be long in coming. */
+  saveAgain(): void {
+    for (const g of this.groups()) g.saver.again();
   }
 
   /** A new empty space on `server` named `name`; the server is remembered for the next one. */
