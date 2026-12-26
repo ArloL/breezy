@@ -430,3 +430,116 @@ func aCardOnlyHeldOpenAsAnotherDeviceDeletedItsBoardMakesNoBoardUnlessTypedInto(
   #expect((s.rescue(id) != nil) == typed)
   #expect(texts(s) == (typed ? ["x mine"] : []))
 }
+
+/// A device named `name`, in a space of its own or `invite`'s.
+@MainActor private func named(_ name: String, _ server: FakeServer, _ invite: Invite? = nil) -> Device {
+  let d = Device(server, joining: invite)
+  d.store.maker = { name }
+  if invite == nil { d.store.startSyncing(server: testServer) }
+  return d
+}
+
+@MainActor private func sync(_ ds: Device...) async { for d in ds { await d.engine.sync() } }
+
+@MainActor private func by(_ d: Device, _ ids: String...) -> [String?] { ids.map { d.store.state.records[$0]?.current["by"]?.string } }
+
+@MainActor @Test func aCardOrBoardMadeInASpaceIsByThisDevicesNameALaneOrTheSpaceByNobodyNorAnythingOnItsOwnBoardsOrWithoutAName() {
+  let a = named(" Ada ", FakeServer())
+  let id = a.store.createBoard(title: "Plans", contents: board([card("c", 0, 0)], [lane("l", 0, 0)]))
+  a.store.rename("Work")
+  #expect(by(a, id, "c", "l", a.store.state.space!) == ["Ada", "Ada", nil, nil])
+  let nameless = named("  ", FakeServer()).store, own = Store()
+  own.maker = { "Ada" }
+  for s in [nameless, own] {
+    s.createBoard(title: "Plans", contents: board([card("c", 0, 0)]))
+    #expect(s.pending.count == 2 && s.pending.allSatisfy { $0.record["by"] == nil })
+  }
+}
+
+@MainActor @Test func aCardStaysByWhoMadeItThroughTheOthersEditsAMergeARenameAndTheUndoOfADelete() async {
+  let server = FakeServer(), a = named("Ada", server), c = newID()
+  let id = a.store.createBoard(title: "Plans", contents: board([card(c, 0, 0)]))
+  await sync(a)
+  let b = named("Ben", server, a.store.invite)
+  await sync(b)
+  a.edit(id) { $0.cards[0].color = 2 }
+  b.edit(id) { $0.cards[0].text = "theirs" }
+  b.store.renameBoard(id, "Plans 2")
+  await sync(a, b, a)
+  #expect(by(a, id, c) == ["Ada", "Ada"] && by(b, id, c) == ["Ada", "Ada"])
+  #expect(a.store.board(id).cards[0].text == "theirs" && b.store.board(id).cards[0].color == 2)
+  for pushed in [false, true] {
+    let before = b.store.board(id)
+    b.edit(id) { $0.cards = [] }
+    if pushed { await sync(b, a) }
+    b.edit(id) { $0 = before }
+    if !pushed { #expect(b.store.pending.isEmpty, "a delete undone at once leaves nothing to push") }
+    await sync(b, a)
+    #expect(by(a, c) == ["Ada"] && by(b, c) == ["Ada"], "pushed: \(pushed)")
+  }
+}
+
+@MainActor @Test func whatIsMadeBesideACardAsACopyAndTheBoardForWhatADeletedOneLeftAreByThisDevice() async throws {
+  let server = FakeServer(), a = named("Ada", server), c = newID(), d = newID()
+  let id = a.store.createBoard(title: "Plans", contents: board([card(c, 0, 0, "x"), card(d, 0, 96, "y")]))
+  await sync(a)
+  let b = named("Ben", server, a.store.invite)
+  await sync(b)
+  a.edit(id) { $0.cards[$0.cards.firstIndex { $0.id == c }!].text = "hers" }
+  b.edit(id) { $0.cards[$0.cards.firstIndex { $0.id == c }!].text = "his" }
+  await sync(a, b, a)
+  let copy = try #require(b.store.board(id).cards.first { $0.text == "his" }).id
+  #expect(by(b, c, copy) == ["Ada", "Ben"] && by(a, copy) == ["Ben"])
+  b.edit(id) { $0.cards[$0.cards.firstIndex { $0.id == d }!].text = "typed" }
+  a.store.deleteBoard(id)
+  await sync(a, b)
+  let kept = try #require(b.store.rescue(id))
+  #expect(by(b, kept, d) == ["Ben", "Ada"])
+}
+
+@MainActor @Test func cardsFromBeforeByGetNoneByAnEditOrTheUndoOfADeleteAndNothingToPushForIt() async {
+  let server = FakeServer(), old = named("", server), c = newID()
+  let id = old.store.createBoard(title: "Plans", contents: board([card(c, 0, 0)]))
+  await sync(old)
+  let b = named("Ben", server, old.store.invite)
+  await sync(b)
+  #expect(b.store.pending.isEmpty)
+  let before = b.store.board(id)
+  b.edit(id) { $0.cards = [] }
+  b.edit(id) { $0 = before }
+  #expect(b.store.pending.isEmpty)
+  b.edit(id) { $0.cards[0].color = 3 }
+  #expect(b.store.pending.count == 1 && by(b, c) == [nil])
+}
+
+/// The older app's records are as its `apply` wrote them: an edit over the whole record, a bare marker, and a whole
+/// record for an undo.
+@MainActor @Test func anAppFromBeforeByKeepsItInWhatItEditsAndWithoutItInWhatItMakesDeletesOrBringsBackEndsTheSame() async throws {
+  let server = FakeServer(), a = named("Ada", server), c = newID(), d = newID(), e = newID(), n = newID()
+  let id = a.store.createBoard(title: "Plans", contents: board([card(c, 0, 0), card(d, 0, 96), card(e, 0, 192)]))
+  await sync(a)
+  var old = named("", server, a.store.invite)
+  await sync(old)
+  /// The older app started again on its stored state with `current` as `id`'s.
+  func write(_ records: [String: Record]) throws {
+    var state = old.store.state
+    for (id, r) in records {
+      var s = state.records[id] ?? StoredRecord(base: nil, version: 0, current: r)
+      s.current = r
+      state.records[id] = s
+    }
+    old = Device(server, state: try JSONDecoder().decode(SpaceState.self, from: JSONEncoder().encode(state)))
+  }
+  var typed = old.store.state.records[c]!.current, whole = old.store.state.records[e]!.current
+  typed["text"] = .string("theirs")
+  whole["by"] = nil
+  try write([c: typed, d: .marker("card"), e: .marker("card"), n: whole])
+  a.edit(id) { $0.cards[$0.cards.firstIndex { $0.id == c }!].color = 4 }
+  await sync(old, a, old)
+  try write([e: whole])
+  await sync(old, a, old)
+  #expect(a.store.pending.isEmpty && old.store.pending.isEmpty)
+  #expect(a.store.state.records.mapValues(\.current) == old.store.state.records.mapValues(\.current))
+  #expect(by(a, c, d, e, n) == ["Ada", nil, nil, nil])
+  #expect(a.store.board(id).card(c)?.text == "theirs" && a.store.board(id).card(c)?.color == 4)
+}

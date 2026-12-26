@@ -4,8 +4,10 @@ import { Store, withFreshIDs } from "../sync/store.ts";
 import { changes, deletedRecord, spaceRecord } from "../sync/records.ts";
 import { newID } from "../rules.ts";
 import { settle } from "./helpers/store.ts";
+import { FakeServer, SERVER, device } from "./helpers/fake-server.ts";
 import type { Card } from "../types.ts";
 import type { StoreState } from "../sync/store.ts";
+import type { SyncRecord } from "../sync/records.ts";
 
 const card = (id: string, text = "t"): Card => ({ id, x: 0, y: 0, w: 240, text, color: 1 });
 
@@ -292,4 +294,104 @@ test("a card only held open as another device deleted its board makes no board, 
     assert.equal(s.rescue(id) !== null, typed);
     assert.deepEqual(texts(s), typed ? ["x mine"] : []);
   }
+});
+
+/** A device named `name` in a space of its own server or `server`'s, with `invite`'s. */
+const named = (name: string, server = new FakeServer(), invite?: Store["invite"]) => {
+  const d = device(server, invite);
+  d.store.maker = () => name;
+  if (!invite) d.store.startSyncing(SERVER);
+  return { ...d, server, by: (id: string) => d.store.state.records[id].current.by };
+};
+const sync = async (...ds: { engine: { sync(): Promise<unknown> } }[]) => { for (const d of ds) await d.engine.sync(); };
+/** As the server takes them. */
+const [C, D, E, N] = Array.from({ length: 4 }, newID);
+const LANE = { id: "l", x: 0, y: 0, w: 480, h: 720, title: "Doing" };
+
+test("a card or board made in a space is by this device's name, a lane or the space by nobody, nor anything made on this device's own boards or without a name", () => {
+  const a = named(" Ada ");
+  const id = a.store.createBoard("Plans", { cards: [card("c")], lanes: [LANE] });
+  a.store.rename("Work");
+  assert.deepEqual([id, "c"].map(a.by), ["Ada", "Ada"]);
+  for (const r of ["l", a.store.state.space!]) assert.ok(!("by" in a.store.state.records[r].current));
+  const nameless = named("  "), own = new Store();
+  own.maker = () => "Ada";
+  for (const s of [nameless.store, own]) {
+    s.createBoard("Plans", { cards: [card("c")], lanes: [] });
+    for (const { record } of s.pending()) assert.ok(!("by" in record));
+  }
+});
+
+test("a card stays by who made it through the other's edits, a merge, a rename and the undo of a delete, before or after that is pushed", async () => {
+  const a = named("Ada"), id = a.store.createBoard("Plans", { cards: [card(C)], lanes: [] });
+  await sync(a);
+  const b = named("Ben", a.server, a.store.invite);
+  await sync(b);
+  a.edit(id, (x) => { x.cards[0].color = 2; });
+  b.edit(id, (x) => { x.cards[0].text = "theirs"; });
+  b.store.renameBoard(id, "Plans 2");
+  await sync(a, b, a);
+  assert.deepEqual([id, C].flatMap((r) => [a.by(r), b.by(r)]), ["Ada", "Ada", "Ada", "Ada"]);
+  assert.deepEqual([a.store.board(id).cards[0].text, b.store.board(id).cards[0].color], ["theirs", 2]);
+  for (const pushed of [false, true]) {
+    const before = b.store.board(id);
+    b.edit(id, (x) => { x.cards = []; });
+    if (pushed) await sync(b, a);
+    b.edit(id, (x) => { Object.assign(x, before); });
+    if (!pushed) assert.deepEqual(b.store.pending().map((p) => p.id), [], "a delete undone at once leaves nothing to push");
+    await sync(b, a);
+    assert.deepEqual([a.by(C), b.by(C)], ["Ada", "Ada"], pushed ? "pushed" : "at once");
+  }
+});
+
+test("what is made beside a card as a copy, and the board for what a deleted one left, are by this device", async () => {
+  const a = named("Ada"), id = a.store.createBoard("Plans", { cards: [card(C, "x"), card(D, "y")], lanes: [] });
+  await sync(a);
+  const b = named("Ben", a.server, a.store.invite);
+  await sync(b);
+  a.edit(id, (x) => { x.cards[0].text = "hers"; });
+  b.edit(id, (x) => { x.cards[0].text = "his"; });
+  await sync(a, b, a);
+  const copy = b.store.board(id).cards.find((c) => c.text === "his")!;
+  assert.deepEqual([b.by(C), b.by(copy.id), a.by(copy.id)], ["Ada", "Ben", "Ben"]);
+  b.edit(id, (x) => { x.cards.find((c) => c.id === D)!.text = "typed"; });
+  a.store.deleteBoard(id);
+  await sync(a, b);
+  const kept = b.store.rescue(id)!;
+  assert.deepEqual([b.by(kept), b.by(D)], ["Ben", "Ada"]);
+});
+
+test("cards from before `by` get none, by an edit or by the undo of a delete, and nothing to push for it", async () => {
+  const old = named(""), id = old.store.createBoard("Plans", { cards: [card(C)], lanes: [] });
+  await sync(old);
+  const b = named("Ben", old.server, old.store.invite);
+  await sync(b);
+  assert.deepEqual(b.store.pending(), []);
+  const before = b.store.board(id);
+  b.edit(id, (x) => { x.cards = []; });
+  b.edit(id, (x) => { Object.assign(x, before); });
+  assert.deepEqual(b.store.pending(), []);
+  b.edit(id, (x) => { x.cards[0].color = 3; });
+  assert.ok(!("by" in b.store.state.records[C].current));
+});
+
+test("an app from before `by` keeps it in what it edits and, without it in what it makes, deletes or brings back, ends the same", async () => {
+  const a = named("Ada"), id = a.store.createBoard("Plans", { cards: [card(C), card(D), card(E)], lanes: [] });
+  await sync(a);
+  const old = named("", a.server, a.store.invite);
+  await sync(old);
+  // as its Store.apply wrote them: an edit over the whole record, a bare marker, and a whole record for an undo
+  const { records } = old.store.state, write = (r: string, current: SyncRecord) => { records[r] = { ...(records[r] ?? { base: null, version: 0 }), current }; };
+  const { by: _, ...e } = records[E].current;
+  write(C, { ...records[C].current, text: "theirs" });
+  for (const r of [D, E]) write(r, deletedRecord("card"));
+  write(N, { ...e, text: "new" });
+  a.edit(id, (x) => { x.cards[0].color = 4; });
+  await sync(old, a, old);
+  write(E, e);
+  await sync(old, a, old);
+  for (const s of [a.store, old.store]) assert.deepEqual(s.pending(), []);
+  assert.deepEqual(a.store.current(), old.store.current());
+  assert.deepEqual([C, D, E, N].map(a.by), ["Ada", undefined, undefined, undefined]);
+  assert.deepEqual([a.store.current()[C].text, a.store.current()[C].color], ["theirs", 4]);
 });

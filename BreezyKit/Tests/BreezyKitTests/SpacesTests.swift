@@ -610,3 +610,18 @@ func aScriptedLaunchOrACopyBuildsNoDirectTransport(_ bundleID: String?, _ argume
   g.live!.onPushed?(g.store.state.cursor + 1, nil)
   try await eventually { !server.pulls.isEmpty }
 }
+
+@MainActor @Test func aBoardAndItsCardsMovedIntoASpaceAreByThisDeviceAsItIsNamedThenAndByNobodyOnceBackAmongItsOwn() throws {
+  let spaces = try Spaces(directory: tempDirectory(), me: Person(device: newID(), name: "Ada")), work = spaces.newSpace(server: testServer, name: "Work")
+  func by(_ g: Spaces.Group, _ id: String) -> [String?] {
+    ([id] + g.store.board(id).cards.map(\.id)).map { g.store.state.records[$0]!.current["by"]?.string }
+  }
+  let id = spaces.local.store.createBoard(title: "Plans", contents: board([card("a", 0, 0)]))
+  #expect(by(spaces.local, id) == [nil, nil])
+  let there = try #require(spaces.move(id, to: work))
+  #expect(by(work, there) == ["Ada", "Ada"])
+  spaces.me.name = "Ada L."
+  #expect(by(work, work.store.createBoard(title: "More", contents: board([card("b", 0, 0)]))) == ["Ada L.", "Ada L."])
+  #expect(by(work, there) == ["Ada", "Ada"])
+  #expect(by(spaces.local, try #require(spaces.move(there, to: spaces.local))) == [nil, nil])
+}
