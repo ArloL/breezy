@@ -922,7 +922,9 @@ extension SelfTest {
     keys("Lal 3")
     check(d.canvas.editing == nil && text("a") == "Milk" && d.board.card("a")?.color == 2 && lanes() == ["Doing"], "typed on a card another has: “\(text("a"))”, colour \(d.board.card("a")?.color ?? 0), lanes \(lanes()), edited \(d.canvas.editing?.id ?? "none")")
     d.canvas.presence = CanvasPresence()
-    d.click(NSPoint(x: 700, y: 600))
+    // the middle is ground in any window; a point further out missed the smaller one of CI's screen
+    d.click(d.canvas.visibleWorldCentre)
+    check(d.canvas.core.refused == nil, "a click on the ground did not end the refusal")
 
     for selection in [["a", "b"], ["l"], ["a", "l"]] as [Set<String>] {
       d.canvas.selection = selection
