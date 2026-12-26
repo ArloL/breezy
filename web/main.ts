@@ -443,7 +443,7 @@ if (!scratch) {
     setTimeout(() => wait === waits && !sheet && !document.hidden && void say(false), SILENT_MS);
   };
   const tabs = phone ? undefined : { post: (told: Told) => wire.postMessage(told), ask: (soft?: boolean) => void go(soft) };
-  if (wire) wire.onmessage = (e: MessageEvent<Told>) => (e.data.news || e.data.follow || e.data.live || e.data.shows ? library?.hear(e.data) : channel.onmessage?.call(wire, e));
+  if (wire) wire.onmessage = (e: MessageEvent<Told>) => (e.data.news || e.data.follow || e.data.live || e.data.shows || e.data.name ? library?.hear(e.data) : channel.onmessage?.call(wire, e));
   if (phone) {
     addEventListener("focus", () => seen(false));
     document.addEventListener("visibilitychange", () => (document.hidden ? useHere && unsay() : seen(!document.hasFocus())));
