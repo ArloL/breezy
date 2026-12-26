@@ -44,6 +44,9 @@ import Foundation
   /// Where the press that started the drag under way was.
   private var pressedAt: Point?
   private var visible = true
+  /// The records it knew once a sync had first ended, and any it had as deleted since: none of them is news.
+  private var known: Set<String>?
+  private var gone: Set<String> = []
   /// What ⌘C or ⌘X last took.
   private var clip: Clip?
 
@@ -77,8 +80,13 @@ import Foundation
       if let o = open, boards.contains(o.id) {
         if o.group.store.title(of: o.id) == nil { close() } else if remote { o.binding.pull() }
       }
+      markGone(g)
       // as the Mac's Library: what was typed on a board deleted elsewhere goes to one of its own
       for b in boards { g.store.rescue(b) }
+    }
+    spaces.onStatus = { [weak self] g in
+      guard let self, known == nil, g.engine.status.state == .synced else { return }
+      known = Set(g.store.state.records.keys)
     }
     spaces.onLive = { [weak self] g in
       self?.open?.binding.held()
@@ -154,12 +162,14 @@ import Foundation
     switch name {
     case "newSpace":
       let g = spaces.newSpace(server: try o.string("server"), name: try o.string("name"))
+      known = []
+      noteGone(g)
       spaces.syncAll()
       return .object(["invite": try Self.json(g.store.invite)])
     case "join":
       let i = try o.required("invite")
-      spaces.join(
-        Invite(server: try i.string("server"), space: try i.string("space"), secret: try i.string("secret"), name: i["name"]?.string))
+      noteGone(spaces.join(
+        Invite(server: try i.string("server"), space: try i.string("space"), secret: try i.string("secret"), name: i["name"]?.string)))
       spaces.syncAll()
     case "createBoard":
       guard let g = spaces.spaces.first else { throw SimError("no space") }
@@ -415,6 +425,30 @@ import Foundation
   }
 
   // MARK: state
+
+  private func markGone(_ g: Spaces.Group) {
+    for (id, r) in g.store.state.records where r.current.deleted { gone.insert(id) }
+  }
+
+  /// Has what a pull brings looked through too, as a marker for a card it never had changes no board.
+  private func noteGone(_ g: Spaces.Group) {
+    let pulled = g.engine.onPulled
+    g.engine.onPulled = { [weak self, weak g] cursor in
+      if let g { self?.markGone(g) }
+      pulled?(cursor)
+    }
+  }
+
+  /// What it keeps as new, but for what a deleted board left behind, and what the hub is not to expect among it.
+  func news() -> JSONValue {
+    guard let g = spaces.spaces.first else { return .object(["unseen": .array([]), "old": .array([])]) }
+    let unseen = g.store.state.unseen.filter { id in
+      guard let r = g.store.state.records[id]?.current, r.kind == "card", !r.deleted else { return true }
+      return r.board.map { g.store.title(of: $0) != nil } ?? false
+    }
+    let list = { (ids: Set<String>) in JSONValue.array(ids.sorted().map(JSONValue.string)) }
+    return .object(["unseen": list(unseen), "old": list(gone.union(known ?? []))])
+  }
 
   func snapshot() -> JSONValue { Snapshot.of(spaces, shown: open.map { ($0.id, $0.model, $0.group.store, $0.binding.restack) }) }
 

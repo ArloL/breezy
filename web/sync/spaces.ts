@@ -311,6 +311,11 @@ export class Spaces {
     if (!this.readOnly) await this.storage.save("me", this.me).catch(() => {});
   }
 
+  /** The tab with the boards had this device named `name`. */
+  heardName(name: string): void {
+    if (this.following) this.me = { ...this.me, name };
+  }
+
   /** On this device first, then the spaces by name, with names alike but for case tied, then by space id. */
   groups(): Group[] {
     const cmp = (a: Group, b: Group) =>
