@@ -645,8 +645,8 @@ class WebDevice {
 
   snapshot(): Snapshot {
     const g = this.group;
-    if (!g) return { boards: {}, pending: 0, overlays: {}, mine: 0, connected: false, seen: [], status: "local" };
-    const boards: Snapshot["boards"] = {}, overlays: Snapshot["overlays"] = {};
+    if (!g) return { boards: {}, makers: {}, pending: 0, overlays: {}, mine: 0, connected: false, seen: [], status: "local" };
+    const boards: Snapshot["boards"] = {}, overlays: Snapshot["overlays"] = {}, makers: Snapshot["makers"] = {};
     for (const { id, title } of g.store.boards()) {
       const b = g.store.board(id);
       boards[id] = {
@@ -654,6 +654,7 @@ class WebDevice {
         cards: b.cards.map((c) => ({ id: c.id, x: c.x, y: c.y, w: c.w, text: c.text ?? "", notes: c.notes ?? "", color: c.color })),
         lanes: b.lanes.map((l) => ({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, title: l.title ?? "" })),
       };
+      for (const r of [id, ...b.cards.map((c) => c.id)]) makers[r] = g.store.state.records[r].current.by ?? null;
       overlays[id] = g.live?.overlay(id).size ?? 0;
     }
     const seen = [...new Set([...(g.live?.peers.values() ?? [])].map((p) => p.person?.device).filter(Boolean) as string[])].sort();
@@ -670,7 +671,7 @@ class WebDevice {
       const overlap = now.lanes.some((l, i) => now.lanes.some((m, j) => i < j && R.intersects(l, m)));
       shown = { board: this.open.id, same: content(g.store.board(this.open.id)) === content(now), places: places(now), again: places(again), overlap };
     }
-    return { boards, pending: g.store.pending().length, overlays, mine: g.live?.mine.size ?? 0, connected: !!g.live?.connected, seen, status: g.engine.status.state, shown };
+    return { boards, makers, pending: g.store.pending().length, overlays, mine: g.live?.mine.size ?? 0, connected: !!g.live?.connected, seen, status: g.engine.status.state, shown };
   }
 }
 

@@ -5,17 +5,19 @@ import Foundation
 /// store's order, `notes` and `title` "" when absent, numbers as the store has them. Over all the device's spaces:
 /// `pending` and `mine` add up, `connected` needs every live layer connected, `status` is the first space's.
 enum Snapshot {
+  /// `makers` has who each board and card is by.
   /// `shown` is the open board's model, unless it is in a gesture: whether its content is its store's, leaving out what
   /// stacking moves here; where it stacked them (`places`), which every device showing these cards and lanes does alike,
   /// and where it would once more (`again`): nowhere else, but where two lanes `overlap`.
   @MainActor static func of(
     _ spaces: Spaces, shown: (id: String, model: BoardModel, store: Store, restack: ((inout Board) -> Void)?)? = nil
   ) -> JSONValue {
-    var boards: Fields = [:], overlays: Fields = [:], seen: Set<String> = []
+    var boards: Fields = [:], overlays: Fields = [:], makers: Fields = [:], seen: Set<String> = []
     var pending = 0, mine = 0
     for g in spaces.spaces {
       for (id, title) in g.store.boards {
         let b = g.store.board(id)
+        for r in [id] + b.cards.map(\.id) { makers[r] = g.store.state.records[r]?.current["by"] ?? .null }
         boards[id] = .object([
           "title": .string(title),
           "cards": .array(b.cards.map { c in
@@ -38,7 +40,7 @@ enum Snapshot {
     }
     let connected = !spaces.spaces.isEmpty && spaces.spaces.allSatisfy { $0.live?.connected == true }
     return .object([
-      "boards": .object(boards), "pending": .int(pending), "overlays": .object(overlays), "mine": .int(mine),
+      "boards": .object(boards), "makers": .object(makers), "pending": .int(pending), "overlays": .object(overlays), "mine": .int(mine),
       "connected": .bool(connected), "seen": .array(seen.sorted().map(JSONValue.string)),
       "status": .string(status(spaces.spaces.first?.engine.status.state ?? .local)),
       "shown": shown.flatMap { s in
