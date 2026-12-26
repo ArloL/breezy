@@ -13,6 +13,7 @@ import { chordOf } from "../chord.ts";
 import { endsWithin } from "../exit.ts";
 import { inTime, recorded } from "./held.ts";
 import { browsersOf, type Engine } from "./browsers.ts";
+import { DOUBLE_MS as TAP_MS } from "../../web/gestures.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 import { onMac } from "../../web/keys.ts";
 import type { EditorState } from "../../web/record.ts";
@@ -133,6 +134,30 @@ export async function doubleClick(page: Page, at: { x: number; y: number }, pres
     await page.waitForTimeout(DOUBLE_MS + 100);
   }
   throw new Error(`no double-click: its presses came ${gaps.join(", ")} ms apart`);
+}
+
+/** Three taps, which `tap` makes. Those that come further apart than the app's TAP_MS, as a loaded runner's may, are
+ * no quick ones, and are made again. */
+export async function quickTaps(page: Page, tap: () => Promise<void>) {
+  const tries: string[] = [];
+  for (let again = 0; again < 3; again++) {
+    await page.evaluate(() => {
+      const w = window as unknown as { presses: number[]; pressed?: (e: PointerEvent) => void };
+      const seen: number[] = w.presses = [];
+      if (w.pressed) removeEventListener("pointerdown", w.pressed, { capture: true });
+      addEventListener("pointerdown", w.pressed = (e) => void seen.push(e.timeStamp), { capture: true });
+    });
+    await tap();
+    const at = await page.evaluate(() => (window as unknown as { presses: number[] }).presses);
+    if (at.length !== 3) throw new Error(`the page saw ${at.length} of three taps`);
+    const gaps = at.slice(1).map((t, i) => Math.round(t - at[i]!));
+    if (gaps.every((g) => g <= TAP_MS)) return;
+    tries.push(gaps.join(" and "));
+    // the board as before them, and past a double tap's time
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(DOUBLE_MS + 100);
+  }
+  throw new Error(`no quick taps: they came ${tries.join(", then ")} ms apart`);
 }
 
 /** Three lines of the card being edited, of which the second alone begins left to right, each ending in an exclamation
