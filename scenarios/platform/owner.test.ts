@@ -143,6 +143,26 @@ for (const engine of ENGINES) test(`the tab left keeps its place and selection, 
   assert.deepEqual(thrown, []);
 }));
 
+for (const engine of ENGINES) test(`Your Name changed in the tab with the boards is so in the other before that has them, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown } = await two(a), field = "#sheet:not([hidden]) input";
+  // pressed and let go in one task, so that the name is asked for before the boards, which a press takes, can have come
+  const askName = (page: Page) => page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('[data-act="your-name"]')!;
+    button.closest<HTMLElement>(".menu")!.hidden = false;
+    const { x, y } = button.getBoundingClientRect();
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x + 5, clientY: y + 5 }));
+    button.closest<HTMLElement>(".menu")!.hidden = true;
+  });
+  await askName(b);
+  await b.locator(field).fill("Ada");
+  await b.keyboard.press("Enter");
+  await b.waitForFunction(() => document.getElementById("sheet")!.hidden);
+  await b.waitForTimeout(300);
+  await askName(a);
+  assert.equal(await a.locator(field).inputValue(), "Ada");
+  assert.deepEqual(thrown, []);
+}));
+
 for (const engine of ENGINES) test(`tabs on different boards each keep theirs, the list follows, and a board deleted in one shows no more in the other, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const { b, thrown } = await two(a);
   await b.locator(".boards-group .new", { hasText: "New Board" }).first().click();
