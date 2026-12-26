@@ -121,7 +121,7 @@ Requests carry `Authorization: Bearer <token>`; the server compares SHA-256 of t
 
 ## Status and errors
 
-The status reads "Synced just now", "Offline — 3 changes waiting", "Can't reach server" or one of the cases below. While it reads one of the middle two, a board of that space shows a small crossed-out cloud too: beside Find and More on the web, in the toolbar on the Mac.
+The status reads "Synced just now", "Offline — 3 changes waiting", "Can't reach server — 3 changes waiting" (without the number when nothing waits) or one of the cases below. While it reads one of the middle two, a board of that space shows a small crossed-out cloud too: beside Find and More on the web, in the toolbar on the Mac. A click on it says "Kept here, sent when you're back online" or "Kept here, sent when the server is back", for 6 s or until the next click.
 
 | Problem | Behaviour |
 |---|---|

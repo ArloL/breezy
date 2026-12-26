@@ -67,19 +67,26 @@ import BreezyKit
     let add = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "New Board")!, target: self, action: #selector(addBoard(_:)))
     let remove = NSButton(image: NSImage(systemSymbolName: "minus", accessibilityDescription: "Delete Board")!, target: self, action: #selector(delete(_:)))
     for b in [add, remove] { b.bezelStyle = .accessoryBarAction }
-    status.textColor = .secondaryLabelColor
+    // the secondary colour is 3.1:1 on the list
+    status.textColor = .labelColor
     status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    status.lineBreakMode = .byTruncatingTail
+    // whole in the narrowest list too, whose end is how many changes wait
+    status.lineBreakMode = .byWordWrapping
+    status.maximumNumberOfLines = 3
+    status.cell?.truncatesLastVisibleLine = true
     status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     let bar = NSStackView(views: [add, remove, status])
     bar.spacing = 4
-    bar.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 8, right: 12)
+    bar.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 8, right: 4)
     let stack = NSStackView(views: [scroll, bar])
     stack.orientation = .vertical
     stack.spacing = 0
     stack.alignment = .leading
     scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
-    NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalTo: stack.widthAnchor), bar.widthAnchor.constraint(equalTo: stack.widthAnchor)])
+    NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalTo: stack.widthAnchor), bar.widthAnchor.constraint(equalTo: stack.widthAnchor),
+      // a third line has the bar grow, which by itself it does not
+      status.topAnchor.constraint(greaterThanOrEqualTo: bar.topAnchor, constant: 4), status.bottomAnchor.constraint(lessThanOrEqualTo: bar.bottomAnchor, constant: -4),
+    ])
     view = stack
     let nc = NotificationCenter.default
     nc.addObserver(self, selector: #selector(reload), name: .boardsChanged, object: nil)

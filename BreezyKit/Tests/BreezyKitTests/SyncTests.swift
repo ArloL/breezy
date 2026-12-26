@@ -149,6 +149,34 @@ import Testing
   #expect(a.engine.status.lines() == ["Can’t reach server"])
 }
 
+@MainActor @Test func whatWaitsWhileTheServerIsOutOfReachIsCountedAtEachChange() async {
+  let (_, a, _, id) = await pair()
+  a.transport.failure = .unreachable
+  a.engine.reset()
+  await a.engine.sync()
+  #expect(a.engine.status.kept == "Kept here, sent when the server is back")
+  var told: [String] = []
+  a.engine.onStatus = { told.append($0.lines()[0]) }
+  // no try in between, as while it backs off
+  a.edit(id) { $0.addCard(x: 0, y: 0) }
+  a.engine.changed()
+  a.edit(id) { $0.addCard(x: 0, y: 96) }
+  a.engine.changed()
+  a.engine.changed()
+  #expect(told == ["Can’t reach server — 1 change waiting", "Can’t reach server — 2 changes waiting"])
+  a.transport.failure = nil
+  a.transport.online = false
+  a.engine.reset()
+  await a.engine.sync()
+  #expect(a.engine.status.lines() == ["Offline — 2 changes waiting"])
+  #expect(a.engine.status.kept == "Kept here, sent when you’re back online")
+  a.transport.online = true
+  a.engine.reset()
+  await a.engine.sync()
+  #expect(a.engine.status.lines() == ["Synced just now"])
+  #expect(a.engine.status.kept == nil)
+}
+
 @MainActor @Test func anUnreadableRecordIsSkippedAndCounted() async {
   let (server, a, _, _) = await pair()
   server.put(newID(), blob: "AAAA")
