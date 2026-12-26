@@ -415,6 +415,70 @@ test("E7 on android: Back during an edit puts the keyboard away, a second goes t
   }
 });
 
+test("E7 on android: Back closes a menu, Find and a question, one at a time and after the keyboard, before it goes to the list or leaves", { skip }, async () => {
+  const on = async (sel: string) => {
+    const r = (await page.locator(sel).filter({ visible: true }).first().boundingBox())!;
+    await tap({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    await sleep(1000);
+  };
+  const open = () => page.evaluate(() => {
+    const shows = (sel: string) => [...document.querySelectorAll(sel)].some((e) => e.checkVisibility());
+    return [document.body.dataset.screen, ...Object.entries({ menu: ".menu", find: "#find", question: "#sheet" }).filter(([, sel]) => shows(sel)).map(([what]) => what)].join(" ");
+  });
+  const back = async (then: string) => {
+    // the keyboard's own
+    if (keyboardShown()) {
+      const was = await open();
+      key(4);
+      await sleep(1500);
+      assert.deepEqual([keyboardShown(), await open()], [false, was], "Back with the keyboard up");
+    }
+    key(4);
+    await sleep(1500);
+    assert.equal(await open(), then);
+  };
+  try {
+    adb("shell", "ime", "set", keyboard);
+    await sleep(2000);
+    await board();
+    await on('[data-act="more"]');
+    assert.equal(await open(), "board menu");
+    await back("board");
+    // as a swipe, whose start the page sees
+    for (const [side, swipe] of Object.entries(await edgeSwipes())) {
+      await on('[data-act="more"]');
+      await swipe();
+      await sleep(1500);
+      assert.equal(await open(), "board", `a swipe from the ${side}`);
+    }
+    await on('[data-act="search"]');
+    assert.ok(keyboardShown(), "Find brings the keyboard");
+    await back("board");
+    await on('[data-act="search"]');
+    key(4);
+    await sleep(1500);
+    await on('[data-act="add"]');
+    assert.equal(await open(), "board menu find");
+    await back("board find");
+    await back("board");
+    await back("boards");
+    await on(".boards-list [aria-label^='Rename, move']");
+    await on('[data-act="delete-board"]');
+    assert.equal(await open(), "boards question");
+    await back("boards");
+    await on(".boards-list [aria-label^='Rename, move']");
+    await on('[data-act="rename-board"]');
+    assert.ok(keyboardShown(), "a field brings the keyboard");
+    await back("boards");
+    const url = page.url();
+    key(4);
+    await sleep(2000);
+    assert.notEqual(page.url(), url, "with nothing open, Back leaves");
+  } finally {
+    adb("shell", "ime", "set", IME);
+  }
+});
+
 test("F3 on android: what was typed is there after Chrome was killed", { skip }, async () => {
   try {
     const was = await typedOnBoard("q", "w", "e");

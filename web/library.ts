@@ -856,6 +856,8 @@ export class Library {
   /** No board: the list's page, or the drawer and beside it nothing. */
   private close() {
     this.app.ui.closeMenu();
+    // or Back on the list would close it, unseen
+    if (!this.beside) this.app.ui.closeFind();
     this.keepPlace();
     this.pointerAt(null);
     if (this.id) this.left.open = null;

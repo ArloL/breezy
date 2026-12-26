@@ -1,3 +1,4 @@
+import { closed, maybeBack, opened } from "./back.ts";
 import { animate } from "./motion.ts";
 
 const OPEN = { type: "spring", visualDuration: 0.35, bounce: 0.2 };
@@ -6,7 +7,8 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Pull-down menus as UIKit has them: a menu opens on touch-down and grows out of its button; the finger that opened
- * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it. `pick(item)` runs an item;
+ * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it, as its finger comes down but at the
+ * screen's sides, where it may be Android's swipe back. `pick(item)` runs an item;
  * `hover(item)` hears each item the finger slides onto; `place(opener, menu)` puts a menu as it opens. A list's menu opens to a finger only at its click, which the
  * browser sends for neither a scroll nor a tap that stops the list's glide, and to Enter or Space on its button, with
  * the focus in it.
@@ -45,9 +47,20 @@ export class Menus {
         if (!this.menu || this.menu.contains(e.target as Node) || this.opener?.contains(e.target as Node)) return;
         e.preventDefault();
         e.stopPropagation();
-        this.close();
-        // the press's click still comes, and a list's row acts on it
-        eatClicks();
+        const { menu } = this, close = () => {
+          if (this.menu !== menu) return;
+          this.close();
+          // the press's click still comes, and a list's row acts on it
+          eatClicks();
+        };
+        if (!maybeBack(e)) return close();
+        // at its end, which a swipe back has none of
+        const ended = new AbortController();
+        for (const type of ["pointerup", "pointercancel"] as const) addEventListener(type, (end) => {
+          if (end.pointerId !== e.pointerId) return;
+          ended.abort();
+          if (type === "pointerup") close();
+        }, { capture: true, signal: ended.signal });
       },
       true,
     );
@@ -97,6 +110,7 @@ export class Menus {
     this.close(true);
     this.menu = menu;
     this.opener = opener;
+    opened("menu", () => this.close());
     this.place(opener, menu);
     menu.hidden = false;
     if (!reduced()) animate(menu, { scale: [0.35, 1], opacity: [0, 1], filter: ["blur(10px)", "blur(0px)"] }, OPEN);
@@ -107,6 +121,7 @@ export class Menus {
     const m = this.menu;
     if (!m) return;
     this.menu = this.opener = null;
+    closed("menu");
     this.highlight(null);
     if (now || reduced()) {
       m.hidden = true;

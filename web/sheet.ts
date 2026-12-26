@@ -1,3 +1,4 @@
+import { closed, opened } from "./back.ts";
 import { composingKey } from "./ime.ts";
 import { DOUBLE_MS } from "./mouse.ts";
 
@@ -18,6 +19,7 @@ let up = new AbortController();
 export function putAway() {
   document.getElementById("sheet")!.hidden = true;
   changes++;
+  closed("sheet");
   up.abort();
   up = new AbortController();
 }
@@ -51,7 +53,8 @@ export function keepPressesFromSheets() {
  * focus, so that Enter presses it; a red button never does. Esc is Cancel, when it has one, and so is a click beside the
  * sheet unless `beside` is false. A key still held from opening it does nothing. `needed` is said when OK or Enter finds
  * the field empty. A `notice` has only
- * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not.
+ * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not. Android's Back
+ * does as Esc.
  */
 export function ask({ title, message = "", value, placeholder = "", takes, ok = "OK", danger = null, cancel = "Cancel", choices = [], beside = true, needed, notice = onlyOk({ ok, danger, cancel, choices }) }: {
   title: string;
@@ -97,12 +100,15 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     const done = (result: Answer | null) => {
       sheet.hidden = true;
       changes++;
+      closed("sheet");
       field.blur();
       okButton.blur();
       form.onsubmit = dangerButton.onclick = cancelButton.onclick = sheet.onpointerdown = sheet.onclick = null;
       removeEventListener("keydown", key, true);
       resolve(result);
     };
+    const leave = () => done(notice ? { value: field.value } : null);
+    opened("sheet", notice || cancel !== null ? leave : null);
     // before the board's keys, which would take Esc for themselves
     const key = (e: KeyboardEvent) => {
       // the Enter that opened it, still held
@@ -110,7 +116,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
       if (!closes(e, { notice, canCancel: cancel !== null })) return;
       e.preventDefault();
       e.stopPropagation();
-      done(notice ? { value: field.value } : null);
+      leave();
     };
     addEventListener("keydown", key, { capture: true, signal: up.signal });
     // pressed and let go beside the card: a drag that began in the field and ends outside is not a cancel
@@ -165,7 +171,7 @@ export function onlyOk({ ok, danger, cancel, choices }: { ok: string | null; dan
 
 /**
  * Tells someone who may be typing on, not looking, what they could not know: a sheet with OK alone that none of their
- * keys presses, Enter and Space neither, or gets past to the board. Esc closes it, as its button does. A browser's own
+ * keys presses, Enter and Space neither, or gets past to the board. Esc and Android's Back close it, as its button does. A browser's own
  * keys, as ⌘R, and Tab stay.
  */
 export function tell(title: string, message: string): Promise<void> {
@@ -182,6 +188,7 @@ export function tell(title: string, message: string): Promise<void> {
   // ahead of the sheet's own keys
   ["keydown", "keyup"].forEach((type) => addEventListener(type, typedOn as EventListener, true));
   const told = ask({ title, message, cancel: null, notice: false }).then(off);
+  opened("sheet", () => ok.click());
   // a sheet's OK may take the focus, for Enter to press
   if (sheet.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   return told;
