@@ -5,11 +5,15 @@ const LOCK = "breezy-boards";
 const TAKE_MS = 2000;
 
 /** How the tabs of this version hand over and follow, at the start of a tab's id and so in the stamp and in what it asks.
- * A tab with another, or none, as on a phone and in the versions before, is not stolen from, and the tab it asks loads
- * again. */
+ * A tab with another, or none, as in the versions before, is not stolen from, and the tab it asks loads again. */
 const PROTOCOL = "2:";
 /** Whether `stamp` is of a tab of this version, on a computer. */
 export const speaks = (stamp: unknown) => typeof stamp === "string" && stamp.startsWith(PROTOCOL);
+/** As PROTOCOL, of a phone's page: it loads again as it gives the boards, but may be stolen from, as what it saves is
+ * checked. */
+const PHONE = "phone:";
+/** How long a phone's page that says it is still saving is waited for. */
+const PATIENCE_MS = 10_000;
 /** How often a tab asks within TAKE_MS; the owner still silent then, it takes the boards all the same. */
 const ASKS = 4;
 /** When a tab that asked asks again after another got them: that one has them open by then, as a rule. */
@@ -20,6 +24,9 @@ interface Message<Goods> {
   /** Asked by a tab only shown: one in sight keeps them. */
   soft?: boolean;
   take?: string;
+  /** Said by a phone's page to the one that asked: it is in sight and keeps the boards, or is still saving. */
+  keeps?: string;
+  saves?: string;
   /** What a tab of this PROTOCOL gives along with the boards. */
   goods?: Goods;
 }
@@ -34,6 +41,11 @@ interface Message<Goods> {
  * gets the boards back through `back`, also when the tab that asked is gone before it took them. An owner that doesn't
  * answer is stolen from; on waking it is told by `lost`, and waits too. A tab that asked asks on until it had them,
  * whoever else gets them first; `soft`, it asks once, and is given them only by a tab that is `idle`.
+ *
+ * On a `phone` the page that gives the boards doesn't stay but loads again, and waits. One that asks `soft` asks on as
+ * well, and steals from an owner that says nothing, as phones freeze pages out of sight: one in sight says that it keeps
+ * them. That, or another page getting them first, is told by `kept`, and nothing more is asked, or two pages in sight
+ * would pass them to and fro.
  *
  * A tab opens the boards only once its `stamp` is written. If that fails it lets the lock go, for a tab that waits, and
  * waits itself, `failed`; it tries again only as it is asked to, or two such tabs would pass the lock to and fro.
@@ -50,8 +62,10 @@ export function ownBoards<Goods = never>({
   page,
   stamp,
   inPlace = false,
+  phone = false,
   idle = () => true,
   waiting,
+  kept = () => {},
   handOver,
   handedOver,
   lost = () => {},
@@ -65,9 +79,11 @@ export function ownBoards<Goods = never>({
    * still has the lock, and to fail if it wrote nothing. */
   stamp: { write: (id: string, held: () => Promise<boolean>) => unknown; read: () => Promise<unknown> };
   inPlace?: boolean;
+  phone?: boolean;
   /** Whether this tab may give the boards to one that asks `soft`. */
   idle?: () => boolean;
   waiting: (useHere: (soft?: boolean) => void, failed: boolean) => unknown;
+  kept?: () => void;
   handOver: (stays: boolean) => Promise<Goods | void>;
   handedOver: () => void;
   lost?: () => void;
@@ -75,8 +91,10 @@ export function ownBoards<Goods = never>({
   back: (changed: boolean, goods?: Goods) => void;
 }): Promise<Goods | undefined> {
   if (!locks) return Promise.resolve(undefined);
-  const me = (inPlace ? PROTOCOL : "") + crypto.randomUUID();
+  const me = (inPlace ? PROTOCOL : phone ? PHONE : "") + crypto.randomUUID();
   const alike = (id: unknown) => inPlace && speaks(id);
+  /** Whether the tab of `stamp` can be stolen from. */
+  const yields = (stamp: unknown) => alike(stamp) || (phone && (speaks(stamp) || (typeof stamp === "string" && stamp.startsWith(PHONE))));
   return new Promise<Goods | undefined>((owned) => {
     /** Whether this tab had the boards `ever`, and has them `open` now. */
     let left = false, ever = false, open = false, shows = 0, asking: ReturnType<typeof setInterval> | undefined;
@@ -113,12 +131,21 @@ export function ownBoards<Goods = never>({
           // ahead of any tab that waited longer
           request({ steal: true }, goods);
         };
+        const refused = () => {
+          if (!wants) return;
+          wants = false;
+          clearInterval(asking);
+          kept();
+        };
         channel.onmessage = ({ data }: MessageEvent<Message<Goods>>) => {
+          if (data.keeps === me) return refused();
+          if (data.saves === me && patience > 0) n = 0;
           if (!data.take) return;
           if (data.take !== me) {
+            if (phone) return refused();
             // another tab gets them: not from it, too, but once it has them, with 2 s to answer
             clearInterval(asking);
-            if (inPlace && wants) setTimeout(() => show === shows && !holding && !stole && wants && askOn(), AGAIN_MS);
+            if (inPlace && wants) setTimeout(() => show === shows && !holding && !stole && wants && askOn(false), AGAIN_MS);
             return;
           }
           // this tab slept, and the owner went on: it is asked again
@@ -127,18 +154,23 @@ export function ownBoards<Goods = never>({
         };
         /** Whether it asks until it has them. */
         let wants = false;
-        const askOn = () => {
+        /** How often it has asked since it began or was last told to wait, and how often more it lets itself be told. */
+        let n = 0, patience = 0;
+        const askOn = (soft: boolean) => {
           clearInterval(asking);
-          let n = 0;
+          [n, patience] = [0, PATIENCE_MS / TAKE_MS * ASKS];
           const want = () => {
+            // frozen meanwhile, it can't have heard an answer
+            if (phone && performance.now() - asked > TAKE_MS) n = 0;
             if (n++ < ASKS) {
+              patience--;
               asked = performance.now();
-              return channel.postMessage({ want: me });
+              return channel.postMessage({ want: me, ...(soft && { soft }) });
             }
             clearInterval(asking);
-            void stamp.read().then((owner) => show === shows && !holding && alike(owner) && steal());
+            void stamp.read().then((owner) => show === shows && !holding && yields(owner) && steal());
           };
-          if (inPlace) asking = setInterval(want, TAKE_MS / ASKS);
+          if (inPlace || phone) asking = setInterval(want, TAKE_MS / ASKS);
           want();
           queue();
         };
@@ -150,7 +182,7 @@ export function ownBoards<Goods = never>({
             return channel.postMessage({ want: me, soft });
           }
           wants = true;
-          askOn();
+          askOn(soft);
         }, failed);
       };
       const hold = (mine: object, show: number, goods?: Goods) => {
@@ -170,7 +202,9 @@ export function ownBoards<Goods = never>({
         /** Who asked before the boards were open here. */
         let early: Message<Goods> | undefined;
         const asks = async (data: Message<Goods>) => {
-          if (!data.want || handing || (data.soft && !idle())) return;
+          if (!data.want || left) return;
+          if (handing) return void (phone && channel.postMessage({ saves: data.want }));
+          if (data.soft && !idle()) return void (phone && channel.postMessage({ keeps: data.want }));
           // there is nothing to hand over before the first boards are open
           if (!open && (!ever || alike(data.want))) return void (alike(data.want) && (early = data));
           handing = true;
@@ -194,13 +228,13 @@ export function ownBoards<Goods = never>({
           try {
             await stamp.write(me, held);
           } catch (error) {
-            if (holding !== mine || handing) return;
+            if (holding !== mine || handing || left) return;
             console.warn("boards not taken", error);
             holding = null;
             release();
             return free(show, true);
           }
-          if (holding !== mine || handing) return;
+          if (holding !== mine || handing || left) return;
           open = true;
           if (ever) back(last !== me, goods);
           else owned(goods);
