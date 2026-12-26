@@ -285,4 +285,16 @@ for (const engine of ENGINES) test(`on a narrow phone, the zoom a card opens to 
   await press(page, "Meta+Minus");
   await page.waitForSelector("#zoom-level:not([hidden])");
   assert.deepEqual(await underZoom(page), []);
+  // which has nothing: the line that says so lies over the zoom
+  await page.fill("#find input", "Something nobody wrote");
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await press(page, "Meta+Minus");
+  await page.waitForSelector("#zoom-level:not([hidden])");
+  assert.equal(await page.evaluate(() => {
+    const zoom = document.querySelector<HTMLElement>("#zoom-level")!, none = document.querySelector<HTMLElement>("#find-none")!;
+    // neither takes a tap, by which the page tells what is on top
+    for (const e of [zoom, none]) e.style.pointerEvents = "auto";
+    const r = zoom.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("#zoom-level, #find-none")?.id;
+  }), "find-none");
 }, { hasTouch: true, viewport: { width: 375, height: 812 } }));
