@@ -105,6 +105,9 @@ import Foundation
     case "state":
       let d = try device(c)
       return d.run { d.snapshot() }
+    case "news":
+      let d = try device(c)
+      return d.run { d.news() }
     case "scene":
       let d = try device(c)
       return try d.run { try d.scene() }
