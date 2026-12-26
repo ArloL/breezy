@@ -281,6 +281,27 @@ for (const engine of ENGINES) test(`a tab that stood still as another took the b
   await shows(a, ["written by b", "written kept"]);
 }));
 
+for (const engine of ENGINES) test(`what is typed in a tab whose boards are on their way to another is kept, though nothing more is done there, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const { b, thrown, site } = await two(a);
+  await a.evaluate(() => {
+    const locks = navigator.locks, request = locks.request.bind(locks) as (...args: unknown[]) => Promise<unknown>;
+    locks.request = (async (...args: unknown[]) => {
+      if ((args[1] as LockOptions).steal) await new Promise((r) => setTimeout(r, 1500));
+      return request(...args);
+    }) as typeof locks.request;
+  });
+  await goTo(a);
+  for (let tries = 0; tries < 60 && await has(b) !== "boards given"; tries++) await b.waitForTimeout(20);
+  await newCard(b, "written on");
+  assert.equal(await has(b), "boards given", "typed before the other had them");
+  await owns(b);
+  await shows(a, ["written on"]);
+  await b.close();
+  await a.goto(site);
+  await shows(a, ["written on"]);
+  assert.deepEqual(thrown, []);
+}));
+
 for (const engine of ENGINES) test(`a tab that can't take the boards says so and leaves them to the tab before, until it is asked again, in ${engine}`, () => open(engine, "?demo", async (b) => {
   const { b: a } = await two(b);
   await writeCard(a, "written first");

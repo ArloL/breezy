@@ -446,6 +446,28 @@ test("a tab asked for the boards as it is still taking them gives them once it h
   assert.deepEqual([b.owns, b.events, a.events], [true, ["given"], ["given", "back, changed, with b's"]]);
 });
 
+test("a tab gone to while the boards are already coming to it asks no other tab for them later", async () => {
+  const { device, a, b } = await two(), { take } = device;
+  let write = () => {};
+  device.take = (tab, id, held) => new Promise<void>((r) => (write = r)).then(() => take.call(device, tab, id, held));
+  device.close(a.tab);
+  await settled();
+  b.useHere();
+  device.take = take;
+  write();
+  await settled();
+  assert.equal(b.owns, true);
+  // nor told to ask once it has them
+  b.useHere();
+  const c = open(device, { inPlace: true, name: "c" });
+  await settle();
+  c.useHere();
+  await settled();
+  assert.deepEqual([c.owns, b.events], [true, ["given"]]);
+  await new Promise((r) => setTimeout(r, 2300));
+  assert.deepEqual([b.events, c.events], [["given"], []]);
+});
+
 test("a stamp read for a steal and answered after the owner gave the boards takes them from nobody", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const device = new Device(), a = open(device, { inPlace: true, name: "a", slow: true });
