@@ -44,6 +44,7 @@ enum SelfTest {
     case "rename-undo": MainActor.assumeIsolated { renameUndo(d) }
     case "inactive-ring": MainActor.assumeIsolated { inactiveRing(d) }
     case "spelling": MainActor.assumeIsolated { spelling(d) }
+    case "text-menus": MainActor.assumeIsolated { textMenus(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
@@ -4512,5 +4513,89 @@ extension SelfTest {
       _ = write("the correction chosen", back: true, marked: true, corrected: true)
       type(notes, [], corrected: true) { read in done(read == notes ? "chosen, nothing is corrected in \(notes)" : nil) }
     }
+  }
+}
+
+extension SelfTest {
+  /// Edit has TextEdit's menus of text commands, dim unless a text is written, and what is ticked in them holds for the
+  /// next card, as what is ticked in the card's own menu does.
+  @MainActor fileprivate static func textMenus(_ d: Driver) {
+    let name = "text-menus", store = UserDefaults.standard
+    let edit = NSApp.mainMenu!.item(withTitle: "Edit")!.submenu!
+    let menus = ["Spelling and Grammar", "Substitutions", "Transformations", "Speech"]
+    let ticked = ["Check Spelling While Typing", "Check Grammar With Spelling", "Correct Spelling Automatically", "Smart Copy/Paste",
+                  "Smart Quotes", "Smart Dashes", "Smart Links", "Data Detectors", "Text Replacement"]
+    let keys = ["BreezyCheckSpelling", "BreezyCorrectSpelling", "BreezyCheckGrammar", "BreezySmartCopyPaste", "BreezySmartQuotes",
+                "BreezySmartDashes", "BreezySmartLinks", "BreezyDataDetectors", "BreezyTextReplacement"]
+    let kept = keys.map { store.object(forKey: $0) }
+    keys.forEach(store.removeObject)
+    func done(_ failure: String?) -> Never {
+      for (k, v) in zip(keys, kept) { store.set(v, forKey: k) }
+      finish(name, failure)
+    }
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { done(what()) } }
+    let found = edit.items.compactMap { $0.submenu?.title }.filter(menus.contains)
+    check(found == menus, "Edit has \(found)")
+    let items = menus.flatMap { edit.item(withTitle: $0)!.submenu!.items.filter { !$0.isSeparatorItem } }
+    func item(_ title: String) -> NSMenuItem { items.first { $0.title == title }! }
+    // as made, before AppKit moves them to this keyboard's keys, where the two still have to differ
+    let made = MainMenu.make().item(withTitle: "Edit")!.submenu!.item(withTitle: "Spelling and Grammar")!.submenu!
+    let named = made.items.prefix(2).map(\.keyEquivalent)
+    check(named == [":", ";"], "their keys are \(named)")
+    let here = ["Show Spelling and Grammar", "Check Document Now"].map { "\(item($0).keyEquivalentModifierMask.rawValue) \(item($0).keyEquivalent)" }
+    check(here[0] != here[1], "on this keyboard both are \(here)")
+    /// Who would take `i` as things stand, as AppKit looks for one to enable it.
+    func taker(_ i: NSMenuItem) -> AnyObject? {
+      var chain: [AnyObject] = [], r = d.window.firstResponder
+      while let x = r { chain.append(x); r = x.nextResponder }
+      chain += [d.window, d.wc, NSApp, NSApp.delegate as AnyObject]
+      return chain.first { $0.responds(to: i.action!) }
+    }
+    func on(_ i: NSMenuItem) -> Bool {
+      guard let t = taker(i) else { return false }
+      // the menu's own order of asking
+      return (t as? NSMenuItemValidation)?.validateMenuItem(i) ?? (t as? NSUserInterfaceValidations)?.validateUserInterfaceItem(i) ?? true
+    }
+    func choose(_ title: String) { _ = d.window.firstResponder?.tryToPerform(item(title).action!, with: item(title)) }
+    func ticks(_ titles: [String]) -> [Bool] { titles.map { _ = on(item($0)); return item($0).state == .on } }
+    func write() -> EditorTextView {
+      d.canvas.endEditing()
+      d.canvas.beginEdit("a")
+      guard let e = d.canvas.editing?.view else { done("the card is not written in") }
+      return e
+    }
+    d.window.makeFirstResponder(d.canvas)
+    let lit = items.filter(on).map { "\($0.title) by \(type(of: taker($0)!))" }
+    check(lit.isEmpty, "with nothing written \(lit) are on")
+    _ = write()
+    let dim = items.map(\.title).filter { $0 != "Stop Speaking" && !on(item($0)) }
+    check(dim.isEmpty, "while a card is written \(dim) are off")
+    let before = ticks(ticked)
+    let e = write()
+    check(keys.allSatisfy { store.object(forKey: $0) == nil }, "unticked, kept: \(keys.filter { store.object(forKey: $0) != nil })")
+    for (title, was) in zip(ticked, before) where title != "Check Spelling While Typing" {
+      choose(title)
+      check(ticks([title]) == [!was], "\(title) did not change from the menu")
+    }
+    let chosen = ticks(ticked)
+    d.canvas.endEditing()
+    let next = write()
+    check(next !== e && ticks(ticked) == chosen, "the next card has \(ticks(ticked)), not \(chosen)")
+    // the card's own menu is about the same
+    choose("Smart Quotes")
+    let own = next.menu(for: d.event(.rightMouseDown, next.frame.origin))
+    let quotes = own?.items.lazy.compactMap { $0.submenu?.items.first { $0.action == item("Smart Quotes").action } }.first
+    check(quotes != nil, "the card’s menu has no Smart Quotes")
+    check(on(quotes!) && (quotes!.state == .on) != chosen[4], "the card’s menu has another tick")
+    // as AppKit's panel does it, past the menus
+    next.isAutomaticDashSubstitutionEnabled.toggle()
+    _ = write()
+    check(ticks(["Smart Quotes", "Smart Dashes"]) == [!chosen[4], !chosen[5]], "what was ticked last is lost")
+    d.window.makeFirstResponder(d.canvas.editing!.view)
+    d.canvas.editing!.view.setSelectedRange(NSRange(location: 0, length: 4))
+    choose("Make Upper Case")
+    d.canvas.endEditing()
+    check(d.board.card("a")?.text == "MINE", "Make Upper Case left “\(d.board.card("a")?.text ?? "")”")
+    done(nil)
   }
 }
