@@ -49,6 +49,49 @@ const contrast = (page: Page) => page.evaluate(() => {
     })));
 });
 
+/** The contrast of `selector`'s text, as WCAG counts it, on the backgrounds it stands in, `beneath` the lowest. */
+const reads = (page: Page, selector: string, beneath?: string) => page.locator(selector).first().evaluate((el, beneath) => {
+  const x = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+  const lay = (c: string) => {
+    x.fillStyle = c;
+    x.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  let under = lay(getComputedStyle(document.body).backgroundColor);
+  if (beneath) under = lay(getComputedStyle(document.documentElement).getPropertyValue(beneath));
+  const within: Element[] = [];
+  for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) within.unshift(e);
+  for (const e of within) under = lay(getComputedStyle(e).backgroundColor);
+  const [hi, lo] = [under, lay(getComputedStyle(el).color)].sort((a, b) => b - a);
+  return (hi! + 0.05) / (lo! + 0.05);
+}, beneath);
+
+for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: orange text, white on orange and the hint on a blank back read, under the mouse too, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
+  const low: string[] = [], check = async (what: string, selector: string, beneath?: string) => {
+    const ratio = await reads(page, selector, beneath);
+    if (ratio < 4.5) low.push(`${what} is at ${ratio.toFixed(2)}`);
+  };
+  const hovered = async (what: string, selector: string, beneath?: string) => {
+    await check(what, selector, beneath);
+    await page.hover(selector);
+    // the colours take 0.15 s
+    await page.waitForTimeout(250);
+    await check(`${what} under the mouse`, selector, beneath);
+  };
+  for (const c of [1, 2, 3, 4, 5]) await check(`the hint on colour ${c}`, ".cards .notes.placeholder", `--c${c}`);
+  await page.locator("#keys:not([hidden])").waitFor();
+  await hovered("Done", '[data-act="key-done"]');
+  await listed(page);
+  await hovered("New Board in the drawer", ".boards-list .new");
+  await page.click(".boards-list .new");
+  await hovered("Create", '[data-sheet="ok"]');
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 600, height: 800 });
+  await hovered("New Board on the list's page", ".boards-list .new");
+  assert.deepEqual(low, []);
+}, { colorScheme }));
+
 for (const engine of ENGINES) {
   for (const colorScheme of ["light", "dark"] as const) test(`G6 ${colorScheme}: cards and the board take its colours, their text clear of them, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const paper = await page.evaluate(() => getComputedStyle(document.querySelector("#board")!).backgroundColor);
