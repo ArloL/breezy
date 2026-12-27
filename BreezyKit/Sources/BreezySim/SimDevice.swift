@@ -44,8 +44,7 @@ import Foundation
   /// Where the press that started the drag under way was.
   private var pressedAt: Point?
   private var visible = true
-  /// The records it knew once its first pull had ended, and any it had as deleted since: none of them is news.
-  private var known: Set<String>?
+  /// The records it had as deleted: none of them is news.
   private var gone: Set<String> = []
   /// What ⌘C or ⌘X last took.
   private var clip: Clip?
@@ -159,13 +158,12 @@ import Foundation
     switch name {
     case "newSpace":
       let g = spaces.newSpace(server: try o.string("server"), name: try o.string("name"))
-      known = []
-      notePulls(g)
+      noteGone(g)
       spaces.syncAll()
       return .object(["invite": try Self.json(g.store.invite)])
     case "join":
       let i = try o.required("invite")
-      notePulls(spaces.join(
+      noteGone(spaces.join(
         Invite(server: try i.string("server"), space: try i.string("space"), secret: try i.string("secret"), name: i["name"]?.string)))
       spaces.syncAll()
     case "createBoard":
@@ -429,28 +427,24 @@ import Foundation
     for (id, r) in g.store.state.records where r.current.deleted { gone.insert(id) }
   }
 
-  /// Has what a pull brings looked through too, as a marker for a card it never had changes no board, and notes what it
-  /// knows as the first ends: its cycle may still fail, with all that comes later news.
-  private func notePulls(_ g: Spaces.Group) {
+  /// Has what a pull brings looked through too, as a marker for a card it never had changes no board.
+  private func noteGone(_ g: Spaces.Group) {
     let pulled = g.engine.onPulled
     g.engine.onPulled = { [weak self, weak g] cursor in
-      if let self, let g {
-        markGone(g)
-        if known == nil, !g.store.state.first { known = Set(g.store.state.records.keys) }
-      }
+      if let g { self?.markGone(g) }
       pulled?(cursor)
     }
   }
 
-  /// What it keeps as new, but for what a deleted board left behind, and what the hub is not to expect among it.
+  /// What it keeps as new, but for what a deleted board left behind, and what it had as deleted.
   func news() -> JSONValue {
-    guard let g = spaces.spaces.first else { return .object(["unseen": .array([]), "old": .array([])]) }
+    guard let g = spaces.spaces.first else { return .object(["unseen": .array([]), "gone": .array([])]) }
     let unseen = g.store.state.unseen.filter { id in
       guard let r = g.store.state.records[id]?.current, r.kind == "card", !r.deleted else { return true }
       return r.board.map { g.store.title(of: $0) != nil } ?? false
     }
     let list = { (ids: Set<String>) in JSONValue.array(ids.sorted().map(JSONValue.string)) }
-    return .object(["unseen": list(unseen), "old": list(gone.union(known ?? []))])
+    return .object(["unseen": list(unseen), "gone": list(gone)])
   }
 
   func snapshot() -> JSONValue { Snapshot.of(spaces, shown: open.map { ($0.id, $0.model, $0.group.store, $0.binding.restack) }) }
