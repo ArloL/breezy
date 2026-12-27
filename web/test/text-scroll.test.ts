@@ -27,8 +27,8 @@ async function writing(lines = 40) {
   app.touching = true;
   app.input.doubleTap({ x: 100, y: view.cam.y + 80 + 12 + 24 * 3 + 12 });
   await still(view);
-  const field = view.focused!, mark = { on: false };
-  const scroll = new TextScroll(app, { selection: () => [field.caret()], onMark: () => mark.on });
+  const field = view.focused!, end = { on: false };
+  const scroll = new TextScroll(app, { selection: () => [field.caret()], onEnd: () => end.on });
   /** One finger from `y` by each of `by`, 16 ms apart, the first after `rest`. */
   const swipe = (y: number, by: number[], { rest = 16, lift = true, t = 10_000 } = {}) => {
     scroll.down(1, { x: 100, y }, t, true);
@@ -41,7 +41,7 @@ async function writing(lines = 40) {
     return t;
   };
   const card = () => ({ top: view.topOf("a")!, bottom: view.topOf("a")! + view.rectOf(app.model.board.cards[0]!).h * view.cam.zoom });
-  return { app, view, field, scroll, swipe, mark, card };
+  return { app, view, field, scroll, swipe, end, card };
 }
 
 test("a finger scrolls the text to its last line and back to its first, no further, the caret where it was", async () => {
@@ -81,7 +81,7 @@ test("the board goes back after the writing, though a finger scrolled the text",
 for (const [what, act] of [
   ["a tap that strays by less than a clear move", (w) => w.swipe(300, [-3, -4])],
   ["a finger that first rested, as a long press", (w) => w.swipe(300, [-40, -40], { rest: 320 })],
-  ["a finger on the caret or a selection's end", (w) => { w.mark.on = true; w.swipe(300, [-40, -40]); }],
+  ["a finger on a selection's end", (w) => { w.end.on = true; w.swipe(300, [-40, -40]); }],
   ["the second press of a double tap, held and moved", (w) => w.swipe(300, [-40, -40], { t: w.swipe(300, []) + 80 })],
   ["a finger that moves the caret", (w) => { w.scroll.down(1, { x: 100, y: 300 }, 0, true); w.field.moveTo(3); w.app.view.camera.stop(); w.scroll.move(1, { x: 100, y: 200 }, 16); }],
   ["two fingers", (w) => { w.scroll.down(1, { x: 100, y: 300 }, 0, true); w.scroll.down(2, { x: 200, y: 300 }, 5, true); w.scroll.move(1, { x: 100, y: 200 }, 16); w.scroll.move(2, { x: 200, y: 200 }, 16); }],

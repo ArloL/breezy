@@ -192,3 +192,52 @@ for (const engine of ENGINES) test(`a finger scrolls the text one writes in to i
   assert.equal((await editor(page))!.at, at + 1);
   inView(await seen(page), "after a key");
 }, { hasTouch: true, viewport: { width: ANDROID.w, height: ANDROID.h } }));
+
+for (const engine of ENGINES) test(`a swipe begun on the caret or just beside it scrolls the text one writes in, a selection's end does not, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 40);
+  await doubleTap(engine, page, await middleOf(page, "line 13", ID));
+  await page.waitForSelector(".card.editing");
+  await keyboard(page, MINI);
+  const device = new BrowserDevice(engine, page), { at } = (await editor(page))!;
+  /** Where the caret or the selection's end is drawn, in the middle of its line. */
+  const mark = () => page.evaluate(() => {
+    const s = getSelection()!, r = s.getRangeAt(0).cloneRange(), n = s.focusNode as Text;
+    // a caret itself has no box everywhere
+    if (s.isCollapsed) r.setStart(n, s.focusOffset - 1);
+    const b = [...r.getClientRects()].at(-1)!;
+    return { x: b.right, y: b.y + b.height / 2 };
+  });
+  /** How far the text went as a finger moved up by 60 pt from `by` beside the mark. */
+  const swipe = async (by: Point) => {
+    const m = await mark(), x = m.x + by.x, y = m.y + by.y;
+    await device.gesture([[0, "down", [[0, { x, y }]]], ...[1, 2, 3, 4, 5].map((i): [number, "move", [number, Point][]] => [16, "move", [[0, { x, y: y - 12 * i }]]]), [16, "up", [[0, { x, y: y - 60 }]]]]);
+    await still(page);
+    return Math.round(m.y - (await mark()).y);
+  };
+  const back = async () => {
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await still(page);
+  };
+  for (const by of [{ x: 0, y: 0 }, { x: 10, y: 20 }]) {
+    await page.waitForTimeout(400);
+    assert.equal(await swipe(by), 60, `from ${by.x}, ${by.y} beside the caret`);
+    assert.equal((await editor(page))!.at, at, "the caret moved");
+    await back();
+  }
+  // a finger iOS takes over: the page hears of its coming down, and of its end only as the next one comes
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const e = document.activeElement!, b = e.getBoundingClientRect();
+    e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", pointerId: 99, clientX: b.x + 10, clientY: 200 }));
+    e.dispatchEvent(new Event("touchend", { bubbles: true }));
+  });
+  assert.equal(await swipe({ x: 0, y: 0 }), 60, "after a finger taken over");
+  await back();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await still(page);
+  await page.waitForTimeout(400);
+  const moved = await swipe({ x: 0, y: 0 });
+  // where iOS has the page's finger drag the selection's end
+  if (await page.evaluate(() => /Mac|iPhone/.test(navigator.userAgent))) assert.equal(moved, 0, "the text scrolled from the selection's end");
+}, { hasTouch: true, viewport: { width: MINI.w, height: MINI.h } }));

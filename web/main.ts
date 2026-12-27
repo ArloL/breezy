@@ -170,22 +170,21 @@ const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="
 let boardClick = false;
 /** When a finger's press that counts on from one on the board last came. */
 let pressedBoard = -Infinity;
-/** Whether page point `p` is on the caret or an end of the selection, as near as a finger takes hold of them. */
-const atMark = (p: Point) => {
-  const s = getSelection(), e = app.state.editing;
-  if (!s?.rangeCount || !e) return false;
-  const rects = s.isCollapsed ? [] : [...s.getRangeAt(0).getClientRects()], first = rects[0], last = rects.at(-1);
-  const at = app.view.editorOf(e.id, e.back)?.caret(), caret = first || at == null ? null : app.view.caretRect(e.id, e.back, at);
-  const ends = first && last ? [{ x: first.left, y: first.top, h: first.height }, { x: last.right, y: last.top, h: last.height }] : caret ? [caret] : [];
-  return ends.some((m) => Math.abs(p.x - m.x) <= 22 && p.y >= m.y - 16 && p.y <= m.y + m.h + 16);
+/** Whether page point `p` is on an end of the selection, as near as a finger takes hold of it. */
+const atEnd = (p: Point) => {
+  const s = getSelection();
+  if (!s?.rangeCount || s.isCollapsed || !app.state.editing) return false;
+  const rects = [...s.getRangeAt(0).getClientRects()], first = rects[0], last = rects.at(-1);
+  const near = (x: number, r: DOMRect) => Math.abs(p.x - x) <= 22 && p.y >= r.top - 16 && p.y <= r.bottom + 16;
+  return !!first && !!last && (near(first.left, first) || near(last.right, last));
 };
 const textScroll = new TextScroll(app, {
   selection: () => {
     const s = getSelection();
     return [s?.anchorNode, s?.anchorOffset, s?.focusNode, s?.focusOffset];
   },
-  // iOS has the page's finger drag them; Android's handles are none of the page's
-  onMark: (p) => onMac(navigator.userAgent) && atMark({ x: p.x, y: p.y + boardTop() }),
+  // iOS has the page's finger drag them at once, the caret only after a rest; Android's handles are none of the page's
+  onEnd: (p) => onMac(navigator.userAgent) && atEnd({ x: p.x, y: p.y + boardTop() }),
 });
 // what the frames keep of the pointers: every finger, and where a mouse is
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
@@ -201,6 +200,9 @@ addEventListener("pointerdown", (e) => touch(e) && textScroll.down(e.pointerId, 
 addEventListener("pointermove", (e) => touch(e) && textScroll.move(e.pointerId, inText(e), e.timeStamp), { capture: true, passive: true });
 addEventListener("pointerup", (e) => textScroll.up(e.pointerId, inText(e), e.timeStamp), { capture: true, passive: true });
 addEventListener("pointercancel", () => textScroll.end(), { capture: true, passive: true });
+// once a word was selected, iOS takes over a finger near the caret: it has no move and no pointerup, only this, just
+// before the next one's pointerdown
+addEventListener("touchend", () => textScroll.end(), { capture: true, passive: true });
 board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;
