@@ -119,6 +119,8 @@ export class Spaces {
   onSaveError: (error: unknown) => void;
   /** After `unsaved` may have changed. */
   onUnsaved: () => void;
+  /** After what a space's engine has ready for the page's end changed. */
+  onReady: () => void;
   /** Called before merging, so that edits not yet in a store get there first. */
   flushLocal: () => void;
   local: Group;
@@ -174,6 +176,7 @@ export class Spaces {
     this.onMoved = () => {};
     this.onSaveError = () => {};
     this.onUnsaved = () => {};
+    this.onReady = () => {};
     this.flushLocal = () => {};
     const store = (s?: StoreState | null) => new Store(following && s ? followed(s) : s ?? undefined);
     this.local = this.make("local", store(states.local));
@@ -249,7 +252,7 @@ export class Spaces {
       before.stopped = true;
       before.abort?.abort();
       clearTimeout(before.timer);
-      before.onStatus = before.note = before.onRelay = before.onPushing = before.onPushed = before.onPulled = before.flushLocal = none;
+      before.onStatus = before.note = before.onRelay = before.onPushing = before.onPushed = before.onPulled = before.onReady = before.flushLocal = none;
       live?.close();
       g.live = null;
     }
@@ -282,6 +285,7 @@ export class Spaces {
     engine.onRelay = (relay) => this.setRelay(g, relay);
     engine.onPushing = () => g.live?.pushing();
     engine.persist = () => saver.flush();
+    engine.onReady = () => this.onReady();
     engine.onPushed = (pushed) => g.live?.sendPushed(pushed);
     engine.onPulled = (cursor) => g.live?.noteCursor(cursor, store.state.epoch);
     // the live layer connects at once rather than after the first sync names the relay
