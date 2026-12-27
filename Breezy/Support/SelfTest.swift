@@ -4086,17 +4086,21 @@ extension SelfTest {
     } }
   }
 
-  /// A card written in has its misspellings marked, and as its person chose in the context menu from then on, in the next
-  /// card and on a back; so it is with their correction, which is the Mac's setting until then.
+  /// A card written in has its misspellings marked and nothing in it corrected or capitalised, even where the Mac is set
+  /// to; what its person chooses in the context menu holds from then on, in the next card and on a back.
   @MainActor fileprivate static func spelling(_ d: Driver) {
     let name = "spelling", store = UserDefaults.standard, keys = [EditorTextView.checkingKey, EditorTextView.correctingKey]
     let kept = keys.map { store.object(forKey: $0) }
     keys.forEach(store.removeObject)
+    // the Mac's own setting on, whatever a scripted run was launched with
+    var args = store.volatileDomain(forName: UserDefaults.argumentDomain)
+    args["NSAutomaticSpellingCorrectionEnabled"] = true
+    store.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+    store.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
     func done(_ failure: String?) -> Never {
       for (k, v) in zip(keys, kept) { store.set(v, forKey: k) }
       finish(name, failure)
     }
-    let set = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
     func write(_ what: String, back: Bool = false, marked: Bool, corrected: Bool) -> EditorTextView {
       d.canvas.endEditing()
       d.canvas.turned = back ? "a" : nil
@@ -4106,11 +4110,33 @@ extension SelfTest {
       if now != (marked, corrected) { done("\(what): misspellings are marked \(now.0), corrected \(now.1), not \(marked), \(corrected)") }
       return e
     }
-    _ = write("a first card", marked: true, corrected: set)
-    write("its back", back: true, marked: true, corrected: set).toggleContinuousSpellChecking(nil)
-    write("the marks switched off", marked: false, corrected: set).toggleAutomaticSpellingCorrection(nil)
-    write("the correction switched over", marked: false, corrected: !set).toggleContinuousSpellChecking(nil)
-    _ = write("the marks switched on", back: true, marked: true, corrected: !set)
-    done(nil)
+    let notes = ["evtl kino ", "ggf reifen wechseln ", "i recieve teh parcel "]
+    /// Each note typed key by key into the emptied front, as the text then reads.
+    func type(_ left: [String], _ read: [String], corrected: Bool, then next: @escaping @MainActor ([String]) -> Void) {
+      guard let note = left.first else { return next(read) }
+      let e = write("a note", marked: true, corrected: corrected)
+      d.window.makeFirstResponder(e)
+      e.selectAll(nil)
+      e.delete(nil)
+      func press(_ rest: Substring) {
+        guard let k = rest.first else {
+          return d.later(1) { MainActor.assumeIsolated { type(Array(left.dropFirst()), read + [e.string], corrected: corrected, then: next) } }
+        }
+        d.key(String(k), code: k == " " ? 49 : 0)
+        d.later(0.05) { MainActor.assumeIsolated { press(rest.dropFirst()) } }
+      }
+      press(note[...])
+    }
+    if !NSSpellChecker.isAutomaticSpellingCorrectionEnabled { done("the Mac's correction could not be set on") }
+    _ = write("a first card", marked: true, corrected: false)
+    write("its back", back: true, marked: true, corrected: false).toggleContinuousSpellChecking(nil)
+    _ = write("the marks switched off", marked: false, corrected: false)
+    write("another card", marked: false, corrected: false).toggleContinuousSpellChecking(nil)
+    type(notes, [], corrected: false) { read in
+      if read != notes { done("unasked, \(notes) became \(read)") }
+      write("before the choice", marked: true, corrected: false).toggleAutomaticSpellingCorrection(nil)
+      _ = write("the correction chosen", back: true, marked: true, corrected: true)
+      type(notes, [], corrected: true) { read in done(read == notes ? "chosen, nothing is corrected in \(notes)" : nil) }
+    }
   }
 }
