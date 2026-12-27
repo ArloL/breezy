@@ -36,6 +36,7 @@ Bottom, above the home indicator: a **+** button offering Card or Lane. A new ca
 
 ### Editing
 - Editing zooms the board to at least 100 % around the card and keeps it above the keyboard.
+- In a card taller than what the keyboard leaves in sight, one finger moved up or down on the text scrolls it, to its first and last line. The caret stays in its place; it is brought back into sight once it moves or something is typed.
 - A bar above the keyboard offers Notes, or Front on the back (Tab on the Mac), and Done. Tapping outside the card also ends editing.
 - The first line is the title, set semibold while typing. A card blank on both sides is deleted when editing ends.
 
