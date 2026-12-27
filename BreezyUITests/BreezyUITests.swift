@@ -414,6 +414,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS way-back")
   }
 
+  /// The app's own check that Return in Find stays there after a rename in the list.
+  func testReturnInFindStaysThereAfterARename() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "A needle", "color": 1}]}"#,
+         ["-BreezySelfTest", "find-renamed", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-renamed")
+  }
+
   /// The app's own check that Esc selects what Find shows, and Done nothing.
   func testEscInFindSelectsWhatItShows() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
