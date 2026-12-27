@@ -182,10 +182,11 @@ export class UI {
     this.placeNew();
   }
 
-  /** The button that leads to them, not while one writes, has something selected or looks for something. */
+  /** The button that leads to them, not while one writes, has something selected or looks for something, nor until the
+   * board is back from the writing, as other cards are in view there: `Unseen` counts once it rests. */
   private placeNew() {
     const { app, away } = this, b = this.$("#to-new"), find = this.$("#find");
-    const show = away > 0 && !app.typing && !app.state.selection.size && (!!find.hidden || !!find.dataset.leaving);
+    const show = away > 0 && !app.typing && !app.back.due && !app.state.selection.size && (!!find.hidden || !!find.dataset.leaving);
     if (show && b.dataset.away !== String(away)) {
       b.dataset.away = String(away);
       b.firstElementChild!.textContent = `${away} new`;
