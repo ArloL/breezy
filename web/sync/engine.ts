@@ -5,6 +5,7 @@ import { encode, decode } from "./base64.ts";
 import { FORMAT } from "./records.ts";
 import type { SyncRecord } from "./records.ts";
 import type { Held, Item, Store, StoreState } from "./store.ts";
+import { copyOf } from "./merge.ts";
 import { steadyClock } from "./steady.ts";
 import { planted } from "./plant.ts";
 
@@ -12,6 +13,8 @@ export const PAGE_SIZE = 500;
 export const MAX_BLOB = 65536;
 const MAX_REQUEST = 900_000;
 const DEFLATE_ABOVE = 1024;
+/** What a page that goes may leave under way is 64 KB in all, in every browser. */
+const MAX_LEFT = 60_000;
 const STALE_MS = 1000;
 /** A request whose answer has not begun this long after it went, plus a ms for every 20 bytes it sends, is given up on
  * and sent again at once: it is likely on a connection that a network change left dead, as the server answers in a
@@ -62,6 +65,8 @@ export interface Transport {
   signal?: AbortSignal;
   pull(since: number): Promise<Page>;
   push(writes: Write[], since?: number, epoch?: string | null): Promise<PushResult>;
+  /** Pushes as the page goes: begun at once, it outlives the page. */
+  leave(writes: Write[], epoch: string): Promise<unknown>;
 }
 
 /** What the server took of a push, as another device may take it without a pull. */
@@ -174,6 +179,12 @@ export class HttpTransport implements Transport {
   push(writes: Write[], since?: number, epoch?: string | null): Promise<PushResult> {
     return this.send({}, { writes, ...(since === undefined ? {} : { since }), ...(epoch === undefined ? {} : { epoch }) });
   }
+
+  leave(writes: Write[], epoch: string): Promise<unknown> {
+    const url = new URL(this.server);
+    url.searchParams.set("space", this.space);
+    return fetch(url, { method: "POST", headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ writes, epoch }), keepalive: true });
+  }
 }
 
 /** A WebSocket over TLS, or plain to this computer for trying the relay out, as validServer has it. */
@@ -255,6 +266,11 @@ export class SyncEngine {
   cycleAt: number;
   restarting: boolean;
   stalls: number;
+  /** What is pending, sealed ahead: a page that goes has no time to seal, only to send. */
+  ready: { sent: Map<string, SyncRecord>; leave: () => Promise<unknown> } | null = null;
+  private sealed = 0;
+  /** After `ready` changed. */
+  onReady: () => void = () => {};
 
   /** `now` is the wall clock, for when the status says it last synced; `clock` times back-offs and polling, and goes
    * neither back nor still: a wall clock set back would hold them back as long. Given `now` alone, it times both. */
@@ -311,12 +327,58 @@ export class SyncEngine {
       await this.running;
     } finally {
       this.running = null;
+      void this.ahead();
     }
+  }
+
+  /** Seals what is pending, a held card too, for `leave`: at each save while one types, and after a cycle, as what it
+   * brought changes what the next push builds on. */
+  private async ahead(): Promise<void> {
+    const { store } = this, { state } = store, { epoch } = state, n = ++this.sealed;
+    const sent = new Map<string, SyncRecord>(), todo: { id: string; base: number; json: Uint8Array<ArrayBuffer> }[] = [];
+    let room = MAX_LEFT;
+    if (store.syncing && !this.stopped && !state.resync && epoch != null) for (const { id, base, record } of store.pending()) {
+      const json = new TextEncoder().encode(JSON.stringify(record));
+      // a card emptied goes as its edit ends
+      if (this.blocked.has(id) || decode(id)?.length !== 16 || (record.kind === "card" && record.deleted !== true && !copyOf(record))) continue;
+      const size = json.length * 4 / 3 + 150;
+      if (size > room) continue;
+      room -= size;
+      sent.set(id, record);
+      todo.push({ id, base, json });
+    }
+    if (!sent.size) {
+      this.ready = null;
+      return this.onReady();
+    }
+    store.sealing(sent, this.ready?.sent);
+    try {
+      const keys = await this.keysOf(state), transport = this.makeTransport(state, keys);
+      const writes = await Promise.all(todo.map(async ({ id, base, json }) => ({ id, base, blob: encode(await keys.seal(json, decode(id)!)) })));
+      if (n !== this.sealed) return;
+      this.ready = { sent, leave: () => transport.leave(writes, epoch!) };
+      this.onReady();
+    } catch {
+      // the cycle that fails as this did says so
+    }
+  }
+
+  /** The page goes, or may: what was sealed ahead goes with it. Should it stay after all, the next cycle finds that the
+   * server has it. */
+  leave(): void {
+    const { ready } = this;
+    if (!ready || this.stopped) return;
+    this.ready = null;
+    this.onReady();
+    this.store.sending(ready.sent);
+    this.say("left", { writes: ready.sent.size });
+    ready.leave().then(() => this.sync(), () => this.ahead());
   }
 
   /** A cycle a second from now, once however many changes come meanwhile. */
   changed() {
     // what waits is counted now, not at the next try
+    void this.ahead();
     if (!this.stopped && unreached(this.status.state) && this.store.pending().length !== this.status.waiting) this.update(this.status.state);
     // the gesture's end syncs
     if (this.holdBack()) return this.say("held back", { why: "gesture" });
@@ -527,6 +589,7 @@ export class SyncEngine {
       await this.running;
     } finally {
       this.running = null;
+      void this.ahead();
     }
     return ok;
   }

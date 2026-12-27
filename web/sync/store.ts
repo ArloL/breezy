@@ -93,6 +93,8 @@ export class Store {
   private whole = 0;
   /** What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that. */
   private held = new Map<string, SyncRecord>();
+  /** Those in `sent` that were sealed ahead and have not gone yet. */
+  private ahead = new WeakSet<SyncRecord>();
 
   constructor(state = emptyState()) {
     this.state = state;
@@ -276,10 +278,26 @@ export class Store {
   sending(records: Map<string, SyncRecord>): void {
     for (const [id, record] of records) {
       const s = this.state.records[id];
-      if (!s || s.sent?.some((r) => equalRecords(r, record))) continue;
+      const same = s?.sent?.find((r) => equalRecords(r, record));
+      if (same) this.ahead.delete(same);
+      if (!s || same) continue;
       this.state.records[id] = { ...s, sent: [...(s.sent ?? []), record].slice(-SENT_KEPT) };
     }
     this.onDirty();
+  }
+
+  /** `records` are being sealed ahead, and may go as the page does, with no time to note it then. They take the place of
+   * those sealed before, but for `ready`, which goes until these are sealed. */
+  sealing(records: Map<string, SyncRecord>, ready?: Map<string, SyncRecord>): void {
+    let noted = false;
+    for (const [id, record] of records) {
+      const s = this.state.records[id]!, is = ready?.get(id), sent = (s.sent ?? []).filter((r) => !this.ahead.has(r) || (is && equalRecords(r, is)));
+      if (sent.some((r) => equalRecords(r, record))) continue;
+      this.ahead.add(record);
+      this.state.records[id] = { ...s, sent: [...sent, record].slice(-SENT_KEPT) };
+      noted = true;
+    }
+    if (noted) this.onDirty();
   }
 
   /** The server took `record` as `version`; edits made since it was sent stay pending. */

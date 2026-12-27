@@ -122,6 +122,11 @@ export class FakeTransport implements Transport {
     this.check("push");
     return structuredClone(this.server.push(writes, since, epoch));
   }
+
+  async leave(writes: Write[], epoch: string) {
+    this.check("leave");
+    this.server.push(structuredClone(writes), undefined, epoch);
+  }
 }
 
 export const SERVER = "https://example.com/breezy/sync.php";

@@ -285,6 +285,11 @@ export class Library {
       const c = R.card(b, id);
       return c ? app.view.frontHeight(c.text, c.w) : 0;
     }, app.model.beside);
+    const leave = () => spaces.spaces.forEach((g) => g.engine.leave());
+    // ⌘Q in Firefox leaves no time after it; listening only then, as `askLeaving`
+    spaces.onReady = () => spaces.spaces.some((g) => g.engine.ready) ? addEventListener("beforeunload", leave, { signal }) : removeEventListener("beforeunload", leave);
+    // first, as what ends the edit may be cut short
+    addEventListener("pagehide", leave, { signal });
     const hide = () => {
       // a page closed is hidden only after this: the step goes to the other tabs while it still can
       if (this.tabs) app.hidden();
