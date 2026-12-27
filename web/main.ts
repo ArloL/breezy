@@ -10,6 +10,7 @@ import { command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
+import { pressesButton } from "./focus.ts";
 import { answered, Library } from "./library.ts";
 import type { Goods } from "./library.ts";
 import type { Told } from "./follow.ts";
@@ -267,12 +268,12 @@ document.documentElement.addEventListener("wheel", (e) => {
 
 const mac = onMac(navigator.userAgent);
 addEventListener("keydown", (e) => {
+  if (pressesButton(e)) return;
   if (document.body.dataset.screen !== "board") {
     if (e.key === "Escape" && app.ui.menuOpen()) app.ui.closeMenu();
     return;
   }
-  // on a button of the drawer or its menus reached by Tab, Enter and Space press it and Tab goes on; with ⌘ or ⌃ a key is
-  // the board's
+  // on a button of the drawer or its menus no key is the board's but with ⌘ or ⌃
   if ((inDrawer(e) || (e.target as Element).closest?.(".menu.board, .menu.space")) && !e.metaKey && !e.ctrlKey && e.key !== "Escape") return;
   // the drawer may have opened under it
   offDrawer();

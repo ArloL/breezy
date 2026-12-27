@@ -1,4 +1,5 @@
 import { closed, opened } from "./back.ts";
+import { byKeys, tabWithin } from "./focus.ts";
 import { composingKey } from "./ime.ts";
 import { DOUBLE_MS } from "./mouse.ts";
 
@@ -54,7 +55,7 @@ export function keepPressesFromSheets() {
  * sheet unless `beside` is false. A key still held from opening it does nothing. `needed` is said when OK or Enter finds
  * the field empty. A `notice` has only
  * OK, which Esc and Enter press: any sheet with that and nothing else is one, unless it says it is not. Android's Back
- * does as Esc.
+ * does as Esc. Tab stays in the sheet, and the focus goes back to the button that keys opened it from.
  */
 export function ask({ title, message = "", value, placeholder = "", takes, ok = "OK", danger = null, cancel = "Cancel", choices = [], beside = true, needed, notice = onlyOk({ ok, danger, cancel, choices }) }: {
   title: string;
@@ -90,6 +91,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     b.hidden = !label;
   }
   okButton.parentElement!.toggleAttribute("data-three", Boolean(ok && danger && cancel));
+  const from = byKeys();
   sheet.hidden = false;
   changes++;
   if (!field.hidden) field.focus();
@@ -103,6 +105,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
       closed("sheet");
       field.blur();
       okButton.blur();
+      from?.focus();
       form.onsubmit = dangerButton.onclick = cancelButton.onclick = sheet.onpointerdown = sheet.onclick = null;
       removeEventListener("keydown", key, true);
       resolve(result);
@@ -113,6 +116,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
     const key = (e: KeyboardEvent) => {
       // the Enter that opened it, still held
       if (e.key === "Enter" && e.repeat) return e.preventDefault(), e.stopPropagation();
+      if (tabWithin(sheet, e)) return e.stopPropagation();
       if (!closes(e, { notice, canCancel: cancel !== null })) return;
       e.preventDefault();
       e.stopPropagation();
@@ -172,7 +176,7 @@ export function onlyOk({ ok, danger, cancel, choices }: { ok: string | null; dan
 /**
  * Tells someone who may be typing on, not looking, what they could not know: a sheet with OK alone that none of their
  * keys presses, Enter and Space neither, or gets past to the board. Esc and Android's Back close it, as its button does. A browser's own
- * keys, as ⌘R, and Tab stay.
+ * keys, as ⌘R, stay, and Tab goes to its button.
  */
 export function tell(title: string, message: string): Promise<void> {
   const sheet = document.getElementById("sheet")!, ok = sheet.querySelector<HTMLButtonElement>('[data-sheet="ok"]')!;
@@ -181,6 +185,7 @@ export function tell(title: string, message: string): Promise<void> {
     // another sheet took its place
     if (sheet.hidden || sheet.querySelector(".sheet-title")!.textContent !== title) return off();
     e.stopImmediatePropagation();
+    if (e.type === "keydown" && tabWithin(sheet, e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
     e.preventDefault();
     if (e.type === "keydown" && cancels(e, true)) ok.click();
