@@ -124,6 +124,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     window.toolbar?.validateVisibleItems()
     window.invalidateRestorableState()
     showOffline()
+    showNew()
     list.follow()
   }
 
@@ -154,6 +155,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       list.endRename()
       if list.outline.focused { window?.makeFirstResponder(board?.canvas) }
     }
+    showNew()
     window?.invalidateRestorableState()
     Library.shared.updateLive()
   }
@@ -360,6 +362,13 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     default:
       return nil
     }
+  }
+
+  /// A dot on the sidebar's button while the list, which would say where, is closed: something is new on another board.
+  func showNew() {
+    guard #available(macOS 26, *), let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == .toggleSidebar }) else { return }
+    let there = !listShown && Library.shared.newElsewhere(than: boardID)
+    if (item.badge != nil) != there { item.badge = there ? .indicator : nil }
   }
 
   /// The sign for a server out of reach, as the list's bar and the Breezy menu say it.

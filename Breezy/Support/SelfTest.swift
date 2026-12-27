@@ -2497,6 +2497,10 @@ extension SelfTest {
       if shown != says { finish(name, "\(what): the button says \(shown ?? "nothing"), not \(says ?? "nothing")") }
       if store.news(on: id) != row { finish(name, "\(what): the list says \(store.news(on: id) ?? "nothing"), not \(row ?? "nothing")") }
     }
+    func dotted(_ wc: BoardWindowController) -> Bool {
+      guard #available(macOS 26, *) else { return !wc.listShown }
+      return wc.window?.toolbar?.items.first { $0.itemIdentifier == .toggleSidebar }?.badge != nil
+    }
     /// How large the mark of `card` is on the screen.
     func tag(_ d: Driver, _ card: String) -> CGSize? {
       guard let l = d.canvas.cardLayers[card]?.sublayers?.first(where: { $0 is CATextLayer }) else { return nil }
@@ -2508,7 +2512,9 @@ extension SelfTest {
         check("just opened", a, marked: [near, far, last], button: "2 new", row: "3 new")
         let says = (a.canvas.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() }
         if says.filter({ $0 == "New, By Ida" }).count != 3 { finish(name, "VoiceOver hears \(says)") }
+        if !dotted(first) { finish(name, "the list closed, no dot says that another board has something new") }
         first.listShown = true
+        if dotted(first) == true, #available(macOS 26, *) { finish(name, "the dot stays with the list open") }
         guard let t = tag(a, near) else { finish(name, "no mark on the card in view") }
         size = t
         shot(a, "opened")
