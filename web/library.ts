@@ -1219,7 +1219,10 @@ export class Library {
   async newBoard(group: Group) {
     const r = await ask({ title: "New Board", value: "", placeholder: "Name", takes: "title", ok: "Create" });
     const title = r?.value?.trim();
-    if (title && this.spaces.groups().includes(group)) this.open(group.store.createBoard(title));
+    if (!title || !this.spaces.groups().includes(group)) return;
+    // the keys are the new board's, not the button's they went back to as the sheet closed
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.open(group.store.createBoard(title));
   }
 
   /** Has the browser open board `id` in another tab, or where the keys held say, at this one's view if it shows it. Of no

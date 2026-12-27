@@ -221,4 +221,20 @@ for (const engine of ENGINES) {
     await page.keyboard.press("Backspace");
     await card.waitFor({ state: "detached", timeout: 3000 });
   }));
+
+  test(`a board made by keys has them, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(new URL("/", page.url()).href);
+    await loaded(page);
+    await page.click(".boards-list .open");
+    await shown(page, ".card >> nth=0");
+    if (await page.evaluate(() => document.body.dataset.drawer) !== "open") await page.click('#top [data-act="boards"]');
+    await reach(page, ".boards-list .new");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Keyed");
+    await page.keyboard.press("Enter");
+    await gone(page, "#sheet");
+    await gone(page, ".card >> nth=0");
+    await page.keyboard.press("l");
+    await page.waitForFunction(() => document.querySelector('.lanes [contenteditable="plaintext-only"]'), undefined, { timeout: 3000 });
+  }));
 }
