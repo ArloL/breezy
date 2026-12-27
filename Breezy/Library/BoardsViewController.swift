@@ -23,8 +23,18 @@ import BreezyKit
   /// The last of its views Tab goes through.
   private(set) var lastKeyView = NSView()
   private var rows: [Row] = []
-  /// A reload would take the name's field away; it waits for the end.
-  private var renaming = false { didSet { if !renaming { reload() } } }
+  /// A reload would take the name's field away; it waits for the end, and until AppKit is done with that. From the start of
+  /// a rename AppKit's list listens for the end of any field's editing, and gives itself the keyboard after a Return; it
+  /// stops at the end of the name's, but not when the row has gone by then: the next Return in Find went to the list.
+  private var renaming = false {
+    didSet {
+      if renaming { return }
+      ended = true
+      DispatchQueue.main.async { [weak self] in self?.settle() }
+    }
+  }
+  /// A rename ended and the list isn't reloaded since.
+  private var ended = false
   /// While the list marks a row of itself, rather than its person.
   private var marking = false
   /// Showing the row chosen, when that waits.
@@ -55,8 +65,10 @@ import BreezyKit
     outline.target = self
     outline.doubleAction = #selector(openClicked)
     outline.rename = { [weak self] in self?.rename($0) }
-    outline.cancelled = { [weak self] in self?.renaming = false }
-    outline.pressed = { [weak self] in self?.before = self?.owner.map { ($0.boardID, $0.left, Library.shared.places) } }
+    outline.pressed = { [weak self] in
+      self?.settle()
+      self?.before = self?.owner.map { ($0.boardID, $0.left, Library.shared.places) }
+    }
     outline.meant = { [weak self] in self?.aimed.flatMap { self?.index($0.group, $0.board?.id) } }
     outline.left = { [weak self] in self?.mark() }
     let menu = NSMenu()
@@ -109,6 +121,7 @@ import BreezyKit
   /// On this device shows only when it has boards or the Mac is in no space.
   @objc func reload() {
     guard !renaming else { return }
+    ended = false
     let spaces = Library.shared.spaces
     let kept = selectedRow.map { ($0.group, $0.board?.id) }
     rows = spaces.groups.filter { $0.space != nil || spaces.spaces.isEmpty || !$0.store.boards.isEmpty }.map { g in
@@ -163,7 +176,12 @@ import BreezyKit
     aimed = renaming ? outline.item(atRow: outline.row(at: outline.convert(event.locationInWindow, from: nil))) as? Row : nil
   }
 
-  func endRename() { if renaming { view.window?.makeFirstResponder(outline) } }
+  func endRename() {
+    if renaming { view.window?.makeFirstResponder(outline) }
+    settle()
+  }
+
+  private func settle() { if ended { reload() } }
 
   /// Has `board`'s name ready to be typed over, its row marked if `marked`.
   func rename(_ board: String, marked: Bool = true) {
@@ -259,6 +277,16 @@ import BreezyKit
           let field = (outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? NSTableCellView)?.textField else { return }
     field.isEditable = true
     renaming = view.window?.makeFirstResponder(field) == true
+  }
+
+  /// Esc ends a rename as one left empty, which changes nothing: AppKit's own way tells no one of the end, and its list
+  /// would listen on. Tab leaves the keyboard with the list, not with what comes after the name.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    let esc = command == #selector(NSResponder.cancelOperation(_:))
+    guard renaming, esc || [#selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:))].contains(command) else { return false }
+    if esc { textView.string = "" }
+    endRename()
+    return true
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
@@ -377,7 +405,6 @@ import BreezyKit
 /// Renames as the Finder does: by Return, or by one click on the selected name once no second click has followed.
 final class BoardList: NSOutlineView {
   var rename: (Int) -> Void = { _ in }
-  var cancelled: () -> Void = {}
   /// Before the first click of what may become a double-click.
   var pressed: () -> Void = {}
   /// The row a press is for, where that may no longer be the one under it.
@@ -440,12 +467,6 @@ final class BoardList: NSOutlineView {
       editor.keepUndo(from: selector)
     }
     return super.responds(to: selector)
-  }
-
-  /// Esc out of a rename, whose end AppKit tells no delegate.
-  override func cancelOperation(_ sender: Any?) {
-    super.cancelOperation(sender)
-    cancelled()
   }
 }
 

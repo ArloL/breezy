@@ -58,6 +58,7 @@ enum SelfTest {
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "find-keys": findKeys(d)
     case "way-back": MainActor.assumeIsolated { wayBack(d) }
+    case "find-renamed": MainActor.assumeIsolated { findRenamed(d) }
     case "find-esc": MainActor.assumeIsolated { findEsc(d) }
     case "find-undo": MainActor.assumeIsolated { findUndo(d) }
     case "card-heights": cardHeights(d)
@@ -2620,6 +2621,62 @@ extension SelfTest {
         }
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// Return in Find stays in its field after a board's rename in the list, however that ended: a second Return went to the
+  /// list and opened the name, for what was typed next.
+  @MainActor fileprivate static func findRenamed(_ d: Driver) {
+    let name = "find-renamed"
+    let pasteboard = NSPasteboard(name: .find), kept = pasteboard.string(forType: .string)
+    func done(_ failure: String?) -> Never {
+      pasteboard.clearContents()
+      if let kept { pasteboard.setString(kept, forType: .string) }
+      finish(name, failure)
+    }
+    let list = BoardsDriver(d)
+    func finding() -> Bool {
+      guard let editor = d.window.firstResponder as? NSTextView, let bar = d.wc.scrollView.findBarView else { return false }
+      return (editor.delegate as? NSView)?.isDescendant(of: bar) == true
+    }
+    let ways: [(String, () -> Void)] = [
+      ("Esc", { list.stroke("\u{1b}", 53) }), ("Return", { list.stroke("\r", 36) }), ("Tab", { list.stroke("\t", 48) }),
+      ("a click on the board", {}),
+    ]
+    var steps: [@MainActor () -> Void] = []
+    for (way, end) in ways {
+      steps += [
+        {
+          d.window.makeFirstResponder(list.outline)
+          list.outline.selectRowIndexes([list.row(d.wc.boardID!)], byExtendingSelection: false)
+          list.stroke("\r", 36)
+        },
+        {
+          if !list.editing() { done("Return in the list opened no name, before \(way)") }
+          end()
+        },
+        {
+          d.click(d.canvas.visibleWorldCentre)
+          d.key("f", code: 3, mods: .command)
+        },
+        {
+          if !finding() { done("⌘F did not focus a find field after \(way)") }
+          d.type("needle")
+        },
+        { list.stroke("\r", 36) },
+        {
+          if !finding() { done("a rename ended by \(way): Return in Find gave the keyboard to \(d.window.firstResponder.map { "\(type(of: $0))" } ?? "nothing")") }
+          list.stroke("\u{1b}", 53)
+        },
+      ]
+    }
+    steps.append { done(nil) }
+    func next() {
+      let step = steps.removeFirst()
+      d.later { MainActor.assumeIsolated { step(); next() } }
+    }
+    next()
   }
 }
 
