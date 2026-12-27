@@ -98,11 +98,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     alert.runModal()
   }
 
-  @MainActor private func confirm(_ message: String, _ info: String, _ button: String, destructive: Bool = false) -> Bool {
+  @MainActor private func confirm(_ message: String, _ info: String, _ button: String) -> Bool {
     let alert = NSAlert()
     alert.messageText = message
     alert.informativeText = info
-    alert.addButton(withTitle: button).hasDestructiveAction = destructive
+    alert.addButton(withTitle: button)
     alert.addButton(withTitle: "Cancel")
     return alert.runModal() == .alertFirstButtonReturn
   }
@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let n = g.store.pending.count
     let lost = n == 0 ? "" : ", but \(n == 1 ? "1 change that hasn’t" : "\(n) changes that haven’t") reached the server yet \(n == 1 ? "is" : "are") lost"
     guard g.space != nil,
-          confirm("Leave “\(g.name)”?", "Its boards are removed from this device. Others in the space keep them\(lost).", "Leave", destructive: true)
+          confirm("Leave “\(g.name)”?", "Its boards are removed from this device. Others in the space keep them\(lost).", "Leave")
     else { return }
     Library.shared.leave(g)
   }

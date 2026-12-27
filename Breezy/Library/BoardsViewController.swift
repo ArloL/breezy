@@ -341,7 +341,8 @@ import BreezyKit
     alert.messageText = "Delete “\(b.title)”?"
     alert.informativeText = row.group.space == nil
       ? "This can’t be undone." : "\(row.group.live?.othersOn(b.id) ?? "")It is deleted on every device in “\(row.group.name)”. This can’t be undone."
-    alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+    // not marked destructive, which would take Return from it: its person chose this
+    alert.addButton(withTitle: "Delete")
     alert.addButton(withTitle: "Cancel")
     alert.beginSheetModal(for: window) { response in
       guard response == .alertFirstButtonReturn else { return }
