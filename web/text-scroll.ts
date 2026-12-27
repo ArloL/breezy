@@ -3,10 +3,10 @@ import type { App } from "./app.ts";
 import type { Point } from "./types.ts";
 
 /** What the page tells of the text being written: `selection`, compared part by part, and whether at `p` a finger takes
- * hold of the caret or of a selection's end. */
+ * hold of a selection's end. */
 export interface TextPorts {
   selection(): readonly unknown[];
-  onMark(p: Point): boolean;
+  onEnd(p: Point): boolean;
 }
 
 /**
@@ -30,7 +30,7 @@ export class TextScroll {
     const { tap } = this, alone = !this.finger;
     this.end();
     this.tap = null;
-    if (!inText || !alone || !this.app.textScrolls() || this.ports.onMark(p)) return;
+    if (!inText || !alone || !this.app.textScrolls() || this.ports.onEnd(p)) return;
     if (tap && t - tap.t <= DOUBLE_MS && Math.hypot(p.x - tap.p.x, p.y - tap.p.y) <= DOUBLE_SLOP) return;
     this.finger = { id, start: p, y: p.y, t, selection: this.ports.selection(), scrolls: false };
   }
