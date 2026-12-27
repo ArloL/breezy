@@ -1,0 +1,17 @@
+[
+  { "name": "on one lane, a phone's and a computer's opening view", "lanes": [[0, 288]], "middle": [144, 360], "want": [24, 672] },
+  { "name": "between two lanes, a phone's and a computer's opening view: the left one", "lanes": [[0, 288], [336, 288]], "middle": [312, 360], "want": [24, 672] },
+  { "name": "on 3 lanes, a phone's opening view: the first", "lanes": [[0, 288], [336, 288], [672, 288]], "middle": [229, 375], "want": [24, 672] },
+  { "name": "on 4 lanes, a phone's opening view: the first", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288]], "middle": [229, 375], "want": [24, 672] },
+  { "name": "on 5 lanes, a phone's opening view: the first", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288], [1344, 288]], "middle": [229, 375], "want": [24, 672] },
+  { "name": "on 6 lanes, a phone's opening view: the first", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288], [1344, 288], [1680, 288]], "middle": [229, 375], "want": [24, 672] },
+  { "name": "on three lanes, a computer's opening view: the second", "lanes": [[0, 288], [336, 288], [672, 288]], "middle": [480, 360], "want": [360, 672] },
+  { "name": "on four lanes, a computer's opening view, between two: the second", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288]], "middle": [648, 360], "want": [360, 672] },
+  { "name": "on five lanes, a computer's opening view: the third", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288], [1344, 288]], "middle": [816, 360], "want": [696, 672] },
+  { "name": "on six lanes, a computer's opening view, between two: the third", "lanes": [[0, 288], [336, 288], [672, 288], [1008, 288], [1344, 288], [1680, 288]], "middle": [984, 360], "want": [696, 672] },
+  { "name": "between two lanes, nearer the right one", "lanes": [[0, 288], [336, 288]], "middle": [324, 360], "want": [360, 672] },
+  { "name": "between two lanes listed right to left, as near each: the left one", "lanes": [[336, 288], [0, 288]], "middle": [312, 360], "want": [24, 672] },
+  { "name": "less than half a card beside a lane: into it", "lanes": [[0, 288]], "middle": [384, 360], "want": [24, 672] },
+  { "name": "well beside a lane: loose", "lanes": [[0, 288]], "middle": [432, 360], "want": [312, 336] },
+  { "name": "in a wide gap, over neither lane: loose", "lanes": [[0, 288], [600, 288]], "middle": [456, 360], "want": [336, 336] }
+]

@@ -86,3 +86,15 @@ test("a lane another moves counts where it is drawn", () => {
   assert.equal(overlaid(a.model.board, live).lanes[0]!.x, 1000);
   assert.equal(a.laneForPlus()?.id, "l");
 });
+
+test("on a board as it first opens, the label names the lane the card goes into, between two lanes too", () => {
+  // the lane's number for one to six lanes
+  for (const [screen, want] of [[MINI, [0, 0, 0, 0, 0, 0]], [DESKTOP, [0, 0, 1, 1, 2, 2]]] as const) {
+    want.forEach((w, i) => {
+      const a = app({ cards: [], lanes: Array.from({ length: i + 1 }, (_, j) => lane(`${j}`, j * 336)) });
+      (a.view as FakeView).screen = screen;
+      a.view.openAt(a.opening());
+      assert.deepEqual([a.laneForPlus()?.id, plus(a)], [`${w}`, [`${w}`]], `${i + 1} lanes, ${screen.w} wide`);
+    });
+  }
+});
