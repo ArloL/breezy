@@ -303,8 +303,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #find .count { color: var(--ink3); font-size: calc(15px * var(--text)); font-variant-numeric: tabular-nums; padding: 0 4px; }
 #find-none {
   position: fixed; left: calc(var(--drawer, 0px) + 12px); right: 12px; top: calc(var(--screen-top, 0px) + env(safe-area-inset-top) + 124px);
-  width: fit-content; max-width: calc(100% - var(--drawer, 0px) - 24px); margin: 0 auto; box-sizing: border-box; display: flex; padding: 6px 14px;
-  white-space: nowrap; pointer-events: none; border-radius: 999px;
+  width: fit-content; max-width: calc(100% - var(--drawer, 0px) - 24px); margin: 0 auto; box-sizing: border-box; display: block; padding: 6px 14px;
+  max-height: calc(4 * 24px * var(--text) + 8px); overflow: hidden; overflow-wrap: anywhere; text-align: center; pointer-events: none; border-radius: 22px;
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
   border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
 }
@@ -320,7 +320,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-low] #unsaved span { display: none; }
 #unsaved strong { display: block; font-weight: 600; color: var(--danger); }
 #find, #find-none, #zoom-level { margin-top: var(--unsaved, 0px); }
-#find-none span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+#find-none span { white-space: pre-wrap; }
 
 #bottom {
   position: fixed; left: var(--drawer, 0px); right: 0; bottom: 0; display: flex; justify-content: center;
@@ -409,11 +409,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-larger] .sheet-buttons[data-three] button { flex-basis: 100%; }
 [data-larger] #find .field { height: 44px; padding-right: 0; }
 [data-larger] #find button { min-width: 44px; height: 44px; }
-[data-larger] #find-none {
-  display: block; max-height: calc(4 * 24px * var(--text) + 8px); overflow: hidden; overflow-wrap: anywhere;
-  white-space: normal; text-align: center; border-radius: 22px;
-}
-[data-larger] #find-none span { white-space: pre-wrap; }
 /* Find's field in a row of its own, over the arrows and Cancel */
 @media (max-width: 500px) {
   [data-larger] #find { flex-wrap: wrap; justify-content: flex-end; border-radius: 27px; }
