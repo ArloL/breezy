@@ -174,14 +174,14 @@ extension Board {
   }
 
   /// Where a new empty card with its top-left near (`x`, `y`) goes when no pointer says where: to the end of the lane there,
-  /// or of the lane it would lie over, the nearer one, the left one if equal; else to the nearest open spot, so that it covers no card. As the web's `cardSpot` with none made yet.
+  /// or of the lane it would lie over, the nearer one, the left one if equal; else to the nearest open spot with `newCardRoom`, so that it covers no card once written either. As the web's `cardSpot` with none made yet.
   public func cardSpot(near x: Double, _ y: Double, heightOf: HeightOf) -> (x: Double, y: Double) {
     let at = Rect(x: snap(x), y: snap(y), w: Metrics.cardWidth, h: 2 * Metrics.grid)
     let px = x + Metrics.cardWidth / 2
     func off(_ l: Lane) -> Double { max(l.x - px, px - l.x - l.w, 0) }
     if let l = lanes.first(where: { $0.rect.takes(at) })
       ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { (off($0), $0.x) < (off($1), $1.x) }) { return (l.column(for: at), l.y + l.h - at.h) }
-    return openSpot(w: at.w, h: at.h, near: x, y, heightOf: heightOf)
+    return openSpot(w: at.w, h: Metrics.newCardRoom, near: x, y, heightOf: heightOf)
   }
 
   /// Where card `copy`, which keeps what was typed into card `id`, goes, so that both can be read: in a lane right below

@@ -16,6 +16,8 @@ public enum Metrics {
   public static let room = grid / 2
   /// Lane cards float up to this far below the lane top.
   public static let stackTop = 3 * grid
+  /// The height that a loose new card finds clear below its top, as it grows while one writes: seven lines.
+  public static let newCardRoom = 8 * grid
   public static let undoLimit = 100
 }
 

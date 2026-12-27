@@ -16,8 +16,8 @@ private let centres = [Point(x: 600, y: 408), Point(x: 812.5, y: 531.25)]
   return canvas.board
 }
 
-private func covering(_ b: Board) -> Int {
-  let r = b.cards.map { $0.rect(height: 48) }
+private func covering(_ b: Board, _ heightOf: HeightOf = h48) -> Int {
+  let r = b.cards.map { $0.rect(height: heightOf($0.id)) }
   return r.indices.reduce(0) { n, i in n + r[(i + 1)...].filter { $0.intersects(r[i]) }.count }
 }
 
@@ -32,6 +32,25 @@ private func covering(_ b: Board) -> Int {
   let four = [card("a", x + 144, y - 24), card("b", x - 408, y - 24), card("c", x - 120, y - 120), card("d", x - 120, y + 72)]
   let b = made(1, on: board(four), near: c)
   #expect(b.cards.count == 5 && covering(b) == 0)
+}
+
+/// Each card grows to its lines once made, as one types; the next is made with nothing selected.
+@MainActor @Test(arguments: [[1, 2, 3, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1], [1, 7, 1, 7, 1, 7], [1, 3, 1, 5, 2, 7]])
+func newCardsNeverComeToLieOnOneAnotherAsTheyAreWritten(lines: [Int]) {
+  for c in centres {
+    let canvas = CanvasCore(model: BoardModel(board: board([])))
+    var heights: [String: Double] = [:]
+    let tall: HeightOf = { heights[$0] ?? 48 }
+    canvas.heightOf = tall
+    canvas.shown = { canvas.board }
+    for n in lines {
+      let id = canvas.placeCard(near: c, shownHeight: tall)
+      canvas.model.update { $0.setText(id, "Idea") }
+      heights[id] = Double(n + 1) * Metrics.grid
+      canvas.model.end("New Card")
+      #expect(covering(canvas.board, tall) == 0, "\(lines), at \(n)")
+    }
+  }
 }
 
 /// In a lane of two columns, the one in the middle of the view takes it at its end.

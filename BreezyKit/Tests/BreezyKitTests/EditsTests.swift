@@ -112,13 +112,14 @@ import Testing
   #expect(b.cardsInRect(Rect(x: 228, y: 36, w: 60, h: 60), heightOf: h48).map(\.id) == ["a"])
 }
 
-private struct CardSpotCase: Decodable { let name: String; let lanes: [[Double]]; let middle, want: [Double] }
+private struct CardSpotCase: Decodable { let name: String; let lanes: [[Double]]; let loose: [[Double]]?; let middle, want: [Double] }
 
 /// web/test/rules.test.ts plays the same.
 @Test func cardSpotWithTheViewsMiddleThere() throws {
   for c in try JSONDecoder().decode([CardSpotCase].self, from: fixture("card-spot.json")) {
-    let b = Board(cards: [], lanes: c.lanes.map { Lane(id: "l\($0[0])", x: $0[0], y: 0, w: $0[1], h: 720, title: "") })
-    let s = b.cardSpot(near: c.middle[0] - Metrics.cardWidth / 2, c.middle[1] - Metrics.grid, heightOf: h48)
+    let loose = c.loose ?? []
+    let b = Board(cards: loose.enumerated().map { card("\($0)", $1[0], $1[1]) }, lanes: c.lanes.map { Lane(id: "l\($0[0])", x: $0[0], y: 0, w: $0[1], h: 720, title: "") })
+    let s = b.cardSpot(near: c.middle[0] - Metrics.cardWidth / 2, c.middle[1] - Metrics.grid) { loose[Int($0)!][2] }
     #expect([s.x, s.y] == c.want, "\(c.name)")
   }
 }

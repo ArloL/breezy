@@ -176,12 +176,12 @@ for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/
   });
 }
 
-type CardSpot = { name: string; lanes: [x: number, w: number][]; middle: [x: number, y: number]; want: [x: number, y: number] };
+type CardSpot = { name: string; lanes: [x: number, w: number][]; loose?: [x: number, y: number, h: number][]; middle: [x: number, y: number]; want: [x: number, y: number] };
 /** A card made with no pointer, the view's middle at `middle`; EditsTests.swift plays the same. */
 for (const c of JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/card-spot.json", import.meta.url), "utf8")) as CardSpot[]) {
   test(`with no pointer, ${c.name}`, () => {
-    const b = board([], c.lanes.map(([x, w]) => lane(`l${x}`, x, 0, w)));
-    const s = R.cardSpot(b, c.middle[0] - R.CARD_W / 2, c.middle[1] - R.GRID, h48, [], { x: 0, y: 0, w: 0, h: 0 });
+    const loose = c.loose ?? [], b = board(loose.map(([x, y], i) => card(`${i}`, x, y)), c.lanes.map(([x, w]) => lane(`l${x}`, x, 0, w)));
+    const s = R.cardSpot(b, c.middle[0] - R.CARD_W / 2, c.middle[1] - R.GRID, (id) => loose[Number(id)]![2], [], { x: 0, y: 0, w: 0, h: 0 });
     assert.deepEqual([s.x, s.y], c.want);
   });
 }

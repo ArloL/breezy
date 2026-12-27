@@ -185,6 +185,32 @@ test("a card made with + goes right below the last one, before what stood below 
   assert.deepEqual([first.x, second.x, second.y], [504, 504, 384]);
 });
 
+/** As many lines as `n` says. */
+const lines = (n: number) => Array.from({ length: n }, (_, i) => `${n}.${i}`).join("\n");
+
+test("cards of up to seven lines made with +, each after a reload, never come to lie on one another as they are written", () => {
+  for (const phone of [false, true]) for (const order of [[1, 2, 3, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1], [1, 7, 1, 7, 1, 7], [1, 3, 1, 5, 2, 7]]) {
+    let board: Board = { cards: [], lanes: [] };
+    for (const n of order) {
+      const a = app(board);
+      if (phone) (a.view as FakeView).screen = PHONE;
+      numbered(a, 1, () => lines(n));
+      assert.deepEqual(overlaps(a), [], `${phone ? "phone" : "desktop"}, ${order}, at ${n}`);
+      board = structuredClone(a.model.board);
+    }
+  }
+});
+
+test("the next card made with + has room for seven lines below the last one, with a loose card close below that too", () => {
+  for (const gap of [72, 144, 216, 240, 264]) {
+    const a = app({ cards: [], lanes: [] }), first = plus(a, { x: 620, y: 200 });
+    a.model.update((b) => void b.cards.push({ id: "k", x: first.x, y: first.y + 48 + gap, w: 240, text: "k", color: 1 }));
+    const { cards: [next] } = numbered(a, 1, () => lines(7));
+    assert.deepEqual(overlaps(a), [], `${gap}`);
+    assert.ok(next!.x === first.x && next!.y > first.y, `${gap}: below`);
+  }
+});
+
 test("a card by a double-click or a double tap goes where one points, after one by + too, and + goes on from its own last", () => {
   const a = app({ cards: [], lanes: [] });
   const first = plus(a, { x: 620, y: 200 });
