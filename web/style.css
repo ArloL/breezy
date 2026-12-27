@@ -150,6 +150,12 @@ body {
 }
 .card.seen::after { border-width: 1px; }
 .card.taken::before, .lane.taken::before { content: attr(data-who); position: absolute; left: -4px; bottom: calc(100% + 6px); z-index: 1; pointer-events: none; }
+/* what the other added, not yet seen: sized against the zoom by view.ts */
+.new-tag { position: absolute; right: -6px; top: calc(-1px - 9px * var(--text)); z-index: 2; pointer-events: none; transform-origin: 100% 50%; }
+.new-tag, .new-count {
+  padding: 0 calc(7px * var(--text)); border-radius: calc(9px * var(--text)); background: var(--ink); color: var(--paper);
+  font-size: calc(12px * var(--text)); line-height: calc(18px * var(--text)); font-weight: 600; white-space: nowrap;
+}
 .card.selected::after, .card.found::after {
   content: ""; position: absolute; inset: -4px; border: 2px solid var(--accent); border-radius: 4px; pointer-events: none;
 }
@@ -218,7 +224,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.pill, .selection, .menu, .boards-list, #find, #keys) button:focus-visible { outline-offset: -2px; }
 
 #keys { background: var(--bar); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
-.pill, #find, .selection, .menu {
+.pill, #find, .selection, .menu, #to-new {
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
   border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--lift);
 }
@@ -240,6 +246,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 #top > * { pointer-events: auto; }
 .pill { display: flex; padding: 2px; border-radius: 999px; }
+#top [data-act="boards"] { position: relative; }
+/* something new on another board: a dot, its words for screen readers; none beside the list, which says where */
+#elsewhere {
+  position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; overflow: hidden; font-size: 0; pointer-events: none;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--sheet);
+}
+#elsewhere:empty, [data-drawer="open"] #elsewhere { display: none; }
 /* the server out of reach: beside Find and More, out of the row, which it would move */
 #top .offline {
   position: absolute; right: 110px; width: 24px; height: 24px; min-width: 0; padding: 0; box-sizing: border-box; display: grid; place-items: center; border-radius: 12px;
@@ -350,6 +363,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext;
   font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); font-weight: 600; color: var(--ink);
 }
+/* to the new cards out of view: above the +, and clear of the lane named beside that, --into tall, as ui.ts measures it; the menu
+   opens over it */
+#to-new {
+  position: absolute; left: 50%; translate: -50% 0; bottom: max(68px, 36px + var(--into, 0px) / 2); width: max-content;
+  display: flex; align-items: center; gap: 4px; height: auto; min-height: 44px; padding: 0 12px 0 16px; border-radius: 999px;
+  font-size: calc(16px * var(--text)); line-height: calc(24px * var(--text)); font-weight: 600; color: var(--ink);
+}
+#to-new svg { width: 18px; height: 18px; }
+#to-new.hot { opacity: 0.45; }
+.add > .menu:not([hidden]) ~ #to-new { visibility: hidden; }
 .menu {
   position: absolute; bottom: 72px; left: 50%; translate: -50% 0; display: flex; flex-direction: column;
   min-width: 180px; padding: 6px; border-radius: 22px; transform-origin: 50% 100%;
@@ -440,6 +463,8 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
 .boards-list li:first-child { border-top: 0; }
 .boards-list .open { flex: 1; min-width: 0; height: 52px; padding: 0 16px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .boards-list .edit { width: 52px; height: 52px; color: var(--ink2); }
+.boards-list .new-count { flex: none; margin-right: 4px; cursor: default; }
+.boards-list .new-count:empty { display: none; }
 .boards-group { margin-top: 24px; }
 .boards-group header { display: flex; align-items: center; min-height: 44px; padding-left: 16px; }
 .boards-group header div { flex: 1; min-width: 0; }
@@ -514,6 +539,7 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
   .plus, .sheet-card button, .boards-list button, .edit, #keys button { transition: background-color 0.15s; }
   body:not([data-touch]) {
     & :is(.pill, .selection, .menu) button:enabled:hover, & #find > button:enabled:hover, & :is(#keys, .boards-list) button:hover, & .edit:hover { background-color: var(--press); }
+    & #to-new:hover { background-image: linear-gradient(var(--press), var(--press)); }
     & .menu button.hot:hover, & :is(.sheet-buttons, .sheet-choices) button:hover { background-color: var(--press-on); }
     & .plus:not(.pressed):hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
     & .sheet-buttons .strong:hover { background-color: color-mix(in srgb, var(--accent-fill) 88%, var(--ink)); }
