@@ -59,8 +59,8 @@ export const emptyState = (): StoreState => ({
 });
 
 /** `s` as a tab has it that follows the one with the boards: no more than what shows, that tab for its server. */
-export const followed = ({ server, space, secret, invitedName, records }: StoreState): StoreState => ({
-  ...emptyState(), server, space, secret, invitedName,
+export const followed = ({ server, space, secret, invitedName, records, unseen }: StoreState): StoreState => ({
+  ...emptyState(), server, space, secret, invitedName, unseen: { ...unseen },
   records: Object.fromEntries(Object.entries(records).map(([id, { current }]) => [id, { base: current, version: 1, current }])),
 });
 
