@@ -50,6 +50,7 @@ enum SelfTest {
     case "list-windows": MainActor.assumeIsolated { listWindows(d) }
     case "board-list": MainActor.assumeIsolated { boardList(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
+    case "new-cards": MainActor.assumeIsolated { newCards(d) }
     case "find-back": findBack(d)
     case "undo-follow": MainActor.assumeIsolated { undoFollow(d) }
     case "lane-line": MainActor.assumeIsolated { laneLine(d) }
@@ -2464,6 +2465,110 @@ extension SelfTest {
       }
     }
     override func stopLoading() {}
+  }
+
+  /// What someone else added while the app was closed is marked on the board, as large at any zoom, counted in the list
+  /// and led to by the button at the board's foot; a card is seen after a second in view, in the window with the keys,
+  /// and is new in no other window then, but stays marked there until one selects it or leaves the app.
+  @MainActor fileprivate static func newCards(_ d: Driver) {
+    let name = "new-cards"
+    skipUnlessVisible(name, d)
+    // a locked screen has no key window
+    var key: NSWindow? = d.window
+    let method = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!
+    method_setImplementation(method, imp_implementationWithBlock({ $0 === key } as @convention(block) (AnyObject) -> Bool))
+    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID()
+    let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Here before")]))
+    let other = store.createBoard(title: "Other")
+    func add(_ card: String, _ x: Double, _ y: Double, to board: String) -> Incoming {
+      var r = Records.card(Card(id: card, x: x, y: y, text: "By Ida"), board: board, order: "a5")
+      r.fields["by"] = .string("Ida")
+      return Incoming(id: card, version: 1, record: r)
+    }
+    store.merge([add(near, 0, 240, to: id), add(far, 6000, 0, to: id), add(last, 12000, 0, to: id), add(newID(), 0, 0, to: other)])
+    Library.shared.places[id] = Place(x: 120, y: 120, zoom: 1)
+    guard let first = Library.shared.open(id), let second = Library.shared.open(id, in: nil) else { finish(name, "the board does not open") }
+    key = first.window
+    let a = Driver(first), b = Driver(second)
+    func button(_ d: Driver) -> NewCardsButton { d.wc.board!.unseen.button }
+    func check(_ what: String, _ d: Driver, marked: Set<String>, button says: String?, row: String?) {
+      if d.canvas.fresh != marked { finish(name, "\(what): \(d.canvas.fresh.count) cards are marked, not \(marked.count)") }
+      let b = button(d), shown = b.alphaValue > 0.5 && !b.isHidden ? b.title : nil
+      if shown != says { finish(name, "\(what): the button says \(shown ?? "nothing"), not \(says ?? "nothing")") }
+      if store.news(on: id) != row { finish(name, "\(what): the list says \(store.news(on: id) ?? "nothing"), not \(row ?? "nothing")") }
+    }
+    /// How large the mark of `card` is on the screen.
+    func tag(_ d: Driver, _ card: String) -> CGSize? {
+      guard let l = d.canvas.cardLayers[card]?.sublayers?.first(where: { $0 is CATextLayer }) else { return nil }
+      return CGSize(width: l.frame.width * d.canvas.zoom, height: l.frame.height * d.canvas.zoom)
+    }
+    var size = CGSize.zero
+    let steps: [(Double, @MainActor () -> Void)] = [
+      (0.6, {
+        check("just opened", a, marked: [near, far, last], button: "2 new", row: "3 new")
+        let says = (a.canvas.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() }
+        if says.filter({ $0 == "New, By Ida" }).count != 3 { finish(name, "VoiceOver hears \(says)") }
+        first.listShown = true
+        guard let t = tag(a, near) else { finish(name, "no mark on the card in view") }
+        size = t
+        shot(a, "opened")
+        // the other window has another part of the board in view
+        second.place(origin: NSPoint(x: 5800, y: -200), zoom: 1)
+      }),
+      (1.2, {
+        check("after a second", a, marked: [near, far, last], button: "2 new", row: "2 new")
+        check("the other window, without the keys", b, marked: [far, last], button: "1 new", row: "2 new")
+        key = second.window
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: second.window)
+      }),
+      (1.6, {
+        check("the other window, with the keys", b, marked: [far, last], button: "1 new", row: "1 new")
+        check("what was seen in the other window", a, marked: [near, last], button: "1 new", row: "1 new")
+        key = first.window
+        a.wc.board?.place(origin: NSPoint(x: -200, y: -200), zoom: 0.6)
+        a.canvas.layoutCards()
+        let t = tag(a, near) ?? .zero
+        if abs(t.width - size.width) > 0.5 || abs(t.height - size.height) > 0.5 { finish(name, "the mark is \(t) at 60 %, \(size) at 100 %") }
+        a.canvas.presence.taken = [near: Person(device: "AA", name: "Ida")]
+      }),
+      (0.3, {
+        shot(a, "held")
+        a.canvas.presence.taken = [:]
+        a.canvas.beginEdit(near)
+      }),
+      (0.5, {
+        check("writing", a, marked: [near, last], button: nil, row: "1 new")
+        a.canvas.endEditing()
+        a.canvas.selection = [near]
+      }),
+      (0.5, {
+        check("the marked card selected", a, marked: [last], button: nil, row: "1 new")
+        a.canvas.selection = []
+        a.wc.board?.find(.showFindInterface)
+      }),
+      (0.5, {
+        check("finding", a, marked: [last], button: nil, row: "1 new")
+        a.wc.board?.find(.hideFindInterface)
+      }),
+      (0.5, {
+        check("Find closed", a, marked: [last], button: "1 new", row: "1 new")
+        a.window.makeFirstResponder(a.canvas)
+        button(a).performClick(nil)
+      }),
+      (3, {
+        check("led to the last", a, marked: [last], button: nil, row: nil)
+        let c = a.canvas.doc(a.canvas.frontRect(a.board.card(last)!)), v = a.canvas.showing
+        if abs(c.midX - v.midX) > 2 || abs(c.midY - v.midY) > 2 { finish(name, "the button led to \(v), the card is at \(c)") }
+        if a.window.firstResponder !== a.canvas { finish(name, "the button took the keyboard") }
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+        check("out of the app", a, marked: [], button: nil, row: nil)
+        finish(name, nil)
+      }),
+    ]
+    func next(_ i: Int) {
+      d.later(steps[i].0) { MainActor.assumeIsolated { steps[i].1(); if i + 1 < steps.count { next(i + 1) } } }
+    }
+    next(0)
   }
 
   /// A board opened where it was left goes to its cards when they turn out, with its first sync, to have been moved

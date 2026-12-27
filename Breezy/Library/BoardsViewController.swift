@@ -110,6 +110,7 @@ import BreezyKit
     nc.addObserver(self, selector: #selector(reload), name: .boardsChanged, object: nil)
     nc.addObserver(self, selector: #selector(updateStatus), name: .syncStatusChanged, object: nil)
     nc.addObserver(self, selector: #selector(showPeople), name: .peopleChanged, object: nil)
+    nc.addObserver(self, selector: #selector(showNews), name: .newsChanged, object: nil)
     reload()
   }
 
@@ -214,11 +215,16 @@ import BreezyKit
   }
 
   /// Each shown board row's people, in place, so that a title being renamed keeps its field editor.
-  @objc private func showPeople() {
+  @objc private func showPeople() { eachBoard { cell, id, group in cell.initials = people(on: id, in: group) } }
+
+  /// Each shown board row's word of what is new on it, in place too.
+  @objc private func showNews() { eachBoard { cell, id, group in cell.new.word = group.store.news(on: id) ?? "" } }
+
+  private func eachBoard(_ show: (BoardCell, String, Spaces.Group) -> Void) {
     for i in 0..<outline.numberOfRows {
       guard let row = outline.item(atRow: i) as? Row, let b = row.board,
             let cell = outline.view(atColumn: 0, row: i, makeIfNecessary: false) as? BoardCell else { continue }
-      cell.initials = people(on: b.id, in: row.group)
+      show(cell, b.id, row.group)
     }
   }
 
@@ -258,16 +264,22 @@ import BreezyKit
     cell.addSubview(field)
     cell.textField = field
     let people = cell.people
-    if let b = row.board { cell.initials = self.people(on: b.id, in: row.group) }
-    people.translatesAutoresizingMaskIntoConstraints = false
+    if let b = row.board {
+      cell.initials = self.people(on: b.id, in: row.group)
+      cell.new.word = row.group.store.news(on: b.id) ?? ""
+    }
     people.setContentCompressionResistancePriority(.required, for: .horizontal)
-    cell.addSubview(people)
+    let end = NSStackView(views: [people, cell.new])
+    end.spacing = 4
+    end.setHuggingPriority(.required, for: .horizontal)
+    end.translatesAutoresizingMaskIntoConstraints = false
+    cell.addSubview(end)
     NSLayoutConstraint.activate([
       field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
-      field.trailingAnchor.constraint(equalTo: people.leadingAnchor, constant: -4),
-      people.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+      field.trailingAnchor.constraint(equalTo: end.leadingAnchor, constant: -4),
+      end.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
       field.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-      people.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+      end.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
     ])
     return cell
   }
@@ -470,9 +482,10 @@ final class BoardList: NSOutlineView {
   }
 }
 
-/// A row of the list: its title and, for a board, the initials of whoever is on it.
+/// A row of the list: its title and, for a board, the initials of whoever is on it and what is new there.
 private final class BoardCell: NSTableCellView {
   let people = NSTextField(labelWithString: "")
+  let new = NewTagView()
   var initials = NSAttributedString() { didSet { showInitials() } }
   override var backgroundStyle: NSView.BackgroundStyle { didSet { showInitials() } }
 
@@ -483,5 +496,7 @@ private final class BoardCell: NSTableCellView {
       s.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: NSRange(location: 0, length: s.length))
     }
     people.attributedStringValue = s
+    // empty, it would take room from the title still
+    people.isHidden = s.length == 0
   }
 }
