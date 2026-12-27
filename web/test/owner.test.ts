@@ -741,17 +741,29 @@ test("a phone's page out of sight gives the boards to one only shown, and loads 
   assert.deepEqual([a.events, b.events], [["saved", "handed over"], []]);
 });
 
-test("a phone's page in sight keeps the boards from one only shown, which is told at once, and gives them as it is asked for", async (t) => {
+test("a phone's page in sight keeps the boards from one only shown, which is told after 2 s, and gives them as it is asked for", async (t) => {
   const { a, b } = await phones(t);
   a.idle = false;
   b.useHere(true);
-  await pass(t, 50);
+  await pass(t, 1900);
+  assert.deepEqual([a.events, b.owns, b.events], [[], false, []]);
+  await pass(t, 200);
   assert.deepEqual([a.events, b.owns, b.events], [[], false, ["kept"]]);
   await pass(t, 5000);
   assert.deepEqual([a.events, b.owns, b.events], [[], false, ["kept"]]);
   b.useHere();
   await pass(t, 50);
   assert.deepEqual([a.events, b.owns], [["saved", "handed over"], true]);
+});
+
+test("a phone's page gives the boards to one only shown as it goes out of sight up to 2 s later, as on Android", async (t) => {
+  const { a, b } = await phones(t);
+  a.idle = false;
+  b.useHere(true);
+  await pass(t, 1200);
+  a.idle = true;
+  await pass(t, 550);
+  assert.deepEqual([a.events, b.owns, b.events], [["saved", "handed over"], true, []]);
 });
 
 test("a phone's page the system froze is stolen from after 2 s, by one only shown too, and loads again as it wakes", async (t) => {

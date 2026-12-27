@@ -44,8 +44,8 @@ interface Message<Goods> {
  *
  * On a `phone` the page that gives the boards doesn't stay but loads again, and waits. One that asks `soft` asks on as
  * well, and steals from an owner that says nothing, as phones freeze pages out of sight: one in sight says that it keeps
- * them. That, or another page getting them first, is told by `kept`, and nothing more is asked, or two pages in sight
- * would pass them to and fro.
+ * them. One still in sight after TAKE_MS, or another page getting them first, is told by `kept`, and nothing more is
+ * asked, or two pages in sight would pass them to and fro.
  *
  * A tab opens the boards only once its `stamp` is written. If that fails it lets the lock go, for a tab that waits, and
  * waits itself, `failed`; it tries again only as it is asked to, or two such tabs would pass the lock to and fro.
@@ -138,7 +138,8 @@ export function ownBoards<Goods = never>({
           kept();
         };
         channel.onmessage = ({ data }: MessageEvent<Message<Goods>>) => {
-          if (data.keeps === me) return refused();
+          // on Android the page left is in sight for a while still as this one is shown
+          if (data.keeps === me) return kepts++ < ASKS ? void (n = 0) : refused();
           if (data.saves === me && patience > 0) n = 0;
           if (!data.take) return;
           if (data.take !== me) {
@@ -156,9 +157,11 @@ export function ownBoards<Goods = never>({
         let wants = false;
         /** How often it has asked since it began or was last told to wait, and how often more it lets itself be told. */
         let n = 0, patience = 0;
+        /** How often it was told since that the owner is in sight. */
+        let kepts = 0;
         const askOn = (soft: boolean) => {
           clearInterval(asking);
-          [n, patience] = [0, PATIENCE_MS / TAKE_MS * ASKS];
+          [n, patience, kepts] = [0, PATIENCE_MS / TAKE_MS * ASKS, 0];
           const want = () => {
             // frozen meanwhile, it can't have heard an answer
             if (phone && performance.now() - asked > TAKE_MS) n = 0;

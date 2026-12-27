@@ -141,6 +141,24 @@ phone("of two pages in sight on a phone the one gone to has the boards, and they
   assert.deepEqual([await kept(a, "loads"), await kept(b, "loads")], ["2", "2"]);
 });
 
+phone("a phone's page shown without the focus takes the boards once the one left is out of sight, a second later as on Android, asking nothing", async (a, another) => {
+  await newCard(a, "written in a");
+  await sight(a, false);
+  const b = await another();
+  await boardIn(b);
+  await loads(a, 2);
+  await newCard(b, "written in b");
+  await a.evaluate(() => sessionStorage.setItem("test.beside", "1"));
+  await sight(a, true);
+  await a.waitForTimeout(1000);
+  await sight(b, false);
+  await boardIn(a);
+  await shows(a, ["written in a", "written in b"]);
+  await a.waitForTimeout(3500);
+  assert.deepEqual([await kept(a, "loads"), await kept(b, "loads")], ["2", "2"]);
+  assert.deepEqual([await kept(a, "said"), await kept(b, "said")], [null, null]);
+});
+
 phone("two pages in sight that both say they are in focus don't pass the boards to and fro", async (a, another) => {
   const b = await another();
   await boardIn(b);
