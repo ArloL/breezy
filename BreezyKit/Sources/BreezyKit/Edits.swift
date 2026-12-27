@@ -2,6 +2,7 @@ import Foundation
 
 /// Where everything but the dragged cards stood when a drag began.
 public struct Layout: Equatable, Sendable {
+  public var cardX: [String: Double]
   public var cardY: [String: Double]
   public var laneH: [String: Double]
 }

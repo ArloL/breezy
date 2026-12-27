@@ -151,12 +151,12 @@ public final class BoardBinding {
       for i in b.lanes.indices where ids.contains(b.lanes[i].id) { b.lanes[i].h = old[b.lanes[i].id]![0] }
     }
     var settled = shown
-    restack?(&settled)
+    stack(&settled)
     // each place written may put another card out of order
     while !stale.isEmpty {
       var now = shown
       back(&now, stale)
-      restack?(&now)
+      stack(&now)
       if now == settled { break }
       let to = places(now), moved = stale.filter { to[$0] != at[$0] }
       let off = moved.isEmpty ? stale : moved
@@ -181,7 +181,7 @@ public final class BoardBinding {
     // as others have it, not grown by what is typed here, for an undo to go back to
     var start = theirs
     start.cards = theirs.cards.compactMap { c in c.id != open ? c : was.map { Card(id: open, x: c.x, y: c.y, w: $0.w, text: $0.text, notes: $0.notes, color: $0.color) } }
-    restack?(&start)
+    stack(&start)
     let around = start
     keep(open, in: &start, raw: theirs)
     var began = start
@@ -189,7 +189,7 @@ public final class BoardBinding {
       // one made here stands there too, empty
       began = theirs
       began.setText(open, "")
-      restack?(&began)
+      stack(&began)
       keep(open, in: &began, raw: theirs, unsent: true)
     }
     let b = stored(open: open)
@@ -232,7 +232,7 @@ public final class BoardBinding {
     waiting = nil
     let now = store.board(id)
     var b = now
-    restack?(&b)
+    stack(&b)
     // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
     kept = taken().filter { $0 != open }.sorted()
     for held in kept { keep(held, in: &b, raw: now) }
@@ -241,6 +241,13 @@ public final class BoardBinding {
     if let open { keep(open, in: &b, raw: now, unsent: model.gestureStartBoard.map { $0.card(open) == nil } ?? false) }
     raw = now
     return b
+  }
+
+  /// Stacks `b`, a card being written in, here or there, staying where it is across though a lane grows over it.
+  private func stack(_ b: inout Board) {
+    let held = taken(), open = editing(), was = b.cards.filter { $0.id == open || held.contains($0.id) }
+    restack?(&b)
+    for c in was { if let i = b.cardIndex(c.id) { b.cards[i].x = c.x } }
   }
 
   /// Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`.
@@ -252,7 +259,7 @@ public final class BoardBinding {
     if let i = b.cardIndex(open), let l = model.board.lanes.first(where: { $0.rect.takes(b.cards[i].rect(height: 0)) }).flatMap({ b.lane($0.id) }),
        b.cards[i].y > l.y + l.h - Metrics.grid {
       b.cards[i].y = l.y + l.h - Metrics.grid
-      restack?(&b)
+      stack(&b)
     }
     // one made here is below what others were writing then
     var was = model.board
@@ -260,7 +267,7 @@ public final class BoardBinding {
     // and where a card another has not finished stands, the live layer tells, until what they pushed of it is pulled
     let theirs = unsent ? [] : shown().cards.filter { $0.id != open && was.card($0.id) == nil }
     b.keepPlace(of: open, raw: now, was: was, unsent: unsent, live: Dictionary(theirs.map { ($0.id, $0.y) }) { a, _ in a })
-    restack?(&b)
+    stack(&b)
   }
 }
 

@@ -1,0 +1,17 @@
+[
+  { "name": "a loose card below a lane's end, once a card let go in the lane makes it grow over it",
+    "lanes": [[0, 0, 288, 240]], "cards": {"a": [24, 72], "b": [24, 144], "loose": [80, 240], "n": [600, 72]}, "drag": ["n", 20, 200],
+    "want": {"a": [24, 72], "b": [24, 144], "loose": [24, 288], "n": [24, 216]}, "h": [360] },
+  { "name": "two loose cards, the second reached only by what the first makes the lane grow",
+    "lanes": [[0, 0, 288, 240]], "cards": {"a": [24, 72], "b": [24, 144], "loose": [80, 240], "next": [-40, 312], "n": [600, 72]}, "drag": ["n", 20, 200],
+    "want": {"a": [24, 72], "b": [24, 144], "loose": [24, 288], "n": [24, 216], "next": [24, 360]}, "h": [432] },
+  { "name": "a loose card below the second column of a wide lane, into that column",
+    "lanes": [[0, 0, 552, 240]], "cards": {"a": [18, 72], "b": [18, 144], "loose": [330, 252], "n": [912, 72]}, "drag": ["n", 20, 200],
+    "want": {"a": [18, 72], "b": [18, 144], "loose": [294, 72], "n": [18, 216]}, "h": [288] },
+  { "name": "a loose card beside the end of a lane that does not take it in stays",
+    "lanes": [[0, 0, 288, 240]], "cards": {"a": [24, 72], "b": [24, 144], "loose": [180, 240], "n": [600, 72]}, "drag": ["n", 20, 200],
+    "want": {"a": [24, 72], "b": [24, 144], "loose": [180, 240], "n": [24, 216]}, "h": [288] },
+  { "name": "cards a lane was laid over keep where they are across, the one it then grows over does not",
+    "lanes": [[0, 0, 288, 240]], "cards": {"a": [60, 72], "b": [-20, 144], "loose": [80, 240], "n": [600, 72]}, "drag": ["n", 20, 200],
+    "want": {"a": [60, 72], "b": [-20, 144], "loose": [24, 288], "n": [24, 216]}, "h": [360] }
+]

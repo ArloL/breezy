@@ -167,12 +167,12 @@ export class Binding {
       for (const l of b.lanes) if (put.has(l.id)) l.h = Number(old.get(l.id));
     };
     const settled = structuredClone(shown);
-    this.restack(settled);
+    this.stack(settled);
     // each place written may put another card out of order
     while (stale.length) {
       const now = structuredClone(shown);
       back(now, stale);
-      this.restack(now);
+      this.stack(now);
       if (JSON.stringify(now) === JSON.stringify(settled)) break;
       const to = places(now), moved = stale.filter((id) => to.get(id) !== at.get(id)), off = new Set(moved.length ? moved : stale);
       back(was, [...off]);
@@ -201,7 +201,7 @@ export class Binding {
     const before = (c?: Card) => {
       const b = structuredClone(raw);
       b.cards = b.cards.flatMap((x) => (x.id !== id ? x : c ? { ...c, x: x.x, y: x.y } : []));
-      this.restack(b);
+      this.stack(b);
       return b;
     };
     const around = before(was), began = was ? structuredClone(around) : before({ ...now, text: "" });
@@ -249,7 +249,7 @@ export class Binding {
   stored(open = ""): Board {
     this.waiting = null;
     const raw = this.store.board(this.id), b = structuredClone(raw);
-    this.restack(b);
+    this.stack(b);
     // a card someone else has stays between the cards it is between here, as on their screen: no place is written for it
     this.kept = [...this.taken()].filter((id) => id !== open).sort();
     for (const id of this.kept) this.keep(b, raw, id);
@@ -258,6 +258,13 @@ export class Binding {
     this.keep(b, raw, open, !!open && !!this.model.start && !R.card(this.model.start, open));
     this.raw = raw;
     return b;
+  }
+
+  /** Stacks `b`, a card being written in, here or there, staying where it is across though a lane grows over it. */
+  private stack(b: Board) {
+    const held = this.taken(), open = this.editing(), at = b.cards.filter((c) => c.id === open || held.has(c.id)).map((c) => [c, c.x] as const);
+    this.restack(b);
+    for (const [c, x] of at) c.x = x;
   }
 
   /** Puts card `open` between the cards it is between here in `b`, stacked from the store's `raw`. */
@@ -269,7 +276,7 @@ export class Binding {
     // written below the others, it may lie past the end the lane has until the edit's
     if (l && c.y > l.y + l.h - R.GRID) {
       c.y = l.y + l.h - R.GRID;
-      this.restack(b);
+      this.stack(b);
     }
     const { board, beside } = this.model;
     // one made here is below what others were writing then
@@ -277,6 +284,6 @@ export class Binding {
     // and where a card another has not finished stands, the live layer tells, until what they pushed of it is pulled
     const theirs = unsent ? [] : this.shown().cards.filter((x) => x.id !== open && !R.card(before, x.id));
     keepPlace(b, raw, before, open, unsent, new Map(theirs.map((x) => [x.id, x.y])));
-    this.restack(b);
+    this.stack(b);
   }
 }

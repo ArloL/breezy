@@ -158,6 +158,7 @@ export interface Carried {
 
 /** Where everything not held stood when a drag began. */
 export interface Layout {
+  cardX: Map<string, number>;
   cardY: Map<string, number>;
   laneH: Map<string, number>;
 }
@@ -497,8 +498,10 @@ export function pile(b: Board, id: string, heightOf: HeightOf): string[] {
 
 /** Where everything but cards `excluding` stands, for a drag's room, or for typing to be taken back to. */
 export function layout(b: Board, excluding: ReadonlySet<string> = new Set()): Layout {
+  const cards = b.cards.filter((c) => !excluding.has(c.id));
   return {
-    cardY: new Map(b.cards.filter((c) => !excluding.has(c.id)).map((c) => [c.id, c.y])),
+    cardX: new Map(cards.map((c) => [c.id, c.x])),
+    cardY: new Map(cards.map((c) => [c.id, c.y])),
     laneH: new Map(b.lanes.map((l) => [l.id, l.h])),
   };
 }
@@ -562,6 +565,8 @@ interface Box {
   held: boolean;
   /** How far past a lane's end it may begin, for `inLane`: a held card right below, but none that is over another lane. */
   past: number;
+  /** Loose until the lane grew over it. */
+  taken?: boolean;
 }
 
 function compare(a: number[], b: number[]) {
@@ -586,7 +591,8 @@ function column(l: Lane, r: Rect) {
  * below the next one's; lanes grow to fit.
  * Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
  * keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the one
- * the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from where they
+ * the drag holds them by, that are over no lane go into its lane with it. One a lane grows over is centred in the column
+ * under it, once: grown, the lane has it where it is stored. With `base` the others start from where they
  * stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on are others', and do
  * not float up from where they are.
  */
@@ -596,7 +602,7 @@ export function settle(
   { held = new Set(), base = null, land = false, own = Infinity, lead }: { held?: ReadonlySet<string>; base?: Layout | null; land?: boolean; own?: number; lead?: string } = {},
 ) {
   if (base) {
-    for (const c of b.cards) if (base.cardY.has(c.id)) c.y = base.cardY.get(c.id)!;
+    for (const c of b.cards) if (base.cardY.has(c.id)) [c.x, c.y] = [base.cardX.get(c.id)!, base.cardY.get(c.id)!];
     for (const l of b.lanes) if (base.laneH.has(l.id)) l.h = base.laneH.get(l.id)!;
   }
   const boxes = b.cards.map((c, index): Box => {
@@ -612,6 +618,7 @@ export function settle(
       const leads = by && !done.has(by.index) && inLane(l, by.rect, by.past);
       const inside = boxes.filter((x) => !done.has(x.index) && (inLane(l, x.rect, x.past) || (leads && along(x))));
       if (inside.length === members.length) break;
+      if (members.length) for (const x of inside) x.taken ||= !members.includes(x);
       members = inside;
       const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
       const key = (x: Box) =>
@@ -619,7 +626,7 @@ export function settle(
       members.sort((p, q) => compare(key(p), key(q)));
       const placed: Rect[] = [];
       for (const x of members) {
-        const r = { ...x.rect, x: x.held ? column(l, x.rect) : x.rect.x, y: Math.max(l.y + STACK_TOP, x.index < own ? -Infinity : x.rect.y) };
+        const r = { ...x.rect, x: x.held || x.taken ? column(l, x.rect) : x.rect.x, y: Math.max(l.y + STACK_TOP, x.index < own ? -Infinity : x.rect.y) };
         for (const p of placed) if (sharesColumn(p, r)) r.y = Math.max(r.y, lineBelow(p));
         placed.push(r);
         if (!x.held || land) Object.assign(b.cards[x.index], { x: r.x, y: r.y });

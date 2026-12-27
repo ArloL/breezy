@@ -19,8 +19,10 @@ public struct Beside {
 extension Board {
   /// Where everything but cards `ids` stands, for a drag's `Room`, or for typing to be taken back to.
   public func layout(excluding ids: Set<String> = []) -> Layout {
-    Layout(
-      cardY: Dictionary(uniqueKeysWithValues: cards.filter { !ids.contains($0.id) }.map { ($0.id, $0.y) }),
+    let others = cards.filter { !ids.contains($0.id) }
+    return Layout(
+      cardX: Dictionary(uniqueKeysWithValues: others.map { ($0.id, $0.x) }),
+      cardY: Dictionary(uniqueKeysWithValues: others.map { ($0.id, $0.y) }),
       laneH: Dictionary(uniqueKeysWithValues: lanes.map { ($0.id, $0.h) })
     )
   }
@@ -62,7 +64,7 @@ extension Board {
     let made = Set(theirs.filter { was?.card($0.id) == nil }.map(\.id))
     let moved = Set(theirs.filter { c in was?.card(c.id).map { $0.x != c.x || $0.y != c.y } == true }.map(\.id))
     func keep(_ part: Board) {
-      for c in part.cards where !moved.contains(c.id) && !made.contains(c.id) { cards[cardIndex(c.id)!].y = c.y }
+      for c in part.cards where !moved.contains(c.id) && !made.contains(c.id) { (cards[cardIndex(c.id)!].x, cards[cardIndex(c.id)!].y) = (c.x, c.y) }
       for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
     }
     // copies of theirs, which stay as they show
@@ -109,12 +111,13 @@ extension Board {
   /// centre below the next one's; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
   /// keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the
-  /// one the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from
-  /// where they stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on
+  /// one the drag holds them by, that are over no lane go into its lane with it. One a lane grows over is centred in
+  /// the column under it, once: grown, the lane has it where it is stored. With `base` the others start from where they
+  /// stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on
   /// are others', and do not float up from where they are.
   mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false, own: Int = .max, lead: String? = nil) {
     if let base {
-      for i in cards.indices { if let y = base.cardY[cards[i].id] { cards[i].y = y } }
+      for i in cards.indices { if let y = base.cardY[cards[i].id] { (cards[i].x, cards[i].y) = (base.cardX[cards[i].id]!, y) } }
       for i in lanes.indices { if let h = base.laneH[lanes[i].id] { lanes[i].h = h } }
     }
     struct Box {
@@ -123,6 +126,8 @@ extension Board {
       var held: Bool
       /// How far past a lane's end it may begin, for `takes`: a held card right below, but none that is over another lane.
       var past: Double
+      /// Loose until the lane grew over it.
+      var taken = false
     }
     let boxes = cards.indices.map { i in
       let rect = cards[i].rect(height: heightOf(cards[i].id)), h = held.contains(cards[i].id)
@@ -139,8 +144,12 @@ extension Board {
         func along(_ x: Box) -> Bool {
           x.held && x.rect.sharesColumn(with: by!.rect) && !lanes.contains { $0.rect.takes(x.rect, past: x.past) }
         }
-        let inside = boxes.filter { !done.contains($0.index) && (area.takes($0.rect, past: $0.past) || (leads && along($0))) }
+        var inside = boxes.filter { !done.contains($0.index) && (area.takes($0.rect, past: $0.past) || (leads && along($0))) }
         if inside.count == members.count { break }
+        if !members.isEmpty {
+          let was = Set(members.filter { !$0.taken }.map(\.index))
+          for i in inside.indices { inside[i].taken = !was.contains(inside[i].index) }
+        }
         members = inside
         let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }
         func key(_ b: Box) -> (Double, Int, Double, Int) {
@@ -149,7 +158,7 @@ extension Board {
         }
         var placed: [Rect] = []
         for b in members.sorted(by: { key($0) < key($1) }) {
-          let x = b.held ? lanes[li].column(for: b.rect) : b.rect.x
+          let x = b.held || b.taken ? lanes[li].column(for: b.rect) : b.rect.x
           var y = max(lanes[li].y + Metrics.stackTop, b.index < own ? -.infinity : b.rect.y)
           for p in placed where p.sharesColumn(with: Rect(x: x, y: 0, w: b.rect.w, h: 0)) { y = max(y, p.lineBelow) }
           let r = Rect(x: x, y: y, w: b.rect.w, h: b.rect.h)
