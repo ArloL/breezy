@@ -1063,6 +1063,41 @@ extension SelfTest {
     let menuItems = Dictionary(uniqueKeysWithValues: ["Edit Card", "Up", "Down", "Left", "Right"].map { ($0, menu($0)) })
     func move(_ key: Int) { d.key(String(UnicodeScalar(key)!), code: 0, mods: [.command, .control]) }
 
+    /// Home and End, as the list has them: to where what is on the board starts and ends, the selection staying.
+    func ends() {
+      let rects = d.board.cards.map(d.canvas.drawnRect) + d.board.lanes.map(\.rect)
+      let first = NSPoint(x: rects.map(\.x).min()!, y: rects.map(\.y).min()!)
+      let last = NSPoint(x: rects.map { $0.x + $0.w }.max()!, y: rects.map { $0.y + $0.h }.max()!)
+      let kept = d.canvas.selection
+      func press(_ code: UInt16, _ mods: NSEvent.ModifierFlags = []) {
+        d.key(code == 115 ? "\u{F729}" : "\u{F72B}", code: code, mods: mods.union(.function))
+      }
+      func seen(_ p: NSPoint) -> Bool { d.canvas.visibleRect.insetBy(dx: -1, dy: -1).contains(p) }
+      press(115)
+      d.later(1) { MainActor.assumeIsolated {
+        let v = d.canvas.visibleRect
+        check(abs(first.x - v.minX - 16) < 2 && abs(first.y - v.minY - 16) < 2, "Home showed \(v), the first is at \(first)")
+        press(119)
+        d.later(1) { MainActor.assumeIsolated {
+          let v = d.canvas.visibleRect
+          check(abs(v.maxX - last.x - 16) < 2 && abs(v.maxY - last.y - 16) < 2, "End showed \(v), the last is at \(last)")
+          check(d.canvas.selection == kept, "Home and End left \(d.canvas.selection) selected")
+          press(115, .shift)
+          d.later(1) { MainActor.assumeIsolated {
+            check(d.canvas.visibleRect == v, "⇧Home moved the board")
+            d.canvas.selection = ["a"]
+            keys(enter)
+            press(115)
+            d.later(1) { MainActor.assumeIsolated {
+              check(d.canvas.editing?.id == "a" && !seen(first), "Home while a card is written showed \(d.canvas.visibleRect)")
+              keys(esc)
+              finish(name, nil)
+            } }
+          } }
+        } }
+      } }
+    }
+
     d.wc.place(origin: NSPoint(x: -20, y: -20), zoom: 1)
     d.wc.listShown = true
     d.later(0.6) { MainActor.assumeIsolated {
@@ -1131,7 +1166,7 @@ extension SelfTest {
         guard let made = d.board.cards.first(where: { !had.contains($0.id) }) else { finish(name, "⇧⌘N made no card") }
         check(made.text == "New", "the new card reads “\(made.text)”")
         selected([made.id], "⇧⌘N")
-        finish(name, nil)
+        ends()
       } }
     } }
   }

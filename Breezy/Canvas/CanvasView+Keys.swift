@@ -27,6 +27,8 @@ extension CanvasView {
         if (core.selectedCard ?? core.lost) == nil { return }
       }
       if let way = Self.arrows[event.keyCode] { return step(way, extend: mods.contains(.shift)) }
+      // Home and End, as in the list of boards
+      if [115, 119].contains(event.keyCode), mods.isEmpty, drag == nil { return scroll(toEnd: event.keyCode == 119) }
       if event.keyCode == 48 { return window!.tab(from: self, event) }
       if [36, 76].contains(event.keyCode), mods.isEmpty, canWrite { return write(at: event.timestamp) }
       let dragging = drag != nil
@@ -55,6 +57,19 @@ extension CanvasView {
     guard let id = core.step(way, extend: extend, in: view) else { return }
     show(id)
     say(id)
+  }
+
+  /// To where what is on the board starts, or ends; the selection stays.
+  private func scroll(toEnd: Bool) {
+    let b = shown, rects = b.cards.map(drawnRect) + b.lanes.map(\.rect)
+    guard !rects.isEmpty else { return }
+    follow("key") { area, z in
+      let pad = 16.0
+      guard toEnd else {
+        return Vector(dx: area.x + pad - rects.map(\.x).min()! * z, dy: area.y + pad - rects.map(\.y).min()! * z)
+      }
+      return Vector(dx: area.x + area.w - pad - rects.map { $0.x + $0.w }.max()! * z, dy: area.y + area.h - pad - rects.map { $0.y + $0.h }.max()! * z)
+    }
   }
 
   /// Tab and ⇧Tab bring the keyboard here, and something is selected to begin from.
