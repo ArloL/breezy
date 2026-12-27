@@ -154,6 +154,7 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
   const runs = setInterval(() => { while (relay.queue.length) relay.queue.shift()!(); }, 5);
   const web = createServer(async (req, res) => {
     const url = new URL(req.url!, from);
+    if (url.pathname === "/elsewhere") return void res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>elsewhere</title>");
     if (url.pathname !== "/sync.php") {
       const got = await fetch(url);
       return void res.writeHead(got.status, { "Content-Type": got.headers.get("Content-Type") ?? "" }).end(Buffer.from(await got.arrayBuffer()));
@@ -166,7 +167,7 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
   try {
     await once(web, "listening");
     const at = `http://localhost:${(web.address() as AddressInfo).port}/`;
-    await page.goto(`${at}blank`);
+    await page.goto(`${at}elsewhere`);
     const invite = await page.evaluate(async (server) => {
       const { Spaces } = (await import("/sync/spaces.js" as string)) as typeof import("../../web/sync/spaces.ts");
       const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
@@ -186,20 +187,26 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
   }
 }
 
-for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as const) for (const made of [false, true]) test(`what was written in a ${made ? "new " : ""}card reaches the partner though its tab is ${way} with the card open, and is there once after, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board, relay) => {
-  const page = await a.context().newPage(), next = await a.context().newPage();
-  for (const p of [page, next]) p.setDefaultTimeout(10_000);
+const openShared = async (page: Page, at: string) => {
   await page.goto(at);
   await page.locator(".boards-list .open", { hasText: "Shared" }).click();
   await page.waitForSelector(".cards .card");
+};
+/** Writes " too" after what the shared board's card says, and leaves it open. */
+const writeOn = async (page: Page) => {
+  const b = (await page.locator(".cards > .card").boundingBox())!;
+  await doubleClick(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  await page.waitForSelector(".card.editing");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" too");
+};
+
+for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as const) for (const made of [false, true]) test(`what was written in a ${made ? "new " : ""}card reaches the partner though its tab is ${way} with the card open, and is there once after, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board, relay) => {
+  const page = await a.context().newPage(), next = await a.context().newPage();
+  for (const p of [page, next]) p.setDefaultTimeout(10_000);
+  await openShared(page, at);
   if (made) await newCard(page, "written too");
-  else {
-    const b = (await page.locator(".cards > .card").boundingBox())!;
-    await doubleClick(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
-    await page.waitForSelector(".card.editing");
-    await page.keyboard.press("End");
-    await page.keyboard.type(" too");
-  }
+  else await writeOn(page);
   const want = made ? ["written", "written too"] : ["written too"];
   await page.waitForTimeout(1500);
   assert.ok(relay.sockets.some((s) => s.holds.length), "the card is held");
@@ -207,7 +214,7 @@ for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as 
   await partner.engine.sync();
   assert.deepEqual(has(), ["written"], "not pushed while it is written in");
   if (way === "closed") await page.close({ runBeforeUnload: true });
-  else await page.evaluate(() => void Object.assign(document.createElement("a"), { href: "/version.json" }).click());
+  else await page.evaluate(() => void Object.assign(document.createElement("a"), { href: "/elsewhere" }).click());
   for (let i = 0; i < 40 && String(has()) !== String(want); i++) await new Promise((r) => setTimeout(r, 50)).then(() => partner.engine.sync());
   assert.deepEqual(has(), want, "at the partner's");
   await next.goto(at);
@@ -216,4 +223,24 @@ for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as 
   await partner.engine.sync();
   assert.deepEqual(has(), want, "once the owner is back");
   await shows(next, want);
+})));
+
+for (const engine of ENGINES) test(`a card is written on, as one, after its tab was asked to close and stayed, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board) => {
+  const page = await a.context().newPage();
+  page.setDefaultTimeout(10_000);
+  await openShared(page, at);
+  await writeOn(page);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => addEventListener("beforeunload", (e) => e.preventDefault()));
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  await (await asked).dismiss();
+  await page.keyboard.type(", and more");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  const has = () => partner.store.board(board).cards.map((c) => c.text);
+  for (let i = 0; i < 40 && !has()[0]?.endsWith("more"); i++) await new Promise((r) => setTimeout(r, 50)).then(() => partner.engine.sync());
+  assert.deepEqual(has(), ["written too, and more"]);
+  await shows(page, ["written too, and more"]);
+  assert.ok(await page.locator("#sheet").isHidden(), "nothing is said of it");
 })));
