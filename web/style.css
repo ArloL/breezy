@@ -417,6 +417,13 @@ body:not([data-screen="board"]) #top > * { visibility: hidden; }
   padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px);
 }
 body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards { display: none; }
+/* right of the drawer, with no board open */
+#no-board {
+  position: fixed; inset: 0 0 0 260px; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  text-align: center; overflow-wrap: anywhere; pointer-events: none; color: var(--ink2);
+}
+#no-board strong { font-weight: 600; color: var(--ink); }
+#no-board strong:empty, body:not([data-screen="boards"][data-drawer="open"]) #no-board { display: none; }
 .boards-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .boards-top h1 { margin: 0; font-size: calc(28px * var(--text)); line-height: calc(34px * var(--text)); font-weight: 700; }
 .boards-list { list-style: none; margin: 8px 0 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--sheet); box-shadow: var(--lift); }
