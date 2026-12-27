@@ -276,22 +276,37 @@ each("what is dragged over the drawer is held at the board's edge and let go bes
     await rested(page);
     return (await of(what, title).boundingBox())!;
   };
-  /** Takes it `in` px from its left, 12 down, and lets it go over the drawer after `ms`. */
-  const drag = async (what: string, title: string, at: number, ms: number) => {
+  /** How far its middle is from `x` in each frame drawn within `ms`, and at least one, each made `late` ms late. */
+  const held = (what: string, title: string, x: number, ms: number, late: number) => of(what, title).evaluate((e, [x, ms, late]) => new Promise<number[]>((done) => {
+    const out: number[] = [], t0 = performance.now();
+    // in a task of its own, once all that a frame moves has moved
+    const look = () => setTimeout(() => {
+      const t = performance.now(), r = e.getBoundingClientRect();
+      out.push(r.x + r.width / 2 - x);
+      while (performance.now() - t < late);
+      if (t - t0 < ms) requestAnimationFrame(look);
+      else done(out);
+    });
+    requestAnimationFrame(look);
+  }), [x, ms, late] as const);
+  /** Takes it `at` px from its left, 12 down, and lets it go over the drawer after `ms`, its frames `late` ms late. */
+  const drag = async (what: string, title: string, at: number, ms: number, late = 0) => {
     const from = await settled(what, title);
     await page.mouse.move(from.x + at, from.y + 12);
     await page.mouse.down();
     await page.mouse.move(from.x + at - 40, from.y + 12);
     await page.mouse.move(110, from.y + 12, { steps: 3 });
-    await page.waitForTimeout(ms);
-    const x = (await of(what, title).boundingBox())!.x + at;
-    assert.ok(Math.abs(x - WIDTH) < 14, `${title}, held where the pointer would be at ${x}`);
+    // the board scrolls under it meanwhile, faster and faster
+    const off = await held(what, title, WIDTH - at + from.width / 2, ms, late);
+    assert.ok(off.every((x) => Math.abs(x) < 1), `${title}, held off the board's edge by frame: ${off.map(Math.round)}`);
     await page.mouse.up();
     const now = await settled(what, title);
     assert.ok(now.x >= WIDTH && now.x + now.width <= WIDE.width, `${title} let go at ${JSON.stringify(now)}`);
   };
   await drag(".cards > .card", CARD, 130, 0);
   await drag(".cards > .card", CARD, 130, 500);
+  // as on a slow machine, whose frames come late
+  await drag(".cards > .card", CARD, 130, 1000, 100);
   await add(page, "Other");
   const lane = async (title: string) => {
     // what was made or dragged last is selected, and L makes a lane with nothing selected
