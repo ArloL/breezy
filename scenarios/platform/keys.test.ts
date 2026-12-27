@@ -237,6 +237,14 @@ test("R10 on a phone nothing has a tooltip, and a selected card takes no focus, 
   assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
 }, { isMobile: true, hasTouch: true }));
 
+// where Firefox calls the mouse the main pointer, and keeps the on-screen keyboard up for any field with the focus
+test("on Android a card selected with a mouse takes no focus, and is typed on all the same, in firefox", () => open("firefox", "?demo", async (page) => {
+  await clicked(page);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  await page.keyboard.type("ok");
+  assert.equal(await ends(page), `${TEXT}ok`);
+}, { userAgent: "Mozilla/5.0 (Android 17; Mobile; rv:157.0) Gecko/157.0 Firefox/157.0" }));
+
 /** Double-clicks the sample's first card while someone else has it. */
 async function refused(page: Page) {
   await page.evaluate(async (id) => {
