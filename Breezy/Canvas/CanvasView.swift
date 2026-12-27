@@ -115,6 +115,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   /// How far what the pointer holds floats off the grid, as this Mac draws it.
   var floating: Records.Floating? { core.floating }
+  /// Where the board goes back to after writing.
+  private(set) lazy var wayBack = makeWayBack()
   /// The last reveal noted, to note the next only when it decides otherwise, not on every key.
   var revealed = ""
 
@@ -497,7 +499,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
     let rect = { (r: NSRect) in Rect(x: r.minX, y: r.minY, w: r.width, h: r.height) }
     let by = rect(was).followShift(to: rect(now), in: rect(seen), moving: sv.live || drag != nil)
     guard by != Vector() else { return }
-    sv.shift(by: CGVector(dx: by.dx, dy: by.dy))
+    wayBack.within { sv.shift(by: CGVector(dx: by.dx, dy: by.dy)) }
     let went = CGSize(width: showing.minX - seen.minX, height: showing.minY - seen.minY)
     for l in cardLayers.values.map({ $0 as CALayer }) + laneViews.values.compactMap(\.layer) where !Spring.reduced {
       // in the layer's coordinates, which AppKit may flip

@@ -57,6 +57,7 @@ enum SelfTest {
     case "find-long": findLong(d)
     case "find-closed": MainActor.assumeIsolated { findClosed(d) }
     case "find-keys": findKeys(d)
+    case "way-back": MainActor.assumeIsolated { wayBack(d) }
     case "find-esc": MainActor.assumeIsolated { findEsc(d) }
     case "find-undo": MainActor.assumeIsolated { findUndo(d) }
     case "card-heights": cardHeights(d)
@@ -377,6 +378,60 @@ enum SelfTest {
       } }
     }
     next()
+  }
+
+  /// Writing on a card at the board's edge pans to it; after it the board goes back to where it was, once for cards
+  /// written one after another, but not where its person scrolled meanwhile (R9).
+  @MainActor private static func wayBack(_ d: Driver) {
+    let name = "way-back"
+    let view = d.canvas.visibleRect.size
+    func at() -> NSPoint { d.canvas.showing.origin }
+    func text(_ id: String, _ s: String) {
+      // a click in the editor would wait for its mouse-up in the app's queue
+      if d.canvas.editingID != id {
+        let c = d.board.card(id)!
+        d.doubleClick(NSPoint(x: c.x + 20, y: c.y + 12))
+      }
+      guard let e = d.canvas.editing, e.id == id else { finish(name, "a double-click did not open \(id)") }
+      e.view.selectAll(nil)
+      e.view.insertText(s, replacementRange: e.view.selectedRange())
+    }
+    let long = "Low" + String(repeating: "\nmore", count: 8)
+    let ways: [(what: String, write: @MainActor () -> Void, stays: Bool)] = [
+      ("a card longer and short again", { text("low", long); text("low", "Low") }, false),
+      ("two cards, one after another", { text("low", long); text("top", "Top") }, false),
+      ("the same with less motion", { Spring.less = true; text("low", long); text("top", "Top") }, false),
+      ("a card scrolled away from", {
+        text("low", long)
+        let clip = d.wc.scrollView.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: clip.bounds.minY + 60))
+        text("low", "Low")
+      }, true),
+    ]
+    func next(_ i: Int) {
+      guard i < ways.count else { finish(name, nil) }
+      let (what, write, stays) = ways[i]
+      let from = NSPoint(x: -48, y: d.board.card("low")!.y + 48 + 24 - view.height)
+      d.model.perform("Edit") { $0.cards[1].text = "Low" }
+      d.wc.place(origin: from, zoom: 1)
+      d.later(0.5) { MainActor.assumeIsolated { () -> Void in
+        let start = at()
+        write()
+        let there = at()
+        if there.y < start.y + 40 { finish(name, "\(what): writing panned from \(start) to \(there) only") }
+        d.key("\u{1b}", code: 53)
+        if d.canvas.editing != nil { finish(name, "\(what): Esc left the editor open, \(String(describing: d.window.firstResponder)) having the keyboard") }
+        d.later(0.3) { MainActor.assumeIsolated { () -> Void in
+          if at() != there { finish(name, "\(what): 0.3 s after, the board is at \(at()), not still at \(there)") }
+          d.later(2) { MainActor.assumeIsolated { () -> Void in
+            let want = stays ? there : start, now = at()
+            if abs(now.x - want.x) > 1 || abs(now.y - want.y) > 1 { finish(name, "\(what): from \(start) by \(there) the board came to \(now)") }
+            next(i + 1)
+          } }
+        } }
+      } }
+    }
+    next(0)
   }
 
   /// A lane made narrower or wider shows its header as it would draw it afresh, the line under its name among it.

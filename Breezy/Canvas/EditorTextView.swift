@@ -27,6 +27,17 @@ final class EditorTextView: NSTextView {
     UserDefaults.standard.set(isAutomaticSpellingCorrectionEnabled, forKey: Self.correctingKey)
   }
 
+  /// AppKit scrolls to the caret by itself, before the canvas does: for the writing too.
+  override func scrollRangeToVisible(_ range: NSRange) {
+    guard let canvas = superview as? CanvasView else { return super.scrollRangeToVisible(range) }
+    canvas.wayBack.within { super.scrollRangeToVisible(range) }
+  }
+
+  override func scrollToVisible(_ rect: NSRect) -> Bool {
+    guard let canvas = superview as? CanvasView else { return super.scrollToVisible(rect) }
+    return canvas.wayBack.within { super.scrollToVisible(rect) }
+  }
+
   override var textContainerOrigin: NSPoint { textOffset }
 
   /// Lays the text out in `rect` of the superview. AppKit moves a view's frame out to whole pixels,

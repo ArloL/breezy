@@ -403,6 +403,17 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS find-keys")
   }
 
+  /// The app's own check that the board goes back to where it was after writing (R9).
+  func testTheBoardGoesBackAfterWriting() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [], "cards": [{"id": "top", "x": 0, "y": 960, "w": 240, "text": "Top", "color": 1},
+                                         {"id": "low", "x": 0, "y": 1200, "w": 240, "text": "Low", "color": 2}]}
+    """#, ["-BreezySelfTest", "way-back", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS way-back")
+  }
+
   /// The app's own check that Esc selects what Find shows, and Done nothing.
   func testEscInFindSelectsWhatItShows() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")

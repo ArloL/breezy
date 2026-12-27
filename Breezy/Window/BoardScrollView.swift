@@ -195,6 +195,9 @@ final class BoardScrollView: NSScrollView {
     spring = nil
   }
 
+  /// The zoom a spring under way goes to.
+  var zoomTo: Double? { spring.map { exp($0.to) } }
+
   /// Where a pan under way goes.
   var panTo: NSPoint? { pan?.to }
 
