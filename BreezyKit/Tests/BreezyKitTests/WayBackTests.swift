@@ -123,6 +123,46 @@ private let start = WayBack.View(x: 0, y: 0, zoom: 1)
   }
 }
 
+/// ⇧⌘N one after another down past the window's end, the last left blank, as is one on the way with `blanks`.
+@MainActor @Test(arguments: [[9], [4, 9], [8, 9]]) func aBlankCardAfterOthersLeavesTheBoardWhereItIs(blanks: [Int]) {
+  let w = Window()
+  for i in 0..<10 {
+    w.cards["\(i)"] = Rect(x: 24, y: 400 + 72 * Double(i - blanks.filter { $0 < i }.count), w: 240, h: 48)
+    w.write("\(i)")
+    if blanks.contains(i) { w.cards["\(i)"] = nil }
+    if i < 9 { w.done() }
+  }
+  let there = w.view
+  w.selection = []
+  w.done()
+  #expect(w.back.place == there)
+  w.wait()
+  #expect(there.y > 300 && w.pans == 0 && w.view == there && w.shows("\(blanks == [8, 9] ? 7 : 8)"))
+}
+
+@MainActor @Test func aBlankCardFarFromTheOneBeforeHasTheBoardGoBackAsFarAsThatShows() {
+  let w = Window()
+  w.write("low")
+  w.done()
+  w.write("far")
+  w.cards["far"] = nil
+  w.selection = []
+  w.done()
+  w.wait()
+  #expect(w.shows("low") && w.to?.y == 580 + 48 + 16 - 600)
+}
+
+@MainActor @Test func aBlankCardAfterOthersThatWentTooHasTheBoardGoBackToWhereItWas() {
+  let w = Window()
+  w.write("low")
+  w.done()
+  w.write("far")
+  (w.cards["low"], w.cards["far"], w.selection) = (nil, nil, [])
+  w.done()
+  w.wait()
+  #expect(w.to == start)
+}
+
 @MainActor @Test func aBoardOnceBackHasTheNextWayBackBeginWhereItIs() {
   let w = Window()
   w.write("far")
