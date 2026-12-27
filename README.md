@@ -28,7 +28,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | Card back | Space over a card, or a double-click or double tap on its corner, turns it over; Tab while editing turns it too; a crease in the corner means nothing on the back, a fold means notes |
 | Right-click | on the Mac a card, a lane and the board have menus; one on something not selected is about that alone |
 | Move by keyboard | on the Mac ⌃⌘ and an arrow, with one card selected: past the next card of its lane, or to the next lane; a loose card a grid step |
-| Stack | cards in a lane float up their column and make room where you drag one in, which lands centred in its column; ⌥-drag takes a card with those below it |
+| Stack | cards in a lane float up their column and make room where you drag one in, which lands centred in its column; ⌥-drag takes a card with those below it; of several cards dragged, those above or below the held one go into its lane with it |
 | Colour | `1`–`5`; on the Mac also Board → Colour |
 | Delete | ⌫ |
 | Copy | ⌘C, ⌘X and ⌘V copy, cut and paste cards; a copy goes below its original in a lane, else in the nearest clear space; cards cut go back where they stood while that is free; text or a link copied in another app pastes as one card, in the clear space nearest the middle of the view; Duplicate in the selection bar does both in one tap, without the clipboard |
