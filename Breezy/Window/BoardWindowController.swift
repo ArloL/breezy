@@ -106,6 +106,9 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     let old = board
     board = new
     pane.board = new?.view
+    // Tab goes from the list to the board and back
+    list.lastKeyView.nextKeyView = new?.canvas ?? list.outline
+    new?.canvas.nextKeyView = list.outline
     if let new {
       new.fill()
       if sized { new.start() }
@@ -227,6 +230,9 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
   @objc func newCard(_ sender: Any?) { board?.canvas.addCardAtCentre() }
   @objc func turnOver(_ sender: Any?) { board?.canvas.core.turnSelected() }
+  @objc func edit(_ sender: Any?) { board?.canvas.write() }
+  /// Moves the card selected the way that is the menu item's tag.
+  @objc func moveCard(_ sender: NSMenuItem) { Way(rawValue: sender.tag).map { board?.canvas.move($0) } }
   /// Gives the cards selected the colour that is the menu item's tag.
   @objc func colour(_ sender: NSMenuItem) { board?.canvas.setColor(sender.tag) }
 
@@ -290,6 +296,11 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if item.action == #selector(findOnBoard(_:)) || item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
       return finder.validateAction(action)
     }
+    if item.action == #selector(edit(_:)) {
+      item.title = canvas.selectedLane == nil ? "Edit Card" : "Rename Lane"
+      return canvas.canWrite
+    }
+    if item.action == #selector(moveCard(_:)) { return Way(rawValue: item.tag).map(canvas.core.canMove) == true }
     if item.action == #selector(turnOver(_:)) { return !canvas.writing && canvas.drag == nil && (canvas.core.selectedCard ?? canvas.turned) != nil }
     if item.action == #selector(colour(_:)) {
       let colours = Set(canvas.selection.compactMap { canvas.board.card($0)?.color })

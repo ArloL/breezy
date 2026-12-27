@@ -20,6 +20,8 @@ import BreezyKit
 
   let outline = BoardList()
   let status = NSTextField(labelWithString: "")
+  /// The last of its views Tab goes through.
+  private(set) var lastKeyView = NSView()
   private var rows: [Row] = []
   /// A reload would take the name's field away; it waits for the end.
   private var renaming = false { didSet { if !renaming { reload() } } }
@@ -67,6 +69,10 @@ import BreezyKit
     let add = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "New Board")!, target: self, action: #selector(addBoard(_:)))
     let remove = NSButton(image: NSImage(systemSymbolName: "minus", accessibilityDescription: "Delete Board")!, target: self, action: #selector(delete(_:)))
     for b in [add, remove] { b.bezelStyle = .accessoryBarAction }
+    // the buttons only with Keyboard navigation on in System Settings
+    outline.nextKeyView = add
+    add.nextKeyView = remove
+    lastKeyView = remove
     // the secondary colour is 3.1:1 on the list
     status.textColor = .labelColor
     status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -407,7 +413,11 @@ final class BoardList: NSOutlineView {
 
   override func keyDown(with event: NSEvent) {
     pending?.cancel()
-    if event.keyCode == 36 || event.keyCode == 76 { rename(selectedRow) } else { super.keyDown(with: event) }
+    switch event.keyCode {
+    case 36, 76: rename(selectedRow)
+    case 48: window?.tab(from: self, event)
+    default: super.keyDown(with: event)
+    }
   }
 
   override func becomeFirstResponder() -> Bool {

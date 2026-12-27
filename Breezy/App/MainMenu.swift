@@ -1,4 +1,5 @@
 import AppKit
+import BreezyKit
 import Sparkle
 
 /// The menu bar, built in code.
@@ -62,11 +63,19 @@ enum MainMenu {
       item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
     ]))
     main.addItem(submenu("Board", [
-      item("New Card", #selector(BoardWindowController.newCard(_:))),
+      item("New Card", #selector(BoardWindowController.newCard(_:)), "n", [.command, .shift]),
       item("New Lane", #selector(BoardWindowController.newLane(_:)), "l", []),
       .separator(),
+      // "Rename Lane" with a lane selected
+      item("Edit Card", #selector(BoardWindowController.edit(_:)), "\r", []),
       item("Turn Over", #selector(BoardWindowController.turnOver(_:)), " ", []),
       submenu("Colour", ["Yellow", "Pink", "Blue", "Green", "Grey"].enumerated().map { colour($1, $0 + 1) }),
+      submenu("Move Card", [
+        move("Up", .up, NSUpArrowFunctionKey),
+        move("Down", .down, NSDownArrowFunctionKey),
+        move("Left", .left, NSLeftArrowFunctionKey),
+        move("Right", .right, NSRightArrowFunctionKey),
+      ]),
     ]))
     let window = submenu("Window", [
       item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
@@ -101,6 +110,13 @@ enum MainMenu {
     return i
   }
 
+  /// ⌃⌘ and an arrow, as Notes moves a line of a list; ⌘ and one belongs to text.
+  private static func move(_ title: String, _ way: Way, _ key: Int) -> NSMenuItem {
+    let i = item(title, #selector(BoardWindowController.moveCard(_:)), String(UnicodeScalar(key)!), [.command, .control])
+    i.tag = way.rawValue
+    return i
+  }
+
   private static func finder(_ title: String, _ action: NSTextFinder.Action, _ key: String,
                              _ selector: Selector = #selector(BoardWindowController.findOnBoard(_:)),
                              mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -118,7 +134,7 @@ enum MainMenu {
   }
 }
 
-/// The Board menu names the board's keys, L, Space and 1 to 5, but the board itself takes them. AppKit gives the menu what
+/// The Board menu names the board's keys, L, ↩, Space and 1 to 5, but the board itself takes them. AppKit gives the menu what
 /// nobody else in the window took, as when a card was taken from under its writer, who types on into nothing.
 final class MenuBar: NSMenu {
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
