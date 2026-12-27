@@ -1080,10 +1080,10 @@ private let (FAR, BELOW) = (id(0xf5), id(0xe6))
   let t = await Two(more: [card(FAR, 960, 144, "far"), card(BELOW, 960, 216, "below")])
   t.types(6)
   t.canvas.selection = [FAR, BELOW]
-  // by the lower one onto the lane's first place, the other above the lane
+  // by the lower one to the lane's top, the other above the lane
   t.canvas.press(at: Point(x: 1080, y: 240))
-  t.canvas.dragged(to: Point(x: 144, y: 72))
-  #expect(t.drawn == [FAR: -24, BELOW: 48, A: 216, B: 408, C: 480], "room for both")
+  t.canvas.dragged(to: Point(x: 144, y: 48))
+  #expect(t.drawn == [FAR: -48, BELOW: 24, A: 216, B: 408, C: 480], "room for both")
   t.canvas.release()
   #expect(t.drawn == [FAR: 72, BELOW: 144, A: 216, B: 408, C: 480], "let go")
   #expect(t.places == [FAR: 72, BELOW: 144, A: 216, B: 288, C: 360], "stored as without the other's lines")
