@@ -27,7 +27,7 @@ extension Board {
 
   /// Ends a drag: the held cards drop into the places kept for them.
   public mutating func land(_ ids: Set<String>, room: Room) {
-    settle(room.heightOf, held: ids, base: room.base, land: true)
+    settle(room.heightOf, held: ids, base: room.base, land: true, lead: room.lead)
   }
 
   /// Stacks every lane, around others' unfinished `by` too; with `base` from where all stood then.
@@ -87,12 +87,12 @@ extension Board {
   }
 
   /// Ends a drag on a board drawn other than stored, for what others have in hand: on `shown`, the board as drawn with
-  /// the held where they are let go, `tall` its heights. Each lands below the card of its lane it lands below there, on
-  /// the board as without what is only drawn, which is not this device's to store: the others as on `start`, the board
-  /// the drag began on, where a lane has the cards it had.
-  public mutating func landDrawn(_ ids: Set<String>, on shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf) {
+  /// the held where they are let go by `lead`, `tall` its heights. Each lands below the card of its lane it lands below
+  /// there, on the board as without what is only drawn, which is not this device's to store: the others as on `start`,
+  /// the board the drag began on, where a lane has the cards it had.
+  public mutating func landDrawn(_ ids: Set<String>, on shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf, lead: String? = nil) {
     var shown = shown
-    shown.settle(tall, held: ids, land: true)
+    shown.settle(tall, held: ids, land: true, lead: lead)
     let base = start.layout(excluding: ids)
     func rect(_ c: Card) -> Rect { c.rect(height: tall(c.id)) }
     for (i, c) in shown.cards.filter({ ids.contains($0.id) }).sorted(by: { $0.y < $1.y }).enumerated() {
@@ -108,10 +108,11 @@ extension Board {
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
   /// centre below the next one's; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
-  /// keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
-  /// stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on are others',
-  /// and do not float up from where they are.
-  mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false, own: Int = .max) {
+  /// keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the
+  /// one the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from
+  /// where they stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on
+  /// are others', and do not float up from where they are.
+  mutating func settle(_ heightOf: HeightOf, held: Set<String> = [], base: Layout? = nil, land: Bool = false, own: Int = .max, lead: String? = nil) {
     if let base {
       for i in cards.indices { if let y = base.cardY[cards[i].id] { cards[i].y = y } }
       for i in lanes.indices { if let h = base.laneH[lanes[i].id] { lanes[i].h = h } }
@@ -128,12 +129,17 @@ extension Board {
       return Box(index: i, rect: rect, held: h, past: !h ? 0 : lanes.contains { $0.rect.takes(rect, past: -.infinity) } ? -.infinity : Metrics.grid)
     }
     var done = Set<Int>()
+    let by = lead.flatMap { id in boxes.first { $0.held && cards[$0.index].id == id } }
     for li in lanes.indices {
       var members: [Box] = []
       // again once the lane has grown over a card below it, as every other device stacks from the grown lane
       while true {
         let area = lanes[li].rect
-        let inside = boxes.filter { !done.contains($0.index) && area.takes($0.rect, past: $0.past) }
+        let leads = by.map { !done.contains($0.index) && area.takes($0.rect, past: $0.past) } ?? false
+        func along(_ x: Box) -> Bool {
+          x.held && x.rect.sharesColumn(with: by!.rect) && !lanes.contains { $0.rect.takes(x.rect, past: x.past) }
+        }
+        let inside = boxes.filter { !done.contains($0.index) && (area.takes($0.rect, past: $0.past) || (leads && along($0))) }
         if inside.count == members.count { break }
         members = inside
         let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }

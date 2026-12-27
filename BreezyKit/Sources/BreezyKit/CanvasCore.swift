@@ -192,14 +192,14 @@ public struct Hit: Sendable {
     return b
   }
 
-  /// The room a drag of cards `ids` has on `b`, the board as it began or as others left it since: among the cards as
-  /// drawn, so that a card lands where it is let go.
-  private func room(_ ids: Set<String>, on b: Board) -> Room {
+  /// The room a drag of cards `ids` by `lead` has on `b`, the board as it began or as others left it since: among the
+  /// cards as drawn, so that a card lands where it is let go.
+  private func room(_ ids: Set<String>, by lead: String?, on b: Board) -> Room {
     var b = b
     let tall = b.tall(overlay(), measure: tallOf), heightOf = heightOf
-    guard !tall.isEmpty else { return Room(base: b.layout(excluding: ids), heightOf: heightOf) }
+    guard !tall.isEmpty else { return Room(base: b.layout(excluding: ids), heightOf: heightOf, lead: lead) }
     b.makeRoom(tall, heightOf: heightOf, held: ids)
-    var r = Room(base: b.layout(excluding: ids), heightOf: { tall[$0] ?? heightOf($0) })
+    var r = Room(base: b.layout(excluding: ids), heightOf: { tall[$0] ?? heightOf($0) }, lead: lead)
     r.live = true
     return r
   }
@@ -217,7 +217,7 @@ public struct Hit: Sendable {
 
   /// The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it.
   private func roomNow(_ d: Drag) -> Room? {
-    d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id)), on: model.start ?? board) : d.room
+    d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id)), by: d.id, on: model.start ?? board) : d.room
   }
 
   // MARK: new cards
@@ -349,12 +349,12 @@ public struct Hit: Sendable {
       let held = board.cards.filter { selection.contains($0.id) }
       model.begin { [weak self] b in
         guard let self, let d = drag, let p = pointer else { return }
-        drag!.room = room(Set(d.origins.map(\.id)), on: b)
+        drag!.room = room(Set(d.origins.map(\.id)), by: d.id, on: b)
         if d.moved { b.moveCards(d.origins, dx: p.x - d.start.x, dy: p.y - d.start.y, room: drag!.room) }
       }
       hold(Set(held.map(\.id)))
       drag = Drag(kind: .cards, id: c.id, start: p, origins: held.map { seen.places[$0.id] ?? Origin(id: $0.id, x: $0.x, y: $0.y) },
-                  room: room(Set(held.map(\.id)), on: board), link: option ? nil : seen.link)
+                  room: room(Set(held.map(\.id)), by: c.id, on: board), link: option ? nil : seen.link)
       return
     }
     if let l = handle {
@@ -489,7 +489,7 @@ public struct Hit: Sendable {
         let ids = Set(d.origins.map(\.id)), start = model.start, at = landing(ids)
         let was = board.cards.filter { ids.contains($0.id) }.map { Origin(id: $0.id, x: $0.x + off.dx, y: $0.y + off.dy) }
         model.update {
-          if let at, let start { $0.landDrawn(ids, on: at.0, tall: at.1, start: start, heightOf: heightOf) } else { $0.land(ids, room: room) }
+          if let at, let start { $0.landDrawn(ids, on: at.0, tall: at.1, start: start, heightOf: heightOf, lead: room.lead) } else { $0.land(ids, room: room) }
         }
         onLand()
         model.end("Move")

@@ -10,12 +10,15 @@ public struct Layout: Equatable, Sendable {
 public struct Room {
   public var base: Layout
   public var heightOf: HeightOf
+  /// The card by which the drag holds the others.
+  public var lead: String?
   /// Made among cards drawn below one another is writing in, which the board does not keep.
   var live = false
 
-  public init(base: Layout, heightOf: @escaping HeightOf) {
+  public init(base: Layout, heightOf: @escaping HeightOf, lead: String? = nil) {
     self.base = base
     self.heightOf = heightOf
+    self.lead = lead
   }
 }
 
@@ -106,7 +109,7 @@ extension Board {
       cards[i].x = snap(o.x + dx)
       cards[i].y = snap(o.y + dy)
     }
-    if let room { settle(room.heightOf, held: Set(origins.map(\.id)), base: room.base) }
+    if let room { settle(room.heightOf, held: Set(origins.map(\.id)), base: room.base, lead: room.lead) }
   }
 
   public mutating func setColor(_ ids: Set<String>, _ color: Int) {
