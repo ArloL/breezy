@@ -8,6 +8,9 @@
   --outside: #e3e0d9;
   --side: #e9e6df;
   --accent: #e8620a;
+  /* the accent as text, and under white text: 4.5:1 at the least, which the accent itself has on nothing light */
+  --accent-text: #ac4602;
+  --accent-fill: #c65103;
   --danger: #d93a2b;
   /* behind Find's places, and the one on show */
   --mark: color-mix(in srgb, var(--accent) 32%, transparent);
@@ -46,6 +49,8 @@
     --outside: #2c2b28;
     --side: #272523;
     --accent: #ff8a3d;
+    --accent-text: var(--accent);
+    --accent-fill: var(--accent);
     --danger: #ff6b5e;
     --mark: color-mix(in srgb, var(--accent) 35%, transparent);
     --mark-shown: color-mix(in srgb, var(--accent) 60%, transparent);
@@ -190,7 +195,7 @@ body {
 .card.turning .back { display: block; right: auto; bottom: auto; box-sizing: border-box; width: var(--back-w); height: var(--back-h); }
 .heading { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); outline: none; min-height: 24px; }
-.notes.placeholder { color: var(--ink3); }
+.notes.placeholder { color: var(--ink2); }
 [contenteditable="plaintext-only"] {
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; caret-color: var(--accent);
 }
@@ -207,7 +212,7 @@ button:disabled { color: var(--ink3); }
 button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 /* --ink3 as the whole icon's opacity: as each stroke's colour, it doubled where two cross */
 button:disabled svg, #find .field > svg { stroke: var(--ink); opacity: 0.42; }
-button .strong, button.strong { font-weight: 600; color: var(--accent); }
+button .strong, button.strong { font-weight: 600; color: var(--accent-text); }
 /* the keyboard's place, which no click or finger shows; inside where what is around would cut it off */
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.pill, .selection, .menu, .boards-list, #find, #keys) button:focus-visible { outline-offset: -2px; }
@@ -485,9 +490,9 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
 }
 .sheet-buttons { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-buttons button { flex: 1; height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
-.sheet-buttons .strong { background: var(--accent); color: #fff; }
+.sheet-buttons .strong { background: var(--accent-fill); color: #fff; }
 .sheet-buttons .danger, .menu button.danger, .selection button.danger { color: var(--danger); }
-@media (prefers-color-scheme: dark) { .sheet-buttons .strong { color: var(--paper); } }
+@media (prefers-color-scheme: dark) { .sheet-buttons .strong, .plus { color: var(--paper); } }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-choices button { height: 44px; border-radius: 999px; background: var(--press); color: var(--ink); }
 .menu .status { margin: 0; padding: 8px 14px; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: calc(20px * var(--text)); white-space: pre-line; }
@@ -515,12 +520,15 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
   body:not([data-touch]) {
     & :is(.pill, .selection, .menu) button:enabled:hover, & #find > button:enabled:hover, & :is(#keys, .boards-list) button:hover, & .edit:hover { background-color: var(--press); }
     & .menu button.hot:hover, & :is(.sheet-buttons, .sheet-choices) button:hover { background-color: var(--press-on); }
-    & .plus:not(.pressed):hover, & .sheet-buttons .strong:hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+    & .plus:not(.pressed):hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+    & .sheet-buttons .strong:hover { background-color: color-mix(in srgb, var(--accent-fill) 88%, var(--ink)); }
+    /* on what the mouse darkens, or in dark lightens */
+    & :is(.boards-list, #keys) button.strong:hover { color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
     & #top .offline:hover { background-image: linear-gradient(var(--press), var(--press)); }
     & #find .clear:hover svg { fill: var(--ink2); }
     /* the whole row, its dots once more */
     &[data-drawer] .boards-list li:not(:has([aria-current])):hover { background: var(--press); }
-    &[data-drawer] .boards-list :is(.open, .new):hover { background: none; }
+    &[data-drawer] #boards :is(.open, .new):hover { background: none; }
   }
 }
 @media (prefers-reduced-motion: reduce) { .plus, .sheet-card button, .boards-list button, .edit, #keys button { transition: none; } }
