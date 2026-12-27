@@ -76,6 +76,10 @@ public struct Incoming: Equatable, Sendable {
   public var record: Record
   /// As a restored backup has it; see `Pulled.stale`.
   public var stale = false
+
+  public init(id: String, version: Int, record: Record, stale: Bool = false) {
+    (self.id, self.version, self.record, self.stale) = (id, version, record, stale)
+  }
 }
 
 /// The boards of one space as this device has them. Local edits come through `apply` and the
@@ -357,6 +361,14 @@ public final class Store {
   /// The cards on `board` that show as new.
   public func newCards(on board: String) -> [String] {
     state.unseen.filter { state.records[$0]?.current.board == board && isNew($0) }
+  }
+
+  /// What the list says of `board`: "New" of a new one, else how many new cards are on it; nil with none.
+  public func news(on board: String) -> String? {
+    if state.unseen.isEmpty { return nil }
+    if isNew(board) { return "New" }
+    let n = newCards(on: board).count
+    return n > 0 ? "\(n) new" : nil
   }
 
   /// These were seen here; a new board, as it is opened, with all cards on it by now.

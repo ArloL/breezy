@@ -21,6 +21,8 @@ final class BoardScrollView: NSScrollView {
   private var link: CADisplayLink?
   /// A pan the app makes, each axis on the camera's spring, as the web app's camera pans.
   private var pan: (x: Double, vx: Double, y: Double, vy: Double, to: NSPoint, last: CFTimeInterval, link: CADisplayLink)?
+  /// After Find opens or closes.
+  var onFind: (() -> Void)?
   /// What keeps the view's frames in the board's recording.
   var frames: FrameRecorder?
 
@@ -61,6 +63,7 @@ final class BoardScrollView: NSScrollView {
   /// back the card Find turned.
   override var isFindBarVisible: Bool {
     didSet {
+      if isFindBarVisible != oldValue { onFind?() }
       guard oldValue, !isFindBarVisible else { return }
       window?.makeFirstResponder(documentView)
       (documentView as? CanvasView)?.endFind()
