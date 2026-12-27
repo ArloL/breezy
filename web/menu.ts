@@ -1,4 +1,5 @@
 import { closed, maybeBack, opened } from "./back.ts";
+import { step, tabWithin } from "./focus.ts";
 import { animate } from "./motion.ts";
 
 const OPEN = { type: "spring", visualDuration: 0.35, bounce: 0.2 };
@@ -10,8 +11,8 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * it can slide onto an item and lift to pick it; a tap anywhere outside only closes it, as its finger comes down but at the
  * screen's sides, where it may be Android's swipe back. `pick(item)` runs an item;
  * `hover(item)` hears each item the finger slides onto; `place(opener, menu)` puts a menu as it opens. A list's menu opens to a finger only at its click, which the
- * browser sends for neither a scroll nor a tap that stops the list's glide, and to Enter or Space on its button, with
- * the focus in it.
+ * browser sends for neither a scroll nor a tap that stops the list's glide. Enter or Space on its button opens any, with
+ * the focus in it: the arrow keys, Home, End and Tab then move there, and the focus goes back to the button as it closes.
  */
 type Item = (item: HTMLElement) => void;
 
@@ -49,6 +50,8 @@ export class Menus {
         e.stopPropagation();
         const { menu } = this, close = () => {
           if (this.menu !== menu) return;
+          // the pointer has gone elsewhere: not back to the button
+          if (menu.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
           this.close();
           // the press's click still comes, and a list's row acts on it
           eatClicks();
@@ -64,6 +67,15 @@ export class Menus {
       },
       true,
     );
+    document.addEventListener("keydown", (e) => {
+      const at = document.activeElement;
+      // a card being written, or Find, has its keys though a mouse opened a menu
+      if (!this.menu || e.defaultPrevented || at?.matches("input, textarea, [contenteditable]") || tabWithin(this.menu, e)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === "Home" || e.key === "End") (at as HTMLElement | null)?.blur();
+      step(this.menu, e.key === "ArrowDown" || e.key === "Home" ? 1 : -1);
+    }, true);
   }
 
   /** Wires `opener` to open `menu` on touch-down and to pick by sliding while that finger stays down. With `aim`, for a
@@ -96,13 +108,13 @@ export class Menus {
     };
     opener.addEventListener("pointerup", end);
     opener.addEventListener("pointercancel", end);
-    if (aim) opener.addEventListener("click", (e) => {
+    opener.addEventListener("click", (e) => {
       // a key's click says 0
-      const again = acted && e.detail;
+      const again = e.detail && (acted || !aim);
       acted = false;
       if (again) return;
       toggle();
-      if (!e.detail && this.menu === menu) menu.querySelector<HTMLElement>("button:not([hidden])")?.focus();
+      if (!e.detail && this.menu === menu) step(menu, 1);
     });
   }
 
@@ -118,9 +130,10 @@ export class Menus {
 
   /** Closes the open menu, shrinking it back into its button unless `now`. */
   close(now = false) {
-    const m = this.menu;
+    const m = this.menu, { opener } = this;
     if (!m) return;
     this.menu = this.opener = null;
+    if (m.contains(document.activeElement)) opener?.focus();
     closed("menu");
     this.highlight(null);
     if (now || reduced()) {

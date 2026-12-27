@@ -23,6 +23,7 @@ import { inHand, Ledger, LIVE_MS, Said } from "./follow.ts";
 import type { InHand, News, Told } from "./follow.ts";
 import type { Way } from "./history.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
+import { byKeys, placeInList } from "./focus.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
 import type { App } from "./app.ts";
 import type { Person } from "./presence.ts";
@@ -896,7 +897,11 @@ export class Library {
     const shown = spaces.groups().filter((g) => g.space || !spaces.spaces.length || g.store.boards().length);
     // only when it reads otherwise: beside a board it is told of every edit, and a press on what is drawn anew is lost
     const says = JSON.stringify([this.invite, shown.map((g) => [g.key, g.name, g.store.boards().map((b) => [b.id, b.title])])]);
-    if (says !== this.listed) document.querySelector(".boards-groups")!.replaceChildren(...this.renderInvite(), ...shown.map((g) => this.renderGroup(g)));
+    if (says !== this.listed) {
+      const place = placeInList(byKeys());
+      document.querySelector(".boards-groups")!.replaceChildren(...this.renderInvite(), ...shown.map((g) => this.renderGroup(g)));
+      if (place) document.querySelector<HTMLElement>(place)?.focus();
+    }
     this.listed = says;
     this.markOpen();
     this.renderStatus();

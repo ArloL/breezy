@@ -4,6 +4,7 @@ import { closed, opened } from "./back.ts";
 import { FirstKey } from "./first-key.ts";
 import { tipped } from "./tips.ts";
 import { Menus } from "./menu.ts";
+import { byKeys } from "./focus.ts";
 import { keepPressesFromSheets } from "./sheet.ts";
 import { haptic } from "./haptics.ts";
 import { phoneText } from "./text-size.ts";
@@ -53,6 +54,8 @@ export class UI {
   index: number;
   /** With no match on show, how many come before the place the next step goes from. */
   after = 0;
+  /** The button that keys opened Find from. */
+  private finder: HTMLElement | null = null;
   $: <E extends HTMLElement = HTMLElement>(sel: string) => E;
   menus: Menus;
   /** Set while the bottom bar is shown again, until the change that did it is through. */
@@ -74,8 +77,8 @@ export class UI {
       const menu = MENUS[b.dataset.act!];
       if (menu) this.menus.attach(b, this.$(menu));
       track(b, { act: () => menu || this.act(b.dataset.act, b) });
-      // and by keys, whose click says 0, a list's menus' entries
-      if (b.closest(".menu.board, .menu.space")) b.addEventListener("click", (e) => e.detail || this.act(b.dataset.act, b));
+      // and by keys, whose click says 0; a menu opens by its own
+      if (!menu) b.addEventListener("click", (e) => e.detail || this.act(b.dataset.act, b));
     }
     // a finger leaves :hover on what it touched
     for (const type of ["pointerdown", "pointermove"] as const) addEventListener(type, (e) => document.body.toggleAttribute("data-touch", e.pointerType === "touch"), { capture: true, passive: true });
@@ -89,12 +92,16 @@ export class UI {
     this.$("#top").addEventListener("mousedown", (e) => e.preventDefault());
     keepPressesFromSheets();
     const sign = this.$(".offline");
-    // reached by Tab: Enter and Space press it, not the board
-    sign.addEventListener("keydown", (e) => ["Enter", " "].includes(e.key) && !e.metaKey && !e.ctrlKey && e.stopPropagation());
-    sign.addEventListener("click", (e) => e.detail || this.act("kept"));
     addEventListener("pointerdown", (e) => sign.contains(e.target as Node) || this.sayKept(""), { capture: true, passive: true });
     // and on Find's own glass, where its field is still to be clicked
     this.$("#find").addEventListener("mousedown", (e) => e.target === e.currentTarget && e.preventDefault());
+    this.$("#find").addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !(e.target as Element).closest("button") || this.menuOpen()) return;
+      e.preventDefault();
+      // which would let go of the card found
+      e.stopPropagation();
+      this.closeFind(true);
+    });
     const field = this.$<HTMLInputElement>("#find input");
     field.addEventListener("input", () => {
       this.$("#find .clear").hidden = !field.value;
@@ -367,6 +374,7 @@ export class UI {
     opened("find", () => this.closeFind());
     // it lowers the middle of what shows, once it has come
     void swap(this.$("#find"), true, { y: -24, opacity: 0, scale: 0.96 })?.then(() => this.lanePassed());
+    if (!this.$("#find").contains(document.activeElement)) this.finder = byKeys();
     const field = this.$<HTMLInputElement>("#find input");
     if (text !== undefined) {
       field.value = text;
@@ -386,10 +394,14 @@ export class UI {
   closeFind(select = false) {
     closed("find");
     void swap(this.$("#find"), false, { y: -24, opacity: 0, scale: 0.96 })?.then(() => this.lanePassed());
-    this.$("#find input").blur();
+    const at = document.activeElement as HTMLElement | null, had = this.$("#find").contains(at);
+    if (had) at!.blur();
     this.matches = [];
     this.sayNone("");
     this.app.endFind(select);
+    // the keys are for a card it selected
+    if (had && !this.app.chosen) this.finder?.focus();
+    this.finder = null;
   }
 
   find(q: string) {
