@@ -97,7 +97,7 @@ test("a tab that follows saves nothing and pushes nothing, whatever is changed i
   assert.equal(g.store.title(shared), "Shared");
 });
 
-test("a tab that follows works out nothing as new itself, has what was saved once it has the boards, and makes cards by the name told to it", async () => {
+test("a tab that follows works out nothing as new itself, has what it is told, or was saved once it has the boards, and makes cards by the name told to it", async () => {
   const { storage, a, b } = await two();
   await a.spaces.setName("Ada");
   b.spaces.heardName("Ada");
@@ -105,8 +105,16 @@ test("a tab that follows works out nothing as new itself, has what was saved onc
   b.hear(a.tell());
   const theirs = b.spaces.groupFor(g.space!)!, made = { kind: "card", board: id, text: "x" };
   g.store.merge(["c", "d"].map((c, i) => ({ id: c, version: i + 1, record: { ...made, by: "Ben" } })));
-  b.hear(a.tell());
+  const news = a.tell()!, told = news.groups[g.key]!;
+  // from a tab that doesn't say, as one of before
+  b.spaces.heard({ [g.key]: { about: { ...told.about, unseen: {} }, records: told.records } });
   assert.deepEqual([g.store.newCards(id), theirs.store.board(id).cards.length, theirs.store.state.unseen], [["c", "d"], 2, {}]);
+  assert.equal(b.hear(news), "heard");
+  assert.deepEqual(theirs.store.newCards(id), ["c", "d"]);
+  // what was seen alone is news too
+  g.store.seen(["d"]);
+  b.hear(a.tell());
+  assert.deepEqual(theirs.store.newCards(id), ["c"]);
   theirs.store.apply({ e: { fields: made }, d: { deleted: "card" } });
   assert.equal(theirs.store.state.records.e.current.by, "Ada");
   await a.spaces.stop();
@@ -114,6 +122,8 @@ test("a tab that follows works out nothing as new itself, has what was saved onc
   assert.equal(a.spaces.me.name, "Ada");
   b.spaces.own(structuredClone(await storage.loadAll()));
   assert.deepEqual(theirs.store.newCards(id), ["c"]);
+  a.spaces.follow();
+  assert.deepEqual(a.spaces.groupFor(g.space!)!.store.newCards(id), ["c"], "it follows from what it had");
 });
 
 test("what was changed as the boards were on their way is changed once in them, beside what was changed meanwhile", async () => {
