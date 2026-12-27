@@ -22,6 +22,15 @@ public struct Room {
   }
 }
 
+/// A card's place in a lane, which outlasts the card.
+public struct LanePlace {
+  var lane: String
+  /// Where a new card's left edge goes, from the lane's.
+  var dx: Double
+  /// The card, then those above it in its column, the nearest first.
+  var after: [String]
+}
+
 extension Board {
   /// A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
   /// is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
@@ -69,6 +78,33 @@ extension Board {
     lanes += by.board.lanes
     let id = addCard(x: x, y: y, pointer: px, heightOf: heightOf, also: by.board.cards.map { $0.rect(height: by.heights[$0.id]!) })
     lanes.removeLast(lanes.count - own)
+    stack(new: id, heightOf: heightOf, beside: by)
+    return id
+  }
+
+  /// `placeCard`, but right below the card `place` was told of, or where that stood if it is gone; nil without the lane.
+  public mutating func placeCard(at place: LanePlace, heightOf: HeightOf, beside by: Beside) -> String? {
+    guard let l = lane(place.lane) else { return nil }
+    var new = Card(id: newID(), x: l.x + place.dx, y: l.y + Metrics.stackTop - 1)
+    let at = new.rect(height: 2 * Metrics.grid)
+    let above = place.after.compactMap { card($0)?.rect(height: heightOf($0)) }.first { l.rect.takes($0) && $0.sharesColumn(with: at) }
+    // just after its top: stacking orders by tops
+    if let above { new.y = above.y + 1 }
+    cards.append(new)
+    stack(new: new.id, heightOf: heightOf, beside: by)
+    return new.id
+  }
+
+  /// Where card `id` stands in its lane; nil for a loose one.
+  func lanePlace(of id: String, heightOf: HeightOf) -> LanePlace? {
+    guard let c = card(id), let l = lanes.first(where: { $0.rect.takes(c.rect(height: heightOf(id))) }) else { return nil }
+    let r = c.rect(height: 0)
+    let above = cards.filter { $0.y < c.y && $0.rect(height: 0).sharesColumn(with: r) && l.rect.takes($0.rect(height: heightOf($0.id))) }
+    return LanePlace(lane: l.id, dx: c.x + (c.w - Metrics.cardWidth) / 2 - l.x, after: [id] + above.sorted { $0.y > $1.y }.map(\.id))
+  }
+
+  /// Stacks card `id` just made in, below others' unfinished `by` that it would lie on in a lane.
+  private mutating func stack(new id: String, heightOf: HeightOf, beside by: Beside) {
     gravity(heightOf, beside: by)
     for o in by.board.cards {
       // the lanes as stacked by now: a full one has grown to take theirs
@@ -78,7 +114,6 @@ extension Board {
       cards[i].y = o.y + 1
       gravity(heightOf, beside: by)
     }
-    return id
   }
 
   public mutating func setText(_ id: String, _ text: String) {
