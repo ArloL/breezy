@@ -31,6 +31,7 @@ enum SelfTest {
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
     case "board-keys": MainActor.assumeIsolated { boardKeys(d) }
+    case "board-menus": MainActor.assumeIsolated { boardMenus(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -1072,6 +1073,53 @@ extension SelfTest {
         guard let made = d.board.cards.first(where: { !had.contains($0.id) }) else { finish(name, "⇧⌘N made no card") }
         check(made.text == "New", "the new card reads “\(made.text)”")
         selected([made.id], "⇧⌘N")
+        finish(name, nil)
+      } }
+    } }
+  }
+}
+
+extension SelfTest {
+  /// File has the list's commands for the board shown, and Edit's Delete is off with nothing to delete.
+  @MainActor fileprivate static func boardMenus(_ d: Driver) {
+    let name = "board-menus", mine = d.wc.boardID!, list = d.wc.list
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    let file = NSApp.mainMenu!.item(withTitle: "File")!.submenu!
+    let delete = NSApp.mainMenu!.item(withTitle: "Edit")!.submenu!.item(withTitle: "Delete")!
+    func choose(_ title: String) { _ = d.window.firstResponder?.tryToPerform(file.item(withTitle: title)!.action!, with: file.item(withTitle: title)!) }
+    /// What Move Board to offers; nil when it is off.
+    func groups() -> [String]? {
+      file.delegate!.menuNeedsUpdate!(file)
+      return file.item(withTitle: "Move Board to")!.submenu?.items.map(\.title)
+    }
+    check(!d.canvas.validateMenuItem(delete), "Delete is on with nothing selected")
+    d.canvas.selection = ["a"]
+    check(d.canvas.validateMenuItem(delete), "Delete is off with a card selected")
+    check(groups() == nil, "with no space the board can go to \(groups() ?? [])")
+    let space = Library.shared.spaces.join(Invite(server: "http://localhost:9/sync.php", space: newID(), secret: newID(), name: "Home"))
+    NotificationCenter.default.post(name: .boardsChanged, object: nil)
+    check(groups() == ["Home"], "the board can go to \(groups() ?? [])")
+
+    choose("Rename Board")
+    d.later(0.5) { MainActor.assumeIsolated {
+      check(d.wc.listShown && (d.window.firstResponder as? NSTextView)?.isFieldEditor == true, "Rename Board left the keyboard with \(String(describing: d.window.firstResponder))")
+      (d.window.firstResponder as? NSTextView)?.selectAll(nil)
+      d.type("Renamed")
+      d.window.makeFirstResponder(list.outline)
+      check(Library.shared.spaces.local.store.title(of: mine) == "Renamed", "the board is named “\(Library.shared.spaces.local.store.title(of: mine) ?? "")”")
+      check(list.validateMenuItem(delete), "Delete is off with a board marked")
+      list.select(space)
+      check(!list.validateMenuItem(delete), "Delete is on with a space’s name marked")
+      choose("Open Board in New Window")
+      let shown = Library.shared.windows.filter { $0.boardID == mine }
+      check(shown.count == 2, "the board shows in \(shown.count) windows")
+      // the last one goes on without a board
+      for id in Library.shared.spaces.local.store.boards.map(\.id) { Library.shared.delete(id, in: Library.shared.spaces.local, from: d.wc) }
+      d.later(0.5) { MainActor.assumeIsolated {
+        guard let wc = Library.shared.windows.first(where: { $0.boardID == nil }) else { finish(name, "no window without a board") }
+        check(!["Open Board in New Window", "Rename Board"].contains { wc.validateMenuItem(file.item(withTitle: $0)!) }, "File’s commands are on with no board")
+        wc.list.select(space)
+        check(!wc.list.validateMenuItem(delete), "Delete is on with no board")
         finish(name, nil)
       } }
     } }

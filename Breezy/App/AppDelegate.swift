@@ -242,4 +242,26 @@ final class Move: NSObject {
     self.board = board
     self.group = group
   }
+
+  /// The groups board `id` can go to; nil with none, so that the item it hangs from is off.
+  @MainActor static func menu(for id: String?) -> NSMenu? {
+    guard let id, let own = Library.shared.spaces.group(of: id) else { return nil }
+    let menu = NSMenu()
+    for g in Library.shared.spaces.groups where g !== own {
+      let i = NSMenuItem(title: g.name, action: #selector(AppDelegate.moveBoard(_:)), keyEquivalent: "")
+      i.representedObject = Move(board: id, group: g)
+      menu.addItem(i)
+    }
+    return menu.items.isEmpty ? nil : menu
+  }
+}
+
+/// Puts where the front window's board can go under File's Move Board to, each time the menu opens.
+final class MoveMenu: NSObject, NSMenuDelegate {
+  static let shared = MoveMenu()
+  static let title = "Move Board to"
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    MainActor.assumeIsolated { menu.item(withTitle: Self.title)?.submenu = Move.menu(for: Library.shared.front?.boardID) }
+  }
 }
