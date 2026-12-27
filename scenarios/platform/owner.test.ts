@@ -66,6 +66,47 @@ for (const engine of ENGINES) test(`a take that fails, or without the lock, leav
   assert.equal(await save(a, "local", "a2"), "saved");
 }));
 
+/** Has the next `times` writes under `key` throw in `page`, as where the browser finds no way to store them. */
+const throwing = (page: Page, key: string, times: number) => page.evaluate(([key, times]) => {
+  const p = IDBObjectStore.prototype, { put } = p;
+  let left = times;
+  p.put = function (...args) {
+    if (args[1] !== key || !left) return put.apply(this, args);
+    left--;
+    throw new DOMException("no way to store it", "DataError");
+  };
+}, [key, times] as const);
+
+for (const taken of ["takeBoards", "stampBoards"] as const) for (const engine of ENGINES) test(`a save whose writes throw says why, throws nothing in the page, and the next lands, after ${taken}, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  await a.evaluate(async (taken) => ((await import("/sync/idb.js" as string)) as Idb)[taken]("a", async () => true), taken);
+  // at either turn
+  for (const n of ["1", "2"]) {
+    assert.equal(await save(a, "local", `a${n}`), "saved");
+    await throwing(a, "local", 2);
+    assert.equal(await save(a, "local", "lost"), "no way to store it");
+    assert.equal(await read(a, "local"), `a${n}`);
+    for (const m of ["3", "4", "5"]) assert.equal(await save(a, "local", `a${n}${m}`), "saved");
+    assert.equal(await read(a, "local"), `a${n}5`);
+  }
+  // still checked
+  const b = await a.context().newPage();
+  await b.goto(a.url());
+  await take(b, "b");
+  assert.equal(await save(a, "local", "a6"), REFUSED);
+}));
+
+for (const engine of ENGINES) test(`boards taken or stamped with a write that throws leave nothing half done, in ${engine}`, () => open(engine, "?demo", async (a) => {
+  const b = await a.context().newPage();
+  await b.goto(a.url());
+  await take(a, "a");
+  await throwing(b, "owner", 1);
+  assert.equal(await take(b, "b"), "no way to store it");
+  await throwing(b, "owner", 2);
+  await b.evaluate(async () => ((await import("/sync/idb.js" as string)) as Idb).stampBoards("b", async () => true));
+  assert.equal(await read(a, "owner"), "a");
+  for (const n of [0, 1]) assert.equal(await read(a, `turn:a:${n}`), undefined);
+}));
+
 for (const engine of ENGINES) test(`a tab that lost the boards saves nothing however much later, by a wrong clock too, in ${engine}`, () => open(engine, "?demo", async (a) => {
   const b = await a.context().newPage(), c = await a.context().newPage();
   for (const page of [b, c]) await page.goto(a.url());
