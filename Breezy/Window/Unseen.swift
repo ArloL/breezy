@@ -52,7 +52,9 @@ extension Notification.Name {
   /// The records changed, or what was seen of them, here or in another window.
   func refresh() {
     guard begun, let group else { return }
-    visit.now(group.store.newCards(on: board.boardID), catching: group.space != nil && group.engine.lastSynced == cycle)
+    // what comes now happened before the visit, or with no one here to watch it
+    let unwatched = group.space != nil && group.engine.lastSynced == cycle || canvas.window?.isKeyWindow != true
+    visit.now(group.store.newCards(on: board.boardID), unwatched: unwatched)
     draw()
     if visit.left > 0 { soon() }
   }

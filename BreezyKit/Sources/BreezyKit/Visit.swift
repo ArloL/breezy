@@ -19,7 +19,7 @@ import Foundation
 
   /// The new cards not yet seen.
   private var unseen: Set<String> = []
-  /// Those of them there as the visit began.
+  /// Those of them there as the visit began, or that came unwatched.
   private var waited: Set<String> = []
   /// Seen in this visit, and marked still.
   private var kept: Set<String> = []
@@ -36,11 +36,11 @@ import Foundation
     since = [:]
   }
 
-  /// The cards new here are `ids` now. While `catching` up with what happened before the visit, those that come count as
-  /// there when it began.
-  public func now(_ ids: some Sequence<String>, catching: Bool) {
+  /// The cards new here are `ids` now. Those that come `unwatched`, from before the visit or to a window without the keys,
+  /// count as there when it began.
+  public func now(_ ids: some Sequence<String>, unwatched: Bool) {
     let next = Set(ids).subtracting(kept)
-    if catching { waited.formUnion(next.subtracting(unseen)) }
+    if unwatched { waited.formUnion(next.subtracting(unseen)) }
     since = since.filter { next.contains($0.key) }
     unseen = next
   }
