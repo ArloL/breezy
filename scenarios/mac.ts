@@ -47,6 +47,8 @@ export class MacDevice extends Device {
     this.args = [
       "-ApplePersistenceIgnoreState", "YES", "-BreezyStore", this.store, "-BreezyControl", String(port),
       "-BreezyDevice", randomBytes(16).toString("base64url"), "-BreezyName", name,
+      // what a case types stays as it typed it
+      "-NSAutomaticSpellingCorrectionEnabled", "NO",
     ];
   }
 

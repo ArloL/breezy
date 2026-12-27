@@ -14,7 +14,7 @@ for fixture in "$(cd "$(dirname "$0")" && pwd)"/selftest/*.breezy; do
   sleep 1
   ( sleep 40; pkill -f "BreezySelfTest $name" ) >/dev/null 2>&1 &
   watchdog=$!
-  out=$("$app" -ApplePersistenceIgnoreState YES -BreezyBoard "$dir/board.breezy" -BreezySelfTest "$name" 2>/dev/null)
+  out=$("$app" -ApplePersistenceIgnoreState YES -NSAutomaticSpellingCorrectionEnabled NO -BreezyBoard "$dir/board.breezy" -BreezySelfTest "$name" 2>/dev/null)
   code=$?
   line=$(printf '%s\n' "$out" | grep -E '^(PASS|FAIL|SKIP)')
   [ -z "$line" ] && { line="FAIL $name: no result (exit $code)"; code=1; }

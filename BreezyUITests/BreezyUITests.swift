@@ -17,7 +17,8 @@ final class BreezyUITests: XCTestCase {
     // a self-test starts once launch() is done, or it can end and quit first, and launch() fails
     let go = tmp.appendingPathComponent(UUID().uuidString + ".go")
     app = XCUIApplication()
-    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-BreezyBoard", url.path, "-BreezyStore", store.path,
+    // what a test types stays as it typed it
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-NSAutomaticSpellingCorrectionEnabled", "NO", "-BreezyBoard", url.path, "-BreezyStore", store.path,
                            "-BreezySelfTestGo", go.path] + arguments
     app.launch()
     XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
@@ -57,6 +58,15 @@ final class BreezyUITests: XCTestCase {
     """#, ["-BreezySelfTest", "inactive-ring", "-BreezySelfTestOut", out.path])
     XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS inactive-ring")
+  }
+
+  /// The app's own check of the marks under misspellings, which last from one card to the next.
+  func testMisspellingsAreMarkedAsChosen() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
+         ["-BreezySelfTest", "spelling", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS spelling")
   }
 
   func testDraggingACardIntoALaneStacksIt() {

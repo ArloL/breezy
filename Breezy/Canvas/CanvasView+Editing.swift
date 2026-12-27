@@ -80,6 +80,7 @@ extension CanvasView {
     tv.isVerticallyResizable = false
     tv.allowsUndo = true
     tv.insertionPointColor = Theme.accent
+    tv.spell()
     tv.string = back ? (c.notes ?? "") : c.text
     if back {
       tv.textStorage?.setAttributes(Typo.notesAttrs, range: NSRange(location: 0, length: (tv.string as NSString).length))
