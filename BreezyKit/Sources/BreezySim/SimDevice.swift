@@ -199,6 +199,7 @@ import Foundation
       let ids = Set(items(model.board.cards.map(\.id), try o.int("n"), try o.int("count")))
       let color = try o.int("color")
       model.perform("Colour") { $0.setColor(ids, color) }
+    case "colour": open.canvas.setColor(try o.int("color"))
     case "delete":
       let ids = Set(items(model.board.cards.map(\.id), try o.int("n"), try o.int("count")))
       model.perform("Delete") { $0.remove(ids) }
@@ -289,8 +290,7 @@ import Foundation
         break
       }
       let codes: [String: (UInt16, String)] = [
-        " ": (49, " "), "Escape": (53, "\u{1b}"), "Backspace": (51, "\u{7f}"), "1": (18, "1"), "2": (19, "2"), "3": (20, "3"),
-        "4": (21, "4"), "5": (23, "5"),
+        " ": (49, " "), "Escape": (53, "\u{1b}"), "Backspace": (51, "\u{7f}"),
       ]
       guard let (code, chars) = codes[key] else { throw SimError("no key code for \(key)") }
       open.canvas.key(code: code, chars: chars)

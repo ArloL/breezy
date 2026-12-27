@@ -730,7 +730,7 @@ export const cases: Case[] = [
       await a.typeInto(card, " & <soup>");
       const mid = centre(item(await a.scene(), card));
       await a.click(mid);
-      await a.key("3");
+      await a.colour(3);
       await a.key(" ");
       await a.until("the card to turn", async () => (await a.scene()).turned === card);
       await a.doubleClick(centre(item(await a.scene(), card)));
@@ -1034,13 +1034,13 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "a colour key recolours the card clicked on the other device",
+    name: "a colour picked for the card clicked shows on the other device",
     input: "mouse",
     async run(s) {
       const [a, b] = s.devices as [Device, Device];
       const { card } = await laneAndCard(s);
       await a.click(centre(item(await a.scene(), card)));
-      await a.key("3");
+      await a.colour(3);
       await s.settle();
       assert.equal(item(await b.scene(), card).color, 3);
     },

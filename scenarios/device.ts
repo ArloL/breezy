@@ -74,6 +74,12 @@ export abstract class Device {
    * item it presses is greyed out and did nothing, as on the Mac. */
   abstract key(key: string, mods?: { meta?: boolean; shift?: boolean }): Promise<void | "disabled">;
 
+  /** Gives the selected cards colour `n`, as picked from Colour in the selection bar. */
+  async colour(n: number) {
+    await this.tapOn('[data-act="colours"]');
+    await this.tapOn(`[data-colour="${n}"]`);
+  }
+
   /** Its screen in points: the scenarios' 1200 × 800 window, but on a phone. */
   async size() {
     return { w: 1200, h: 800 };

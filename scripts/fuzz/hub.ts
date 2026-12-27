@@ -54,6 +54,8 @@ export type Op =
   | { op: "cursor"; x: number | null; y: number | null }
   | { op: "addCard" | "addLane"; x: number; y: number }
   | { op: "color"; n: number; count: number; color: number }
+  /** The selected cards, as picked in the menu. */
+  | { op: "colour"; color: number }
   | { op: "delete"; n: number; count: number }
   | { op: "type"; n: number; text: string; back?: boolean }
   | { op: "newCard"; x: number; y: number; text: string }
@@ -294,7 +296,7 @@ const unb64 = (s: string | null | undefined) => (s == null ? null : Buffer.from(
 const OPS = { addCard: 10, type: 10, color: 6, delete: 3, addLane: 2, drag: 12, dragLane: 3, undo: 4, redo: 2, hide: 3, retry: 1, resync: 0.5, bulk: 0.4, board: 0.5, cursor: 6, newCard: 6, laneTitle: 1.5, resize: 1.5, click: 6, key: 5, box: 1.5 };
 /** The board's keys a person presses, through each app's own key handling. */
 const KEYS: { key: string; meta?: boolean; shift?: boolean }[] = [
-  { key: "1" }, { key: "2" }, { key: "3" }, { key: "4" }, { key: "5" }, { key: "Backspace" }, { key: " " }, { key: "Escape" },
+  { key: "Backspace" }, { key: " " }, { key: "Escape" },
   { key: "z", meta: true }, { key: "z", meta: true, shift: true },
 ];
 const FAULTS = {

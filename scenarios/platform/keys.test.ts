@@ -169,12 +169,25 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), `${TEXT}xxx`);
   }));
 
+  test(`R3 digits and spaces typed on a selected card are its text, front and back, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await clicked(page);
+    await page.keyboard.type("14:30 Hamburg ");
+    assert.equal((await editor(page)).text, `${TEXT}14:30 Hamburg `);
+    await press(page, "Escape", "Space");
+    await page.waitForSelector(`[data-id="${CARD}"].turned`);
+    await page.keyboard.type("2 pm ");
+    const { kind, text } = await editor(page);
+    assert.equal(kind, "notes");
+    assert.ok(text.endsWith("2 pm "), text);
+    assert.equal(await page.locator(`[data-id="${CARD}"].turned`).count(), 1);
+  }));
+
   test(`R3 with several cards or a lane selected letters do nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await clicked(page);
     await press(page, "Meta+a");
     await still(page);
     const drawn = () => page.evaluate(() => document.querySelector(".world")!.innerHTML), before = await drawn();
-    await page.keyboard.type("lab6");
+    await page.keyboard.type("lab36");
     await page.waitForTimeout(150);
     assert.equal(await drawn(), before);
     assert.equal(await page.evaluate(() => getSelection()!.toString()), "");
@@ -182,8 +195,8 @@ for (const engine of ENGINES) {
 
   test(`R3 the board keeps its keys and clipboard while a card waits for a letter, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await clicked(page);
-    await press(page, "4", "Space");
-    await page.waitForSelector(`[data-id="${CARD}"].turned .sheet.c4`);
+    await press(page, "Space");
+    await page.waitForSelector(`[data-id="${CARD}"].turned`);
     const cards = await page.locator(".card").count(), count = (n: number) => page.waitForFunction((n) => document.querySelectorAll(".card").length === n, n);
     await press(page, "Meta+c", "Meta+v");
     await count(cards + 1);
@@ -214,9 +227,10 @@ for (const engine of ENGINES) {
     const mac = onMac(await page.evaluate(() => navigator.userAgent));
     const titles = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#board ~ * [data-act][aria-label]")].map((b) => b.title));
     assert.ok(titles.length > 10 && titles.every(Boolean), titles.join(" | "));
-    for (const [act, title] of Object.entries({ undo: mac ? "Undo (⌘Z)" : "Undo (Ctrl+Z)", turn: "Turn over (Space)", "new-lane": "New lane (L)", colours: "Colour (1 to 5)" }))
+    for (const [act, title] of Object.entries({ undo: mac ? "Undo (⌘Z)" : "Undo (Ctrl+Z)", turn: "Turn over (Space)", "new-lane": "New lane (L)", colours: "Colour" }))
       assert.equal(await page.getAttribute(`[data-act="${act}"]`, "title"), title);
-    assert.equal(await page.getAttribute('[data-colour="3"]', "title"), "Blue (3)");
+    // its name beside it says it all
+    assert.equal(await page.getAttribute('[data-colour="3"]', "title"), "");
   }));
 }
 
@@ -265,7 +279,8 @@ for (const engine of ENGINES) {
     // a step ⌘Z would undo
     const other = await middleOf(page, "Arrows between", "c-ideas");
     await page.mouse.click(other.x, other.y);
-    await press(page, "4");
+    await page.click('[data-act="colours"]');
+    await page.click('[data-colour="4"]');
     await page.waitForSelector('[data-id="c-ideas"] .sheet.c4');
     await refused(page);
     await page.click('[data-act="search"]');

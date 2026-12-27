@@ -416,11 +416,19 @@ func aDoubleClickOnWhatTheOtherHasOnlyJustMadeIsRefusedAndMakesNothing(aLane: Bo
   #expect(c.turned == nil)
 }
 
-/// D8: Russian's д is on L's key and Arabic's ٣ on 3's; ł and é are Latin letters of their own.
+/// A digit is no key of the board's: the Mac app writes it on the card selected.
+@MainActor @Test func theBoardTakesNoDigit() {
+  let c = canvas(board([card("a", 0, 0)]))
+  c.selection = ["a"]
+  for (code, k) in [(18, "1"), (19, "2"), (20, "3"), (21, "4"), (23, "5")] { #expect(!c.key(code: UInt16(code), chars: k)) }
+  #expect(c.board.cards[0].color == 1)
+}
+
+/// D8: Russian's д is on L's key; ł and é are Latin letters of their own.
 @MainActor @Test func theBoardsKeysWorkByTheirPlaceOnALayoutOfAnotherScript() {
   #expect(CanvasCore.latin("д", code: 37) == "l")
   #expect(CanvasCore.latin("Д", code: 37) == "l")
-  #expect(CanvasCore.latin("٣", code: 20) == "3")
+  #expect(CanvasCore.latin("٣", code: 20) == "٣")
   #expect(CanvasCore.latin("я", code: 6) == "я")
   for c in ["l", "ł", "é", "\u{f700}", ""] { #expect(CanvasCore.latin(c, code: 37) == c) }
 }

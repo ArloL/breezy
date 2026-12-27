@@ -58,7 +58,7 @@ import Network
     var cmd: String
     var link, board, title, phase, kind, chars, text, html: String?
     var x, y: Double?
-    var code, clicks: Int?
+    var code, clicks, colour: Int?
     var shift, option, atEnd, command: Bool?
 
     func need<T>(_ v: T?, _ name: String) throws -> T {
@@ -121,6 +121,10 @@ import Network
       w.sendEvent(e)
     case "status":
       return .array(lib.statusLines.map(JSONValue.string) + lib.spaces.spaces.map { .string("live: \($0.live?.connected == true ? "connected" : "not connected"), pending \($0.store.pending.count)") })
+    case "colour":
+      // as the Board menu picks it
+      guard let canvas = window?.board?.canvas else { throw Failure(description: "no board open") }
+      canvas.setColor(try c.need(c.colour, "colour"))
     case "newLane":
       // the toolbar's New Lane: right of the last one made while that is seen, else in the open spot nearest the middle of the view
       guard let wc = window else { throw Failure(description: "no board open") }

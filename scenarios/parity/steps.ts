@@ -46,7 +46,7 @@ export function run(step: Step): Steps {
   };
 }
 
-const KEYS = ["1", "2", "3", "4", "5", "Backspace", " ", "Escape"];
+const KEYS = ["Backspace", " ", "Escape"];
 
 function at(r: Rng): At {
   const fx = r.float(), fy = r.float();

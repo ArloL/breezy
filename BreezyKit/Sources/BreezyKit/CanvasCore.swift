@@ -669,12 +669,12 @@ public struct Hit: Sendable {
     return true
   }
 
-  /// What the board's keys L and 1 to 5 type on a Latin layout, where the layout's own letter or digit is another script's,
-  /// by their place; else `chars`.
+  /// What the board's key L types on a Latin layout, where the layout's own letter is another script's, by its place; else
+  /// `chars`.
   public static func latin(_ chars: String, code: UInt16) -> String {
     // past Latin's letters, and short of the private ones AppKit names its arrows and function keys by
     guard let c = chars.unicodeScalars.first?.value, (0x370..<0x1E00).contains(c) else { return chars }
-    return [37: "l", 18: "1", 19: "2", 20: "3", 21: "4", 23: "5"][code] ?? chars
+    return code == 37 ? "l" : chars
   }
 
   /// A key on the board, by AppKit's key code or by character; false when the board does not take it.
@@ -683,7 +683,6 @@ public struct Hit: Sendable {
     case (49, _): turnCard()
     case (53, _): if let d = drag, d.moved { cancel() } else if turned != nil { turn(nil) } else { (selection, losing) = ([], nil) }
     case (51, _), (117, _): deleteSelection()
-    case (_, "1"), (_, "2"), (_, "3"), (_, "4"), (_, "5"): setColor(Int(chars)!)
     default: return false
     }
     return true

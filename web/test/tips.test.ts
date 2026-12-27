@@ -12,7 +12,9 @@ test("a button's tooltip says what it does and its key, ⌘ on the Mac and Ctrl 
     assert.equal(tip({ act }, "", true), mac);
     assert.equal(tip({ act }, "", false), other);
   }
-  assert.equal(tip({ act: "colour", colour: "3" }, "Blue", true), "Blue (3)");
+  // no key: the swatch says Colour, and a colour's name stands beside it
+  assert.equal(tip({ act: "colours" }, "Colour", true), "Colour");
+  assert.equal(tip({ act: "colour" }, null, true), "");
   assert.equal(tip({ act: "duplicate" }, "Duplicate", true), "Duplicate");
   assert.equal(tip({ act: "share" }, null, true), "");
 });

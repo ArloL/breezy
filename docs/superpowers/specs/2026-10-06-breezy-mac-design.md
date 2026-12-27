@@ -14,7 +14,7 @@ A native Mac app for the Breezy whiteboard: sticky-note cards and lanes on an in
 - Double-clicking empty space creates a card at the snapped pointer, ready to type. Esc, ⌘↩ or a click elsewhere ends editing. A card blank on both sides is deleted when editing ends.
 - Plain text. The first line is the title, set semibold, also while typing.
 - Width 240 pt; height is a whole number of 24 pt lines.
-- Click selects, ⇧-click toggles. Dragging moves every selected card, snapping live. `1`–`5` set the colour of selected cards: yellow, pink, blue, green, grey. ⌫ and Delete remove them.
+- Click selects, ⇧-click toggles. Dragging moves every selected card, snapping live. A right click or the Board menu sets the colour of selected cards: yellow, pink, blue, green, grey. ⌫ and Delete remove them.
 - Each card has a back for longer notes. Space over a card (else on the selected one), or clicking the folded corner that marks a card with notes, turns it over in one springy flip, lifts it above the others and widens it to 480 pt. Space, Esc or a click elsewhere turns it back. One card is turned at a time, and the turn is not saved.
 - Double-click edits the side facing up. Tab while editing turns the card and keeps editing.
 

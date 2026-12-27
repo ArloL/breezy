@@ -441,6 +441,8 @@ if (only.has("cursor")) {
 }
 
 const cardAt = (br: Browser) => br.run<Point & { left: number }>(`(() => { const r = document.querySelector(".card").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 20, left: r.x }; })()`);
+// the selection bar's Colour on a, as a click picks it
+const pickColour = (n: number) => a.run(`document.querySelector('.colours [data-colour="${n}"]').click()`);
 
 if (only.has("drag")) {
   group = "drag";
@@ -484,7 +486,7 @@ if (only.has("colour")) {
     const want = r % 2 ? 0 : 1;
     await b.run("__frames.length = 0");
     const t = await now();
-    await a.key(r % 2 ? "3" : "2");
+    await pickColour(r % 2 ? 3 : 2);
     await waitFor("b to show the colour", () => b.run(`__frames.some((f) => f[3] === ${want})`), 15_000);
     await sleep(1500);
     const frames = await b.run<Frame[]>("__frames");
@@ -660,7 +662,7 @@ if (only.has("resume")) {
     // b goes to another app for 5 s, as a phone does, while a recolours
     await hide(true);
     await sleep(1000);
-    await a.key(r % 2 ? "3" : "2");
+    await pickColour(r % 2 ? 3 : 2);
     await sleep(4000);
     const want = r % 2 ? 0 : 1;
     await b.run("__frames.length = 0");
@@ -698,7 +700,7 @@ for (const [silent, who] of [[false, "a"], [true, "a"], [true, "b"]] as const) {
     proxies[who].relay.cut(); proxies[who].server.cut();
     if (process.env.FEEL_DEBUG) console.log(`  outage at ${Date.now() % 100000}`);
     proxies[who].relay.down(2000); proxies[who].server.down(2000);
-    await a.key(r % 2 ? "3" : "2");
+    await pickColour(r % 2 ? 3 : 2);
     await sleep(2000);
     if (!silent) await gone.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     const t = await now();

@@ -883,7 +883,7 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// Click to select, a colour key, ⌫ with the stack closing up, a selection box, ⌥-drag of a pile.
+  /// Click to select, a colour, ⌫ with the stack closing up, a selection box, ⌥-drag of a pile.
   fileprivate static func keysAndPiles(_ d: Driver) {
     let name = "keys-and-piles"
     func centre(_ id: String) -> NSPoint {
@@ -892,8 +892,8 @@ extension SelfTest {
     }
     d.click(centre("b"))
     if d.canvas.selection != ["b"] { finish(name, "click selected \(d.canvas.selection)") }
-    d.key("3", code: 20)
-    if d.board.card("b")?.color != 3 { finish(name, "colour key did nothing") }
+    d.canvas.setColor(3)
+    if d.board.card("b")?.color != 3 { finish(name, "colouring did nothing") }
     d.key("\u{7f}", code: 51)
     if d.board.card("b") != nil { finish(name, "delete did nothing") }
     if d.board.card("c")?.y != 144 { finish(name, "stack did not close up: c at \(d.board.card("c")!.y)") }
@@ -919,7 +919,7 @@ extension SelfTest {
   /// a keyboard's do, so that its menus see them first.
   @MainActor fileprivate static func typeOnCard(_ d: Driver) {
     let name = "type-on-card"
-    let codes: [Character: UInt16] = ["l": 37, "L": 37, "1": 18, "3": 20, " ": 49, "a": 0, "@": 37, "\u{1b}": 53]
+    let codes: [Character: UInt16] = ["l": 37, "L": 37, "1": 18, "3": 20, "4": 21, " ": 49, "a": 0, "@": 37, "\u{1b}": 53]
     func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
     func keys(_ text: String, _ mods: NSEvent.ModifierFlags = [], chars: String? = nil) {
       for k in text {
@@ -942,7 +942,7 @@ extension SelfTest {
     func choose(_ title: String) { _ = d.wc.perform(item(title).action!, with: item(title)) }
 
     let named = ["New Lane", "Turn Over", "Yellow", "Pink", "Blue", "Green", "Grey"].map { item($0).keyEquivalent }
-    check(named == ["l", " ", "1", "2", "3", "4", "5"], "the menu names \(named)")
+    check(named == ["l", " ", "", "", "", "", ""], "the menu names \(named)")
     check(on() == ["New Card", "New Lane"], "with nothing selected the menu has \(on())")
 
     // l and 1 as well, first and amid the word
@@ -966,17 +966,20 @@ extension SelfTest {
     keys("\u{1b}")
     check(d.undoes()[0] == "-", "a dead key alone left “\(d.undoes()[0])”")
 
-    // the keys there were, on the card and from the menu
-    keys("3")
-    check(d.board.card("a")?.color == 3 && d.canvas.editing == nil, "3 did not colour the card")
+    // a digit first is written too, and colours nothing
+    keys("14:30 Hamburg")
+    check(text("a") == "Milk14:30 Hamburg" && d.board.card("a")?.color == 1, "a time typed on the card made “\(text("a"))”, colour \(d.board.card("a")?.color ?? 0)")
+    keys("\u{1b}")
+    undo()
+    choose("Blue")
     check(on() == ["New Card", "New Lane", "Turn Over", "Pink"], "with a card selected the menu has \(on())")
     check(d.wc.validateMenuItem(item("Blue")) && item("Blue").state == .on, "Blue has no mark")
     choose("Pink")
     check(d.board.card("a")?.color == 2, "Pink made the colour \(d.board.card("a")!.color)")
     keys(" ")
     check(d.canvas.turned == "a", "Space did not turn the card")
-    keys("al")
-    check(d.board.card("a")?.notes == "Backal" && text("a") == "Milk", "typed on a turned card: \(text("a")) / \(d.board.card("a")?.notes ?? "nil")")
+    keys("a l")
+    check(d.board.card("a")?.notes == "Backa l" && text("a") == "Milk", "typed on a turned card: \(text("a")) / \(d.board.card("a")?.notes ?? "nil")")
     keys("\u{1b}")
     choose("Turn Over")
     check(d.canvas.turned == nil, "Turn Over did not turn it back")
@@ -1003,7 +1006,7 @@ extension SelfTest {
     let was = d.board
     keys("l 1")
     // nor does the bar take them when asked, which AppKit does only in an app in front
-    for k in ["l", " ", "1"] {
+    for k in ["l", " "] {
       check(!NSApp.mainMenu!.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
         windowNumber: d.window.windowNumber, context: nil, characters: k, charactersIgnoringModifiers: k, isARepeat: false, keyCode: codes[Character(k)]!)!),
         "the menu bar takes “\(k)”")
