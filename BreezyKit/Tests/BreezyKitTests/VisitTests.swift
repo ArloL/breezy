@@ -12,7 +12,7 @@ import Testing
   /// A visit that began with `ids` new.
   private func visit(_ ids: String...) -> Visit {
     let v = Visit()
-    v.now(ids, catching: true)
+    v.now(ids, unwatched: true)
     return v
   }
 
@@ -23,10 +23,10 @@ import Testing
     #expect(v.look(Visit.seen - 1, only("a")) == [])
     #expect(v.look(Visit.seen, only("a")) == ["a"])
     #expect(v.marked == ["a", "b"] && v.left == 1 && v.due == nil)
-    v.now(["b"], catching: false)
+    v.now(["b"], unwatched: false)
     #expect(v.marked == ["a", "b"])
     v.begin()
-    v.now(["b"], catching: true)
+    v.now(["b"], unwatched: true)
     #expect(v.marked == ["b"])
   }
 
@@ -43,12 +43,21 @@ import Testing
 
   @Test func aCardThatComesWhileOneIsThereLosesItsMarkOnceSeenOneThatComesAsTheBoardCatchesUpKeepsIt() {
     let v = visit()
-    v.now(["late"], catching: true)
-    v.now(["late", "live"], catching: false)
+    v.now(["late"], unwatched: true)
+    v.now(["late", "live"], unwatched: false)
     #expect(v.marked == ["late", "live"])
     _ = v.look(0, all)
     #expect(v.look(Visit.seen, all).sorted() == ["late", "live"])
     #expect(v.marked == ["late"])
+  }
+
+  @Test func aCardThatComesUnwatchedInTheMidstOfAVisitKeepsItsMark() {
+    let v = visit()
+    v.now(["watched"], unwatched: false)
+    v.now(["watched", "missed"], unwatched: true)
+    _ = v.look(0, all)
+    #expect(v.look(Visit.seen, all).sorted() == ["missed", "watched"])
+    #expect(v.marked == ["missed"])
   }
 
   @Test func selectingACardTakesItsMarkSeenBeforeOrNot() {
@@ -64,9 +73,9 @@ import Testing
     let v = visit("a", "b")
     _ = v.look(0, only("a"))
     _ = v.look(Visit.seen, only("a"))
-    v.now(["a", "b"], catching: false)
+    v.now(["a", "b"], unwatched: false)
     #expect(v.left == 1 && v.marked == ["a", "b"])
-    v.now([], catching: false)
+    v.now([], unwatched: false)
     #expect(v.left == 0 && v.marked == ["a"])
   }
 
