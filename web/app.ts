@@ -974,7 +974,8 @@ export class App {
 
   /**
    * Shows search match `m`, turning a card over for a match on its back. A new hit leaves nothing selected: the bar and
-   * ⌫ would act on a card the hit's ring is not on. `again` shows the hit once more, as the keyboard moves the board.
+   * ⌫ would act on a card the hit's ring is not on. `again` shows the hit once more, as the keyboard moves the board, but
+   * not as one writes, when what is written is to be in sight, or while the board is to go back after that.
    */
   reveal(m: Match, again = false) {
     const s = this.state;
@@ -982,6 +983,7 @@ export class App {
     const b = this.model.board;
     s.found = m.id;
     s.hit = m;
+    if (again && (s.editing || s.renaming || this.back.due)) return;
     const c = this.placed(m.id);
     // the hit's own pan is the only one, counted from what one was looking at
     const before = this.beforeFind === undefined ? s.turned : this.beforeFind;
