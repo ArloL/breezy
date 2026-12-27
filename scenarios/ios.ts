@@ -676,9 +676,10 @@ export class IosDevice extends Device {
         if (document.body.dataset.waiting !== waiting) note(`${(waiting = document.body.dataset.waiting) ?? 0} waiting to be pushed`);
       }).observe(document.body, { attributes: true, attributeFilter: ["data-waiting"] });
     });
-    // what the keyboard asks of the page, for a typing failure to quote
+    // what the page hears and what the keyboard then asks of it, for a typing failure to quote
     await this.page.evaluate(() => {
       const log: string[] = (window as { inputs?: string[] }).inputs = [];
+      addEventListener("keydown", (e) => log.push(`heard ${JSON.stringify(e.key)}`), { capture: true });
       addEventListener("beforeinput", (e) => log.push(`${e.inputType} ${JSON.stringify(e.data)}${e.getTargetRanges().length ? ` over ${e.getTargetRanges().map((r) => `${r.startOffset}-${r.endOffset}`).join(",")}` : ""}`), { capture: true });
     });
   }
@@ -823,8 +824,8 @@ export class IosDevice extends Device {
       const now = await held();
       if (now.length >= before.length + text.replace(/\n/g, "").length) break;
       if (Date.now() > end) {
-        const inputs = await this.page.evaluate(() => (window as { inputs?: string[] }).inputs?.slice(-12).join("; ") ?? "");
-        throw new Error(`${JSON.stringify(text)} typed into ${JSON.stringify(before)}, the editor holds ${JSON.stringify(now)}; the keyboard asked: ${inputs}`);
+        const inputs = await this.page.evaluate(() => (window as { inputs?: string[] }).inputs?.slice(-24).join("; ") ?? "");
+        throw new Error(`${JSON.stringify(text)} typed into ${JSON.stringify(before)}, the editor holds ${JSON.stringify(now)}; the page heard and was asked: ${inputs}`);
       }
     }
     await this.still("the keyboard to open and the board to stand still");
