@@ -84,6 +84,8 @@ final class CardLayer: CALayer {
   /// The ring, only while selected, held or selected by someone else: most cards never are, and a layer each is a layer
   /// more to commit and keep.
   private var ring: CALayer?
+  /// "New" on its top right corner, for a card the other added, with the appearance it was made in.
+  private var tag: (layer: CATextLayer, appearance: NSAppearance)?
 
   override init() {
     super.init()
@@ -190,7 +192,37 @@ final class CardLayer: CALayer {
   /// Another ring around the card, all else as it is.
   func ringed(_ r: Ring?) { setRing(r) }
 
+  /// Marks the card as new, or no more; the mark is as large at any `zoom`.
+  func marked(_ on: Bool, zoom: CGFloat, appearance: NSAppearance) {
+    guard on || tag != nil else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    defer { CATransaction.commit() }
+    if !on || tag?.appearance != appearance {
+      tag?.layer.removeFromSuperlayer()
+      tag = nil
+    }
+    guard on else { return }
+    if tag == nil {
+      let l = NewTag.layer(in: appearance)
+      l.anchorPoint = CGPoint(x: 1, y: 0.5)
+      // over the ring
+      l.zPosition = 1
+      addSublayer(l)
+      tag = (l, appearance)
+    }
+    tag?.layer.transform = CATransform3DMakeScale(1 / zoom, 1 / zoom, 1)
+    placeTag()
+  }
+
+  private func placeTag() {
+    guard let l = tag?.layer else { return }
+    l.position = CGPoint(x: size.width + 6 * l.transform.m11, y: contentsAreFlipped() ? 0 : size.height)
+  }
+
   func recycle() {
+    tag?.layer.removeFromSuperlayer()
+    tag = nil
     removeAllAnimations()
     transform = CATransform3DIdentity
     lifted = false
@@ -229,6 +261,7 @@ final class CardLayer: CALayer {
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
     ring?.frame = CGRect(origin: .zero, size: size).insetBy(dx: -4, dy: -4)
+    placeTag()
     shadowPath = Self.outline(size, ear: input?.ear ?? 0, yDown: contentsAreFlipped())
   }
 

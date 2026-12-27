@@ -66,6 +66,12 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
   await ben.engine.sync()
   await ada.engine.sync()
   #expect(ada.store.newCards(on: id) == [c])
+  let next = ben.store.createBoard(title: "Next")
+  await ben.engine.sync()
+  await ada.engine.sync()
+  #expect(ada.store.news(on: id) == "1 new" && ada.store.news(on: next) == "New")
+  ada.store.seen([next])
+  #expect(ada.store.news(on: next) == nil)
   var saves = 0
   ada.store.onDirty = { saves += 1 }
   ada.store.seen([c])

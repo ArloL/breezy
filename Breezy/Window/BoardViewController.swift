@@ -11,6 +11,7 @@ final class BoardViewController: NSViewController {
   private var shownZoom: Int?
   let grid = GridView()
   let begin = BeginView()
+  private(set) lazy var unseen = Unseen(self)
   /// Whether what the board has is here: its first sync since it opened is over, or it was made on this Mac.
   var fetched = false { didSet { sayBegin() } }
   private var restored = false
@@ -61,6 +62,8 @@ final class BoardViewController: NSViewController {
     view.addSubview(scrollView)
     zoomCapsule.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
     view.addSubview(zoomCapsule)
+    unseen.button.under = scrollView
+    view.addSubview(unseen.button)
   }
 
   /// Fills its view, once a window has it, and follows what moves from then on.
@@ -91,6 +94,7 @@ final class BoardViewController: NSViewController {
       self?.finder.noteClientStringWillChange()
       self?.finderClient.invalidate()
       self?.sayBegin()
+      self?.unseen.soon()
     }
     canvas.onPresence = { [weak self] in self?.sayBegin() }
     NotificationCenter.default.addObserver(self, selector: #selector(sayBegin), name: .boardsChanged, object: nil)
@@ -113,7 +117,13 @@ final class BoardViewController: NSViewController {
     opened = here
     // from here on, a new zoom shows
     shownZoom = Self.percent(scrollView.magnification)
+    for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(comeOrGone), name: name, object: nil)
+    }
+    unseen.begin()
   }
+
+  @objc private func comeOrGone() { unseen.begin() }
 
   /// The board's first sync since it opened here is done: with nothing in sight any more where it opened, it is fitted.
   func synced() {
@@ -124,6 +134,7 @@ final class BoardViewController: NSViewController {
   /// Ends what goes on here and keeps its place, before its window closes or shows another board; nil before its first
   /// placement.
   func leave() -> Place? {
+    unseen.end()
     canvas.endEditing()
     let back = canvas.wayBack.place
     canvas.wayBack.stay()
@@ -230,6 +241,7 @@ final class BoardViewController: NSViewController {
       showZoom(z)
     }
     updateGrid()
+    unseen.moved()
     // a zoom step moves the bounds more than once; the cards follow once, when the frame is laid out
     if planted("layout-each-move") { canvas.layoutCards() } else { canvas.needsLayout = true }
     view.window?.invalidateRestorableState()

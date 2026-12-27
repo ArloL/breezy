@@ -2,7 +2,7 @@ import AppKit
 import BreezyKit
 
 /// Cards and lanes as accessibility elements: for VoiceOver, and for the UI tests, which find
-/// them by identifier (`card`, `lane`), label (the title line) and value (`front` or `back`); and the text being edited.
+/// them by identifier (`card`, `lane`), label (the title line, after "New, " on one marked so) and value (`front` or `back`); and the text being edited.
 extension CanvasView {
   override func isAccessibilityElement() -> Bool { false }
   override func accessibilityRole() -> NSAccessibility.Role? { .group }
@@ -11,7 +11,7 @@ extension CanvasView {
   override func accessibilityChildren() -> [Any]? {
     accessibilityElements = board.lanes.map { element("lane", label: $0.title, value: nil, frame: doc($0.rect)) }
       + board.cards.map { c in
-        element("card", label: String(c.text.prefix { $0 != "\n" }), value: c.id == turned ? "back" : "front", frame: doc(drawnRect(c)))
+        element("card", label: (fresh.contains(c.id) ? "New, " : "") + c.text.prefix { $0 != "\n" }, value: c.id == turned ? "back" : "front", frame: doc(drawnRect(c)))
       }
     return accessibilityElements + [editing?.view, renaming?.field].compactMap { $0 }
   }

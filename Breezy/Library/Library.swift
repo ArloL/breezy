@@ -260,7 +260,14 @@ extension Notification.Name {
     if !boards.filter({ group.store.rescue($0) != nil }).isEmpty {
       tell(Told.boardDeleted, on: showWindow().window)
     }
+    newsChanged()
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
+  }
+
+  /// What is new changed, by what came or by what was seen here: every window's marks follow, and the lists.
+  func newsChanged() {
+    for wc in windows { wc.board?.unseen.refresh() }
+    NotificationCenter.default.post(name: .newsChanged, object: nil)
   }
 
   /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
@@ -455,6 +462,7 @@ extension Notification.Name {
     for d in documents where group.store.title(of: d.boardID) != nil { end(d) }
     spaces.leave(group)
     collabs[ObjectIdentifier(group)] = nil
+    newsChanged()
     NotificationCenter.default.post(name: .boardsChanged, object: nil)
   }
 }

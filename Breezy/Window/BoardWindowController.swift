@@ -261,6 +261,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if let boardID { Library.shared.shownLast = boardID }
     (document as? BoardDocument)?.front = self
     board?.canvas.ringsChanged()
+    // what is in view here is now looked at
+    board?.unseen.soon()
     for show in whenKey { show() }
     whenKey = []
   }
