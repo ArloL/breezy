@@ -1,0 +1,3 @@
+/Users/runner/work/_temp/run.sh: line 66: timeout: command not found
+
+exit 0 after 0 s, load { 142.33 252.69 183.01 }, 2026-12-27T17:05:32Z
