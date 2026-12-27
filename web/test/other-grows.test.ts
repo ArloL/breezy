@@ -310,11 +310,11 @@ test("two cards held by the lower one go into the lane together above a card ano
   const d = await two(720, [far, { ...below, x: 960, y: 216 }]);
   await d.types(6);
   d.app.select([FAR, BELOW]);
-  // by the lower one onto the lane's first place, the other above the lane
+  // by the lower one to the lane's top, the other above the lane
   d.mouse.down({ x: 1080, y: 240, ...at }, 0);
-  d.mouse.move({ x: 144, y: 72 });
-  assert.deepEqual(d.drawn(), { far: -24, below: 48, a: 216, b: 408, c: 480 }, "room for both");
-  d.mouse.up({ x: 144, y: 72 });
+  d.mouse.move({ x: 144, y: 48 });
+  assert.deepEqual(d.drawn(), { far: -48, below: 24, a: 216, b: 408, c: 480 }, "room for both");
+  d.mouse.up({ x: 144, y: 48 });
   assert.deepEqual(d.drawn(), { far: 72, below: 144, a: 216, b: 408, c: 480 }, "let go");
   assert.deepEqual(named(d.model.board), { far: 72, below: 144, a: 216, b: 288, c: 360 }, "stored as without the other's lines");
 });
