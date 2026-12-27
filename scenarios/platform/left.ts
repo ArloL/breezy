@@ -134,6 +134,8 @@ export const slowSync = (page: Page, cards: Item[], failing = false) => page.eva
       setTimeout(() => this.sync(), 100);
       return this.update("offline");
     }
+    // as if none had been tried: the server of `keeping` refuses every request
+    this.status = { ...this.status, state: "local" };
     await new Promise<void>((r) => ((window as unknown as { arrive: () => void }).arrive = r));
     SyncEngine.prototype.cycle = async () => {};
     const { store } = this, change = store.onChange;
@@ -144,6 +146,11 @@ export const slowSync = (page: Page, cards: Item[], failing = false) => page.eva
     this.update("synced");
   };
 }, [cards, failing] as const);
+/** Has the next sync begin, which then waits for `arrive`. */
+export const syncing = async (page: Page) => {
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.waitForFunction(() => "arrive" in window);
+};
 export const arrive = async (page: Page) => {
   await page.waitForFunction(() => "arrive" in window);
   await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());

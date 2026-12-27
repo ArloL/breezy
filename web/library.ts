@@ -166,6 +166,10 @@ export class Library {
   private readonly wide = matchMedia(BESIDE);
   /** The open board's name, as the tab last said it. */
   private titled = "";
+  /** The board last made here. */
+  private newest: string | null = null;
+  /** When the open board's space had last synced as it opened. */
+  private unsynced = -Infinity;
   /** The name of the board that was open until another deleted it, with none opened since. */
   private deleted: string | null = null;
   /** The board being deleted or moved here. */
@@ -641,6 +645,15 @@ export class Library {
     document.title = this.id ? `${this.titled} – Breezy` : "Breezy";
   }
 
+  /** The open board's name, once an empty one is known to be so: its space has synced since it opened, or can't, or it was
+   * made here. */
+  bare(): string | null {
+    if (!this.id) return null;
+    const { space, engine, store } = this.group!, { state } = engine.status;
+    const fetching = space && this.id !== this.newest && (state === "local" || (state === "synced" && this.owns && engine.lastCycle === this.unsynced));
+    return fetching ? null : store.title(this.id) || "Untitled";
+  }
+
   /** Says beside the drawer, for as long as no board is open, how to come by one, and which the other deleted. */
   private sayNoBoard() {
     if (this.id) return;
@@ -787,6 +800,7 @@ export class Library {
     this.id = id;
     this.group = group;
     this.deleted = this.ending = null;
+    this.unsynced = group.engine.lastCycle;
     const b = group.store.board(id);
     this.restack(b);
     document.body.dataset.screen = "board";
@@ -1248,7 +1262,7 @@ export class Library {
     if (!title || !this.spaces.groups().includes(group)) return;
     // the keys are the new board's, not the button's they went back to as the sheet closed
     (document.activeElement as HTMLElement | null)?.blur();
-    this.open(group.store.createBoard(title));
+    this.open(this.newest = group.store.createBoard(title));
   }
 
   /** Has the browser open board `id` in another tab, or where the keys held say, at this one's view if it shows it. Of no

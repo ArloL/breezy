@@ -120,6 +120,7 @@ export class App {
     this.presence = ports.presence(this.view);
     this.view.onRender = () => {
       this.presence.place();
+      this.ui.sayBegin();
       this.ui.lanePassed();
     };
     /** After the selection changes, for others to see. */
