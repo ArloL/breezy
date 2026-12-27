@@ -95,10 +95,10 @@ extension Notification.Name {
     }
   }
 
-  private var windows: [BoardWindowController] { documents.flatMap(\.boardWindows) + [boardless].compactMap { $0 } }
+  var windows: [BoardWindowController] { documents.flatMap(\.boardWindows) + [boardless].compactMap { $0 } }
 
   /// The key window, else the one furthest in front, else one in the Dock.
-  private var front: BoardWindowController? {
+  var front: BoardWindowController? {
     let all = windows
     return ([NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 } + NSApp.orderedWindows).lazy
       .compactMap { w in all.first { $0.window === w } }.first ?? all.first

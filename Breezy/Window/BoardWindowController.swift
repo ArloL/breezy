@@ -227,6 +227,16 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   @objc func zoomOut(_ sender: Any?) { board?.zoom(to: scrollView.magnification / 1.25) }
   @objc func actualSize(_ sender: Any?) { board?.zoom(to: 1) }
 
+  /// File's commands for the board shown, as the list's own menu has them for any.
+  @objc func openInNewWindow(_ sender: Any?) { boardID.map { Library.shared.openBeside(self, $0) } }
+  @objc func renameBoard(_ sender: Any?) {
+    guard let boardID else { return }
+    listShown = true
+    // the list, not seen till now, has no rows to write in
+    window?.layoutIfNeeded()
+    list.rename(boardID)
+  }
+
   @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
   @objc func newCard(_ sender: Any?) { board?.canvas.addCardAtCentre() }
   @objc func turnOver(_ sender: Any?) { board?.canvas.core.turnSelected() }

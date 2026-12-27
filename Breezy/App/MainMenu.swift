@@ -29,11 +29,17 @@ enum MainMenu {
     NSApp.servicesMenu = services.submenu
     app.submenu?.delegate = SyncMenu.shared
     main.addItem(app)
-    main.addItem(submenu("File", [
+    let file = submenu("File", [
       item("New Board", #selector(AppDelegate.newBoard(_:)), "n"),
       .separator(),
+      item("Open Board in New Window", #selector(BoardWindowController.openInNewWindow(_:))),
+      item("Rename Board", #selector(BoardWindowController.renameBoard(_:))),
+      item(MoveMenu.title, nil),
+      .separator(),
       item("Close", #selector(NSWindow.performClose(_:)), "w"),
-    ]))
+    ])
+    file.submenu?.delegate = MoveMenu.shared
+    main.addItem(file)
     main.addItem(submenu("Edit", [
       item("Undo", Selector(("undo:")), "z"),
       item("Redo", Selector(("redo:")), "z", [.command, .shift]),

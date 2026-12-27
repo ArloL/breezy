@@ -3,7 +3,7 @@ import BreezyKit
 
 /// The list in a board window's sidebar: each group's boards, to show, open, rename, add, move and delete. What it marks
 /// is the board its window shows, or a space's name while the list has the keyboard.
-@MainActor final class BoardsViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
+@MainActor final class BoardsViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate, NSMenuItemValidation {
   private weak var owner: BoardWindowController?
 
   /// A group, or a board in one.
@@ -323,6 +323,11 @@ import BreezyKit
     }
   }
 
+  /// Edit's Delete is off without a board marked.
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    item.action != #selector(delete(_:)) || ((item.representedObject as? Row) ?? selectedRow)?.board != nil
+  }
+
   /// A board's Open in New Window, Rename, Move to and Delete, or a group's New Board and a space's Rename, Share and
   /// Leave, for the clicked row: the window goes on showing its board.
   func menuNeedsUpdate(_ menu: NSMenu) {
@@ -338,15 +343,8 @@ import BreezyKit
       rename.target = self
       rename.representedObject = b.id
       menu.addItem(rename)
-      let targets = NSMenu()
-      for g in Library.shared.spaces.groups where g !== row.group {
-        let i = NSMenuItem(title: g.name, action: #selector(AppDelegate.moveBoard(_:)), keyEquivalent: "")
-        i.representedObject = Move(board: b.id, group: g)
-        targets.addItem(i)
-      }
       let move = NSMenuItem(title: "Move to", action: nil, keyEquivalent: "")
-      move.submenu = targets
-      move.isEnabled = !targets.items.isEmpty
+      move.submenu = Move.menu(for: b.id)
       menu.addItem(move)
       let delete = NSMenuItem(title: "Delete", action: #selector(delete(_:)), keyEquivalent: "")
       delete.target = self

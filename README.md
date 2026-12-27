@@ -19,7 +19,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 
 | Do | How |
 |---|---|
-| Boards | on the Mac ⇧⌘B shows and hides their list, beside the board; a click or the arrow keys show one, a double-click opens it in one more window; ⌘N makes one; click a selected title to rename it, ⌫ to delete |
+| Boards | on the Mac ⇧⌘B shows and hides their list, beside the board; a click or the arrow keys show one, a double-click opens it in one more window; ⌘N makes one; click a selected title to rename it, ⌫ to delete; File has what else the list's right-click has |
 | Spaces | Breezy → New Space…, Join Space…, Share Invite, Rename Space…, Leave Space…; right-click a board in the list to move it to another space |
 | Pan / zoom | scroll / pinch or ⌘-scroll; ⌘0 or ⇧0 return to 100 % |
 | Select | click; ⇧-click to add; drag on empty space for a box; on the Mac Tab goes from the list of boards to the board and back, the arrow keys from card to card and to the title above a lane's top card, ⇧ and an arrow extend |
