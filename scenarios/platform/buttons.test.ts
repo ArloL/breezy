@@ -188,4 +188,37 @@ for (const engine of ENGINES) {
     await gone(page, ".menu.more");
     assert.equal(await focused(page), "body");
   }));
+
+  test(`no key reaches the board behind a sheet or a menu, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await page.goto(new URL("/", page.url()).href);
+    await loaded(page);
+    await page.click(".boards-list .open");
+    await shown(page, ".card >> nth=0");
+    const card = page.locator(`[data-id="${await page.locator(".card").first().getAttribute("data-id")}"]`);
+    const drawer = await page.evaluate(() => document.body.dataset.drawer);
+    if (drawer !== "open") await page.click('#top [data-act="boards"]');
+    const board = () => page.evaluate(() => [...document.querySelectorAll(".card, .lanes > *")].map((e) => `${e.getAttribute("data-id")} ${e.className}`).join("\n"));
+    const press = async () => {
+      for (const key of ["Backspace", "Delete", "3", "Space", "l", "x", "ControlOrMeta+a", "ControlOrMeta+x"]) await page.keyboard.press(key);
+    };
+    const box = (await card.boundingBox())!;
+    await page.mouse.click(box.x + 5, box.y + 5);
+    await shown(page, ".card.selected");
+    const was = await board();
+    await page.click(".boards-list .edit");
+    await page.click('[data-act="delete-board"]');
+    await shown(page, "#sheet");
+    await press();
+    assert.equal(await board(), was, "behind the sheet");
+    await page.keyboard.press("Escape");
+    await gone(page, "#sheet");
+    await page.click('#top [data-act="more"]');
+    await press();
+    assert.equal(await board(), was, "behind the menu");
+    // Esc closes it, and the keys are the board's again
+    await page.keyboard.press("Escape");
+    await gone(page, ".menu.more");
+    await page.keyboard.press("Backspace");
+    await card.waitFor({ state: "detached", timeout: 3000 });
+  }));
 }

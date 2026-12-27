@@ -267,6 +267,7 @@ document.documentElement.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 const mac = onMac(navigator.userAgent);
+const sheetUp = () => !document.getElementById("sheet")!.hidden;
 addEventListener("keydown", (e) => {
   if (pressesButton(e)) return;
   if (document.body.dataset.screen !== "board") {
@@ -287,12 +288,16 @@ addEventListener("keydown", (e) => {
   // a space would scroll the board, and ⌫ goes back a page in some browsers
   if (typing === "refused" && !cmd && [" ", "Backspace"].includes(e.key)) e.preventDefault();
   if (!cmd) return;
+  // nothing reaches the board behind a sheet, nor behind a menu but the Esc that closes it; a card or lane being written
+  // has its keys though a mouse opened one
+  const written = typing && typing !== "field";
+  if (cmd !== "looked-off" && (sheetUp() || (app.ui.menuOpen() && cmd !== "escape" && !written))) return e.preventDefault();
   perform(app, cmd, mouse);
   // what opened a card is typed into it by the browser, but not where someone else has the card
   if (cmd !== "write" || app.typing !== "card") e.preventDefault();
 });
 // ⌘C, ⌘X and ⌘V, which keydown leaves to the browser: an editor or a field copies and pastes its text
-const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen === "board" && !app.typing && !(e.target as Element).closest?.("input, textarea");
+const boardKeys = (e: ClipboardEvent) => e.clipboardData && document.body.dataset.screen === "board" && !sheetUp() && !app.ui.menuOpen() && !app.typing && !(e.target as Element).closest?.("input, textarea");
 const put = (e: ClipboardEvent, clip: Clip | null) => {
   if (!clip) return;
   e.clipboardData!.setData("text/plain", clipText(clip));
