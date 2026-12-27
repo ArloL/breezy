@@ -7,6 +7,9 @@ import type { Point, Rect } from "./types.ts";
 export const SEEN_MS = 1000;
 /** How long the board must have stood still to look at what is in view, in ms. */
 export const REST_MS = 150;
+/** How long the window must have been without the focus for its return to begin a visit, in ms: a dialog or the
+ * browser's bar takes the focus as another app does, and nothing tells them apart. */
+export const AWAY_MS = 10_000;
 /** Further out than this a card is not read. */
 export const LEGIBLE = 0.5;
 
@@ -21,7 +24,7 @@ export function inView(r: Rect, area: Area, zoom: number): boolean {
 export class Visit {
   /** The new cards not yet seen. */
   private unseen = new Set<string>();
-  /** Those of them there as the visit began. */
+  /** Those of them there as the visit began, or that came unwatched. */
   private waited = new Set<string>();
   /** Seen in this visit, and marked still. */
   private kept = new Set<string>();
@@ -35,12 +38,12 @@ export class Visit {
     for (const s of [this.unseen, this.waited, this.kept, this.since, this.led]) s.clear();
   }
 
-  /** The cards new here are `ids` now. While `catching` up with what happened before the visit, those that come count as
-   * there when it began. */
-  now(ids: Iterable<string>, catching: boolean): void {
+  /** The cards new here are `ids` now. Those that come `unwatched`, from before the visit or with the app not in front,
+   * count as there when it began. */
+  now(ids: Iterable<string>, unwatched: boolean): void {
     // one seen here may still be told of as new by the tab with the boards
     const next = new Set([...ids].filter((id) => !this.kept.has(id)));
-    for (const id of next) if (catching && !this.unseen.has(id)) this.waited.add(id);
+    for (const id of next) if (unwatched && !this.unseen.has(id)) this.waited.add(id);
     for (const id of this.since.keys()) if (!next.has(id)) this.since.delete(id);
     this.unseen = next;
   }
