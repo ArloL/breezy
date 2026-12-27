@@ -151,6 +151,11 @@ public struct Hit: Sendable {
   public var gripped: Grip { held.ids.isEmpty ? model.acting?.grip ?? held : held }
   public var lifted: Set<String> { raised.isEmpty ? model.acting?.raised ?? raised : raised }
   public var drag: Drag?
+  /// What was cut last and the clicks since, and the board those here are on.
+  public var lastCut = LastCut()
+  public var boardID: () -> String? = { nil }
+  /// The click that a press under way is, unless it becomes a drag.
+  private var clicking: Click?
   /// The selection box being drawn.
   public private(set) var marquee: Rect?
   /// Where a press or a move, pressed or not, last left the pointer; nil off the board.
@@ -335,7 +340,25 @@ public struct Hit: Sendable {
                                   "clicks": .number(Double(clickCount))])
     pointer = p
     defer { keyed = false }
-    take(seen ?? hit(at: p), at: p, clickCount: clickCount, shift: shift, option: option)
+    let seen = seen ?? hit(at: p)
+    take(seen, at: p, clickCount: clickCount, shift: shift, option: option)
+    // a double-click's first was one already, and what it does may have changed the board
+    guard clickCount != 2 else { return }
+    if drag == nil { clicked(at: p, on: seen.card ?? seen.lane) } else { clicking = click(at: p, on: seen.card ?? seen.lane) }
+  }
+
+  /// A click at `p`, as cards cut before it need it; nil with none cut.
+  private func click(at p: Point, on id: String?) -> Click? {
+    guard lastCut.clip != nil else { return nil }
+    let o = overlay(), b = shown()
+    return b.clicked(p, on: id) { id in o[id] == nil ? heightOf(id) : b.card(id).map(tallOf) ?? heightOf(id) }
+  }
+
+  /// Notes a click at `p`, or on the free board there, for the cards cut.
+  public func clicked(at p: Point, on id: String? = nil) { note(click(at: p, on: id)) }
+
+  private func note(_ k: Click?) {
+    if let k, let board = boardID() { lastCut.clicks[board] = k }
   }
 
   /// With another window in a gesture a press only selects: its drag begins once it moves, as only that ends what goes on
@@ -504,6 +527,7 @@ public struct Hit: Sendable {
     defer { keyed = false }
     drag = nil
     marquee = nil
+    if !d.moved { note(clicking) }
     let off = held.offset
     // what was held springs from the pointer to its place on the grid
     raised = []
@@ -769,6 +793,7 @@ public struct Hit: Sendable {
 
   public func copy(_ ids: Set<String>, board id: String) -> Clip? {
     guard let c = board.clip(board: id, ids: ids, heightOf: heightOf) else { return nil }
+    lastCut.clip = nil
     flight.note(.transition, "copy", ["ids": .number(Double(c.cards.count))])
     return c
   }
@@ -783,12 +808,13 @@ public struct Hit: Sendable {
     model.begin()
     model.update { $0.remove(ids) }
     model.end("Cut")
+    lastCut.clip = c
     selection = []
     flight.note(.transition, "cut", ["ids": .number(Double(ids.count))])
     return c
   }
 
-  /// Puts `clip` on the board near `centre` and selects the copies; nothing during a drag. A loose copy keeps clear of
+  /// Puts `clip`, if cut, where one clicked since, else near `centre` or by where it stood, and selects the copies; nothing during a drag. A loose copy keeps clear of
   /// what others have not finished too, where it is drawn, and stays there whatever becomes of that.
   public func paste(_ clip: Clip, board id: String, centre: Point) {
     model.act(view)
@@ -796,7 +822,8 @@ public struct Hit: Sendable {
     turned = nil
     var ids: [String] = []
     let o = overlay(), b = shown(), also = b.cards.map { $0.rect(height: o[$0.id] == nil ? heightOf($0.id) : tallOf($0)) } + b.lanes.map(\.rect)
-    model.perform("Paste") { ids = $0.paste(clip, board: id, centre: centre, heightOf: heightOf, also: also) }
+    let click = boardID().flatMap { lastCut.click(on: $0, since: clip) }
+    model.perform("Paste") { ids = $0.paste(clip, board: id, centre: centre, click: click, heightOf: heightOf, also: also) }
     guard !ids.isEmpty else { return }
     flight.note(.transition, "paste", ["ids": .number(Double(ids.count))])
     selection = Set(ids)

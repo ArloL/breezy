@@ -46,6 +46,7 @@ import Foundation
   private var visible = true
   /// What ⌘C or ⌘X last took.
   private var clip: Clip?
+  private let lastCut = LastCut()
 
   init(_ index: Int, me: Person, seed: UInt64, directory: URL, host: SimHost) throws {
     self.index = index
@@ -377,6 +378,8 @@ import Foundation
     let session = collab(g).open(id, model: model, binding: binding)
     let canvas = CanvasCore(model: model)
     model.onChange = { [unowned model, unowned self] _ in heights = self.heights(model.board) }
+    canvas.lastCut = lastCut
+    canvas.boardID = { id }
     canvas.heightOf = { heights($0) }
     canvas.taken = { g.live?.taken ?? [] }
     canvas.overlay = { session.overlay() }
