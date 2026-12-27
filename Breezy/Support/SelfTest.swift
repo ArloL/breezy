@@ -32,6 +32,7 @@ enum SelfTest {
     case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
     case "board-keys": MainActor.assumeIsolated { boardKeys(d) }
     case "paste-from-list": MainActor.assumeIsolated { pasteFromList(d) }
+    case "cut-goes": MainActor.assumeIsolated { cutGoes(d) }
     case "board-menus": MainActor.assumeIsolated { boardMenus(d) }
     case "context-menu": MainActor.assumeIsolated { contextMenu(d) }
     case "keys-and-piles": keysAndPiles(d)
@@ -1222,6 +1223,38 @@ extension SelfTest {
     list.rename(d.wc.boardID!)
     let taker = sequence(first: d.window.firstResponder, next: { $0?.nextResponder }).first { $0?.responds(to: #selector(NSText.paste(_:))) == true }
     check((taker as? NSTextView)?.isFieldEditor == true, "⌘V in a board’s name goes to \(String(describing: taker))")
+    CanvasView.clipboard.releaseGlobally()
+    finish(name, nil)
+  }
+}
+
+extension SelfTest {
+  /// ⌘V after a cut goes by the last click, and the board menu's Paste by where the menu was opened.
+  @MainActor fileprivate static func cutGoes(_ d: Driver) {
+    let name = "cut-goes"
+    CanvasView.clipboard = .withUniqueName()
+    func cut() {
+      d.canvas.selection = ["a"]
+      d.key("x", code: 7, mods: .command)
+      if d.board.cards.map(\.id) != ["p"] { finish(name, "⌘X left \(d.board.cards)") }
+    }
+    /// Where the card pasted is, taken back again.
+    func pasted(_ paste: () -> Void) -> [Double] {
+      paste()
+      guard let c = d.board.cards.first(where: { $0.id != "p" }) else { finish(name, "nothing pasted") }
+      d.key("z", code: 6, mods: .command)
+      return [c.x, c.y]
+    }
+    func check(_ what: String, _ at: [Double], _ want: [Double]) { if at != want { finish(name, "\(what): at \(at), not \(want)") } }
+    let v = { d.key("v", code: 9, mods: .command) }, ground = NSPoint(x: 912, y: 408)
+    cut()
+    check("no click", pasted(v), [24, 72])
+    d.click(NSPoint(x: 500, y: 500))
+    check("a click on the lane’s blank", pasted(v), [432, 144])
+    check("the menu’s Paste after it", pasted {
+      let m = d.canvas.menu(for: d.event(.rightMouseDown, ground))!, paste = m.item(withTitle: "Paste")!
+      _ = paste.target?.perform(paste.action, with: paste)
+    }, [792, 384])
     CanvasView.clipboard.releaseGlobally()
     finish(name, nil)
   }
