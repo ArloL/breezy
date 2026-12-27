@@ -82,8 +82,10 @@ export class UI {
     }
     // a finger leaves :hover on what it touched
     for (const type of ["pointerdown", "pointermove"] as const) addEventListener(type, (e) => document.body.toggleAttribute("data-touch", e.pointerType === "touch"), { capture: true, passive: true });
-    // a finger's would bring up a keyboard
-    this.firstKey = new FirstKey(() => app.chosen === "card" && !app.typing && !app.touching && !this.phone() && this.$("#sheet").hidden && document.body.dataset.screen === "board", (text) => {
+    // a finger's would bring up a keyboard, and on Android a mouse's keep it up, over half the board: Firefox there, with a
+    // mouse, is no phone(), and inputmode="none" took the keyboard away in 13 of 14 cards only
+    const android = /Android/.test(navigator.userAgent);
+    this.firstKey = new FirstKey(() => app.chosen === "card" && !app.typing && !app.touching && !android && !this.phone() && this.$("#sheet").hidden && document.body.dataset.screen === "board", (text) => {
       app.writeOn();
       // as typed, for Undo
       if (app.typing === "card") document.execCommand("insertText", false, text);
