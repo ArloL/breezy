@@ -39,7 +39,17 @@
 <link rel="apple-touch-startup-image" href="launch/dark-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
 <title>Breezy</title>
-<script type="module" src="main.js"></script>
+<!-- Chrome on Android now and then drops one of the scripts, the service worker's answer lost on its way, and none then
+ runs: a phone's page, which loads as often as its person changes tabs, loads again, three times at most -->
+<script>
+  function loadAgain() {
+    const tries = Number(sessionStorage.getItem("breezy.tries"));
+    if (tries >= 3 || !matchMedia("(pointer: coarse)").matches) return;
+    sessionStorage.setItem("breezy.tries", tries + 1);
+    location.reload();
+  }
+</script>
+<script type="module" src="main.js" onerror="loadAgain()"></script>
 </head>
 <body data-screen="opening">
 <div id="board">

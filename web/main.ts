@@ -42,6 +42,8 @@ declare global {
 
 /** Where a phone's page notes that it gave the boards and loads again. */
 const GAVE = "breezy.gave";
+/** Where index.html counts how often in a row the page loaded again as its scripts didn't come. */
+const TRIES = "breezy.tries";
 /** How long a phone's page waits for the boards before it asks its person: longer than it takes to steal them. */
 const SILENT_MS = 3000;
 
@@ -55,6 +57,11 @@ function record(app: App) {
   const about = { ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: devicePixelRatio, standalone, version };
   f.context(about);
   f.note("context", "page", about);
+  try {
+    const tries = Number(sessionStorage.getItem(TRIES));
+    if (tries) f.note("decision", "loaded again without scripts", { tries });
+    sessionStorage.removeItem(TRIES);
+  } catch {}
   // the wall clock on waking, as the page's own stood still while its device slept
   document.addEventListener("visibilitychange", () => document.hidden ? f.note("life", "hidden") : f.note("life", "visible", { wall: Date.now() }));
   addEventListener("pagehide", () => f.note("life", "pagehide"));
