@@ -55,7 +55,8 @@ export function startUpdates(app: App) {
     const v = latest(await ask("check", 120_000));
     button.dataset.next = v && v !== running ? v : "";
   };
-  let hiddenAt = 0;
+  // a phone's page that gave the boards loads again out of sight: away from then on, not since 1970
+  let hiddenAt = Date.now();
   /** Whether something is being typed, which a reload would drop. */
   const typing = () => !!(app.state.editing || app.state.renaming || document.querySelector("#sheet:not([hidden]), #find:not([hidden])"));
   document.addEventListener("visibilitychange", async () => {
