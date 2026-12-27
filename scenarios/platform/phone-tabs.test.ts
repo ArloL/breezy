@@ -76,6 +76,27 @@ phone("a phone's page takes the boards as it is opened or gone back to, asking n
   assert.deepEqual([await kept(a, "said"), await kept(b, "said")], [null, null]);
 });
 
+phone("a phone's page told of its focus between getting the boards and opening them asks nothing over them", async (a, another) => {
+  const b = await another();
+  await boardIn(b);
+  await loads(a, 2);
+  await a.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[1] === "owner") {
+        dispatchEvent(new Event("focus"));
+        sessionStorage.setItem("test.told", "1");
+      }
+      return put.apply(this, args);
+    };
+  });
+  await sight(b, false);
+  await sight(a, true);
+  await boardIn(a);
+  await a.waitForTimeout(3500);
+  assert.deepEqual([await kept(a, "told"), await kept(a, "said")], ["1", null]);
+});
+
 phone("of two pages in sight on a phone the one gone to has the boards, and they stay there", async (a, another) => {
   await newCard(a, "written in a");
   await a.evaluate(() => sessionStorage.setItem("test.beside", "1"));
