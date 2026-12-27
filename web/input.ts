@@ -494,6 +494,8 @@ export class Input {
       const c = this.app.view.cam;
       this.app.view.setCamera(inside({ ...c, x: c.x + dx * d, y: c.y + dy * d }, widened(this.app.view.limits(c.zoom), c)));
       this.dragMove(this.drag.last);
+      // in the camera's frame, not the next: what is held ran ahead of the pointer by what the board had scrolled
+      this.app.view.render();
     });
   }
 
