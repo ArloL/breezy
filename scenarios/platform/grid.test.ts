@@ -35,6 +35,8 @@ for (const engine of ENGINES) test(`a zoom changes no background of the board, a
 /** How many squares of the window, 60 px a side and clear of the drawer, the bars and the card, are without dots or on another ground
  * than most, as past the board's edge, and how many it has. */
 async function bare(page: Page) {
+  // an empty board's words lie over the dots: without them, the squares under them are looked at too
+  await page.addStyleTag({ content: "#begin { visibility: hidden; }" });
   // once two in a row are alike: WebKit's first may come before its canvas is drawn, and what fades changes them
   let png = await page.screenshot();
   for (let i = 0, was; i < 30 && !(was && png.equals(was)); i++) {
