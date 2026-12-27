@@ -1,0 +1,101 @@
+import Testing
+@testable import BreezyKit
+
+/// When a card the other added counts as seen and how long its mark stays, on a clock of the test's own: the cases of
+/// web/test/visit.test.ts.
+@MainActor struct VisitTests {
+  private func only(_ ids: String...) -> (String) -> Bool { { ids.contains($0) } }
+  // not two closures in one `let`: Swift 6.4.4 gives both properties the first
+  private func all(_ id: String) -> Bool { true }
+  private func none(_ id: String) -> Bool { false }
+
+  /// A visit that began with `ids` new.
+  private func visit(_ ids: String...) -> Visit {
+    let v = Visit()
+    v.now(ids, catching: true)
+    return v
+  }
+
+  @Test func aCardIsSeenAfterASecondInViewAndMarkedUntilTheVisitEnds() {
+    let v = visit("a", "b")
+    #expect(v.look(0, only("a")) == [])
+    #expect(v.due == Visit.seen)
+    #expect(v.look(Visit.seen - 1, only("a")) == [])
+    #expect(v.look(Visit.seen, only("a")) == ["a"])
+    #expect(v.marked == ["a", "b"] && v.left == 1 && v.due == nil)
+    v.now(["b"], catching: false)
+    #expect(v.marked == ["a", "b"])
+    v.begin()
+    v.now(["b"], catching: true)
+    #expect(v.marked == ["b"])
+  }
+
+  @Test func timeOutOfViewOrWithTheBoardMovingDoesNotCount() {
+    let v = visit("a")
+    _ = v.look(0, all)
+    _ = v.look(900, none)
+    #expect(v.look(1000, all) == [])
+    v.moved()
+    #expect(v.look(2100, all) == [])
+    #expect(v.look(3099, all) == [])
+    #expect(v.look(3100, all) == ["a"])
+  }
+
+  @Test func aCardThatComesWhileOneIsThereLosesItsMarkOnceSeenOneThatComesAsTheBoardCatchesUpKeepsIt() {
+    let v = visit()
+    v.now(["late"], catching: true)
+    v.now(["late", "live"], catching: false)
+    #expect(v.marked == ["late", "live"])
+    _ = v.look(0, all)
+    #expect(v.look(Visit.seen, all).sorted() == ["late", "live"])
+    #expect(v.marked == ["late"])
+  }
+
+  @Test func selectingACardTakesItsMarkSeenBeforeOrNot() {
+    let v = visit("a", "b")
+    _ = v.look(0, only("a"))
+    _ = v.look(Visit.seen, only("a"))
+    #expect(v.select(["a", "b", "c"]) == ["b"])
+    #expect(v.marked == [] && v.left == 0)
+  }
+
+  /// On the Mac: seen or deleted in another window on the board, or on it by the other.
+  @Test func aCardSeenHereIsNotNewAgainAndOneSeenOrDeletedElsewhereGoes() {
+    let v = visit("a", "b")
+    _ = v.look(0, only("a"))
+    _ = v.look(Visit.seen, only("a"))
+    v.now(["a", "b"], catching: false)
+    #expect(v.left == 1 && v.marked == ["a", "b"])
+    v.now([], catching: false)
+    #expect(v.left == 0 && v.marked == ["a"])
+  }
+
+  @Test func theButtonLeadsToTheNearestCardOutOfViewThenTheNextAndRoundAgain() {
+    let v = visit("near", "far", "here"), at = ["near": 100.0, "far": 900, "here": 0]
+    func go(_ from: String) -> String? {
+      v.next(v.away(only("here", from)), from: Point(x: at[from]!, y: 0)) { Point(x: at[$0]!, y: 0) }
+    }
+    #expect(v.away(only("here")).sorted() == ["far", "near"])
+    #expect(go("here") == "near")
+    #expect(go("near") == "far")
+    #expect(go("far") == "near")
+    #expect(v.next(["gone"], from: Point(x: 0, y: 0)) { _ in nil } == nil)
+  }
+
+  @Test func inViewIsHalfACardOrHalfTheRoomForOneLargerThanThatAndNoneTooFarOutToRead() {
+    let area = Rect(x: 0, y: 50, w: 400, h: 400)
+    func sees(x: Double = 100, y: Double = 100, h: Double = 80, zoom: Double = 1) -> Bool {
+      Visit.inView(Rect(x: x, y: y, w: 200, h: h), in: area, zoom: zoom)
+    }
+    #expect(sees())
+    #expect(sees(y: 10))
+    #expect(!sees(y: 9))
+    #expect(!sees(x: 301, y: 10))
+    #expect(sees(y: 250, h: 2000))
+    #expect(!sees(y: 251, h: 2000))
+    #expect(sees(zoom: Visit.legible))
+    #expect(!sees(zoom: Visit.legible - 0.01))
+    // off both ways, whose overlaps are both negative
+    #expect(!sees(x: 900, y: 900))
+  }
+}
