@@ -33,6 +33,9 @@ export interface MouseApp {
   turn(id: string | null): void;
   select(ids: string[]): void;
   toggle(id: string): void;
+  clickAt(w: Point, id?: string): R.Click | null;
+  clicked(k: R.Click | null): void;
+  view: { toWorld(p: Point): Point };
 }
 
 interface Press {
@@ -42,6 +45,8 @@ interface Press {
   collapse?: boolean;
   /** What its click opens. */
   link: string | null;
+  /** What it is on, for cards cut before it. */
+  click: R.Click | null;
   dragging: boolean;
 }
 
@@ -77,20 +82,22 @@ export class Mouse {
     app.ui.closeMenu();
     app.losing = null;
     // what one sees there, before the edit's end moves it; a card that goes with the end, as a new one left blank, is not pressed
-    const seen = app.input.hit(p, false), link = shiftKey || altKey ? null : app.input.linkAt(p);
+    const seen = app.input.hit(p, false), link = shiftKey || altKey ? null : app.input.linkAt(p), w = app.view.toWorld(p);
     app.endEditing();
     const { cards, lanes } = app.model.board;
     const h = !seen.id || [...cards, ...lanes].some((x) => x.id === seen.id) ? seen : app.input.hit(p, false);
     if (s.turned && h.id !== s.turned) app.turn(null);
     if (double) return app.input.doubleClick(p, h);
+    const click = app.clickAt(w, h.id);
     const a = pressAction(h, { shift: shiftKey, alt: altKey }, s.selection);
     // only an empty hit, which has no id, leaves the selection or turns nothing
     if (a.select === "only") app.select([h.id!]);
     if (a.select === "toggle") app.toggle(h.id!);
     if (a.select === "pile") app.select(R.pile(app.model.board, h.id!, app.heightOf));
     if (a.select === "none") app.select([]);
-    this.press = a.drag && { p0: p, h, action: a.drag, collapse: a.collapse, link, dragging: false };
+    this.press = a.drag && { p0: p, h, action: a.drag, collapse: a.collapse, link, click, dragging: false };
     app.input.pressed = !!this.press;
+    if (!this.press) app.clicked(click);
   }
 
   /** `buttons` as the event has them: a press whose button is up lost its release, as to a right-click or a window switch. */
@@ -127,6 +134,7 @@ export class Mouse {
       if (this.pointer?.x !== x || this.pointer?.y !== y) this.app.input.dragMove(p);
       return this.app.input.endDrag(p, { x: 0, y: 0 });
     }
+    this.app.clicked(d.click);
     if (d.collapse) this.app.select([d.h.id!]);
     if (d.link) this.app.input.openLink(d.link);
   }

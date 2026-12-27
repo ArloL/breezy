@@ -117,8 +117,10 @@ export class Input {
     const s = app.state;
     const h = this.hit(p);
     if (s.editing && s.editing.id === h.id) return;
+    const w = app.view.toWorld(p);
     app.losing = null;
     app.endEditing();
+    app.clicked(app.clickAt(w, h.id));
     if (s.turned && h.id !== s.turned) app.turn(null);
     app.select(h.kind === "empty" ? [] : [h.id]);
     if (this.pressLink) this.openLink(this.pressLink);
