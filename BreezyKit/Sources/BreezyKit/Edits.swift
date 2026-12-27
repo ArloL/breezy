@@ -22,13 +22,13 @@ public struct Room {
   }
 }
 
-/// A card's place in a lane, which outlasts the card.
+/// A place in a lane: a card's, which outlasts the card, or the end.
 public struct LanePlace {
   var lane: String
   /// Where a new card's left edge goes, from the lane's.
   var dx: Double
-  /// The card, then those above it in its column, the nearest first.
-  var after: [String]
+  /// The card, then those above it in its column, the nearest first; nil for the end.
+  var after: [String]?
 }
 
 extension Board {
@@ -82,12 +82,14 @@ extension Board {
     return id
   }
 
-  /// `placeCard`, but right below the card `place` was told of, or where that stood if it is gone; nil without the lane.
+  /// `placeCard`, but right below the card `place` was told of, or where that stood if it is gone, or at the lane's end;
+  /// nil without the lane.
   public mutating func placeCard(at place: LanePlace, heightOf: HeightOf, beside by: Beside) -> String? {
     guard let l = lane(place.lane) else { return nil }
     var new = Card(id: newID(), x: l.x + place.dx, y: l.y + Metrics.stackTop - 1)
     let at = new.rect(height: 2 * Metrics.grid)
-    let above = place.after.compactMap { card($0)?.rect(height: heightOf($0)) }.first { l.rect.takes($0) && $0.sharesColumn(with: at) }
+    let column = (place.after?.compactMap(card) ?? cards.sorted { $0.y > $1.y }).map { $0.rect(height: heightOf($0.id)) }
+    let above = column.first { l.rect.takes($0) && $0.sharesColumn(with: at) }
     // just after its top: stacking orders by tops
     if let above { new.y = above.y + 1 }
     cards.append(new)

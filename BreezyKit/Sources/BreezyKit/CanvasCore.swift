@@ -233,13 +233,19 @@ public struct Hit: Sendable {
   }
 
   /// Where the card written in, `writing`, else the one selected, stands, if in a lane and seen in `view`, for the next
-  /// to go right below it. Asked before the writing ends, as a card left blank is then gone.
+  /// to go right below it; for a lane instead, its end, in the column nearest the middle of `view`. Asked before the
+  /// writing ends, as a card left blank is then gone.
   public func lanePlace(writing: String?, in view: Rect) -> LanePlace? {
-    guard let id = writing ?? selectedCard, let c = shown().card(id), drawnRect(c).seen(in: view) else { return nil }
+    guard let id = writing ?? (drag == nil && selection.count == 1 ? selection.first : nil) else { return nil }
+    if let l = shown().lane(id) {
+      let middle = Rect(x: view.x + (view.w - Metrics.cardWidth) / 2, y: l.y, w: Metrics.cardWidth, h: 0)
+      return l.rect.seen(in: view) ? LanePlace(lane: id, dx: l.column(for: middle) - l.x) : nil
+    }
+    guard let c = shown().card(id), drawnRect(c).seen(in: view) else { return nil }
     return board.lanePlace(of: id, heightOf: heightOf)
   }
 
-  /// A card below the one of `place`, as one step begun here; without one, or its lane, in the middle of a view centred
+  /// A card at `place`, as one step begun here; without one, or its lane, in the middle of a view centred
   /// at `c`, covering none.
   public func placeCard(below place: LanePlace?, near c: Point, shownHeight: HeightOf) -> String {
     guard let place, board.lane(place.lane) != nil else { return placeCard(near: c, shownHeight: shownHeight) }

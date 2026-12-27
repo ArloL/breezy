@@ -165,10 +165,62 @@ private let three = [card("a", 48, 72, "a"), card("b", 48, 144, "b"), card("c", 
 
 @MainActor @Test func withoutOneCardInALaneAndInSightANewOneGoesToTheMiddleLane() {
   let low = (0..<12).map { card("\($0)", 48, 72 + 72 * Double($0), "\($0)") } + [card("loose", 48, 1200, "loose")]
-  for selected: Set<String> in [[], ["0", "1"], ["l"], ["0", "l"], ["11"], ["loose"]] {
+  for selected: Set<String> in [[], ["0", "1"], ["0", "l"], ["11"], ["loose"]] {
     let s = Series(low, lanes: [lane("l", 24, 0, 288, 936), lane("m", 336, 0, 288, 384)])
     s.canvas.selection = selected
     let id = s.next()
     #expect(s.canvas.board.card(id)?.x == 360, "\(selected.sorted())")
+  }
+}
+
+@MainActor @Test func newCardsGoToTheEndOfTheLaneSelectedOneBelowTheOther() {
+  for named in [false, true] {
+    let s = Series(three)
+    s.canvas.selection = ["l"]
+    // its name still being typed
+    if named { s.writing = "l" }
+    for t in ["1", "2", "3"] { s.next(t) }
+    s.done()
+    #expect(s.column() == ["a", "b", "c", "1", "2", "3"], "named \(named)")
+  }
+  let s = Series(three)
+  s.canvas.selection = ["r"]
+  for t in ["1", "2"] { s.next(t) }
+  s.done()
+  #expect(s.column(672) == ["1", "2"], "an empty one")
+}
+
+@MainActor @Test func aNewCardGoesBelowWhatTheOtherPutAtTheEndOfTheLaneAsItsNamingEnded() {
+  let s = Series(three)
+  s.canvas.selection = ["l"]
+  s.next("1") { b in
+    b.cards.append(card("new", 48, 288, "new"))
+    b.gravity(h48)
+  }
+  s.done()
+  #expect(s.column() == ["a", "b", "c", "new", "1"])
+  // or is still making there
+  let t = Series(three)
+  t.theirs = ["t": ["kind": .string("card"), "pos": Records.pair(48, 288), "text": .string("theirs")]]
+  t.canvas.selection = ["l"]
+  let id = t.next("1")
+  #expect(t.canvas.shown().card("t")?.y == 288 && t.canvas.board.card(id)?.y == 360)
+}
+
+@MainActor @Test func ofALaneSelectedPartlyInSightTheColumnNearestTheMiddleTakesTheNewCard() {
+  for (x, want) in [(720.0, 744.0), (-336, -24)] {
+    let s = Series([], lanes: [lane("l", x, 0, 576, 384), lane("m", 336, 0, 288, 384)])
+    s.canvas.selection = ["l"]
+    let id = s.next()
+    #expect(s.canvas.board.card(id)?.x == want, "the lane at \(x)")
+  }
+}
+
+@MainActor @Test func aLaneSelectedOutOfSightTakesNoNewCard() {
+  for x in [960.0, 864, -192] {
+    let s = Series([], lanes: [lane("l", x, 0, 288, 384), lane("m", 336, 0, 288, 384)])
+    s.canvas.selection = ["l"]
+    let id = s.next()
+    #expect(s.canvas.board.card(id)?.x == 360, "the lane at \(x)")
   }
 }
