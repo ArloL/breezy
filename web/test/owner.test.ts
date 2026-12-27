@@ -141,7 +141,11 @@ class Device {
   }
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 5));
+/** Lets what the tabs have said arrive, and what follows from it: in turns, each after the messages posted before it, as
+ * timers of one length run in order. By the clock, a machine that stood still for 4 ms ended the wait too early. */
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+};
 
 /** Opens a tab: whether it owns the boards so far, whether it was told to wait, and what happened in order. A `slow` tab
  * saves on handing over only once `saved` is called. One `inPlace` gives its `name` along; without, a tab is as those
