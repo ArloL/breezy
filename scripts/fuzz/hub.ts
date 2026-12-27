@@ -8,6 +8,7 @@ import { Relay } from "./relay.ts";
 import { Server } from "./server.ts";
 import { Link } from "./links.ts";
 import { WebDevices } from "./web-device.ts";
+import { Account, type Sight } from "./account.ts";
 import { SwiftDevices } from "./swift-devices.ts";
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http";
 import type { Screen } from "../../web/test/fakes.ts";
@@ -92,7 +93,7 @@ export type Message =
   | { cmd: "peer-msg"; peer: string; text?: string; bytes?: string }
   | { cmd: "peer-candidate"; peer: string; candidate: Candidate | null };
 
-export type DeviceCommand = Message | { cmd: "op"; op: Op } | { cmd: "fire" } | { cmd: "state" } | { cmd: "scene" } | { cmd: "new"; me: Me; seed: number }
+export type DeviceCommand = Message | { cmd: "op"; op: Op } | { cmd: "fire" } | { cmd: "state" } | { cmd: "scene" } | { cmd: "sight-cards" } | { cmd: "new"; me: Me; seed: number }
   // web devices only, for scenarios: a phone's screen, what of it shows the edited card, whether it stands still, and
   // its camera set, for the cores' conformance at the Swift core's
   | { cmd: "screen"; screen: Screen } | { cmd: "sight" } | { cmd: "still" } | { cmd: "flight" } | { cmd: "camera"; cam: Cam };
@@ -333,6 +334,8 @@ export class Hub {
   declare backedUp: boolean | undefined;
   declare violations: Map<string, Problem>;
   declare probes: number | undefined;
+  /** What the run's people made and let go; none in a scenario. */
+  account: Account | null = null;
 
   constructor(opts: HubOptions) {
     this.opts = { steps: 300, web: 2, swift: 2, profile: "mixed", restore: true, faults: true, plant: null, log: () => {}, ...opts };
@@ -406,6 +409,7 @@ export class Hub {
 
   /** Sends a command to `d`'s backend and takes what it emitted. */
   async command(d: Device, c: { cmd: "state" }): Promise<Snapshot>;
+  async command(d: Device, c: { cmd: "sight-cards" }): Promise<Sight | null>;
   async command(d: Device, c: DeviceCommand): Promise<unknown>;
   async command(d: Device, c: DeviceCommand) {
     const r = await d.backend.command({ ...c, dev: d.i });
@@ -440,7 +444,10 @@ export class Hub {
     this.stats.ops[o.op] = (this.stats.ops[o.op] ?? 0) + 1;
     if (["press", "drag", "release", "cancel", "type", "newCard", "laneTitle", "resize"].includes(o.op)) d.gestureAt = V.now;
     this.note("op", { dev: d.i, op: o, ...extra });
+    const account = Account.concerns(o) ? this.account : null;
+    const before = account && (await this.command(d, { cmd: "sight-cards" }));
     const reply = (await this.command(d, { cmd: "op", op: o })) as ReplyOf<O>;
+    account?.did(d.i, o, before, await this.command(d, { cmd: "sight-cards" }), (reply as { id?: string } | null)?.id ?? null, V.now);
     if (this.phase === "run") this.stacked(d, await this.command(d, { cmd: "state" }));
     return reply;
   }
@@ -767,6 +774,7 @@ export class Hub {
   async run() {
     try {
       this.phase = "setup";
+      this.account = new Account();
       await this.start();
       await this.setUp();
       this.phase = "run";
@@ -1325,6 +1333,9 @@ export class Hub {
       const missing = others.filter((x) => !s.seen.includes(x));
       if (missing.length) problems.push({ dev: i, problem: `does not see ${missing.length} of the others` });
     }
+    const lost = this.account?.lost(snaps.flatMap((s) => Object.values(s.boards)));
+    for (const c of lost?.cards ?? []) problems.push({ dev: c.by, problem: "a card nobody let go is gone from every device", diff: { path: c.card, want: `made at ${(c.at / 1000).toFixed(1)} s`, got: null } });
+    for (const w of lost?.words ?? []) problems.push({ dev: w.by, problem: "words nobody let go are gone from every device", diff: { path: w.card, want: `${JSON.stringify(w.text)}, written at ${(w.at / 1000).toFixed(1)} s`, got: null } });
     for (const v of this.violations?.values() ?? []) problems.push(v);
     const held = this.relay.holds();
     if (Object.keys(held).length) problems.push({ problem: `relay holds ${JSON.stringify(held)}` });

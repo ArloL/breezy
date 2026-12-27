@@ -424,6 +424,17 @@ import Foundation
     return try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(open.canvas.scene))
   }
 
+  /// The open board's cards and which are selected, as its person sees them; null without one.
+  func sightCards() -> JSONValue {
+    guard let open else { return .null }
+    return .object([
+      "board": .string(open.id), "selection": .array(open.canvas.selection.sorted().map { .string($0) }),
+      "cards": .array(open.model.board.cards.map {
+        .object(["id": .string($0.id), "text": .string($0.text), "notes": .string($0.notes ?? "")])
+      }),
+    ])
+  }
+
   /// What the open board's core recorded; null without one.
   func flight() throws -> JSONValue {
     guard let open else { return .null }
