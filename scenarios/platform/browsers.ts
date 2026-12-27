@@ -16,7 +16,7 @@ export const FEWER: Record<string, Engine[]> = {
   "link": ["chromium"], "looks": ["chromium"], "new-lane": ["chromium"], "notice": ["chromium"], "pointer-name": ["chromium"],
   "replay": ["chromium"], "taken": ["chromium"], "text": ["chromium"], "undo": ["chromium"],
   "hidden": ["chromium"], "let-go": ["webkit"], "wheel": ["firefox"],
-  "long-card": ["webkit"], "on-cards": ["webkit"], "scrolled": ["webkit"],
+  "long-card": ["webkit"], "on-cards": ["webkit"], "scrolled": ["firefox", "webkit"],
   "lane-name": ["firefox"],
   "back-caret": ["firefox", "webkit"], "drag": ["chromium", "firefox"],
 };

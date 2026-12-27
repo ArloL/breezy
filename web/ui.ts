@@ -133,6 +133,11 @@ export class UI {
       this.app.revealEditing();
     });
     for (const on of [window, visualViewport!]) for (const type of ["scroll", "resize"]) on.addEventListener(type, () => this.unscroll());
+    // none of the boxes the board stands in should ever scroll: all that is drawn then lies off from where it is taken
+    document.addEventListener("scroll", ({ target }) => {
+      if (target instanceof Element && target.contains(this.$("#board")))
+        this.app.flight.note("geometry", "scrolled", { box: target.id || target.localName, at: [target.scrollLeft, target.scrollTop].map(Math.round) });
+    }, true);
     // the caret moved by keys or a click, which the board keeps in sight as it does typing
     document.addEventListener("selectionchange", () => this.app.revealEditing());
     this.update();

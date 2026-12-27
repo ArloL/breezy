@@ -1,22 +1,25 @@
-// The board's own box and the page stay where they are while text is typed faster than the camera follows, on a phone,
-// in headless Chromium, Firefox and WebKit: a browser scrolls any box it can to the caret, and what is drawn then lies
+// The board's own box and the page stay where they are while text is typed faster than the camera follows, on a phone and
+// at a computer, in headless Chromium, Firefox and WebKit: a browser scrolls any box it can to the caret, and what is drawn then lies
 // off from where taps are taken.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { back, demo, ENGINES, still } from "./page.ts";
+import { back, demo, doubleClick, ENGINES, press, still } from "./page.ts";
 
 const open = demo();
 const PHONES = { "a Pixel": { width: 412, height: 839 }, "an iPhone 13 mini": { width: 375, height: 629 } };
 const LINES = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join("\n");
+const MAIL = Array.from({ length: 230 }, (_, i) => ["please", "bring", "the", "minutes", "of", "January"][i % 6]).join(" ");
 const NAME = "Things to ask the landlord about the drip";
 
-/** Notes each scroll of the board's box and of the page from now on. */
+/** Notes each scroll of the page and of every box the board stands in, its own too, from now on. */
 const watch = (page: Page) => page.evaluate(() => {
   const seen: string[] = (window as unknown as { scrolls: string[] }).scrolls = [], board = document.querySelector("#board")!;
-  board.addEventListener("scroll", () => seen.push(`board ${board.scrollLeft},${board.scrollTop}`));
-  document.addEventListener("scroll", () => seen.push(`page ${scrollX},${scrollY}`));
+  document.addEventListener("scroll", ({ target }) => {
+    if (target === document) seen.push(`page ${scrollX},${scrollY}`);
+    else if (target instanceof Element && target.contains(board)) seen.push(`${target.id || target.tagName} ${target.scrollLeft},${target.scrollTop}`);
+  }, true);
 });
 
 /** Those scrolls, and where each box the browser might have scrolled is now. */
@@ -132,4 +135,63 @@ for (const engine of ENGINES) for (const [phone, viewport] of Object.entries(PHO
     await still(page);
     assert.deepEqual(await scrolled(page), NOWHERE, "once renamed");
   }, options));
+}
+
+/** A place in the window's lower part with neither card, lane nor bar. */
+const bare = (page: Page) => page.evaluate(() => {
+  const taken = [...document.querySelectorAll(".card, .lane, #boards, #keys, #bottom")].map((e) => e.getBoundingClientRect());
+  for (let y = innerHeight - 60; y > innerHeight / 2; y -= 20) for (let x = 40; x < innerWidth - 40; x += 20)
+    if (!taken.some((r) => x > r.left - 20 && x < r.right + 20 && y > r.top - 20 && y < r.bottom + 20)) return { x, y };
+  throw new Error("no bare place on the board");
+});
+
+for (const engine of ENGINES) test(`a box in the page's body taller than the window does not let the body scroll, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  assert.equal(await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.cssText = "position: absolute; top: 0; width: 1px; height: 2000px";
+    document.body.append(tall);
+    document.body.scrollTop = 50;
+    return document.body.scrollTop;
+  }), 0);
+}));
+
+for (const engine of ENGINES) for (const how of ["put into a new card", "typed on in a selected card"]) {
+  test(`at a computer a text taller than the window, ${how}, leaves the page, its body and the board's box unscrolled, and a double-click below then makes a card, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await press(page, "Meta+0");
+    await still(page);
+    await watch(page);
+    await doubleClick(page, await bare(page));
+    await page.waitForSelector(".card.editing");
+    const id = await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!), card = page.locator(`[data-id="${id}"]`);
+    await page.keyboard.insertText(MAIL);
+    await still(page);
+    assert.ok((await card.boundingBox())!.height > 800, "the card is not taller than the window");
+    if (how.startsWith("typed")) {
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".card.editing"));
+      await back(page);
+      // its end below the window, where the caret goes at the first letter
+      const box = (await card.boundingBox())!;
+      await page.mouse.move(box.x + 40, 400);
+      await page.mouse.wheel(0, box.y - 200);
+      await back(page);
+      await page.waitForSelector(`[data-id="${id}"].selected`);
+      assert.ok((await card.boundingBox())!.y + box.height > 820, "the card's end is not below the window");
+    }
+    await page.keyboard.type(" and the keys\nof the hall\nand cake", { delay: 30 });
+    await still(page);
+    const s = await sight(page);
+    assert.ok(s.caret[0]! >= s.top && s.caret[1]! <= s.bottom, `the caret at ${s.caret}, the screen from ${s.top} to ${s.bottom}`);
+    assert.deepEqual(await scrolled(page), NOWHERE, "while typing");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".card.editing"));
+    await back(page);
+    assert.deepEqual(await scrolled(page), NOWHERE, "after Escape");
+    assert.equal(await page.evaluate(() => document.querySelector("#board")!.getBoundingClientRect().top), 0, "the board's top");
+    await page.keyboard.press("Escape");
+    const cards = await page.locator(".card").count();
+    await doubleClick(page, await bare(page));
+    await page.waitForSelector(".card.editing");
+    assert.equal(await page.locator(".card").count(), cards + 1);
+  }, { viewport: { width: 1280, height: 800 }, reducedMotion: "no-preference" }));
 }
