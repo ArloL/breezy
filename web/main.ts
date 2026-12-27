@@ -464,6 +464,8 @@ if (!scratch) {
       write: (id, held) => {
         unsay();
         const wait = ++waits;
+        // they are on their way: a phone's page told only now that it is in sight has nothing to ask for
+        if (phone) useHere = undefined;
         return answered(app, (phone ? stampBoards : takeBoards)(id, held), () => wait === waits && putAway());
       },
       read: owner,
