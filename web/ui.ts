@@ -66,6 +66,8 @@ export class UI {
   zoomTimer: ReturnType<typeof setTimeout> | undefined;
   laneTimer: ReturnType<typeof setTimeout> | undefined;
   private keptTimer: ReturnType<typeof setTimeout> | undefined;
+  /** How many new cards are out of view. */
+  private away = 0;
 
   constructor(app: App) {
     this.app = app;
@@ -121,6 +123,8 @@ export class UI {
       this.step(e.shiftKey ? -1 : 1);
     });
     new ResizeObserver(() => this.makeRoom()).observe(this.$("#unsaved"));
+    const into = this.$("#into");
+    new ResizeObserver(() => this.$("#to-new").style.setProperty("--into", `${into.offsetHeight}px`)).observe(into);
     visualViewport!.addEventListener("resize", () => {
       this.place();
       this.app.revealEditing();
@@ -170,6 +174,24 @@ export class UI {
     if (name === null) return;
     const how = this.phone() ? "Tap + for a card or a lane" : "Double-click for a card, or click + for a lane";
     [name, how].forEach((says, i) => e.children[i]!.textContent === says || (e.children[i]!.textContent = says));
+  }
+
+  /** `n` new cards are out of view. */
+  sayNew(n: number) {
+    this.away = n;
+    this.placeNew();
+  }
+
+  /** The button that leads to them, not while one writes, has something selected or looks for something. */
+  private placeNew() {
+    const { app, away } = this, b = this.$("#to-new"), find = this.$("#find");
+    const show = away > 0 && !app.typing && !app.state.selection.size && (!!find.hidden || !!find.dataset.leaving);
+    if (show && b.dataset.away !== String(away)) {
+      b.dataset.away = String(away);
+      b.firstElementChild!.textContent = `${away} new`;
+      b.ariaLabel = `${away} new, show next new card`;
+    }
+    swap(b, show, { scale: 0.9, opacity: 0 });
   }
 
   /** Says under the sign what becomes of what is written while the server is out of reach; "" says nothing. */
@@ -228,6 +250,7 @@ export class UI {
       case "delete": return app.removeSelection();
       case "key-turn": return app.switchSide();
       case "key-done": return app.leaveEditing();
+      case "next-new": return app.library?.unseen.next();
       case "prev": return this.step(-1);
       case "next": return this.step(1);
       case "close-find": return this.closeFind();
@@ -281,6 +304,7 @@ export class UI {
     this.$('[data-act="key-turn"]').textContent = s.editing?.back ? "Front" : "Notes";
     this.$('[data-act="duplicate"]').hidden = !cards.length;
     this.$("#keys").hidden = !s.editing;
+    this.placeNew();
     this.place();
     this.firstKey.settle();
   }
@@ -399,6 +423,7 @@ export class UI {
       field.value = text;
       this.$("#find .clear").hidden = !text;
     }
+    this.placeNew();
     field.focus();
     field.select();
     this.find(field.value);
@@ -421,6 +446,7 @@ export class UI {
     // the keys are for a card it selected
     if (had && !this.app.chosen) this.finder?.focus();
     this.finder = null;
+    this.placeNew();
   }
 
   find(q: string) {
