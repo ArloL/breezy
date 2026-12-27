@@ -45,6 +45,8 @@ export interface Told {
   shows?: { tab: string; board: string | null };
   /** Your Name, as it was changed in the tab with the boards. */
   name?: string;
+  /** Cards and boards seen in a tab without the boards, new until then. */
+  seen?: string[];
 }
 
 /** What others have not finished on a board. */
