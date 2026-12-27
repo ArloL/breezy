@@ -1105,6 +1105,17 @@ extension SelfTest {
               }
               let below = lane(24).dropFirst().map(text)
               check(below == ["Two", "One"], "⇧⌘N below a card made the lane \(below)")
+              // while the other lane is named, then below that card
+              d.canvas.selection = ["m"]
+              keys(enter)
+              d.type("Shop")
+              for text in ["Three", "Four"] {
+                d.key("n", code: 45, mods: [.command, .shift])
+                d.type(text)
+              }
+              keys(esc)
+              let named = d.board.lane("m")?.title, end = lane(336).suffix(2).map(text)
+              check(named == "Shop" && end == ["Three", "Four"], "⇧⌘N while a lane is named made “\(named ?? "none")” \(end)")
               finish(name, nil)
             } }
           } }
