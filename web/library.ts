@@ -847,9 +847,9 @@ export class Library {
     return was?.w === w && was.h > h && matchMedia("(pointer: coarse)").matches ? was : { w, h };
   }
 
-  /** Keeps where the open board is, at camera `at`, if it moved, or opened at no kept place and shows something by now: as it is left, and
+  /** Keeps where the open board is, or goes back to once its person has written, at camera `at`, if it moved, or opened at no kept place and shows something by now: as it is left, and
    * each second, as an app may be killed unasked. */
-  private keepPlace(at: Cam = this.app.view.cam) {
+  private keepPlace(at: Cam = this.app.back.place()) {
     if (!this.id || !this.kept) return;
     const cam = { ...at, x: at.x - drawerWidth() }, size = this.size(), was = this.kept;
     const moved = !same(cam, was.cam) || size.w !== was.size.w || size.h !== was.size.h;

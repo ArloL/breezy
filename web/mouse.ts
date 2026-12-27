@@ -25,6 +25,7 @@ export interface MouseApp {
     endDrag(p: Point, v: Point): void;
     dragCancel(): void;
     stopCoast(): void;
+    pressed?: boolean;
   };
   losing: string | null;
   ui: { closeMenu(): void };
@@ -71,6 +72,7 @@ export class Mouse {
     // a release lost to the system leaves its drag open
     if (this.press?.dragging && !planted("lost-release")) app.input.endDrag(p, { x: 0, y: 0 });
     this.press = null;
+    app.input.pressed = false;
     app.input.stopCoast();
     app.ui.closeMenu();
     app.losing = null;
@@ -88,6 +90,7 @@ export class Mouse {
     if (a.select === "pile") app.select(R.pile(app.model.board, h.id!, app.heightOf));
     if (a.select === "none") app.select([]);
     this.press = a.drag && { p0: p, h, action: a.drag, collapse: a.collapse, link, dragging: false };
+    app.input.pressed = !!this.press;
   }
 
   /** `buttons` as the event has them: a press whose button is up lost its release, as to a right-click or a window switch. */
@@ -110,6 +113,7 @@ export class Mouse {
   up({ x, y }: Point) {
     const d = this.press;
     this.press = null;
+    this.app.input.pressed = false;
     if (!d) return;
     const p = { x, y };
     // where it was let go, as a busy page may get the moves before it late or not at all: a lane's resize on a busy
@@ -130,6 +134,7 @@ export class Mouse {
   cancel() {
     const d = this.press;
     this.press = null;
+    this.app.input.pressed = false;
     if (d?.dragging) this.app.input.dragCancel();
   }
 

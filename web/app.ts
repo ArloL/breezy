@@ -11,6 +11,7 @@ import { clampZoom, extent, inside, revealing, seenFrom, zoomPoint } from "./cam
 import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, editZoom, fitted } from "./place.ts";
+import { WayBack } from "./way-back.ts";
 import { overlaid, tallOf, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
@@ -79,8 +80,11 @@ export class App {
   readonly flight = new Flight();
   /** The last seconds of frames, in the flight's recording. */
   readonly frames: FrameRecorder;
-  /** The camera before and after a turn scrolled to show a back, and where the pointer then was. */
-  private peek: { id: string; from: Cam; to: Cam; at: Point | null } | null = null;
+  /** The camera before and after a turn scrolled to show a back, where the pointer then was, and whether that back was
+   * written on since. */
+  private peek: { id: string; from: Cam; to: Cam; at: Point | null; wrote?: boolean } | null = null;
+  /** Where the board goes once the writing is done. */
+  readonly back = new WayBack(this);
   /** The last reveal noted, to note the next only when it decides otherwise. */
   private revealed = "";
   /** The edit or rename whose end is under way, there afterwards only where that was cut short. */
@@ -163,6 +167,7 @@ export class App {
   load(board: Board, cam?: Cam | null, steps?: Steps) {
     this.endEditing();
     this.turn(null);
+    this.back.stay();
     this.ui.closeFind();
     this.state.selection = new Set();
     this.losing = null;
@@ -213,6 +218,7 @@ export class App {
     const next = id && R.card(this.model.board, id) ? id : null;
     if (next === s.turned) return;
     this.beforeFind = undefined;
+    if (!next && this.peek?.wrote) this.back.further(this.peek);
     this.peek = null;
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
@@ -236,7 +242,7 @@ export class App {
     const peek = this.peeked(), seen = R.intersects(this.view.rectOf(c), seenFrom(this.view.camera.goal(), this.view.area()));
     this.turn(null);
     if (peek) this.view.setCamera(peek.from, true);
-    else if (seen) this.view.reveal(this.view.rectOf(c));
+    else if (seen) this.back.within(() => this.view.reveal(this.view.rectOf(c)));
   }
 
   /** Space turned a card at pointer `at`. */
@@ -248,6 +254,13 @@ export class App {
   private peeked() {
     const p = this.peek, c = this.view.camera.goal();
     return p && p.id === this.state.turned && Math.abs(c.x - p.to.x) < 1 && Math.abs(c.y - p.to.y) < 1 && c.zoom === p.to.zoom ? p : null;
+  }
+
+  /** The board went back to `to`, `from` being where it was before its person wrote: where a turn had scrolled it, that
+   * turn's way back goes on from there. */
+  wentBack(from: Cam, to: Cam) {
+    const p = this.peek;
+    if (p && Math.abs(from.x - p.to.x) < 1 && Math.abs(from.y - p.to.y) < 1 && from.zoom === p.to.zoom) p.to = { ...to };
   }
 
   /** The card Space turned, if that scrolled the board away from under the pointer, resting at `at` still. */
@@ -310,7 +323,7 @@ export class App {
   }
 
   /** The model's card `id` where it is drawn, lower below a card another is writing in. */
-  private placed(id: string) {
+  placed(id: string) {
     const c = R.card(this.model.board, id), at = c && R.card(this.view.shown(), id);
     return c && at ? { ...c, x: at.x, y: at.y } : c;
   }
@@ -472,6 +485,7 @@ export class App {
     const f = s.editing ? this.view.editorOf(s.editing.id, s.editing.back) : this.view.titleOf(s.renaming!);
     s.editing = s.renaming = null;
     f?.close();
+    this.back.soon();
     // the editor's text is the typed one; drawing afresh puts the board's back
     const e = this.view.els.get(id);
     if (e) e.key = "";
@@ -497,7 +511,9 @@ export class App {
     const c = R.card(this.model.board, id);
     if (!c) return this.state.turned === id ? this.turn(null) : undefined;
     this.model.begin();
+    this.back.begin(id);
     const back = this.state.turned === id;
+    if (back && this.peeked()) this.peek!.wrote = true;
     this.state.editing = { id, back, name };
     // from where another's card above has it now: `stay` goes by what has changed since it last looked, and looks first
     // when others' edits change, which may be their making that card
@@ -515,7 +531,7 @@ export class App {
       const about = this.view.toScreen({ x: c.x + c.w / 2, y: c.y });
       // about its top, a line far down a tall card would go as far from the finger
       if (tap && this.tooTall(c, zoom)) about.y = tap.y;
-      this.view.zoomAround(about, zoom, true);
+      this.back.within(() => this.view.zoomAround(about, zoom, true));
     }
     this.ui.update();
     this.revealEditing();
@@ -565,6 +581,10 @@ export class App {
   /** Others' live edits changed what is drawn, or a merge moved the card being edited from `was`: it stays where it is on
    * screen, as `follow` says, also as a card another is writing in above it grows and shrinks. */
   stay(from?: Card) {
+    this.back.within(() => this.stayOn(from));
+  }
+
+  private stayOn(from?: Card) {
     const id = from?.id ?? this.state.editing?.id ?? "", c = R.card(this.model.board, id);
     const now = { id, by: this.pushedBy(id) }, before = this.pushed.id === id ? this.pushed.by : now.by;
     this.pushed = now;
@@ -624,7 +644,10 @@ export class App {
       });
       this.model.end(e.name);
     }
-    if (ending) this.ending = null;
+    if (ending) {
+      this.ending = null;
+      this.back.soon();
+    }
     this.ui.update();
   }
 
@@ -653,7 +676,7 @@ export class App {
     const old = this.view.editorOf(e.id, e.back)!;
     old.detach();
     this.state.editing = null;
-    this.turn(e.back ? null : e.id);
+    this.back.within(() => this.turn(e.back ? null : e.id));
     this.beginEdit(e.id, e.name);
     old.close();
   }
@@ -667,6 +690,7 @@ export class App {
     if (!l) return;
     this.model.begin();
     this.hold([id]);
+    this.back.begin(id, true);
     this.state.renaming = id;
     this.flight.note("transition", "rename", { id });
     this.view.render();
@@ -697,6 +721,10 @@ export class App {
   /** Shows the card being edited, or of one taller than what shows, the caret's line; or the header of a lane being
    * named: a new one, or an old one a finger opened, which a phone's keyboard would cover (#580). */
   revealEditing() {
+    this.back.within(() => this.showEditing());
+  }
+
+  private showEditing() {
     const n = this.state.renaming, l = n && R.lane(this.model.board, n);
     if (l && this.isNew(l.id)) return void this.view.reveal({ ...R.laneRect(l), h: R.LANE_HEADER });
     // up and down alone: the finger was on the header, and a wide one's left edge could put the caret off the screen
@@ -716,6 +744,7 @@ export class App {
     const at = tall ? field?.caret() : null;
     const caret = at == null ? null : this.view.caretRect(e.id, e.back, at);
     const top = caret && this.view.topOf(e.id);
+    this.back.wrote(caret && top != null ? { y: (caret.y - top) / zoom, h: caret.h / zoom } : null);
     const why = !tall ? "fits" : !caret ? "no caret" : top == null ? "no top" : "too tall";
     const path = why === "too tall" ? "caret" : "card";
     // once per decision and board, not per key: the geometry is measured only when noted
