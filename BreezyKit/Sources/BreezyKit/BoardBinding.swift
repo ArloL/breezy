@@ -36,6 +36,8 @@ public final class BoardBinding {
   private var raw: Board
   /// The cards others had that `stored` last kept where they were here.
   private var kept: [String] = []
+  /// Typing in a card made here was written, but not yet the places of the cards around it, which wait for the edit's end.
+  private var made = false
 
   /// `schedule(0, …)` runs on the next turn.
   public init(
@@ -83,9 +85,13 @@ public final class BoardBinding {
   /// Writes what changed since the store last saw the board; → whether anything did.
   @discardableResult public func flush() -> Bool {
     // where the cards around go is written once the gesture ends, as others may move them meanwhile
-    guard model.again == nil, model.board != seen else { return false }
+    guard model.again == nil else { return false }
+    // the end of an edit changes nothing itself once the typing is written: without `made` the cards above one written
+    // last would keep stored places that lie below it
+    let around = made && !model.inGesture
+    guard around || model.board != seen else { return false }
     let open = model.inGesture ? editing() : nil, board = open.map(typedInto) ?? model.board
-    guard board != seen else { return false }
+    guard around || board != seen else { return false }
     let changes = Records.changes(from: open == nil ? unstacked() : seen, to: board, board: id, orders: store.orders(of: id))
     let held = taken().subtracting([editing()].compactMap { $0 })
     let mine = changes.filter { !held.contains($0.key) }
@@ -93,6 +99,11 @@ public final class BoardBinding {
     if !mine.isEmpty {
       store.apply(mine)
       wrote(mine)
+    }
+    if !model.inGesture {
+      made = false
+    } else if let open, !mine.isEmpty, model.gestureStartBoard?.card(open) == nil {
+      made = true
     }
     // nor shown, once an edit ends
     if mine.count < changes.count { if open != nil { waiting = store.board(id) } else { pull() } }

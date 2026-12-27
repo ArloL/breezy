@@ -506,6 +506,131 @@ func anUndoOfANewCardTakesItAwayThoughAnotherDeviceMovedItInItsLaneAndLeavesItWh
   #expect(d.store.pending.map(\.id) == ["y"])
 }
 
+/// One of the two devices of `Loose`.
+@MainActor private final class Writer {
+  let store: Store, id: String, model: BoardModel, binding: BoardBinding
+  var open: String?
+
+  init(_ store: Store, _ id: String) {
+    (self.store, self.id) = (store, id)
+    model = BoardModel(board: store.board(id))
+    binding = BoardBinding(id: id, model: model, store: store)
+    binding.restack = Self.restack
+    binding.editing = { [unowned self] in open }
+  }
+
+  static func restack(_ b: inout Board) {
+    let heights = Dictionary(uniqueKeysWithValues: b.cards.map { ($0.id, Double(24 * (1 + $0.text.components(separatedBy: "\n").count))) })
+    b.gravity { heights[$0]! }
+  }
+
+  func begin(_ card: String) {
+    model.begin()
+    open = card
+  }
+
+  /// A new card at the lane's end, open for typing.
+  func make(_ card: Card) {
+    model.begin()
+    model.update { $0.cards.append(card) }
+    open = card.id
+  }
+
+  /// Types, which is written at once.
+  func type(_ text: String) {
+    model.update { b in
+      b.setText(open!, text)
+      Self.restack(&b)
+    }
+    binding.flush()
+  }
+
+  func end() {
+    open = nil
+    model.end("Edit Card")
+    binding.flush()
+  }
+
+  /// The lane's cards from its top, as shown here and as the board opened again shows them.
+  var orders: [String] {
+    var again = store.board(id)
+    Self.restack(&again)
+    return [model.board, again].map { $0.cards.sorted { $0.y < $1.y }.map(\.id).joined() }
+  }
+}
+
+/// Two devices on lane "l" of a, two lines high, b and c. The second typed in c while the first deleted a, so that c is
+/// drawn right below b on both and stored where a pushed it. As web/test/binding.test.ts.
+@MainActor private final class Loose {
+  let x: Writer, y: Writer
+  private var version = 1
+
+  init() {
+    let store = Store(), other = Store()
+    let id = store.createBoard(title: "B", contents: board([card("a", 24, 72, "1\n2"), card("b", 24, 168, "x"), card("c", 24, 240, "x")], [lane("l", 0, 0, 288, 720)]))
+    settle(store)
+    other.merge(store.state.records.map { Incoming(id: $0.key, version: 1, record: $0.value.current) })
+    (x, y) = (Writer(store, id), Writer(other, id))
+    x.binding.taken = { [unowned y] in Set([y.open].compactMap { $0 }) }
+    y.binding.taken = { [unowned x] in Set([x.open].compactMap { $0 }) }
+    y.begin("c")
+    y.type("typed")
+    sync()
+    x.model.perform("Delete") { b in
+      b.remove(["a"])
+      Writer.restack(&b)
+    }
+    x.binding.flush()
+    sync()
+    y.end()
+    #expect(sync() == [], "an edit of a card made before writes no places at its end")
+    for d in [x, y] { #expect([d.model.board.card("c")?.y, d.store.board(id).card("c")?.y] == [144, 240], "drawn and stored") }
+  }
+
+  /// What each writes goes to the other; → the ids written.
+  @discardableResult func sync() -> [String] {
+    [(x, y), (y, x)].flatMap { from, to in
+      let sent = from.store.pending
+      for p in sent {
+        version += 1
+        from.store.accepted(p.id, version: version, record: p.record)
+        to.store.merge([Incoming(id: p.id, version: version, record: p.record)])
+      }
+      if !sent.isEmpty { to.binding.pull() }
+      to.binding.held()
+      return sent.map(\.id)
+    }
+  }
+}
+
+@MainActor @Test(arguments: [false, true])
+func aCardWrittenLastInALaneStaysLastOnBothDevicesThoughTheOneAboveItWasNeverStoredWhereItIsDrawn(second: Bool) {
+  let both = Loose(), d = second ? both.y : both.x
+  d.make(card("n", 24, 216, ""))
+  d.type("last")
+  both.sync()
+  d.end()
+  let sent = both.sync()
+  for e in [both.x, both.y] { #expect(e.orders == ["bcn", "bcn"]) }
+  #expect(sent == ["c"], "the place left behind, and nothing back from the other device")
+  // nor does a rest, or another edit, write any more
+  for e in [both.x, both.y] { e.binding.flush() }
+  #expect(both.sync() == [])
+  d.begin("n")
+  d.end()
+  #expect(both.sync() == [], "opened, nothing typed")
+}
+
+@MainActor @Test func aNewCardClosedWithNothingTypedWritesNoPlaceOfTheCardsAroundItThoughAPlaceInItsLaneWasNeverStored() {
+  let both = Loose()
+  both.x.make(card("n", 24, 216, ""))
+  both.x.binding.flush()
+  both.x.open = nil
+  both.x.model.cancel()
+  both.x.binding.flush()
+  #expect(both.sync() == ["n"], "the card made and taken back alone")
+}
+
 @MainActor @Test(arguments: [("z", [624, 696]), ("y", [624, 960])])
 func aLongTextPutAtAStrokeIntoACardAtAFullLanesEndIsInTheLaneOnBothDevicesAndUndoneInOneStep(id: String, want: [Int]) {
   let d = Shared([card("a", 24, 72, "x" + String(repeating: "\n", count: 20)), card("y", 24, 624, "x"), card("z", 24, 696, "x")])
