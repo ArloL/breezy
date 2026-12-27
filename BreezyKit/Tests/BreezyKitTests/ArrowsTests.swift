@@ -162,3 +162,28 @@ private let view = Rect(x: 0, y: 0, w: 1200, h: 800)
   c.model.undoManager.undo()
   #expect(c.board.card("p")!.text == "theirs")
 }
+
+@MainActor @Test func spaceTurnsWhatAKeySelectedUntilThePointerMoves() {
+  let at = Point(x: 30, y: 80)
+  /// Clicks "a", does `key`, and gives what Space turns, then what it does with the pointer moved a little.
+  func turned(_ key: (CanvasCore) -> Void) -> [String?] {
+    let c = lanes()
+    c.turn = { [weak c] in c?.turned = $0 }
+    c.press(at: at)
+    c.release()
+    key(c)
+    c.turnCard()
+    let first = c.turned
+    c.turned = nil
+    c.hover(at: Point(x: 31, y: 80))
+    c.turnCard()
+    return [first, c.turned]
+  }
+  #expect(turned { _ in } == ["a", "a"])
+  #expect(turned { $0.step(.down, in: view) } == ["b", "a"])
+  #expect(turned { $0.step(.right, in: view) } == [nil, "a"], "an empty lane has no back, and the card left behind isn't meant")
+  #expect(turned { $0.step(.down, extend: true, in: view) } == [nil, "a"], "nor is one of several")
+  #expect(turned { $0.selection = ["b"] } == ["b", "a"], "Find's Esc, a paste, a new card")
+  #expect(turned { $0.move(.down) } == ["a", "b"], "moved from under the pointer, where the next one now lies")
+  #expect(turned { $0.selection = [] } == ["a", "a"], "with nothing selected the pointer counts")
+}

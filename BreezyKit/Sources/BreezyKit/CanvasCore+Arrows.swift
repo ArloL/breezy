@@ -29,6 +29,7 @@ extension CanvasCore {
   /// ↑ goes to the lane itself. What someone else holds is passed over. Gives what it reached; nil during a drag.
   @discardableResult public func step(_ way: Way, extend: Bool = false, in view: Rect) -> String? {
     guard drag == nil else { return nil }
+    defer { keyed = true }
     let from = reached.last ?? farthest(way) ?? lost
     guard let from else { return land(on: first(in: view), extend: false) }
     guard let to = next(from, way, lanes: !extend) else { return selection.isEmpty ? nil : land(on: from, extend: extend) }
@@ -144,6 +145,7 @@ extension CanvasCore {
     model.act(view)
     guard !model.inGesture, let change = moving(way) else { return false }
     model.perform("Move", again: again, change)
+    keyed = true
     return true
   }
 

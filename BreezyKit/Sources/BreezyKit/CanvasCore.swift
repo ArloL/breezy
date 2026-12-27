@@ -115,6 +115,7 @@ public struct Hit: Sendable {
       if let last = reached.last { rested = last }
       let new = selection.subtracting(oldValue)
       reached = new.count > 1 ? [] : reached.filter(selection.contains) + new
+      if !new.isEmpty { keyed = true }
       onSelection()
     }
   }
@@ -122,6 +123,9 @@ public struct Hit: Sendable {
   private(set) var reached: [String] = []
   /// The last of those before the selection changed.
   private(set) var rested: String?
+
+  /// Whether a key selected or moved something since the pointer last moved; a press that selects clears it.
+  var keyed = false
 
   /// An arrow came to `id`, which is selected.
   func reach(_ id: String) { reached = reached.filter { $0 != id } + [id] }
@@ -276,6 +280,7 @@ public struct Hit: Sendable {
     flight.note(.input, "press", ["x": .number((p.x * cam.zoom + cam.x).rounded()), "y": .number((p.y * cam.zoom + cam.y).rounded()),
                                   "clicks": .number(Double(clickCount))])
     pointer = p
+    defer { keyed = false }
     take(seen ?? hit(at: p), at: p, clickCount: clickCount, shift: shift, option: option)
   }
 
@@ -357,6 +362,7 @@ public struct Hit: Sendable {
 
   /// Carries the drag to world point `p`.
   public func dragged(to p: Point) {
+    defer { keyed = false }
     if !planted("stale-hover") { pointer = p }
     if let d = drag, let seen = d.waits, hypot(p.x - d.start.x, p.y - d.start.y) * zoom() > 3 {
       model.act(view)
@@ -441,6 +447,7 @@ public struct Hit: Sendable {
   public func release() {
     guard let d = drag else { return }
     flight.note(.input, "release")
+    defer { keyed = false }
     drag = nil
     marquee = nil
     let off = held.offset
@@ -555,7 +562,7 @@ public struct Hit: Sendable {
   }
 
   /// The pointer moved to `p` without a press, or left the board with nil.
-  public func hover(at p: Point?) { pointer = p }
+  public func hover(at p: Point?) { (pointer, keyed) = (p, false) }
 
   // MARK: keys
 
@@ -610,10 +617,11 @@ public struct Hit: Sendable {
     return true
   }
 
-  /// Space: turns over the card under the pointer, else the selected one; turns back the one in hand.
+  /// Space: turns over the card under the pointer, else the selected one; turns back the one in hand. After a key what is
+  /// selected counts, until the pointer moves.
   public func turnCard() {
     let ids = Array(selection)
-    let id = hovered ?? (ids.count == 1 && board.card(ids[0]) != nil ? ids[0] : nil)
+    let id = (keyed && !ids.isEmpty ? nil : hovered) ?? (ids.count == 1 && board.card(ids[0]) != nil ? ids[0] : nil)
     turn(id == turned ? nil : id)
   }
 
