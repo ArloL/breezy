@@ -292,3 +292,14 @@ test("a card turned by hand after Find's turn stays as it was put", () => {
   app.turn(null);
   assert.equal(find("piano"), null);
 });
+
+test("Find closed while its person writes turns no card over, where they had turned one by hand", () => {
+  for (const hit of ["a", "b"]) {
+    const { app, find } = turnable();
+    app.turn("a");
+    assert.equal(find(`front ${hit}`), null);
+    app.beginEdit(hit);
+    app.endFind();
+    assert.deepEqual([app.state.turned, app.state.editing?.id, app.state.editing?.back], [null, hit, false], hit);
+  }
+});
