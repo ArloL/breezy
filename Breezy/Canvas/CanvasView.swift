@@ -117,6 +117,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var floating: Records.Floating? { core.floating }
   /// The system's, but in a self-test, which leaves that alone.
   static var clipboard = NSPasteboard.general
+  private static let lastCut = LastCut()
   /// Where the board goes back to after writing.
   private(set) lazy var wayBack = makeWayBack()
   /// The last reveal noted, to note the next only when it decides otherwise, not on every key.
@@ -151,6 +152,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       self?.placeLanes()
       self?.layoutCards()
     }
+    core.lastCut = Self.lastCut
+    core.boardID = { [unowned self] in boardID }
     core.taken = { [unowned self] in Set(presence.taken.keys) }
     core.shown = { [unowned self] in shown }
     core.overlay = { [unowned self] in presence.overlay }

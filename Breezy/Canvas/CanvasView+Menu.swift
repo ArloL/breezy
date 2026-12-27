@@ -21,7 +21,10 @@ extension CanvasView: NSMenuDelegate {
           self?.addLane(at: p, pointed: true)
         },
         .separator(),
-        ContextItem("Paste", on: canPaste) { [weak self] in self?.paste(near: p) },
+        ContextItem("Paste", on: canPaste) { [weak self] in
+          self?.core.clicked(at: Point(p))
+          self?.paste(near: p)
+        },
       ]
       return menu
     }
