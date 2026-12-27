@@ -62,10 +62,13 @@ extension Board {
     let made = Set(theirs.filter { was?.card($0.id) == nil }.map(\.id))
     let moved = Set(theirs.filter { c in was?.card(c.id).map { $0.x != c.x || $0.y != c.y } == true }.map(\.id))
     func keep(_ part: Board) {
-      for c in part.cards where !moved.contains(c.id) && !made.contains(c.id) { cards[cardIndex(c.id)!].y = c.y }
+      for c in part.cards where !moved.contains(c.id) {
+        let i = cardIndex(c.id)!
+        cards[i].y = made.contains(c.id) ? max(cards[i].y, c.y) : c.y
+      }
       for l in part.lanes { lanes[lanes.firstIndex { $0.id == l.id }!].h = l.h }
     }
-    // copies of theirs, which stay as they show
+    // copies of theirs: one they move stays as it shows, one they are making goes down alone, as an old one does
     var part = Board(cards: cards.filter { !held.contains($0.id) }.map {
       var c = $0
       if moved.contains(c.id) { (c.x, c.y) = (snap(c.x), snap(c.y)) } else if made.contains(c.id) { c.y -= 0.001 }

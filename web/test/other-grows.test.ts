@@ -445,6 +445,22 @@ for (const [what, at] of [["above it", 144], ["at its place", 216]] as const) {
   });
 }
 
+test("another's new card, moved down on this screen by the new one written above it, stays there as it is sent and done", async () => {
+  const d = await two();
+  d.app.newCard({ x: 24, y: 288 }, "corner");
+  const mine = d.app.state.editing!.id, t = { id: T, x: 24, y: 360, w: 240, text: "x", color: 1 };
+  await d.has({ [T]: { kind: "card", pos: [24, 360], text: "x" } });
+  const tops = () => [mine, T].map((id) => R.card(d.view.shown(), id)!.y);
+  assert.deepEqual(tops(), [288, 360]);
+  d.view.focused!.type("1\n2\n3");
+  await d.settle();
+  assert.deepEqual(tops(), [288, 408], "three lines in it");
+  await d.sends(t);
+  assert.deepEqual(tops(), [288, 408], "sent, and still in the other's hand");
+  await d.givesUp();
+  assert.deepEqual(tops(), [288, 408], "done");
+});
+
 test("the card one writes in again stays where it is on the screen, though another wrote above it the last time", async () => {
   const d = await two();
   d.app.beginEdit(C);

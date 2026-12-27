@@ -193,7 +193,7 @@ public struct Hit: Sendable {
   public func drawn() -> Board {
     let o = overlay(), tall = board.tall(o, measure: tallOf)
     var b = board.overlaid(o)
-    if !tall.isEmpty { b.makeRoom(tall, heightOf: heightOf, held: gripped.ids, was: board) }
+    if !tall.isEmpty { b.makeRoom(tall, heightOf: heightOf, held: gripped.ids, was: board.unmade(o)) }
     return b
   }
 
@@ -215,7 +215,7 @@ public struct Hit: Sendable {
     let o = overlay(), tall = board.tall(o, measure: tallOf), heightOf = heightOf
     guard !tall.isEmpty else { return nil }
     var b = board.overlaid(o)
-    b.makeRoom(tall, heightOf: heightOf, held: ids, was: board)
+    b.makeRoom(tall, heightOf: heightOf, held: ids, was: board.unmade(o))
     b.cards.removeAll { o[$0.id]?["pos"] != nil }
     return (b, { tall[$0] ?? heightOf($0) })
   }

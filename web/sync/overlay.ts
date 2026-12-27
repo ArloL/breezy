@@ -105,6 +105,13 @@ export function tallOf(board: Board, overlay: Map<string, Fields>, measure: (tex
   return out;
 }
 
+/** `board` without the cards others are still making, or have made and hold where they made them: such a card comes to
+ * the board before its holder lets go of it, and until then is no old one they moved. */
+export function unmade(board: Board, overlay: Map<string, Fields>): Board {
+  const making = (c: Card, f = overlay.get(c.id)) => f?.kind === "card" && pair(f.pos)?.[0] === c.x;
+  return board.cards.some((c) => making(c)) ? { ...board, cards: board.cards.filter((c) => !making(c)) } : board;
+}
+
 /** `board` as others' live edits show it, a copy; a new card or lane appears, a deleted one goes, other unknown ids
  * are left out. */
 export function overlaid(board: Board, overlay: Map<string, Fields>): Board {

@@ -75,6 +75,14 @@ extension Board {
     return out
   }
 
+  /// This board without the cards others are still making, or have made and hold where they made them: such a card comes
+  /// to the board before its holder lets go of it, and until then is no old one they moved.
+  func unmade(_ overlay: [String: LiveFields]) -> Board {
+    var b = self
+    b.cards.removeAll { overlay[$0.id]?["kind"]?.string == "card" && Records.unpair(overlay[$0.id]?["pos"])?.0 == $0.x }
+    return b
+  }
+
   /// This board as others' live edits show it; a new card appears, other unknown ids are left out.
   public func overlaid(_ overlay: [String: LiveFields]) -> Board {
     guard !overlay.isEmpty else { return self }

@@ -12,7 +12,7 @@ import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, editZoom, fitted } from "./place.ts";
 import { WayBack } from "./way-back.ts";
-import { overlaid, tallOf, type Fields } from "./sync/overlay.ts";
+import { overlaid, tallOf, unmade, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
 export interface Editing {
@@ -296,7 +296,7 @@ export class App {
    * is sent (#645). */
   drawn(held: ReadonlySet<string> = this.state.held, overlay = this.overlay(), tall = this.tall(overlay)): Board {
     const b = overlaid(this.model.board, overlay);
-    if (tall.size) R.makeRoom(b, tall, this.heightOf, held, this.model.board);
+    if (tall.size) R.makeRoom(b, tall, this.heightOf, held, unmade(this.model.board, overlay));
     return b;
   }
 
