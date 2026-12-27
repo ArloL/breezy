@@ -15,7 +15,7 @@ import { thrown } from "./flight.ts";
 import { GestureHolds } from "./sync/gesture-holds.ts";
 import { Collab } from "./sync/collab.ts";
 import { inviteLink, parseInvite, validServer } from "./sync/crypto.ts";
-import { onMac } from "./keys.ts";
+import { adds } from "./keys.ts";
 import { tipped } from "./tips.ts";
 import * as R from "./rules.ts";
 import { Histories } from "./model.ts";
@@ -984,7 +984,7 @@ export class Library {
       // after a click, not a key's, which says 0, the keys are the board's
       if (e.detail) open.blur();
       // as on a link; ⇧ has the browser open a window
-      if (this.beside && (e.shiftKey || (onMac(navigator.userAgent) ? e.metaKey : e.ctrlKey))) this.openTab(id);
+      if (this.beside && adds(e)) this.openTab(id);
       else this.open(id);
     });
     open.addEventListener("auxclick", (e) => e.button === 1 && this.beside && this.openTab(id));

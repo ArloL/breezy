@@ -48,6 +48,9 @@ export interface KeyMouse {
 /** Whether a browser of user agent `ua` takes ⌘ rather than Ctrl for the board's commands. */
 export const onMac = (ua: string) => /Mac|iPhone|iPad/.test(ua);
 
+/** Whether a click adds to what is selected: with ⇧, or with ⌘, Ctrl off a Mac. */
+export const adds = (e: Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey">, mac = onMac(navigator.userAgent)) => e.shiftKey || (mac ? e.metaKey : e.ctrlKey);
+
 /** What key `e` types on a Latin layout where its own types another script's letter or digit, by its place, as menus take
  * shortcuts there: я on Z's key is z. Else what it types, é and ł too. */
 function latin(e: KeyEvent) {

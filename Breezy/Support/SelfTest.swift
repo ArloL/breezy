@@ -1129,7 +1129,7 @@ extension SelfTest {
 
 extension SelfTest {
   /// The menus of a card, a lane and the board: about what is clicked, ringed while the menu is open, or about all that is
-  /// selected if that is clicked; the selection stays.
+  /// selected if that is clicked; the selection stays. And ⌘-click adds to it.
   @MainActor fileprivate static func contextMenu(_ d: Driver) {
     let name = "context-menu", accent = Theme.cg(Theme.accent, in: d.canvas.effectiveAppearance), grey = Theme.cg(Theme.ringIdle, in: d.canvas.effectiveAppearance)
     func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
@@ -1170,7 +1170,8 @@ extension SelfTest {
     check(d.board.cards.map(\.id) == ["a"] && d.canvas.selection == ["a"], "Delete left \(d.board.cards.map(\.id)), \(d.canvas.selection) selected")
     d.key("z", code: 6, mods: .command)
 
-    for mods in [NSEvent.ModifierFlags.shift] {
+    // ⌘ and ⇧ alike
+    for mods in [NSEvent.ModifierFlags.command, .shift] {
       d.canvas.selection = []
       d.click(at("a"))
       d.click(at("b"), mods: mods)

@@ -6,7 +6,7 @@ import { referenceBoard, referenceStart, sampleBoard, stressBoard } from "./samp
 import { startUpdates } from "./update.ts";
 import { DOUBLE_MS, Mouse } from "./mouse.ts";
 import { DoubleTap, doubleTapZoom, wheelOnCamera } from "./wheel.ts";
-import { command, keyName, onMac, perform } from "./keys.ts";
+import { adds, command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
 import type { Clip } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
@@ -174,7 +174,7 @@ board.addEventListener("pointerdown", (e) => {
     // a click on the board takes the keyboard from the find field or a button, as clicking the canvas does on the Mac
     if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     board.setPointerCapture(e.pointerId);
-    return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey }, e.timeStamp);
+    return mouse.down({ x: e.clientX, y: e.clientY, shiftKey: adds(e), altKey: e.altKey }, e.timeStamp);
   }
   app.input.touchStart(onBoard(e));
   gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);

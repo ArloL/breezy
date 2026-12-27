@@ -28,6 +28,26 @@ for (const engine of ENGINES) {
     assert.equal(await ends(page), TEXT.replace("dates", "days"));
   }));
 
+  test(`⇧-click and ⌘-click, Ctrl off a Mac, add a card to the selection and take it out, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const chosen = (want: string) => page.waitForFunction((want) =>
+      [...document.querySelectorAll<HTMLElement>(".card.selected")].map((c) => c.dataset.id).sort().join() === want, want, { timeout: 3000 });
+    const first = await middleOf(page, "dates"), other = await middleOf(page, "hiring", "c-hiring");
+    // the page's word for its Mac, as WebKit on Linux says it is one
+    const command = await page.evaluate(() => /Mac/.test(navigator.userAgent)) ? "Meta" : "Control";
+    for (const mod of ["Shift", command]) {
+      await page.mouse.click(first.x, first.y);
+      await chosen("c-offsite");
+      for (const want of ["c-hiring,c-offsite", "c-offsite"]) {
+        await page.keyboard.down(mod);
+        await page.mouse.click(other.x, other.y);
+        await page.keyboard.up(mod);
+        await chosen(want);
+        // or the next is a double-click
+        await page.waitForTimeout(600);
+      }
+    }
+  }));
+
   test(`a right or middle click on a button presses nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {
     const card = (await page.locator('[data-id="c-offsite"]').boundingBox())!;
     await page.mouse.click(card.x + 5, card.y + 5);
