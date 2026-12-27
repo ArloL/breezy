@@ -36,8 +36,12 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var laneViews: [String: LaneView] = [:]
   let host = CardHostView()
   let marquee = NSView()
-  var editing: CardEditing?
-  var renaming: (id: String, field: LaneNameField)?
+  var editing: CardEditing? { didSet { onDoing?() } }
+  var renaming: (id: String, field: LaneNameField)? { didSet { onDoing?() } }
+  /// The cards marked as new.
+  var fresh: Set<String> = [] { didSet { needsLayout = true } }
+  /// After one selects, or begins or ends writing.
+  var onDoing: (() -> Void)?
   /// What the open context menu is about, ringed instead of what is selected; nil with none open.
   var pointed: Set<String>? { didSet { if pointed != oldValue { ringsChanged() } } }
   var writing: Bool { editing != nil || renaming != nil }
@@ -171,6 +175,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       for (id, v) in laneViews { v.selected = selection.contains(id) }
       layoutCards()
       onSelection?()
+      onDoing?()
     }
     core.onFloat = { [unowned self] in
       placeLanes()
@@ -448,6 +453,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       let look = CardLayer.Look(card: c, back: c.id == turned, editing: c.id == editingID, dark: dark,
                                 turning: turning.map { CardLayer.Turning(p: $0.p, back: backSize()) })
       l.configure(look, size: r.size, ring: ring(c.id), scale: s, appearance: effectiveAppearance)
+      l.marked(fresh.contains(c.id), zoom: zoom, appearance: effectiveAppearance)
     }
     appearing = []
     for (id, l) in cardLayers where !live.contains(id) {

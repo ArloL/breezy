@@ -1,0 +1,232 @@
+import AppKit
+import BreezyKit
+
+extension Notification.Name {
+  static let newsChanged = Notification.Name("BreezyNewsChanged")
+}
+
+/// Shows what the other added since on the board of one window, as the web app's (web/unseen.ts): a mark on each new
+/// card, and a button that says how many are out of view and leads to them. The lists say it of every board.
+@MainActor final class Unseen {
+  private unowned let board: BoardViewController
+  let button = NewCardsButton()
+  private let visit = Visit()
+  private var begun = false
+  /// When the board's space had last synced as the visit began.
+  private var cycle: Date?
+  private var movedAt = -Double.infinity
+  private var looking: DispatchWorkItem?
+  private var at = Double.infinity
+  /// Where the button has the view glide.
+  private var led: WayBack.View?
+  /// How many new cards are out of view.
+  private var away = 0
+
+  init(_ board: BoardViewController) {
+    self.board = board
+    button.isHidden = true
+    button.target = self
+    button.action = #selector(next)
+    board.canvas.onDoing = { [weak self] in self?.selected() }
+    board.scrollView.onFind = { [weak self] in self?.showButton() }
+  }
+
+  private var canvas: CanvasView { board.canvas }
+  private var group: Spaces.Group? { Library.shared.spaces.group(of: board.boardID) }
+
+  /// The board has opened, or the app comes or goes.
+  func begin() {
+    begun = true
+    visit.begin()
+    cycle = group?.engine.lastSynced
+    seen([board.boardID])
+    refresh()
+  }
+
+  /// The window leaves the board.
+  func end() {
+    begun = false
+    looking?.cancel()
+  }
+
+  /// The records changed, or what was seen of them, here or in another window.
+  func refresh() {
+    guard begun, let group else { return }
+    visit.now(group.store.newCards(on: board.boardID), catching: group.space != nil && group.engine.lastSynced == cycle)
+    draw()
+    if visit.left > 0 { soon() }
+  }
+
+  /// The view moves: each frame, so no more than noted.
+  func moved() {
+    guard visit.left > 0 else { return }
+    movedAt = systemUptime()
+    visit.moved()
+    soon()
+  }
+
+  /// Looks at what is in view in `ms`, unless it does before.
+  func soon(_ ms: Double = Visit.rest) {
+    let then = systemUptime() + ms
+    guard begun, !visit.marked.isEmpty, then < at else { return }
+    looking?.cancel()
+    at = then
+    let work = DispatchWorkItem { [weak self] in self?.look() }
+    looking = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000, execute: work)
+  }
+
+  private func look() {
+    at = .infinity
+    let t = systemUptime()
+    if board.scrollView.animating || t - movedAt < Visit.rest { return soon() }
+    led = nil
+    // one the keys selected out of view has come into it
+    select()
+    let shows = sight(), keyed = canvas.window?.isKeyWindow == true
+    seen(visit.look(t) { keyed && shows($0) })
+    draw()
+    if let due = visit.due { soon(max(0, due - t)) }
+  }
+
+  /// Where the view is, or gets once it has glided.
+  private var there: WayBack.View {
+    if let led, board.scrollView.animating { return led }
+    return canvas.wayBack.goal()
+  }
+
+  /// Which cards are in view, too far out to read or not if `far`.
+  private func sight(far: Bool = false) -> (String) -> Bool {
+    let b = canvas.shown, v = there, area = canvas.wayBack.area(), canvas = canvas
+    return { id in
+      guard let r = b.card(id).map(canvas.drawnRect) else { return false }
+      let s = Rect(x: (r.x - v.x) * v.zoom, y: (r.y - v.y) * v.zoom, w: r.w * v.zoom, h: r.h * v.zoom)
+      return Visit.inView(s, in: area, zoom: far ? Visit.legible : v.zoom)
+    }
+  }
+
+  /// One selects, or begins or ends writing.
+  private func selected() {
+    guard begun else { return }
+    select()
+    draw()
+  }
+
+  /// What is selected was seen, but for what ⌘A takes in out of view.
+  private func select() {
+    let ids = canvas.selection.intersection(visit.marked)
+    guard !ids.isEmpty else { return }
+    let shown = ids.filter(sight(far: true))
+    seen(visit.select(shown))
+    if shown.count < ids.count { soon() }
+  }
+
+  private func seen(_ ids: [String]) {
+    guard let store = group?.store, ids.contains(where: store.state.unseen.contains) else { return }
+    store.seen(ids)
+    Library.shared.newsChanged()
+  }
+
+  private func draw() {
+    let marked = visit.marked
+    if canvas.fresh != marked { canvas.fresh = marked }
+    away = visit.left == 0 ? 0 : visit.away(sight()).count
+    showButton()
+  }
+
+  /// Not while one writes, has something selected or looks for something.
+  private func showButton() {
+    let show = away > 0 && !canvas.writing && canvas.selection.isEmpty && !board.scrollView.isFindBarVisible
+    button.show(show ? away : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
+  }
+
+  /// Glides to the next new card out of view: to its middle, or its top if there is no room for all of it, and in to
+  /// 100 % from too far out to read it.
+  @objc private func next() {
+    let v = there, area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
+    let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }
+    let mid = Point(x: area.x + area.w / 2, y: area.y + area.h / 2)
+    let id = visit.next(visit.away(sight()), from: Point(x: v.x + mid.x / v.zoom, y: v.y + mid.y / v.zoom)) { id in
+      rect(id).map { Point(x: $0.x + $0.w / 2, y: $0.y + $0.h / 2) }
+    }
+    guard let id, let r = rect(id) else { return }
+    board.touched = true
+    let z = v.zoom < Visit.legible ? 1 : v.zoom
+    let to = WayBack.View(x: r.x + r.w / 2 - mid.x / z, y: r.h * z + 32 > area.h ? r.y - (area.y + 16) / z : r.y + r.h / 2 - mid.y / z, zoom: z)
+    canvas.core.flight.note(.decision, "reveal", ["path": .string("new"), "pan": .array([.number(((v.x - to.x) * z).rounded()), .number(((v.y - to.y) * z).rounded())]), "zoom": .number(z)])
+    canvas.wayBack.stay()
+    glide(to: to)
+    draw()
+  }
+
+  private func glide(to: WayBack.View) {
+    let scroll = board.scrollView, z = Double(canvas.zoom), o = canvas.showing.origin
+    if abs(to.zoom - z) < 0.01 {
+      scroll.finishZoom()
+      scroll.springScroll(to: NSPoint(x: to.x, y: to.y))
+      // it may lie past the board as it is now
+      canvas.fitBoard()
+    } else {
+      // about the one point that stands still
+      let still = NSPoint(x: (to.x * to.zoom - o.x * z) / (to.zoom - z), y: (to.y * to.zoom - o.y * z) / (to.zoom - z))
+      scroll.springMagnification(to: to.zoom, centeredAt: canvas.clipPoint(still))
+    }
+    led = to
+  }
+}
+
+/// "2 new ›", at the foot of the board.
+final class NewCardsButton: NSButton {
+  private var shown = 0
+  /// The board, which scrolls and zooms under it.
+  weak var under: NSResponder?
+
+  init() {
+    super.init(frame: .zero)
+    setButtonType(.momentaryPushIn)
+    controlSize = .large
+    font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+    image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
+    imagePosition = .imageTrailing
+    if #available(macOS 26, *) {
+      bezelStyle = .glass
+      borderShape = .capsule
+    } else {
+      bezelStyle = .push
+    }
+    toolTip = "Show next new card"
+    setAccessibilityIdentifier("next-new")
+    autoresizingMask = [.minXMargin, .maxXMargin, .maxYMargin]
+    alphaValue = 0
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  /// Says that `n` are out of view, at the foot of `area`; gone with none.
+  func show(_ n: Int, above area: NSRect) {
+    if n > 0 {
+      if n != shown {
+        title = "\(n) new"
+        setAccessibilityLabel("\(n) new, show next new card")
+      }
+      let s = fittingSize
+      frame = NSRect(x: (area.midX - s.width / 2).rounded(), y: area.minY + 16, width: s.width, height: s.height)
+    }
+    let was = shown
+    shown = n
+    guard (was > 0) != (n > 0) else { return }
+    if n > 0 { isHidden = false }
+    NSAnimationContext.runAnimationGroup { c in
+      c.duration = Spring.reduced ? 0 : 0.2
+      animator().alphaValue = n > 0 ? 1 : 0
+    } completionHandler: { [weak self] in
+      MainActor.assumeIsolated { if self?.shown == 0 { self?.isHidden = true } }
+    }
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { shown > 0 ? super.hitTest(point) : nil }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func scrollWheel(with event: NSEvent) { under?.scrollWheel(with: event) }
+  override func magnify(with event: NSEvent) { under?.magnify(with: event) }
+  override func smartMagnify(with event: NSEvent) { under?.smartMagnify(with: event) }
+}
