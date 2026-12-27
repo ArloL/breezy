@@ -142,7 +142,7 @@ class WebDevice {
   clip: { text: string; cards: Clip | null } | null = null;
   /** The time a mouse event carries, which tells a double-click from two clicks. */
   clicks = 0;
-  /** The records it knew once a sync had first ended, and any it had as deleted since: none of them is news. */
+  /** The records it knew once its first pull had ended, and any it had as deleted since: none of them is news. */
   known: Set<string> | null = null;
   gone = new Set<string>();
   /** Its screen: a desktop's, or a phone's that a scenario asks for. */
@@ -189,9 +189,6 @@ class WebDevice {
         for (const b of boards) g.store.rescue(b);
         this.histories.prune((id) => this.spaces.groupOf(id) !== null);
       };
-      this.spaces.onStatus = (g) => {
-        if (g.engine.status.state === "synced") this.known ??= new Set(Object.keys(g.store.state.records));
-      };
       this.spaces.flushLocal = () => this.open?.binding.flush();
       setInterval(() => this.collab?.tick(), 1000);
       setInterval(() => this.spaces.syncAll({ polling: true }), 5000);
@@ -211,11 +208,13 @@ class WebDevice {
     for (const id in records) if (records[id].current.deleted === true) this.gone.add(id);
   }
 
-  /** Has what a pull brings looked through too, as a marker for a card it never had changes no board. */
-  noteGone(g: Group) {
+  /** Has what a pull brings looked through too, as a marker for a card it never had changes no board, and notes what it
+   * knows as the first ends: its cycle may still fail, with all that comes later news. */
+  notePulls(g: Group) {
     const pulled = g.engine.onPulled;
     g.engine.onPulled = (cursor) => {
       this.markGone(g);
+      if (!g.store.state.first) this.known ??= new Set(Object.keys(g.store.state.records));
       pulled(cursor);
     };
   }
@@ -336,13 +335,13 @@ class WebDevice {
       case "newSpace": {
         const ng = this.spaces.newSpace(o.server, o.name);
         this.known = new Set();
-        this.noteGone(ng);
+        this.notePulls(ng);
         ng.engine.sync();
         return { invite: ng.store.invite };
       }
       case "join": {
         const jg = this.spaces.join(o.invite);
-        this.noteGone(jg);
+        this.notePulls(jg);
         jg.engine.sync();
         return null;
       }
