@@ -3,6 +3,7 @@ import type { Point } from "../web/types.ts";
 import type { Scene, SceneItem } from "../web/scene.ts";
 import type { Sight } from "../web/test/fakes.ts";
 import type { Recording } from "../web/flight.ts";
+import { PRESSED } from "../web/way-back.ts";
 
 export type { Scene, SceneItem, Sight };
 
@@ -297,8 +298,9 @@ export abstract class Device {
     return s;
   }
 
-  /** Until the board stands still, as a person waits to aim: on a phone, it moves as the keyboard comes and goes. */
-  async still(_what: string): Promise<void> {}
+  /** Until the board stands still, as a person waits to aim: on a phone, it moves as the keyboard comes and goes, and on
+   * any, once a card is `written`, it goes back to where it was before. */
+  async still(_what: string, _written = false): Promise<void> {}
 
   /** Whether the page has had the resize event for the visual viewport it reads, which is all the app moves the board
    * by: Chrome on CI's Android emulator read the keyboard's height a second before it told, and drew no frame between. */
@@ -324,6 +326,13 @@ export abstract class Device {
     await this.wait(ms);
   }
 }
+
+/** How long the camera must not have changed for the board to be at rest, in ms: once nothing is written, longer than it
+ * waits before it goes back to where it was. */
+export const quiet = (writing: boolean) => writing ? 500 : PRESSED + 150;
+
+/** Whether a card or a lane's name is being written. Runs in the page. */
+export const writing = () => (document.activeElement as HTMLElement | null)?.isContentEditable === true;
 
 export const centre = (r: { x: number; y: number; w: number; h: number }): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 

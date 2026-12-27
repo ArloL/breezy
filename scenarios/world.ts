@@ -67,8 +67,8 @@ export class SimDevice extends Device {
     return (await this.hub.op(this.d, o)) as T;
   }
 
-  /** On a phone, as a real phone's harness makes one, by a double tap and keys, which zoom and move the camera: one made
-   * by an op left the lane on the screen where Safari's tab had it above (#148). Elsewhere by an op, as the cores'
+  /** On a phone, as a real phone's harness makes one, by a double tap and keys, which zoom and move the camera, and once
+   * the board is back where it was, or no further from there than shows the card (#148). Elsewhere by an op, as the cores'
    * conformance places cards at exact points. */
   async addCard(x: number, y: number): Promise<string> {
     if (!PHONES[this.kind]) return (await this.op<{ id: string }>({ op: "addCard", x, y })).id;
@@ -121,6 +121,7 @@ export class SimDevice extends Device {
     await this.pointer("up", p, { clicks: 2 });
     await this.type(text);
     await this.key("Escape");
+    await this.still("the board to go back");
   }
 
   async key(key: string, mods: { meta?: boolean; shift?: boolean } = {}) {

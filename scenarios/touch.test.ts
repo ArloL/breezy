@@ -65,14 +65,23 @@ test("each of the hub's phones is its page's size, and opens a board as its brow
   }
 });
 
-test("a phone makes a card as a real phone's harness does, by editing it, which leaves the board at ×1", { timeout: 30_000 }, async () => {
+test("a phone makes a card as a real phone's harness does, by editing it, and has the board back where it was", { timeout: 30_000 }, async () => {
   const w = await World.start(["safari", "web"]);
   try {
-    const phone = w.devices[0]!, p = await phone.world({ x: 200, y: 300 });
+    const phone = w.devices[0]!, p = await phone.world({ x: 200, y: 300 }), { camera } = await phone.scene();
     const id = await phone.addCard(p.x, p.y);
     const s = await phone.scene();
     assert.equal(item(s, id).text, "card");
-    assert.equal(s.camera.zoom, 1);
+    assert.deepEqual(s.camera, camera);
+    await phone.doubleTap(centre(item(s, id)));
+    await phone.still("the keyboard to come");
+    assert.equal((await phone.scene()).camera.zoom, 1, "while it is written");
+    await phone.key("Escape");
+    await phone.still("the keyboard to go");
+    const then = (await phone.scene()).camera;
+    assert.deepEqual(then, camera);
+    await w.wait(3000);
+    assert.deepEqual((await phone.scene()).camera, then, "at rest once the harness says so");
   } finally {
     w.stop();
   }
