@@ -7,7 +7,7 @@ import { newID } from "../../web/rules.ts";
 import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
 import type { Invite } from "../../web/sync/crypto.ts";
 import { back, ENGINES, still } from "./page.ts";
-import { goTo } from "./owner.ts";
+import { goTo, owns } from "./owner.ts";
 import { loaded, open, pick, toList } from "./left.ts";
 
 const PHONE: BrowserContextOptions = { viewport: { width: 375, height: 664 }, hasTouch: true };
@@ -333,8 +333,19 @@ each("of two tabs, the one without the boards marks what is new too, and what is
   await comes(a, () => tags(a), ["New Seen in the other"], "marked in the tab that shows it");
   await a.evaluate(() => void (document.hasFocus = () => true));
   for (const page of [a, b]) await comes(page, () => count(page, "Kitchen").textContent(), "", "seen for both");
-  // and once this one has the boards itself
+  // and once this one has the boards itself, though the other went on without having heard of the next
+  await a.evaluate(() => {
+    const { postMessage } = BroadcastChannel.prototype;
+    BroadcastChannel.prototype.postMessage = function (m) {
+      if (!m.seen) postMessage.call(this, m);
+    };
+  });
+  await adds("Kitchen", "Not told of", 24, 288);
+  await comes(b, () => count(b, "Kitchen").textContent(), "1 new", "it comes");
+  await a.waitForTimeout(1500);
+  assert.deepEqual([await count(a, "Kitchen").textContent(), await count(b, "Kitchen").textContent()], ["", "1 new"], "seen in the one alone");
   await goTo(a);
-  await a.waitForTimeout(500);
+  await owns(a);
+  await a.waitForTimeout(300);
   assert.equal(await count(a, "Kitchen").textContent(), "");
 });
