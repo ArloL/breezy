@@ -47,10 +47,10 @@ extension CanvasView {
 
   /// A card at `p`, ready to type.
   func addCard(at p: NSPoint) {
-    model.begin()
-    var id = ""
-    model.beside = Beside(shown, over: board) { overlayHeights[$0] ?? height($0) }
-    model.update { id = $0.placeCard(x: Double(p.x), y: Double(p.y), heightOf: height, beside: model.beside) }
+    edit(newCard: core.placeCard(at: Point(x: Double(p.x), y: Double(p.y))) { overlayHeights[$0] ?? height($0) })
+  }
+
+  func edit(newCard id: String) {
     selection = [id]
     beginEdit(id, name: "New Card")
   }

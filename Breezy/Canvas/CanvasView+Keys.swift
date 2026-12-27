@@ -143,10 +143,8 @@ extension CanvasView {
     model.act(core.view)
     guard !model.inGesture else { return }
     let c = visibleWorldCentre
-    let s = shown.cardSpot(near: Double(c.x) - Metrics.cardWidth / 2, Double(c.y) - Metrics.grid) { overlayHeights[$0] ?? height($0) }
     if turned != nil { turn(nil) }
-    // `placeCard` takes the middle of its top
-    addCard(at: NSPoint(x: s.x + Metrics.cardWidth / 2, y: s.y))
+    edit(newCard: core.placeCard(near: Point(x: Double(c.x), y: Double(c.y))) { overlayHeights[$0] ?? height($0) })
   }
 
   func addLaneAtCentre() { addLane(at: visibleWorldCentre) }
