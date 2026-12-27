@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { Hub, type Device, type Event } from "../hub.ts";
 import { BINARY } from "../swift-devices.ts";
 import * as V from "../virtual.ts";
+import { Store } from "../../../web/sync/store.ts";
 
 test("web devices converge, and a seed replays to the same trace", async () => {
   const run = () => new Hub({ seed: 3, web: 3, swift: 0, steps: 150 }).run();
@@ -48,3 +49,16 @@ for (const kind of ["web", "swift"] as const) {
     assert.deepEqual(problems, []);
   });
 }
+
+test("a device that ends its first pull one pull late, by its own word, is caught", { timeout: 60_000 }, async (t) => {
+  const { caughtUp } = Store.prototype, late = new WeakSet<Store>();
+  t.after(() => void (Store.prototype.caughtUp = caughtUp));
+  Store.prototype.caughtUp = function () {
+    const first = this.state.first && !late.has(this);
+    late.add(this);
+    caughtUp.call(this);
+    if (first) this.state.first = true;
+  };
+  const { problems } = await new FirstPushFails({ seed: 1, web: 2, swift: 0, faults: false, replay: [] }).run();
+  assert.deepEqual(problems.map((p) => [p.dev, p.problem]), [[1, "keeps other cards as new than the others added since its first pull"]]);
+});
