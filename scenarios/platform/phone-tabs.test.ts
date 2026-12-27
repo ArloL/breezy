@@ -100,9 +100,11 @@ phone("a phone's page told of its focus between getting the boards and opening t
 });
 
 phone("a phone's page of whose scripts the browser drops one loads again, three times at most", async (a, another) => {
-  // of so many loads, as a load may ask for a script more than once
+  // of so many loads of b's, as a load may ask for a script more than once; a, which loads again once b has the boards,
+  // may do so only now, and is neither counted nor dropped
   let drops = 1;
   await a.context().route((url) => url.pathname === "/" || url.pathname === "/main.js", (route) => {
+    if (route.request().frame().page() === a) return route.continue();
     if (route.request().isNavigationRequest()) drops--;
     return !route.request().isNavigationRequest() && drops >= 0 ? route.abort() : route.continue();
   });
