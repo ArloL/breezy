@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, ENGINES, still } from "./page.ts";
+import { back, demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 
@@ -76,6 +76,7 @@ for (const engine of ENGINES) test(`text put in a back that is still turning lea
 for (const engine of ENGINES) test(`a loose card grown over another is drawn over it while written, in ${engine}`, () => open(engine, "?demo=edit", async (page) => {
   // the sample's loose cards, one under the other
   await page.keyboard.press("Escape");
+  await back(page);
   const at = (await page.locator('.cards [data-id="c-ideas"]').boundingBox())!;
   await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
   for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");

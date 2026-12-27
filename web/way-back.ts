@@ -10,7 +10,7 @@ import type { Cam, Rect } from "./types.ts";
  * mouse's second click, as the card it is for must not move away from under it. */
 const PAUSE = { finger: 400, mouse: 600 };
 /** And after a press, which may be the first of two, or be held. */
-const PRESSED = 650;
+export const PRESSED = 650;
 /** How many of those a finger or a button may stay down: the board is then under it for longer than it was to stay. */
 const HELD = 4;
 

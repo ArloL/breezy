@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
 import { ANDROID, MINI, type Screen } from "../../web/test/fakes.ts";
 import type { Point } from "../../web/types.ts";
-import { demo, doubleClick, editor, ENGINES, ends, middleOf, still, type Engine } from "./page.ts";
+import { back, demo, doubleClick, editor, ends, ENGINES, middleOf, still, type Engine } from "./page.ts";
 
 const open = demo();
 const ID = "c-hiring";
@@ -35,7 +35,7 @@ async function grown(page: Page, lines: number, top = 0) {
   await still(page);
   await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
   assert.equal(await ends(page, ID), text(lines));
-  await still(page);
+  await back(page);
   if (!top) return;
   const by = await middleOf(page, `line ${top + 10 - 5}`, ID);
   await page.mouse.move(by.x, 300);
@@ -112,7 +112,7 @@ for (const engine of ENGINES) test(`a double tap near the top of a card's long n
   await page.keyboard.press("Escape");
   // its text moves by up to 12 pt while the card turns
   await page.waitForSelector(".card.turned:not(.turning, .editing)");
-  await still(page);
+  await back(page);
   const p = await page.evaluate(([q, at]) => {
     const r = document.createRange(), n = document.querySelector(q)!.firstChild!;
     r.setStart(n, at);

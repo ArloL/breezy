@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
-import { Device, item, readFlight, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type Sight } from "./device.ts";
+import { Device, item, quiet, readFlight, writing, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type Sight } from "./device.ts";
 import type { AgentPage } from "./agent.ts";
 import { hottest, type Line } from "./record.ts";
 import type { Point } from "../web/types.ts";
@@ -844,9 +844,9 @@ export class IosDevice extends Device {
     else throw new Error(`no key ${key} on the iPhone`);
   }
 
-  /** Until the page's size and the board's camera have not changed for 500 ms, as a person waits to aim, and the board
-   * stays put over three frames drawn: on a busy runner Safari drew no frame for longer than that in the middle of a
-   * zoom, which looked still. */
+  /** Until the page's size and the board's camera have not changed for as long as `quiet` says, as a person waits to aim,
+   * and the board stays put over three frames drawn: on a busy runner Safari drew no frame for longer than 500 ms in the
+   * middle of a zoom, which looked still. */
   override async still(what: string) {
     let last = "", since = Date.now();
     const drawn = () => Promise.race([this.page.evaluate(async () => {
@@ -856,9 +856,9 @@ export class IosDevice extends Device {
       return was === at();
     }), sleep(2000).then(() => false)]);
     for (const end = Date.now() + 10_000; ; await sleep(100)) {
-      const now = JSON.stringify([await this.page.evaluate(() => [innerHeight, visualViewport!.height, visualViewport!.offsetTop]), (await this.scene()).camera]);
+      const writes = await this.page.evaluate(writing), now = JSON.stringify([writes, await this.page.evaluate(() => [innerHeight, visualViewport!.height, visualViewport!.offsetTop]), (await this.scene()).camera]);
       if (now !== last) [last, since] = [now, Date.now()];
-      if (Date.now() - since >= 500 && await drawn()) return;
+      if (Date.now() - since >= quiet(writes) && await drawn()) return;
       if (Date.now() > end) throw new Error(`timed out after 10000 ms: ${what}`);
     }
   }

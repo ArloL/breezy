@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Page } from "playwright-core";
-import { CARD, demo, doubleClick, ENGINES, ends, press, still, TEXT } from "./page.ts";
+import { back, CARD, demo, doubleClick, ends, ENGINES, press, still, TEXT } from "./page.ts";
 import { seen, UNDO_CASES, type Op } from "../contracts/undo.ts";
 
 const open = demo();
@@ -283,6 +283,7 @@ for (const engine of ENGINES) for (const touch of [false, true]) {
     const done = async () => {
       await (touch ? page.tap('[data-act="key-done"]') : page.keyboard.press("Escape"));
       await page.waitForFunction(() => !document.querySelector(".card.editing"));
+      await back(page);
     };
     // the lane's end in the middle of the screen, and a card right below it
     let at = await lane();

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { CARD, demo, doubleClick, editor, ENGINES, ends, middleOf, press, still, TEXT } from "./page.ts";
+import { back, CARD, demo, doubleClick, editor, ends, ENGINES, middleOf, press, still, TEXT } from "./page.ts";
 
 const open = demo();
 const LINK = "https://example.invalid/a/long/enough/address/to-wrap-onto-a-second-line";
@@ -29,6 +29,7 @@ async function linked(page: Page) {
   await page.keyboard.type(`\nSee ${LINK}.`);
   const editing = await page.evaluate(() => document.querySelectorAll(".link").length);
   assert.equal(await ends(page), WITH);
+  await back(page);
   assert.equal(editing, 0, "no link in an open editor");
   return async (expected = 0) => {
     const opened: Awaited<ReturnType<typeof next>>[] = [];

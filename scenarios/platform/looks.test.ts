@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { CARD, demo, ENGINES, ends, middleOf, press, NARROW } from "./page.ts";
+import { back, CARD, demo, ends, ENGINES, middleOf, NARROW, press } from "./page.ts";
 import { DOUBLE_MS } from "../../web/mouse.ts";
 
 const open = demo();
@@ -279,6 +279,7 @@ for (const engine of ENGINES) test(`on a narrow phone, the zoom a card opens to 
   assert.deepEqual(await underZoom(page), []);
   // and with Find open, which is under the top bar
   await ends(page);
+  await back(page);
   await page.waitForSelector("#zoom-level", { state: "hidden" });
   await page.tap('[data-act="search"]');
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());

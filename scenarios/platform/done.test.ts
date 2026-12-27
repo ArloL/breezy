@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
 import type { Frame } from "../device.ts";
 import type { Point } from "../../web/types.ts";
-import { demo, doubleClick, ENGINES, still } from "./page.ts";
+import { back, demo, doubleClick, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const ID = "c-hiring", TEXT = "Review the hiring loop", DONE = '[data-act="key-done"]';
@@ -30,7 +30,7 @@ async function write(page: Page, press: (at: Point) => Promise<unknown>, end: ()
   await still(page);
   await end();
   await page.waitForFunction(() => !document.querySelector(".card.editing"));
-  await still(page);
+  await back(page);
 }
 
 /** The other ends of a finger's edit; "the keyboard put away" is all a page learns of iOS's own ✓. */

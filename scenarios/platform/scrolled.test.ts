@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { demo, ENGINES, still } from "./page.ts";
+import { back, demo, ENGINES, still } from "./page.ts";
 
 const open = demo();
 const PHONES = { "a Pixel": { width: 412, height: 839 }, "an iPhone 13 mini": { width: 375, height: 629 } };
@@ -96,7 +96,7 @@ for (const engine of ENGINES) for (const [phone, viewport] of Object.entries(PHO
       Reflect.deleteProperty(visualViewport!, "height");
       visualViewport!.dispatchEvent(new Event("resize"));
     });
-    await still(page);
+    await back(page);
     assert.deepEqual(await scrolled(page), NOWHERE, "after Escape");
     // nothing selected, then the card found by where it is drawn: 6 pt under its top, or under the top bar
     await page.keyboard.press("Escape");

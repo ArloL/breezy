@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { onMac } from "../../web/keys.ts";
-import { CARD, demo, doubleClick, editor, ENGINES, ends, MACOS, middleOf, needsMac, press, selected, still, TEXT } from "./page.ts";
+import { back, CARD, demo, doubleClick, editor, ends, ENGINES, MACOS, middleOf, needsMac, press, selected, still, TEXT } from "./page.ts";
 
 const open = demo({ firefoxUserPrefs: { "accessibility.typeaheadfind": true, "accessibility.typeaheadfind.enablesound": false } });
 const [TITLE, BODY] = TEXT.split("\n") as [string, string];
@@ -285,6 +285,7 @@ for (const engine of ENGINES) {
 
 test("D10 the board's keys are the board's in a Firefox that finds as one types", () => open("firefox", "?demo=edit", async (page) => {
   await ends(page);
+  await back(page);
   // without the board's keys, the letter finds
   await page.evaluate(() => addEventListener("keydown", (e) => document.title === "find" && e.stopImmediatePropagation(), true));
   await page.evaluate(() => void (document.title = "find"));

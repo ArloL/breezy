@@ -55,8 +55,7 @@ export interface Case {
 }
 
 /** World point `p`, or the nearest to it that `d` shows on its screen's board: 24 pt in from its sides, and 160 from its
- * top and bottom, clear of a phone's bars. A card made low leaves the camera where it showed it, and the lane above the
- * screen's top. */
+ * top and bottom, clear of a phone's bars. */
 async function aim(d: Device, p: Point) {
   const s = await d.screen(p), { w, h } = await d.size();
   return d.world({ x: Math.min(Math.max(s.x, 24), w - 24), y: Math.min(Math.max(s.y, 160), h - 160) });
@@ -246,8 +245,9 @@ async function endEdit(d: Device, id: string, input: "mouse" | "touch", at?: Poi
     await d.key("Escape");
   }
   await d.until("the edit to end", async () => !(await d.editor()));
-  // as a person waits to see the keyboard go: Android took the first tap of a double tap 130 ms after an edit ended
-  if (input === "touch") await d.still("the keyboard to go and the board to stand still");
+  // as a person waits to see the keyboard go: Android took the first tap of a double tap 130 ms after an edit ended;
+  // and the board go back to where it was before, under a mouse too
+  await d.still("the keyboard to go and the board to stand still", true);
   // read until the front is drawn as the text at rest: a browser trims it, and removes a card left blank, a frame later
   for (let t = 0; ; t += 100) {
     const card = (await d.scene()).cards.find((c) => c.id === id);

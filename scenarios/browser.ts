@@ -15,7 +15,7 @@ import { onMac } from "../web/keys.ts";
 import { chord } from "./chord.ts";
 import { free } from "./ports.ts";
 import { readSight } from "../web/sight.ts";
-import { Device, readFlight, type Box, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type SceneItem, type Sight } from "./device.ts";
+import { Device, quiet, readFlight, writing, type Box, type Editor, type Frame, type PointerExtra, type PointerPhase, type Scene, type SceneItem, type Sight } from "./device.ts";
 import { bootedIphone, bootedIphoneAsync, clearHomeApp, hidLog, HOME_ICON, homeIcon, IosDevice, iosState, launchUntilAsked, openUntilAsked, SimHid, simctlAsync, simctlFailures, simctlLog } from "./ios.ts";
 import { MacDevice } from "./mac.ts";
 import { adb, adbBytes, environment, flightLines, logcatLines, makeAgain, RECORDS, sampleRunner, Steps, timeline, type Line, type Step } from "./record.ts";
@@ -1001,23 +1001,24 @@ export class BrowserDevice extends Device {
   /**
    * Esc, and until the editor has let go of the keyboard: a busy phone ends the edit a moment later. On a phone, until
    * its keyboard has gone too and the board stands still, as a person waits to see it: the board moves as the keyboard
-   * goes, and a finger aimed before lands elsewhere.
+   * goes, and a finger aimed before lands elsewhere. Under a mouse too, the board goes back from where the edit moved it.
    */
   private async endEdit() {
     await this.page.keyboard.press("Escape");
     await this.page.waitForFunction(() => !(document.activeElement as HTMLElement | null)?.isContentEditable, undefined, { timeout: 5000 });
-    await this.still("the keyboard to go and the board to stand still");
+    await this.still("the keyboard to go and the board to stand still", true);
   }
 
-  /** On a phone, until the page's size and the board's camera have not changed for 500 ms. */
-  override async still(what: string) {
-    if (!this.touchscreen) return;
+  /** On a phone, or once a card is `written`, until the page's size and the board's camera have not changed for as long
+   * as `quiet` says. */
+  override async still(what: string, written = false) {
+    if (!this.touchscreen && !written) return;
     let last = "", since = Date.now();
     await until(what, async () => {
       const size = await this.page.evaluate(() => [innerHeight, visualViewport!.height, visualViewport!.offsetTop]);
-      const now = JSON.stringify([size, (await this.scene()).camera]);
+      const writes = await this.page.evaluate(writing), now = JSON.stringify([writes, size, (await this.scene()).camera]);
       if (now !== last || !(await this.told())) [last, since] = [now, Date.now()];
-      return Date.now() - since >= 500;
+      return Date.now() - since >= quiet(writes);
     }, 5000);
   }
 

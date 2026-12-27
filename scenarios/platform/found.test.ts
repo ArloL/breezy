@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, ENGINES, ends, middleOf, press, still } from "./page.ts";
+import { back, demo, doubleClick, ends, ENGINES, middleOf, press, still } from "./page.ts";
 
 const open = demo();
 
@@ -32,7 +32,7 @@ for (const engine of ENGINES) test(`a search hit under a loose card is drawn ove
   const upper = await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!);
   await page.keyboard.type("new\n1\n2\n3\n4\n5\n6\n7\n8");
   await ends(page, upper);
-  await still(page);
+  await back(page);
   const before = await look(page, LOWER);
   assert.equal(before.top, upper, "the card above covers the one below");
   await page.click('[data-act="search"]');
@@ -59,7 +59,7 @@ async function covered(page: Page) {
   const upper = await page.evaluate(() => document.querySelector<HTMLElement>(".card.editing")!.dataset.id!);
   await page.keyboard.type("new\n1\n2\n3\n4\n5\n6\n7\n8");
   await ends(page, upper);
-  await still(page);
+  await back(page);
   await page.click('[data-act="search"]');
   await page.keyboard.type("Arrows between");
   await page.waitForSelector(`.card.found[data-id="${LOWER}"]`);
@@ -193,6 +193,7 @@ for (const [engine, where] of VIEWS) test(`a search shows its hit wherever it is
   await page.keyboard.press("Tab");
   await write("notes", LONG.replaceAll("line", "note"));
   await ends(page, ID);
+  await back(page);
   // typed on as fast as here, before the board and the turn rest, Chromium and Firefox scroll the board's own element, and
   // it stays so: a bug of its own
   await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
@@ -253,6 +254,7 @@ for (const engine of ENGINES) test(`a search shows a hit at a line's start and a
     await still(page);
   }
   await ends(page, ID);
+  await back(page);
   await page.waitForFunction(() => !document.querySelector(".turning"));
   await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
   /** Each word's box on the side that shows, what shows of the board, and the zoom. */
@@ -307,6 +309,7 @@ for (const engine of ENGINES) test(`a search shows its hit in a long card while 
   await page.keyboard.insertText(LONG);
   await still(page);
   await ends(page, ID);
+  await back(page);
   await page.evaluate(() => void (document.querySelector("#board")!.scrollTop = 0));
   await page.click('[data-act="search"]');
   await page.setViewportSize({ width: 375, height: 352 });

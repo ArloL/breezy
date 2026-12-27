@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit, type Browser, type BrowserContextOptions, type LaunchOptions, type Page } from "playwright-core";
-import { buildSite, serveStatic } from "../browser.ts";
+import { buildSite, quiet, serveStatic } from "../browser.ts";
 import { chordOf } from "../chord.ts";
 import { endsWithin } from "../exit.ts";
 import { inTime, recorded } from "./held.ts";
@@ -112,6 +112,12 @@ export async function still(page: Page, timeout?: number) {
     // a new error, as the old one's stack holds its message as it was
     throw new Error(`${(e as Error).message}\nthe camera did not stand: ${await Promise.race([seen, late])}`);
   }
+}
+
+/** Once a card is written and the board back where it was before, for what is read of the screen after to stay true. */
+export async function back(page: Page) {
+  await page.waitForTimeout(quiet(false));
+  await still(page);
 }
 
 /** Double-clicks at `at`. Presses the page gets more than the app's DOUBLE_MS apart, as a loaded runner's first in Firefox
