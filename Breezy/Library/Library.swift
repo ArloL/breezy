@@ -35,6 +35,7 @@ extension Notification.Name {
     spaces.onChange = { [weak self] group, boards, remote in self?.changed(group, boards, remote: remote) }
     spaces.onStatus = { _ in NotificationCenter.default.post(name: .syncStatusChanged, object: nil) }
     spaces.onError = { NSApp.presentError($0) }
+    spaces.onStepLost = { NSSound.beep() }
     spaces.flushLocal = { [weak self] in self?.documents.forEach { $0.binding.flush() } }
     spaces.onLive = { [weak self] g in self?.liveChanged(g) }
     spaces.onRefused = { [weak self] g, ids in
@@ -143,6 +144,14 @@ extension Notification.Name {
     wc.listShown = true
     wc.list.rename(id)
   }
+
+  /// Names board `id` for its person, a step of the board that `window` shows, where they did it.
+  func rename(_ id: String, _ title: String, from window: BoardWindowController?) {
+    spaces.renameBoard(id, title, in: window?.history)
+  }
+
+  /// Names `group`'s space, a step of the board in front.
+  func rename(_ group: Spaces.Group, _ name: String) { spaces.rename(group, name, in: front?.history) }
 
   /// Deletes board `id` for its person, what was typed on it last included. `window`, where they asked for it, goes on to
   /// the next board in the list, else the one before, when it showed this one.

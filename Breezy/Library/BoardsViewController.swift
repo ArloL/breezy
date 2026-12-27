@@ -261,7 +261,7 @@ import BreezyKit
           let row = rows.flatMap(\.children).first(where: { $0.board?.id == id }), let b = row.board else { return }
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     // the name as the rename began: one left alone keeps what someone else has made of it since
-    if !title.isEmpty, title != b.title { row.group.store.renameBoard(b.id, title) }
+    if !title.isEmpty, title != b.title { Library.shared.rename(b.id, title, from: owner) }
   }
 
   /// A double-click, whose first click has shown the board here: the window goes back to the one it had, as if it had
