@@ -26,6 +26,7 @@ A card held a food order; someone else wanted the same. Making a second card mea
 | Cards cut outside lanes, pasted on their board | go back exactly where they stood, if no card or lane is on any of these places, wherever the view is by then; else as every other copy (since #631) |
 | Every other copy, on its board | the copies move as one block, keeping their arrangement, to the clear space nearest where the originals stand (`openSpot`): a grid from every card and lane, as Finder pastes |
 | On another board | the block goes to the clear space nearest the view's centre (my call) |
+| Cards cut, and a click on the board since (2026-12-27) | the last click on the board pasted to says where, that of the cut or another: on a card in a lane, right below it; on a lane's blank or header, at that lane's end; on the free board or a loose card, the clear space nearest the click. Several keep their order. What was clicked gone since: the lane if it still stands, else as with no click. A drag, pan or zoom is no click; the Mac board menu's Paste is one, where the menu was opened |
 | After any paste | the view reveals the copies, as after a new card |
 | Pasting again | the same rule, the earlier copies now taken: lane copies stack under the original, free copies spread out around it |
 | While editing a card or lane title, or in the find field | the keys copy and paste text, as now |

@@ -188,6 +188,14 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS paste-from-list")
   }
 
+  func testACardCutGoesWhereOneClickedSince() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 288, "h": 720, "title": "L"}, {"id": "m", "x": 408, "y": 0, "w": 288, "h": 720, "title": "M"}], "cards": [{"id": "a", "x": 24, "y": 72, "w": 240, "text": "Mine", "color": 1}, {"id": "p", "x": 432, "y": 72, "w": 240, "text": "There", "color": 1}]}"#,
+         ["-BreezySelfTest", "cut-goes", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS cut-goes")
+  }
+
   func testTheMenusHaveABoardsCommands() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,

@@ -106,6 +106,16 @@ parity("⌘Z undoes a drag into a lane, and ⇧⌘Z does it again", laneAndCards
   await d.key("z", { meta: true, shift: true });
 });
 
+parity("⌘X, a click, ⌘V puts a card below the one clicked in a lane, and at the lane's end after one on its blank", laneAndCards, async (d, made) => {
+  const s = await d.scene(), l = item(s, made[0]!);
+  for (const [id, at] of [[made[1]!, centre(item(s, made[3]!))], [made[2]!, { x: l.x + 100, y: l.y + l.h - 100 }]] as const) {
+    await d.click(centre(item(await d.scene(), id)));
+    await d.key("x", { meta: true });
+    await d.click(at);
+    await d.key("v", { meta: true });
+  }
+});
+
 parity("⌘C ⌘V copies a lane card below it and a free card into clear space; ⌘X ⌘V puts them back", laneAndCards, async (d, made) => {
   const s = await d.scene();
   await d.drag(centre(item(s, made[1]!)), centre(item(s, made[0]!)));
