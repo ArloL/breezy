@@ -22,9 +22,9 @@ test("without another version there is nothing to reload into", () => {
 });
 
 /** startUpdates on a page of fakes: `flush` is what the library's save is, `editing` what its state says. */
-async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean } = {}) {
+async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean; loadedHidden?: boolean; after?: number } = {}) {
   const listeners: Record<string, () => unknown> = {};
-  let reloads = 0, hidden = false;
+  let reloads = 0, hidden = !!opts.loadedHidden;
   const button = { dataset: { version: "1" } };
   const g = globalThis as Record<string, unknown>;
   const was = { document: g.document, location: g.location, navigator: Object.getOwnPropertyDescriptor(g, "navigator") };
@@ -47,9 +47,11 @@ async function comeBack(flush: () => Promise<unknown>, opts: { failed?: boolean 
   const { startUpdates } = await import("../update.ts");
   startUpdates(app as never);
   const real = Date.now;
-  hidden = true;
-  await listeners.visibilitychange!();
-  Date.now = () => real() + RELOAD_AFTER_MS;
+  if (!hidden) {
+    hidden = true;
+    await listeners.visibilitychange!();
+  }
+  Date.now = () => real() + (opts.after ?? RELOAD_AFTER_MS);
   hidden = false;
   const back = listeners.visibilitychange!() as Promise<void>;
   const end = async () => {
@@ -99,4 +101,12 @@ for (const [what, id] of [["a sheet", "#sheet"], ["Find", "#find"]] as const) te
   land();
   await c.end();
   assert.equal(c.reloads(), 0);
+});
+
+test("a page loaded out of sight, as a phone's that gave the boards, counts from then how long it was away", async () => {
+  for (const [after, reloads] of [[RELOAD_AFTER_MS - 1000, 0], [RELOAD_AFTER_MS, 1]] as const) {
+    const c = await comeBack(() => Promise.resolve(), { loadedHidden: true, after });
+    await c.end();
+    assert.equal(c.reloads(), reloads, `${after} ms`);
+  }
 });
