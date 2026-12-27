@@ -514,8 +514,8 @@ export class App {
     this.model.begin();
     this.back.begin(id);
     const back = this.state.turned === id;
-    // written on, what Find turned over is its person's
-    if (back) this.beforeFind = undefined;
+    // written on, what Find turned over is its person's, and one it turned back would end the typing if turned again
+    this.beforeFind = undefined;
     if (back && this.peeked()) this.peek!.wrote = true;
     this.state.editing = { id, back, name };
     // from where another's card above has it now: `stay` goes by what has changed since it last looked, and looks first
