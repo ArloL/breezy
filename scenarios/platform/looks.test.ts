@@ -116,13 +116,17 @@ for (const engine of ENGINES) {
         });
         how.push(`${what}: ${places} places in ${frames} frames over ${Date.now() - t0} ms, the board from ${was} to ${now}`);
         if (places > 2) seen.push(what);
+        return was !== now;
       };
       await page.mouse.move(at.x, at.y);
       await watch("turning a card", () => page.keyboard.press("Space"));
       await page.keyboard.press("Space");
       await page.waitForTimeout(300);
       await watch("a menu", () => page.click('[data-act="add"]'));
-      await watch("zooming", () => page.keyboard.press("Shift+Digit0"));
+      // no key but Esc reaches the board behind a menu; hidden once it has shrunk away
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".menu:not([hidden])", { state: "detached" });
+      assert.ok(await watch("zooming", () => page.keyboard.press("Shift+Digit0")), `no zoom: ${how.at(-1)}`);
       done({ seen, how: how.join("; ") });
     }, { reducedMotion }).catch(failed));
     const normal = await moving("no-preference"), reduced = await moving("reduce");
