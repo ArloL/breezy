@@ -13,4 +13,7 @@ final class BreezyApplication: NSApplication {
     if dequeue, let e { observers.values.forEach { $0(e) } }
     return e
   }
+
+  /// AppKit leaves its spelling panel on offer with nothing written; a text view takes it before the app is asked.
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool { item.action != #selector(NSText.showGuessPanel(_:)) && super.validateMenuItem(item) }
 }

@@ -6,26 +6,49 @@ final class EditorTextView: NSTextView {
   var onTab: (() -> Void)?
   private var textOffset = NSPoint.zero
 
-  /// What its person chose in the context menu, for the next card's editor too: each edit has a new one.
+  /// What its person ticks in the Edit or the context menu, for the next card's editor too: each edit has a new one.
   static let checkingKey = "BreezyCheckSpelling", correctingKey = "BreezyCorrectSpelling"
+  private static let choices: [(key: String, on: ReferenceWritableKeyPath<EditorTextView, Bool>)] = [
+    (checkingKey, \.isContinuousSpellCheckingEnabled), (correctingKey, \.isAutomaticSpellingCorrectionEnabled),
+    ("BreezyCheckGrammar", \.isGrammarCheckingEnabled), ("BreezySmartCopyPaste", \.smartInsertDeleteEnabled),
+    ("BreezySmartQuotes", \.isAutomaticQuoteSubstitutionEnabled), ("BreezySmartDashes", \.isAutomaticDashSubstitutionEnabled),
+    ("BreezySmartLinks", \.isAutomaticLinkDetectionEnabled), ("BreezyDataDetectors", \.isAutomaticDataDetectionEnabled),
+    ("BreezyTextReplacement", \.isAutomaticTextReplacementEnabled),
+  ]
+  private var was: [Bool] = []
 
-  /// Marks misspellings unless told not to. Corrects and capitalises only once chosen here, whatever the Mac is set to:
-  /// short notes turn into other words. AppKit corrects only where it marks.
+  /// Marks misspellings unless told not to. Corrects and capitalises only once chosen, whatever the Mac is set to:
+  /// short notes turn into other words. AppKit corrects only where it marks. The rest follows the Mac until ticked.
   func spell() {
     let d = UserDefaults.standard
-    isContinuousSpellCheckingEnabled = d.object(forKey: Self.checkingKey) as? Bool ?? true
-    isAutomaticSpellingCorrectionEnabled = d.object(forKey: Self.correctingKey) as? Bool ?? false
+    isContinuousSpellCheckingEnabled = true
+    isAutomaticSpellingCorrectionEnabled = false
+    for c in Self.choices { if let on = d.object(forKey: c.key) as? Bool { self[keyPath: c.on] = on } }
+    was = Self.choices.map { self[keyPath: $0.on] }
   }
 
-  override func toggleContinuousSpellChecking(_ sender: Any?) {
-    super.toggleContinuousSpellChecking(sender)
-    UserDefaults.standard.set(isContinuousSpellCheckingEnabled, forKey: Self.checkingKey)
+  /// Keeps what has changed since. Also asked as the edit ends, for what AppKit's panels tick.
+  private func keep() {
+    for (i, c) in Self.choices.enumerated() where i < was.count && self[keyPath: c.on] != was[i] {
+      was[i].toggle()
+      UserDefaults.standard.set(was[i], forKey: c.key)
+    }
   }
 
-  override func toggleAutomaticSpellingCorrection(_ sender: Any?) {
-    super.toggleAutomaticSpellingCorrection(sender)
-    UserDefaults.standard.set(isAutomaticSpellingCorrectionEnabled, forKey: Self.correctingKey)
+  override func viewWillMove(toSuperview view: NSView?) {
+    if view == nil { keep() }
+    super.viewWillMove(toSuperview: view)
   }
+
+  override func toggleContinuousSpellChecking(_ sender: Any?) { super.toggleContinuousSpellChecking(sender); keep() }
+  override func toggleAutomaticSpellingCorrection(_ sender: Any?) { super.toggleAutomaticSpellingCorrection(sender); keep() }
+  override func toggleGrammarChecking(_ sender: Any?) { super.toggleGrammarChecking(sender); keep() }
+  override func toggleSmartInsertDelete(_ sender: Any?) { super.toggleSmartInsertDelete(sender); keep() }
+  override func toggleAutomaticQuoteSubstitution(_ sender: Any?) { super.toggleAutomaticQuoteSubstitution(sender); keep() }
+  override func toggleAutomaticDashSubstitution(_ sender: Any?) { super.toggleAutomaticDashSubstitution(sender); keep() }
+  override func toggleAutomaticLinkDetection(_ sender: Any?) { super.toggleAutomaticLinkDetection(sender); keep() }
+  override func toggleAutomaticDataDetection(_ sender: Any?) { super.toggleAutomaticDataDetection(sender); keep() }
+  override func toggleAutomaticTextReplacement(_ sender: Any?) { super.toggleAutomaticTextReplacement(sender); keep() }
 
   /// AppKit scrolls to the caret by itself, before the canvas does: for the writing too.
   override func scrollRangeToVisible(_ range: NSRange) {

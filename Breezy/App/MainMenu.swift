@@ -57,7 +57,7 @@ enum MainMenu {
         // disabled while a card or a lane's name is written: their editors get it, not the board's finder
         finder("Use Selection for Find", .setSearchString, "e", #selector(NSResponder.performTextFinderAction(_:))),
       ]),
-    ]))
+    ] + textMenus()))
     main.addItem(submenu("View", [
       // its window's list; "Hide Boards" while that shows
       item("Show Boards", #selector(BoardWindowController.toggleBoards(_:)), "b", [.command, .shift]),
@@ -95,6 +95,39 @@ enum MainMenu {
     main.addItem(help)
     NSApp.helpMenu = help.submenu
     return main
+  }
+
+  /// TextEdit's, with AppKit's actions, which only a text view takes: dim while nothing is written.
+  private static func textMenus() -> [NSMenuItem] {
+    [
+      submenu("Spelling and Grammar", [
+        item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
+        item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"),
+        .separator(),
+        item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+        item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
+        item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
+      ]),
+      submenu("Substitutions", [
+        item("Show Substitutions", #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
+        .separator(),
+        item("Smart Copy/Paste", #selector(NSTextView.toggleSmartInsertDelete(_:))),
+        item("Smart Quotes", #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
+        item("Smart Dashes", #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
+        item("Smart Links", #selector(NSTextView.toggleAutomaticLinkDetection(_:))),
+        item("Data Detectors", #selector(NSTextView.toggleAutomaticDataDetection(_:))),
+        item("Text Replacement", #selector(NSTextView.toggleAutomaticTextReplacement(_:))),
+      ]),
+      submenu("Transformations", [
+        item("Make Upper Case", #selector(NSResponder.uppercaseWord(_:))),
+        item("Make Lower Case", #selector(NSResponder.lowercaseWord(_:))),
+        item("Capitalize", #selector(NSResponder.capitalizeWord(_:))),
+      ]),
+      submenu("Speech", [
+        item("Start Speaking", #selector(NSTextView.startSpeaking(_:))),
+        item("Stop Speaking", #selector(NSTextView.stopSpeaking(_:))),
+      ]),
+    ]
   }
 
   private static func updates() -> NSMenuItem {
