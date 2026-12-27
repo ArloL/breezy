@@ -6,6 +6,27 @@ final class EditorTextView: NSTextView {
   var onTab: (() -> Void)?
   private var textOffset = NSPoint.zero
 
+  /// What its person chose in the context menu, for the next card's editor too: each edit has a new one.
+  static let checkingKey = "BreezyCheckSpelling", correctingKey = "BreezyCorrectSpelling"
+
+  /// Marks misspellings unless told not to; corrects them as the Mac is set unless told otherwise, which AppKit does only
+  /// where it marks them.
+  func spell() {
+    let d = UserDefaults.standard
+    isContinuousSpellCheckingEnabled = d.object(forKey: Self.checkingKey) as? Bool ?? true
+    if let on = d.object(forKey: Self.correctingKey) as? Bool { isAutomaticSpellingCorrectionEnabled = on }
+  }
+
+  override func toggleContinuousSpellChecking(_ sender: Any?) {
+    super.toggleContinuousSpellChecking(sender)
+    UserDefaults.standard.set(isContinuousSpellCheckingEnabled, forKey: Self.checkingKey)
+  }
+
+  override func toggleAutomaticSpellingCorrection(_ sender: Any?) {
+    super.toggleAutomaticSpellingCorrection(sender)
+    UserDefaults.standard.set(isAutomaticSpellingCorrectionEnabled, forKey: Self.correctingKey)
+  }
+
   override var textContainerOrigin: NSPoint { textOffset }
 
   /// Lays the text out in `rect` of the superview. AppKit moves a view's frame out to whole pixels,

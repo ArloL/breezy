@@ -40,6 +40,7 @@ enum SelfTest {
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "rename-undo": MainActor.assumeIsolated { renameUndo(d) }
     case "inactive-ring": MainActor.assumeIsolated { inactiveRing(d) }
+    case "spelling": MainActor.assumeIsolated { spelling(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
@@ -4071,5 +4072,33 @@ extension SelfTest {
       check("the keys again", d, Theme.accent)
       finish(name, nil)
     } }
+  }
+
+  /// A card written in has its misspellings marked, and as its person chose in the context menu from then on, in the next
+  /// card and on a back; so it is with their correction, which is the Mac's setting until then.
+  @MainActor fileprivate static func spelling(_ d: Driver) {
+    let name = "spelling", store = UserDefaults.standard, keys = [EditorTextView.checkingKey, EditorTextView.correctingKey]
+    let kept = keys.map { store.object(forKey: $0) }
+    keys.forEach(store.removeObject)
+    func done(_ failure: String?) -> Never {
+      for (k, v) in zip(keys, kept) { store.set(v, forKey: k) }
+      finish(name, failure)
+    }
+    let set = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+    func write(_ what: String, back: Bool = false, marked: Bool, corrected: Bool) -> EditorTextView {
+      d.canvas.endEditing()
+      d.canvas.turned = back ? "a" : nil
+      d.canvas.beginEdit("a")
+      guard let e = d.canvas.editing?.view, d.canvas.editing?.back == back else { done("\(what): it is not written in") }
+      let now = (e.isContinuousSpellCheckingEnabled, e.isAutomaticSpellingCorrectionEnabled)
+      if now != (marked, corrected) { done("\(what): misspellings are marked \(now.0), corrected \(now.1), not \(marked), \(corrected)") }
+      return e
+    }
+    _ = write("a first card", marked: true, corrected: set)
+    write("its back", back: true, marked: true, corrected: set).toggleContinuousSpellChecking(nil)
+    write("the marks switched off", marked: false, corrected: set).toggleAutomaticSpellingCorrection(nil)
+    write("the correction switched over", marked: false, corrected: !set).toggleContinuousSpellChecking(nil)
+    _ = write("the marks switched on", back: true, marked: true, corrected: !set)
+    done(nil)
   }
 }
