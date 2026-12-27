@@ -368,7 +368,7 @@ for (const engine of ENGINES) test(`Find says in words when nothing matches, its
   assert.deepEqual(await none(page), nothing("piano"), "opened again on the same search");
 }, MINI));
 
-for (const engine of ENGINES) test(`the card Find turned turns back when nothing matches, and stays turned on Cancel with a match, in ${engine}`, () => open(engine, "?demo", async (page) => {
+for (const engine of ENGINES) test(`the card Find turned turns back when nothing matches, and on Cancel with a match, the board still, in ${engine}`, () => open(engine, "?demo", async (page) => {
   const turned = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".card.turned[data-id]")].map((c) => c.dataset.id));
   await page.click('[data-act="search"]');
   await page.keyboard.type("Lisbon");
@@ -381,7 +381,8 @@ for (const engine of ENGINES) test(`the card Find turned turns back when nothing
   const where = () => page.evaluate(() => document.querySelector<HTMLElement>(".world")!.style.transform), from = await where();
   await page.click('[data-act="close-find"]');
   await page.waitForSelector("#find", { state: "hidden" });
-  assert.deepEqual([await turned(), await where()], [["c-offsite"], from]);
+  await page.waitForFunction(() => !document.querySelector(".turning"));
+  assert.deepEqual([await turned(), await where()], [[], from]);
 }, MINI));
 
 for (const engine of ENGINES) test(`after Esc in Find ⌫ takes the card found, and after Cancel nothing, in ${engine}`, () => open(engine, "?demo", async (page) => {

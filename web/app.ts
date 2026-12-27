@@ -166,6 +166,7 @@ export class App {
   /** Shows `board` in place of the one shown, at `cam`, by default as at first, with the undo `steps` made on it before. */
   load(board: Board, cam?: Cam | null, steps?: Steps) {
     this.endEditing();
+    this.beforeFind = undefined;
     this.turn(null);
     this.back.stay();
     this.ui.closeFind();
@@ -513,6 +514,8 @@ export class App {
     this.model.begin();
     this.back.begin(id);
     const back = this.state.turned === id;
+    // written on, what Find turned over is its person's
+    if (back) this.beforeFind = undefined;
     if (back && this.peeked()) this.peek!.wrote = true;
     this.state.editing = { id, back, name };
     // from where another's card above has it now: `stay` goes by what has changed since it last looked, and looks first
@@ -1004,13 +1007,15 @@ export class App {
     this.view.invalidate();
   }
 
-  /** Find closed: what is turned now stays. `select` selects the hit on show, for the next key to act on. */
+  /** Find closed: what it turned turns back, its front in sight if its back was. `select` selects the hit on show, for
+   * the next key to act on. */
   endFind(select = false) {
     if (select && this.state.found) this.select([this.state.found]);
-    this.state.found = null;
-    this.state.query = "";
+    const { turned } = this.state, c = turned && this.placed(turned);
+    const seen = c && R.intersects(this.view.rectOf(c), seenFrom(this.view.camera.goal(), this.view.area()));
+    this.unfind();
+    if (seen && this.state.turned !== turned) this.view.reveal(this.view.rectOf(c));
     this.beforeFind = undefined;
-    this.view.invalidate();
   }
 
   /** Pans the least needed to show the line match `m` starts in, of a card `c` too tall to show whole; false if it is not. */

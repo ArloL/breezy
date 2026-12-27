@@ -47,11 +47,13 @@ test("Find closed by Esc selects the card or lane it shows, and else leaves the 
   assert.deepEqual([...app.state.selection], ["a"]);
 });
 
-test("a card turned by hand does not turn again for a search after Find closed", () => {
+test("a card turned by hand does not turn again for a search after Find closed and it was turned back", () => {
   const app = new App({ cards: board().cards.map((c) => ({ ...c, notes: "" })), lanes: [] }, fakePorts);
   app.turn("a");
   app.reveal({ id: "b", side: "front" } as never);
   app.endFind();
+  app.turn(null);
+  app.reveal({ id: "b", side: "front" } as never);
   app.unfind();
   assert.equal(app.state.turned, null);
 });
@@ -241,6 +243,43 @@ test("a card turned by hand is turned again when nothing matches, whatever Find 
     assert.equal(find("piano"), "a");
     find(hit);
     assert.equal(find("piano"), "a", hit);
+  }
+});
+
+test("Find closed turns back the card it turned, and leaves or has again the one turned by hand (F8)", () => {
+  for (const byHand of [null, "a", "b"]) for (const hit of ["back b", "front b"]) for (const select of [false, true]) {
+    const { app, find } = turnable();
+    if (byHand) app.turn(byHand);
+    find(hit);
+    app.endFind(select);
+    assert.equal(app.state.turned, byHand, `${byHand} by hand, then ${hit}`);
+  }
+});
+
+test("a card Find turned over stays so once its person wrote on it, and Find turns none over on another board", () => {
+  const { app, find } = turnable();
+  find("back a");
+  app.beginEdit("a");
+  app.endFind();
+  assert.equal(app.state.editing?.back, true);
+  app.leaveEditing();
+  assert.equal(app.state.turned, "a");
+  find("front b");
+  app.load(structuredClone(app.model.board));
+  app.endFind();
+  assert.equal(app.state.turned, null);
+});
+
+test("the front of a long back Find closes on is in sight, and the board stays where it is already", () => {
+  for (const [notes, moves] of [[TALL, true], ["one\ntwo", false]] as const) {
+    const { app, view } = tall({ text: "title", notes });
+    app.reveal(R.search(app.model.board, notes.split("\n").at(-1)!)[0]!);
+    view.setCamera(view.camera.goal());
+    const from = { ...view.cam };
+    app.endFind();
+    const { y } = view.camera.goal(), top = 4800 + y;
+    assert.ok(top >= MINI.top && top + 48 <= MINI.bottom, `the front at ${top}`);
+    assert.equal(y !== from.y, moves);
   }
 });
 
