@@ -48,7 +48,7 @@ export type ViewPort = Pick<View,
   | "reveal" | "caretRect" | "linkAt" | "topOf" | "editorOf" | "titleOf" | "animateTurn">;
 
 /** What the app uses of the bars, menus and find around the board. */
-export type UIPort = Pick<UI, "haptic" | "phone" | "textSize" | "update" | "updateSync" | "sayBegin" | "updateZoom" | "lanePassed" | "area" | "menuOpen" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "refind" | "act">
+export type UIPort = Pick<UI, "haptic" | "phone" | "textSize" | "update" | "updateSync" | "sayBegin" | "sayNew" | "updateZoom" | "lanePassed" | "area" | "menuOpen" | "closeMenu" | "openFind" | "findStep" | "closeFind" | "find" | "refind" | "act">
   & { menus: Pick<Menus, "attach" | "open"> };
 
 /** What the app uses of others' cursors and carets. */
@@ -62,6 +62,8 @@ export interface SpacePort {
   later?(way: Way): boolean;
   /** Whether something typed on the board in another tab is no step yet: Undo there or here takes it back. */
   readonly writing?: boolean;
+  /** The board moves, at each frame of it. */
+  panned?(): void;
 }
 
 /** Makes the app's ports, in this order: the view first, as the others draw on it. */
