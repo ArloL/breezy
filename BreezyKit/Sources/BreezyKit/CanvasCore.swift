@@ -220,6 +220,25 @@ public struct Hit: Sendable {
     d.room?.live == true || !board.tall(overlay(), measure: tallOf).isEmpty ? room(Set(d.origins.map(\.id)), on: model.start ?? board) : d.room
   }
 
+  // MARK: new cards
+
+  /// A card with its top left at `p`, as one step begun here; `shownHeight` is how tall each card is drawn.
+  public func placeCard(at p: Point, pointer px: Double? = nil, shownHeight: HeightOf) -> String {
+    model.begin()
+    var id = ""
+    let heightOf = heightOf
+    model.beside = Beside(shown(), over: board, heightOf: shownHeight)
+    model.update { id = $0.placeCard(x: p.x, y: p.y, pointer: px, heightOf: heightOf, beside: model.beside) }
+    return id
+  }
+
+  /// A card in the middle of a view centred at `c`, covering none.
+  public func placeCard(near c: Point, shownHeight: HeightOf) -> String {
+    let s = shown().cardSpot(near: c.x - Metrics.cardWidth / 2, c.y - Metrics.grid, heightOf: shownHeight)
+    // a lane takes a card by the column under its middle
+    return placeCard(at: Point(x: s.x, y: s.y), pointer: s.x + Metrics.cardWidth / 2, shownHeight: shownHeight)
+  }
+
   // MARK: hits
 
   public func card(at p: Point) -> Card? { card(at: p, in: board) }

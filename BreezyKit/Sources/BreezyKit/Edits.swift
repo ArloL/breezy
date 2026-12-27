@@ -20,24 +20,25 @@ public struct Room {
 }
 
 extension Board {
-  /// A new card at the grid point nearest (`x`, `y`), the pointer, but across no lane's edge: fully inside the lane that is
-  /// in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
+  /// A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
+  /// is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
   /// clear of other lanes, of cards, tall as `heightOf` says, and of `also`.
   @discardableResult
-  public mutating func addCard(x: Double, y: Double, heightOf: HeightOf = { _ in 2 * Metrics.grid }, also: [Rect] = []) -> String {
+  public mutating func addCard(x: Double, y: Double, pointer px: Double? = nil, heightOf: HeightOf = { _ in 2 * Metrics.grid }, also: [Rect] = []) -> String {
+    let px = px ?? x
     let w = Metrics.cardWidth, g = Metrics.grid
     var card = Card(id: newID(), x: snap(x), y: snap(y))
     let at = card.rect(height: 2 * g)
     func off(_ l: Lane, _ x: Double) -> Double { max(l.x - x, x - l.x - l.w, 0) }
-    if let l = lanes.first(where: { y < $0.y + $0.h && $0.rect.contains(x, y) })
-      ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { off($0, x) < off($1, x) }) {
+    if let l = lanes.first(where: { y < $0.y + $0.h && $0.rect.contains(px, y) })
+      ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { off($0, px) < off($1, px) }) {
       var beside = at
-      beside.x = x < l.x ? l.x - w : l.x + l.w
-      if off(l, card.x) > 0 && !(rects(heightOf) + also).contains(where: { $0.intersects(beside) }) {
+      beside.x = px < l.x ? l.x - w : l.x + l.w
+      if off(l, snap(px)) > 0 && !(rects(heightOf) + also).contains(where: { $0.intersects(beside) }) {
         card.x = beside.x
       } else {
         // as a card dropped there, by the column under the pointer
-        card.x = l.column(for: Rect(x: x - w / 2, y: at.y, w: w, h: at.h))
+        card.x = l.column(for: Rect(x: px - w / 2, y: at.y, w: w, h: at.h))
         // the line above the pointer: above the card below a gap, and all of it above the lane's end
         card.y = max(l.y, min((y / g).rounded(.down) * g, l.y + l.h - at.h))
       }
@@ -51,7 +52,7 @@ extension Board {
   /// does not tell before they are done: a card made below that end beside or on them is the lane's too, not a loose one
   /// drawn on them.
   @discardableResult
-  public mutating func placeCard(x: Double, y: Double, heightOf: HeightOf, beside by: Beside) -> String {
+  public mutating func placeCard(x: Double, y: Double, pointer px: Double? = nil, heightOf: HeightOf, beside by: Beside) -> String {
     var y = y
     for l in lanes {
       var end = l.y + l.h
@@ -59,11 +60,11 @@ extension Board {
       for o in by.board.cards where o.x + o.w / 2 > l.x && o.x + o.w / 2 < l.x + l.w && o.y >= l.y && o.y <= end {
         end = max(end, o.rect(height: by.heights[o.id]!).lineBelow)
       }
-      if x > l.x && x < l.x + l.w && y >= l.y + l.h && y < end { y = l.y + l.h - 1 }
+      if (px ?? x) > l.x && (px ?? x) < l.x + l.w && y >= l.y + l.h && y < end { y = l.y + l.h - 1 }
     }
     let own = lanes.count
     lanes += by.board.lanes
-    let id = addCard(x: x, y: y, heightOf: heightOf, also: by.board.cards.map { $0.rect(height: by.heights[$0.id]!) })
+    let id = addCard(x: x, y: y, pointer: px, heightOf: heightOf, also: by.board.cards.map { $0.rect(height: by.heights[$0.id]!) })
     lanes.removeLast(lanes.count - own)
     gravity(heightOf, beside: by)
     for o in by.board.cards {
