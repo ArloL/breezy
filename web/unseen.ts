@@ -1,6 +1,6 @@
 // Shows what the other added since: a mark on each new card of the open board, how many are out of view, and in the list,
 // or by a dot on the button that leads to it, on which boards the rest are.
-import { inView, LEGIBLE, REST_MS, Visit } from "./visit.ts";
+import { AWAY_MS, inView, LEGIBLE, REST_MS, Visit } from "./visit.ts";
 import type { App } from "./app.ts";
 import type { Library } from "./library.ts";
 import type { Store } from "./sync/store.ts";
@@ -27,6 +27,8 @@ export class Unseen {
   /** When the open board's space had last synced as the visit began. */
   private cycle = -Infinity;
   private movedAt = -Infinity;
+  /** When the window last lost the focus. */
+  private leftAt = Infinity;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private at = Infinity;
   /** What was seen here without the boards: the tab that had them may be gone without having saved it. */
@@ -49,6 +51,20 @@ export class Unseen {
     this.refresh();
   }
 
+  leaves() {
+    this.leftAt = performance.now();
+  }
+
+  /** The window has the focus again. Another visit begins after a while without it, but not `begin`'s wait for a sync:
+   * the board was in view and kept up, so what comes from now on is watched. */
+  back() {
+    const away = performance.now() - this.leftAt;
+    this.leftAt = Infinity;
+    if (away < AWAY_MS) return this.soon();
+    this.visit.begin();
+    this.refresh(true);
+  }
+
   /** This tab has the boards now. */
   owned() {
     for (const g of this.lib.spaces.spaces) g.store.seen(this.saw);
@@ -58,11 +74,15 @@ export class Unseen {
   }
 
   /** The records changed, or what was seen of them. */
-  refresh() {
+  refresh(unwatched = this.catching || !this.front) {
     const { id, group } = this.lib;
-    if (id) this.visit.now(group!.store.newCards(id), this.catching);
+    if (id) this.visit.now(group!.store.newCards(id), unwatched);
     this.draw();
     if (this.visit.left) this.soon();
+  }
+
+  private get front() {
+    return !document.hidden && document.hasFocus();
   }
 
   /** Whether what comes now happened before the visit. */
@@ -97,7 +117,7 @@ export class Unseen {
     this.at = Infinity;
     const { view } = this.app, t = performance.now();
     if (view.camera.moving || view.wheeling() || t - this.movedAt < REST_MS) return this.soon();
-    const front = !document.hidden && document.hasFocus();
+    const { front } = this;
     this.seen(this.visit.look(t, (id) => front && this.shows(id)));
     this.draw();
     const due = this.visit.due();
