@@ -233,10 +233,10 @@ export class Input {
       s.lifted = new Set(ids);
       app.model.begin((b) => {
         const w = app.view.toWorld(d.last), measured = (id: string) => { const c = R.card(b, id); return c ? app.view.frontHeight(c.text, c.w) : 0; };
-        d.room = app.room(ids);
-        R.moveCards(b, d.origins!, w.x - d.w0.x, w.y - d.w0.y, app.room(ids, measured));
+        d.room = app.room(ids, d.id!);
+        R.moveCards(b, d.origins!, w.x - d.w0.x, w.y - d.w0.y, app.room(ids, d.id!, measured));
       });
-      d.room = app.room(ids);
+      d.room = app.room(ids, d.id!);
       app.hold(ids);
     } else if (action === "lane") {
       app.select([h.id!]);
@@ -316,7 +316,7 @@ export class Input {
   /** The room of card drag `d`, made again while another writes in a card, as what stands below that goes with it. */
   private roomOf(d: Drag) {
     const { app } = this;
-    if (d.room!.heightOf !== app.heightOf || app.tall().size) d.room = app.room(new Set(d.origins!.map((o) => o.id)));
+    if (d.room!.heightOf !== app.heightOf || app.tall().size) d.room = app.room(new Set(d.origins!.map((o) => o.id)), d.id!);
     return d.room!;
   }
 
@@ -352,7 +352,7 @@ export class Input {
     if (d.action === "move") {
       app.model.update((b) => {
         const ids = new Set(d.origins!.map((o) => o.id)), room = this.roomOf(d), at = app.landing(ids);
-        if (at) R.landDrawn(b, ids, ...at, app.model.start!, app.heightOf);
+        if (at) R.landDrawn(b, ids, ...at, app.model.start!, app.heightOf, room.lead);
         else R.land(b, ids, room);
       });
       app.model.end("Move");

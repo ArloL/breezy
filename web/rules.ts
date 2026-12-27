@@ -165,6 +165,8 @@ export interface Layout {
 export interface Room {
   heightOf: HeightOf;
   base: Layout;
+  /** The card by which the drag holds the others. */
+  lead?: string;
 }
 
 /** With `room` the cards are held in a drag and the others make room for them; see `settle`. */
@@ -175,7 +177,7 @@ export function moveCards(b: Board, origins: Origin[], dx: number, dy: number, r
     c.x = snap(o.x + dx);
     c.y = snap(o.y + dy);
   }
-  if (room) settle(b, room.heightOf, { held: new Set(origins.map((o) => o.id)), base: room.base });
+  if (room) settle(b, room.heightOf, { held: new Set(origins.map((o) => o.id)), base: room.base, lead: room.lead });
 }
 
 export function setColor(b: Board, ids: ReadonlySet<string>, color: number) {
@@ -461,7 +463,7 @@ export function layout(b: Board, excluding: ReadonlySet<string> = new Set()): La
 }
 
 /** Ends a drag: the held cards drop into the places kept for them. */
-export const land = (b: Board, ids: ReadonlySet<string>, room: Room) => settle(b, room.heightOf, { held: ids, base: room.base, land: true });
+export const land = (b: Board, ids: ReadonlySet<string>, room: Room) => settle(b, room.heightOf, { held: ids, base: room.base, land: true, lead: room.lead });
 
 /** Stacks every lane, around others' unfinished `by` too; with `base` from where all stood then. */
 export function gravity(b: Board, heightOf: HeightOf, by?: Beside, base: Layout | null = null) {
@@ -496,11 +498,11 @@ export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: 
 }
 
 /** Ends a drag on a board drawn other than stored, for what others have in hand: on `shown`, the board as drawn with the
- * held where they are let go, `tall` its heights. Each lands below the card of its lane it lands below there, on the
+ * held where they are let go by `lead`, `tall` its heights. Each lands below the card of its lane it lands below there, on the
  * board as without what is only drawn, which is not this device's to store: the others as on `start`, the board the drag
  * began on, where a lane has the cards it had. */
-export function landDrawn(b: Board, ids: ReadonlySet<string>, shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf) {
-  settle(shown, tall, { held: ids, land: true });
+export function landDrawn(b: Board, ids: ReadonlySet<string>, shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf, lead?: string) {
+  settle(shown, tall, { held: ids, land: true, lead });
   const base = layout(start, ids), rect = (c: Card) => cardRect(c, tall(c.id));
   for (const [i, c] of shown.cards.filter((c) => ids.has(c.id)).sort((p, q) => p.y - q.y).entries()) {
     const l = shown.lanes.find((l) => inLane(l, rect(c))), was = l && lane(start, l.id);
@@ -542,14 +544,15 @@ function column(l: Lane, r: Rect) {
  * Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its centre
  * below the next one's; lanes grow to fit.
  * Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
- * keep their places free, centred in the column under them; `land` moves them in. With `base` the others start from where they
+ * keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the one
+ * the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from where they
  * stood when the drag began, so dragging away gives cards back their places. Cards from the `own`th on are others', and do
  * not float up from where they are.
  */
 export function settle(
   b: Board,
   heightOf: HeightOf,
-  { held = new Set(), base = null, land = false, own = Infinity }: { held?: ReadonlySet<string>; base?: Layout | null; land?: boolean; own?: number } = {},
+  { held = new Set(), base = null, land = false, own = Infinity, lead }: { held?: ReadonlySet<string>; base?: Layout | null; land?: boolean; own?: number; lead?: string } = {},
 ) {
   if (base) {
     for (const c of b.cards) if (base.cardY.has(c.id)) c.y = base.cardY.get(c.id)!;
@@ -559,12 +562,14 @@ export function settle(
     const rect = cardRect(c, heightOf(c.id)), h = held.has(c.id);
     return { index, rect, held: h, past: !h ? 0 : b.lanes.some((l) => inLane(l, rect, -Infinity)) ? -Infinity : GRID };
   });
-  const done = new Set<number>();
+  const done = new Set<number>(), by = boxes.find((x) => x.held && b.cards[x.index].id === lead);
+  const along = (x: Box) => x.held && sharesColumn(x.rect, by!.rect) && !b.lanes.some((l) => inLane(l, x.rect, x.past));
   for (const l of b.lanes) {
     let members: Box[] = [];
     // again once the lane has grown over a card below it, as every other device stacks from the grown lane
     for (;;) {
-      const inside = boxes.filter((x) => !done.has(x.index) && inLane(l, x.rect, x.past));
+      const leads = by && !done.has(by.index) && inLane(l, by.rect, by.past);
+      const inside = boxes.filter((x) => !done.has(x.index) && (inLane(l, x.rect, x.past) || (leads && along(x))));
       if (inside.length === members.length) break;
       members = inside;
       const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
