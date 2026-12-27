@@ -377,8 +377,8 @@ export class SyncEngine {
 
   /** A cycle a second from now, once however many changes come meanwhile. */
   changed() {
-    // what waits is counted now, not at the next try
     void this.ahead();
+    // what waits is counted now, not at the next try
     if (!this.stopped && unreached(this.status.state) && this.store.pending().length !== this.status.waiting) this.update(this.status.state);
     // the gesture's end syncs
     if (this.holdBack()) return this.say("held back", { why: "gesture" });

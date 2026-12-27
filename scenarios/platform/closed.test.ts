@@ -6,7 +6,6 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
-import { FakeRelay } from "../../web/test/helpers/fake-relay.ts";
 import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
 import { demo, doubleClick, ENGINES, press } from "./page.ts";
 import { boardIn, goTo, newCard, open, owns, shows, two, writeCard } from "./owner.ts";
@@ -141,17 +140,20 @@ for (const engine of ENGINES) for (const at of ["blur", "structuredClone", "post
 
 /** The site with a server on its own address, as in production, a relay, and the partner, who has the board and its card.
  * Without the relay nobody holds a card, and one written in is pushed a second after the last key. */
-async function shared(page: Page, body: (at: string, partner: ReturnType<typeof device>, board: string, relay: FakeRelay) => Promise<void>) {
-  const from = new URL("/", page.url()).href, server = new FakeServer(), relay = new FakeRelay({ now: Date.now });
+async function shared(page: Page, body: (at: string, partner: ReturnType<typeof device>, board: string, relay: { held: string[] }) => Promise<void>) {
+  const from = new URL("/", page.url()).href, server = new FakeServer(), relay = { opened: 0, held: [] as string[] };
   server.relay = "ws://localhost:1/";
   await page.context().routeWebSocket((url) => url.href.startsWith(server.relay!), (ws) => {
-    const s = relay.connect();
-    s.onmessage = ({ data }) => ws.send(typeof data === "string" ? data : Buffer.from(data));
-    s.onclose = ({ code }) => void ws.close({ code });
-    ws.onMessage((data) => s.send(data));
-    ws.onClose(() => s.close());
+    const tell = (m: object) => ws.send(JSON.stringify(m)), id = String(++relay.opened);
+    ws.onMessage((data) => {
+      if (data === "ping") return ws.send("pong");
+      const m = typeof data === "string" ? JSON.parse(data) as { t?: string; ids?: string[] } : {};
+      if (m.t === "auth") tell({ t: "welcome", id, peers: [], holds: {} });
+      if (m.t !== "hold" && m.t !== "release") return;
+      relay.held = m.t === "hold" ? m.ids! : [];
+      tell({ t: "holds", holds: { [id]: relay.held } });
+    });
   });
-  const runs = setInterval(() => { while (relay.queue.length) relay.queue.shift()!(); }, 5);
   const web = createServer(async (req, res) => {
     const url = new URL(req.url!, from);
     if (url.pathname === "/elsewhere") return void res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>elsewhere</title>");
@@ -181,7 +183,6 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
     await partner.engine.sync();
     await body(at, partner, partner.store.boards()[0]!.id, relay);
   } finally {
-    clearInterval(runs);
     web.close();
     web.closeAllConnections();
   }
@@ -209,7 +210,7 @@ for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as 
   else await writeOn(page);
   const want = made ? ["written", "written too"] : ["written too"];
   await page.waitForTimeout(1500);
-  assert.ok(relay.sockets.some((s) => s.holds.length), "the card is held");
+  assert.ok(relay.held.length, "the card is held");
   const has = () => partner.store.board(board).cards.map((c) => c.text).sort();
   await partner.engine.sync();
   assert.deepEqual(has(), ["written"], "not pushed while it is written in");
