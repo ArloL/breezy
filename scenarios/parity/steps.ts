@@ -124,3 +124,25 @@ export function drawColumns(seed: number, n: number) {
   };
   return { setUp, steps: Array.from({ length: n }, one) };
 }
+
+/** Cards stacked in lanes and in a column beside them, and `n` steps that box or ⇧-click some and drag them by one:
+ * which of several go into a lane with the one held. */
+export function drawSeveral(seed: number, n: number) {
+  const r = new Rng(seed);
+  const lanes = Array.from({ length: 1 + r.int(2) }, (_, i) => ({ x: 200 + 340 * i, y: 390 }));
+  const cards = Array.from({ length: 5 + r.int(3) }, (_, i) => ({ x: i < 3 ? 1000 + r.between(-60, 60) : lanes[r.int(lanes.length)]!.x, y: 150 + 90 * i }));
+  const setUp: Steps = async (d, made) => {
+    for (const l of lanes) made.push(await d.addLane(l.x, l.y));
+    for (const c of cards) made.push(await d.addCard(c.x, c.y));
+  };
+  const one = (): Step => {
+    const card = r.int(8), fx = r.float(), fy = r.float();
+    switch (r.weighted({ add: 4, box: 2, drag: 5, undo: 1 })) {
+      case "add": return { do: "click", at: { card, fx, fy }, shift: true };
+      case "box": return { do: "drag", from: { x: 1180, y: r.between(M, 300) }, to: { x: 1000, y: r.between(300, 700) } };
+      case "drag": return { do: "drag", from: { card, fx, fy }, to: r.chance(0.8) ? { lane: r.int(2), part: r.pick(["header", "body"] as const), fx, fy: r.float() } : { x: r.between(0, DESKTOP.w), y: r.between(0, DESKTOP.h) } };
+      default: return { do: "key", key: "z", meta: true };
+    }
+  };
+  return { setUp, steps: Array.from({ length: n }, one) };
+}
