@@ -39,6 +39,7 @@ enum SelfTest {
     case "zoom-keys": MainActor.assumeIsolated { zoomKeys(d) }
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
     case "rename-undo": MainActor.assumeIsolated { renameUndo(d) }
+    case "inactive-ring": MainActor.assumeIsolated { inactiveRing(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
@@ -4025,5 +4026,50 @@ extension SelfTest {
     }
     func next(_ i: Int) { d.later(0.3) { MainActor.assumeIsolated { steps[i](); if i + 1 < steps.count { next(i + 1) } } } }
     next(0)
+  }
+
+  /// What is selected has its ring in grey in a window without the keys, whether another window or another app has them;
+  /// what someone else holds keeps their colour there.
+  @MainActor fileprivate static func inactiveRing(_ d: Driver) {
+    let name = "inactive-ring"
+    skipUnlessVisible(name, d)
+    // a locked screen has no key window
+    var key: NSWindow? = d.window
+    let method = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!
+    method_setImplementation(method, imp_implementationWithBlock({ $0 === key } as @convention(block) (AnyObject) -> Bool))
+    func goTo(_ w: NSWindow?) {
+      let was = key
+      key = w
+      if let was { NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: was) }
+      if let w { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: w) }
+    }
+    let ida = Person(device: "AA", name: "Ida")
+    func rings(_ o: Driver) -> [CGColor?] {
+      o.canvas.laneViews["l"]?.updateLayer()
+      return ["a", "b"].map { o.canvas.cardLayers[$0]?.sublayers?.first { $0.borderWidth > 0 }?.borderColor } + [o.canvas.laneViews["l"]?.layer?.borderColor]
+    }
+    func check(_ what: String, _ o: Driver, _ want: NSColor) {
+      let grey = Theme.cg(want, in: o.canvas.effectiveAppearance), r = rings(o)
+      if r != [grey, ida.nsColour.cgColor, grey] { finish(name, "\(what): the rings are \(r.map { $0.map { "\($0.components ?? [])" } ?? "none" })") }
+    }
+    for id in ["a", "l"] { d.canvas.selection.insert(id) }
+    d.canvas.presence.taken = ["b": ida]
+    check("with the keys", d, Theme.accent)
+    shot(d, "active")
+    guard let wc = Library.shared.open(d.wc.boardID!, in: nil) else { finish(name, "no second window") }
+    let b = Driver(wc)
+    d.later(0.5) { MainActor.assumeIsolated {
+      b.canvas.selection = ["a", "l"]
+      for o in [d, b] { o.canvas.presence.taken = ["b": ida] }
+      goTo(b.window)
+      check("another window with the keys", d, Theme.ringIdle)
+      check("that window", b, Theme.accent)
+      shot(d, "inactive")
+      goTo(nil)
+      check("another app with the keys", b, Theme.ringIdle)
+      goTo(d.window)
+      check("the keys again", d, Theme.accent)
+      finish(name, nil)
+    } }
   }
 }

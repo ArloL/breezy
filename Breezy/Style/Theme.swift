@@ -12,6 +12,8 @@ enum Theme {
   /// Past the board's edge.
   static let outside = dynamic(0xe3e0d9, 0x2c2b28)
   static let accent = dynamic(0xe8620a, 0xff8a3d)
+  /// The ring around what is selected in a window without the keys: grey, which is no one's colour.
+  static let ringIdle = dynamic(0x8a8780, 0x8f8b83)
   /// The crease across the corner of a card without notes: a shadow on the card's side, a highlight on the corner's.
   static let creaseShadow = NSColor(name: nil) { $0.isDark ? NSColor(white: 0, alpha: 0.26) : NSColor(hex: 0x2b2a27, alpha: 0.075) }
   static let creaseLight = NSColor(name: nil) { NSColor(white: 1, alpha: $0.isDark ? 0.05 : 0.45) }
@@ -20,6 +22,9 @@ enum Theme {
     dynamic(0xf8eca2, 0x4f4628), dynamic(0xf5d2ca, 0x553a35), dynamic(0xcfe0ee, 0x2f4152),
     dynamic(0xd6e6c6, 0x384731), dynamic(0xe3e0d9, 0x403e3a),
   ]
+
+  /// The ring around what is selected in `window`.
+  static func ring(in window: NSWindow?) -> NSColor { window?.isKeyWindow == true ? accent : ringIdle }
 
   static func tint(_ color: Int) -> NSColor { tints[min(max(color, 1), 5) - 1] }
 

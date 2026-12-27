@@ -236,9 +236,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   func windowDidBecomeKey(_ notification: Notification) {
     if let boardID { Library.shared.shownLast = boardID }
     (document as? BoardDocument)?.front = self
+    board?.canvas.keysMoved()
     for show in whenKey { show() }
     whenKey = []
   }
+
+  func windowDidResignKey(_ notification: Notification) { board?.canvas.keysMoved() }
 
   func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
     guard let boardID else { return }

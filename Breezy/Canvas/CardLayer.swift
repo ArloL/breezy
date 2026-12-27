@@ -58,7 +58,7 @@ final class CardLayer: CALayer {
     }
   }
 
-  /// The outline around a card: the accent for this Mac's selection, a person's colour for what they hold or select.
+  /// The outline around a card: the accent for this Mac's selection, grey in a window without the keys, a person's colour for what they hold or select.
   struct Ring: Equatable {
     var colour: CGColor
     var width: CGFloat
@@ -186,6 +186,9 @@ final class CardLayer: CALayer {
     l.borderWidth = r.width
     l.borderColor = r.colour
   }
+
+  /// Another ring around the card, all else as it is.
+  func ringed(_ r: Ring?) { setRing(r) }
 
   func recycle() {
     removeAllAnimations()

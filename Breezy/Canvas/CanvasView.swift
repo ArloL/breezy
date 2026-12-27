@@ -432,10 +432,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       let backSize = { CGSize(width: Metrics.backWidth, height: Double(TextMetrics.backHeight(c))) }
       let look = CardLayer.Look(card: c, back: c.id == turned, editing: c.id == editingID, dark: dark,
                                 turning: turning.map { CardLayer.Turning(p: $0.p, back: backSize()) })
-      let ring: CardLayer.Ring? = selection.contains(c.id) ? CardLayer.Ring(colour: Theme.cg(Theme.accent, in: effectiveAppearance), width: 2)
-        : presence.taken[c.id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 2) }
-        ?? presence.seen[c.id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 1) }
-      l.configure(look, size: r.size, ring: ring, scale: s, appearance: effectiveAppearance)
+      l.configure(look, size: r.size, ring: ring(c.id), scale: s, appearance: effectiveAppearance)
     }
     appearing = []
     for (id, l) in cardLayers where !live.contains(id) {
@@ -457,6 +454,18 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
     }
     showPresence()
+  }
+
+  private func ring(_ id: String) -> CardLayer.Ring? {
+    if selection.contains(id) { return CardLayer.Ring(colour: Theme.cg(Theme.ring(in: window), in: effectiveAppearance), width: 2) }
+    return presence.taken[id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 2) }
+      ?? presence.seen[id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 1) }
+  }
+
+  /// The window got the keys or lost them: nothing but the rings changes.
+  func keysMoved() {
+    for (id, l) in cardLayers { l.ringed(ring(id)) }
+    for v in laneViews.values where v.selected { v.needsDisplay = true }
   }
 
   /// Others change what is drawn, in `change`: the card one writes in stays where it is on the screen, as on the web

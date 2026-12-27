@@ -48,6 +48,17 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS rename-undo")
   }
 
+  /// The app's own check of the ring around what is selected, by which window has the keys.
+  func testASelectionIsGreyInAnInactiveWindow() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [{"id": "l", "x": 0, "y": 240, "w": 288, "h": 240, "title": "Doing"}],
+     "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Milk", "color": 1}, {"id": "b", "x": 480, "y": 0, "w": 240, "text": "Bread", "color": 2}]}
+    """#, ["-BreezySelfTest", "inactive-ring", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS inactive-ring")
+  }
+
   func testDraggingACardIntoALaneStacksIt() {
     open(#"""
     {"format": 1,
