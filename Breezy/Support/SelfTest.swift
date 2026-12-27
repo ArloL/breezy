@@ -1563,6 +1563,12 @@ extension SelfTest {
       o.window.makeKeyAndOrderFront(nil)
       if !o.window.isKeyWindow { NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: o.window) }
     }
+    /// The windows' titles are the board's, each with its number.
+    func titled(_ what: String, _ numbers: String...) {
+      let g = lib.spaces.group(of: id)!, want = numbers.map { g.store.title(of: id)! + $0 + (g.space == nil ? "" : " — \(g.name)") }
+      let titles = doc.boardWindows.map { $0.window!.title }
+      check(titles == want, "\(what): the titles are \(titles), not \(want)")
+    }
     func undoes(_ o: Driver, _ what: String, _ want: String...) { check(o.undoes() == want, "\(what): Edit has \(o.undoes()), not \(want)") }
     func undo(_ o: Driver) { o.key("z", code: 6, mods: .command) }
     func write(_ o: Driver, _ text: String) {
@@ -1575,7 +1581,8 @@ extension SelfTest {
       (0.5, {
         b = another()
         check(b.wc !== a.wc && b.wc.boardID == id && lib.documents.count == 1 && doc.boardWindows.count == 2, "the board has \(doc.boardWindows.count) windows, \(lib.documents.count) boards are open")
-        check(a.model === b.model && a.window.undoManager === b.window.undoManager && a.window.title == b.window.title, "the windows are not on one board")
+        check(a.model === b.model && a.window.undoManager === b.window.undoManager, "the windows are not on one board")
+        titled("two windows", "", ":2")
       }),
       (0.5, {
         a.wc.place(origin: NSPoint(x: -100, y: -100), zoom: 1)
@@ -1655,6 +1662,7 @@ extension SelfTest {
         a = b
         check(lib.documents.count == 1 && doc.boardWindows.map(\.window) == [b.window], "a window closed left \(doc.boardWindows.count)")
         check(text(b).hasSuffix("! closed"), "a window closed left “\(text(b))”")
+        titled("a window closed", "")
         undoes(b, "a window closed", "Undo Edit Card", "-")
         // stacked as the window left measures
         b.model.perform("Lane") { $0.cards[1].x = 984; $0.cards[1].y = 400 }
@@ -1671,6 +1679,7 @@ extension SelfTest {
         check(lib.open(other, in: b.wc) === b.wc && b.wc.boardID == other && lib.documents.count == 2, "one window did not go to another board")
         check(text(a).hasSuffix("! gone") && a.canvas.editing == nil && !a.model.inGesture && a.window.undoManager === a.model.undoManager, "the window that stayed has “\(text(a))”")
         undoes(a, "the other window gone", "Undo Edit Card", "-")
+        titled("the other window gone", "")
         undoes(b, "gone to another board", "-", "-")
         check(lib.open(id, in: b.wc) === b.wc && lib.documents.count == 1 && doc.boardWindows.count == 2, "the window did not come back")
         // asleep and awake, the writing goes on
@@ -1690,6 +1699,9 @@ extension SelfTest {
         check(space.store.title(of: id) != nil && b.wc.boardID == id && lib.documents.count == 1 && doc.boardWindows.count == 2, "a move left a window behind")
         check(zip([a, b], at).allSatisfy { $0.wc.board!.here.isNear($1) }, "a move left the windows at \([a, b].map { $0.wc.board!.here }), not \(at)")
         check(a.board.cards.contains { $0.text.hasSuffix(" asleep") }, "a move lost what was typed")
+        titled("moved to a space", "", ":2")
+        space.store.renameBoard(id, "Moved")
+        titled("renamed", "", ":2")
       }),
       (1.5, {
         guard let live = space.live else { done("no live layer") }

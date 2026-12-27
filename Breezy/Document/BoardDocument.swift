@@ -54,20 +54,30 @@ final class BoardDocument: NSDocument {
     wc.window?.identifier = NSUserInterfaceItemIdentifier("board")
     wc.window?.restorationClass = BoardRestorer.self
     stack(as: wc.canvas)
+    retitle()
   }
 
   /// All canvases measure alike; one that goes measures on until another takes over.
   private func stack(as canvas: CanvasView) { binding.restack = { [weak canvas] b in canvas?.restack(&b) } }
 
   override var displayName: String! {
-    get {
-      MainActor.assumeIsolated {
-        guard let g = Library.shared.spaces.group(of: boardID), let title = g.store.title(of: boardID) else { return "Board" }
-        return g.space == nil ? title : "\(title) — \(g.name)"
-      }
-    }
+    get { title() }
     set {}
   }
+
+  /// The board's title, with the number of its window from the second on.
+  private func title(_ number: Int = 1) -> String {
+    MainActor.assumeIsolated {
+      guard let g = Library.shared.spaces.group(of: boardID), let title = g.store.title(of: boardID) else { return "Board" }
+      let name = number > 1 ? "\(title):\(number)" : title
+      return g.space == nil ? name : "\(name) — \(g.name)"
+    }
+  }
+
+  func title(of wc: BoardWindowController) -> String { title((boardWindows.firstIndex { $0 === wc } ?? 0) + 1) }
+
+  /// The windows after one that came or went have another number.
+  private func retitle() { for wc in boardWindows { wc.synchronizeWindowTitleWithDocumentName() } }
 
   // the store saves; a document never counts as edited, so closing never asks
   override func updateChangeCount(_ change: NSDocument.ChangeType) {}
@@ -78,6 +88,7 @@ final class BoardDocument: NSDocument {
     if let wc = windowController as? BoardWindowController, let place = wc.board?.leave() { wc.left[boardID] = place }
     super.removeWindowController(windowController)
     if let c = canvases.first { stack(as: c) }
+    retitle()
   }
 
   override func close() {
