@@ -132,9 +132,15 @@ public struct Hit: Sendable {
   /// The card showing its back.
   public var turned: String? {
     didSet {
+      if turned != oldValue, !finding { beforeFind = nil }
       if turned != oldValue { flight.note(.transition, "turn", ["from": oldValue.map(JSONValue.string) ?? .null, "to": turned.map(JSONValue.string) ?? .null]) }
     }
   }
+  /// What was turned before Find turned another side up; nil when it has not, or its person has turned or written since.
+  private var beforeFind: String??
+  private var finding = false
+  /// While what Find turned turns back: the board goes to no back for that.
+  public private(set) var endingFind = false
   /// What it saw and decided, for whoever debugs it, as the web app's App keeps it.
   public let flight = Flight()
   /// Cards lifted by a drag: above the others, a little larger.
@@ -560,6 +566,34 @@ public struct Hit: Sendable {
     let fits = all.w <= area.w - 32 && all.h <= area.h - 32
     return (fits ? all : changed.min { off($0) < off($1) }!).revealShift(in: area)
   }
+
+  /// Find shows a match on card `id`, on its back or its front.
+  public func turnForFind(_ id: String, back: Bool) {
+    guard back != (turned == id) else { return }
+    let before = beforeFind ?? .some(turned)
+    turnFinding(back ? id : nil)
+    beforeFind = before
+  }
+
+  /// Find closed: what it turned turns back. The card it had turned over, if there is one.
+  @discardableResult public func endFind() -> String? {
+    guard let before = beforeFind else { return nil }
+    let was = turned
+    endingFind = true
+    turnFinding(before.flatMap { board.card($0)?.id })
+    endingFind = false
+    beforeFind = nil
+    return was == turned ? nil : was
+  }
+
+  private func turnFinding(_ id: String?) {
+    finding = true
+    turn(id)
+    finding = false
+  }
+
+  /// A card is written on: what is turned now stays so.
+  public func keepTurned() { beforeFind = nil }
 
   /// The pointer moved to `p` without a press, or left the board with nil.
   public func hover(at p: Point?) { (pointer, keyed) = (p, false) }

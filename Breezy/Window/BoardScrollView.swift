@@ -57,9 +57,14 @@ final class BoardScrollView: NSScrollView {
 
   required init?(coder: NSCoder) { fatalError() }
 
-  /// Closing Find gives the board the keyboard, which AppKit has just handed to a scroller, wherever it was.
+  /// Closing Find gives the board the keyboard, which AppKit has just handed to a scroller, wherever it was, and turns
+  /// back the card Find turned.
   override var isFindBarVisible: Bool {
-    didSet { if oldValue, !isFindBarVisible { window?.makeFirstResponder(documentView) } }
+    didSet {
+      guard oldValue, !isFindBarVisible else { return }
+      window?.makeFirstResponder(documentView)
+      (documentView as? CanvasView)?.endFind()
+    }
   }
 
   private var findEditor: NSTextView? {

@@ -11,9 +11,7 @@ extension CanvasView {
   /// turns the card over.
   func reveal(_ e: SearchIndex.Entry, _ local: NSRange) {
     let id = e.id, back = e.side == .back
-    if board.card(id) != nil {
-      if back { turn(id) } else if turned == id { turn(nil) }
-    }
+    if board.card(id) != nil { core.turnForFind(id, back: back) }
     guard let r = rect(of: id) else { return }
     let whole = Rect(x: r.x - 48, y: r.y - 48, w: r.w + 96, h: r.h + 96)
     let hit = textRects(e, local).reduce(NSRect.null) { $0.union($1) }
@@ -24,6 +22,15 @@ extension CanvasView {
     scrollToVisible(doc(piece))
     // else the turn's pan goes on to the back's top
     if back, piece != whole { (enclosingScrollView as? BoardScrollView)?.springScroll(to: visibleRect.origin) }
+  }
+
+  /// Find closed: the card it turned turns back, its front in sight if its back was.
+  func endFind() {
+    let seen = visibleRect
+    guard let id = core.endFind(), let c = board.card(id) else { return }
+    let r = frontRect(c), back = Rect(x: c.x, y: c.y, w: Metrics.backWidth, h: Double(TextMetrics.backHeight(c)))
+    guard doc(back).intersects(seen) else { return }
+    follow("find") { area, z in Rect(x: r.x * z, y: r.y * z, w: r.w * z, h: r.h * z).revealShift(in: area) }
   }
 
   func isVisible(_ id: String) -> Bool { rect(of: id).map { doc($0).intersects(visibleRect) } ?? false }

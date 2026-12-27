@@ -4136,6 +4136,7 @@ extension SelfTest {
             d.later(0.5) {
               if d.wc.scrollView.isFindBarVisible { done("\(what): Find is still open") }
               if d.canvas.selection != selected { done("\(what): \(d.canvas.selection) is selected, not \(selected)") }
+              if let id = d.canvas.turned { done("\(what): \(id), which Find turned over, stays so") }
               next()
             }
           }
