@@ -1042,7 +1042,7 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// The board without the mouse: Tab to it and back, arrows from card to card into sight, Return to write, ⇧⌘N, and a
+  /// The board without the mouse: Tab to it and back, arrows from card to card into sight, Return to write, ⇧⌘N, also below the one selected, and a
   /// card moved by the menu's keys, which are the text's own while one writes.
   @MainActor fileprivate static func boardKeys(_ d: Driver) {
     let name = "board-keys", list = d.wc.list.outline
@@ -1092,6 +1092,16 @@ extension SelfTest {
             d.later(1) { MainActor.assumeIsolated {
               check(d.canvas.editing?.id == "a" && !seen(first), "Home while a card is written showed \(d.canvas.visibleRect)")
               keys(esc)
+              // below the card selected, and below that again where one left blank stood
+              for (blank, text) in [(false, "One"), (true, "Two")] {
+                d.canvas.selection = ["a"]
+                if blank { d.key("n", code: 45, mods: [.command, .shift]) }
+                d.key("n", code: 45, mods: [.command, .shift])
+                d.type(text)
+                keys(esc)
+              }
+              let below = lane(24).dropFirst().map(text)
+              check(below == ["Two", "One"], "⇧⌘N below a card made the lane \(below)")
               finish(name, nil)
             } }
           } }

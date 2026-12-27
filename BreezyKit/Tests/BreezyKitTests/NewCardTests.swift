@@ -40,3 +40,135 @@ private func covering(_ b: Board) -> Int {
   let b = made(1, on: board([], [l]), near: c)
   #expect(b.cards.map { [$0.x, $0.y] } == [[l.x + 312, l.y + Metrics.laneHeader + Metrics.grid]])
 }
+
+/// ⇧⌘N on a board of three lanes, the middle one in the middle of the view, as the app's canvas does it.
+@MainActor private final class Series {
+  let canvas: CanvasCore
+  var writing: String?
+  var theirs: [String: LiveFields] = [:]
+  let view = Rect(x: 0, y: 0, w: 960, h: 720)
+
+  init(_ cards: [Card], lanes: [Lane] = [lane("l", 24, 0, 288, 384), lane("m", 336, 0, 288, 384), lane("r", 648, 0, 288, 384)]) {
+    canvas = CanvasCore(model: BoardModel(board: board(cards, lanes)))
+    canvas.heightOf = h48
+    canvas.tallOf = { _ in 48 }
+    canvas.drawnRect = { $0.rect(height: 48) }
+    canvas.overlay = { [unowned self] in theirs }
+  }
+
+  func write(_ text: String) { canvas.model.type(writing!, text, depth: 1, stepped: false, heightOf: h48) }
+
+  func done() {
+    if let id = writing { canvas.model.endTyping(id, "New Card", heightOf: h48) }
+    writing = nil
+  }
+
+  @discardableResult func next(_ text: String = "", meanwhile: (inout Board) -> Void = { _ in }) -> String {
+    let place = canvas.lanePlace(writing: writing, in: view)
+    done()
+    var b = canvas.board
+    meanwhile(&b)
+    canvas.model.applyRemote(b)
+    let id = canvas.placeCard(below: place, near: Point(x: 480, y: 360), shownHeight: h48)
+    canvas.selection = [id]
+    canvas.model.beginTyping()
+    writing = id
+    if !text.isEmpty { write(text) }
+    return id
+  }
+
+  /// The texts down the column at `x`, all a line apart from the lane's top.
+  func column(_ x: Double = 48) -> [String] {
+    let c = canvas.board.cards.filter { $0.x == x }.sorted { $0.y < $1.y }
+    #expect(c.enumerated().allSatisfy { $1.y == Metrics.stackTop + Double($0) * 72 })
+    return c.map(\.text)
+  }
+}
+
+/// a, b and c in the left lane.
+private let three = [card("a", 48, 72, "a"), card("b", 48, 144, "b"), card("c", 48, 216, "c")]
+
+@MainActor @Test func newCardsGoDownTheLaneFromTheOneSelectedEachAnUndoStep() {
+  let s = Series(three)
+  s.canvas.selection = ["a"]
+  for t in ["1", "2", "3", "4", "5"] { s.next(t) }
+  s.done()
+  #expect(s.column() == ["a", "1", "2", "3", "4", "5", "b", "c"])
+  for n in (0..<5).reversed() {
+    s.canvas.model.undoManager.undo()
+    #expect(s.column() == ["a"] + ["1", "2", "3", "4", "5"].prefix(n) + ["b", "c"])
+  }
+  #expect(!s.canvas.model.undoManager.canUndo && s.canvas.board == board(three, s.canvas.board.lanes))
+}
+
+@MainActor @Test func aNewCardGoesInTheColumnOfTheOneSelected() {
+  let two = [card("a", 48, 72, "a"), card("b", 48, 144, "b"), card("x", 336, 72, "x"), card("y", 336, 144, "y")]
+  let s = Series(two, lanes: [lane("l", 24, 0, 576, 384)])
+  s.canvas.selection = ["x"]
+  s.next("1")
+  s.done()
+  #expect(s.column(336) == ["x", "1", "y"] && s.column() == ["a", "b"])
+}
+
+@MainActor @Test func theNextOfACardLeftBlankGoesWhereThatStood() {
+  for first in ["a", "c"] {
+    let s = Series(three)
+    s.canvas.selection = [first]
+    let blank = s.next(), stood = s.canvas.board.card(blank)
+    let next = s.next(), now = s.canvas.board.card(next)
+    #expect(s.canvas.board.card(blank) == nil && now?.x == 48 && now?.y == stood?.y, "below \(first)")
+  }
+  // the lane's first card, emptied
+  let s = Series(three)
+  s.canvas.selection = ["a"]
+  s.canvas.model.beginTyping()
+  s.writing = "a"
+  s.write("")
+  s.next("1")
+  s.done()
+  #expect(s.column() == ["1", "b", "c"])
+}
+
+@MainActor @Test func aNewCardGoesBelowItsNeighbourWhateverTheOtherDidAsTheWritingEnded() {
+  let s = Series(three)
+  s.canvas.selection = ["b"]
+  s.next()
+  s.next("1") { b in
+    b.cards.append(card("new", 48, 74, "new"))
+    b.gravity(h48)
+  }
+  s.done()
+  #expect(s.column() == ["a", "new", "b", "1", "c"])
+  let id = s.next("2") { $0.remove(["l"]) }
+  #expect(s.canvas.board.card(id)?.x == 360, "its lane gone: the middle one")
+}
+
+@MainActor @Test func aNewCardGoesBelowOneTheOtherIsMakingThere() {
+  let s = Series(three)
+  s.canvas.selection = ["c"]
+  s.theirs = ["t": ["kind": .string("card"), "pos": Records.pair(48, 288), "text": .string("theirs")]]
+  #expect(s.canvas.shown().card("t")?.y == 288)
+  let id = s.next("1")
+  #expect(s.canvas.shown().card("t")?.y == 288 && s.canvas.board.card(id)?.y == 360)
+}
+
+@MainActor @Test func aNewCardGoesBelowItsNeighbourWhileTheOtherWritesMoreInOneAboveOrBelow() {
+  for (selected, want) in [("a", ["a", "1", "b", "c"]), ("c", ["a", "b", "c", "1"])] {
+    let s = Series(three)
+    s.canvas.tallOf = { _ in 192 }
+    s.theirs = ["b": ["text": .string("b, and more")]]
+    s.canvas.selection = [selected]
+    s.next("1")
+    #expect(s.column() == want && s.canvas.shown().card("b")?.text == "b, and more")
+  }
+}
+
+@MainActor @Test func withoutOneCardInALaneAndInSightANewOneGoesToTheMiddleLane() {
+  let low = (0..<12).map { card("\($0)", 48, 72 + 72 * Double($0), "\($0)") } + [card("loose", 48, 1200, "loose")]
+  for selected: Set<String> in [[], ["0", "1"], ["l"], ["0", "l"], ["11"], ["loose"]] {
+    let s = Series(low, lanes: [lane("l", 24, 0, 288, 936), lane("m", 336, 0, 288, 384)])
+    s.canvas.selection = selected
+    let id = s.next()
+    #expect(s.canvas.board.card(id)?.x == 360, "\(selected.sorted())")
+  }
+}

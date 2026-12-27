@@ -232,6 +232,25 @@ public struct Hit: Sendable {
     return id
   }
 
+  /// Where the card written in, `writing`, else the one selected, stands, if in a lane and seen in `view`, for the next
+  /// to go right below it. Asked before the writing ends, as a card left blank is then gone.
+  public func lanePlace(writing: String?, in view: Rect) -> LanePlace? {
+    guard let id = writing ?? selectedCard, let c = shown().card(id), drawnRect(c).seen(in: view) else { return nil }
+    return board.lanePlace(of: id, heightOf: heightOf)
+  }
+
+  /// A card below the one of `place`, as one step begun here; without one, or its lane, in the middle of a view centred
+  /// at `c`, covering none.
+  public func placeCard(below place: LanePlace?, near c: Point, shownHeight: HeightOf) -> String {
+    guard let place, board.lane(place.lane) != nil else { return placeCard(near: c, shownHeight: shownHeight) }
+    model.begin()
+    var id = ""
+    let heightOf = heightOf
+    model.beside = Beside(shown(), over: board, heightOf: shownHeight)
+    model.update { id = $0.placeCard(at: place, heightOf: heightOf, beside: model.beside)! }
+    return id
+  }
+
   /// A card in the middle of a view centred at `c`, covering none.
   public func placeCard(near c: Point, shownHeight: HeightOf) -> String {
     let s = shown().cardSpot(near: c.x - Metrics.cardWidth / 2, c.y - Metrics.grid, heightOf: shownHeight)

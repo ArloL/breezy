@@ -238,7 +238,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   }
 
   @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
-  @objc func newCard(_ sender: Any?) { board?.canvas.addCardAtCentre() }
+  @objc func newCard(_ sender: Any?) { board?.canvas.addCard() }
   @objc func turnOver(_ sender: Any?) { board?.canvas.core.turnSelected() }
   @objc func edit(_ sender: Any?) { board?.canvas.write() }
   /// Moves the card selected the way that is the menu item's tag.
