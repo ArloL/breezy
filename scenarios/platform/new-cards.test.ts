@@ -145,6 +145,44 @@ each("a card on the board the app opens on keeps its mark, though the sync bring
   await comes(page, () => tags(page), [], "one selected");
 }, PHONE);
 
+each("a card that comes with another app in front is not seen, and keeps its mark once one is back, for that visit; after a dialog's while the visit goes on", async (page) => {
+  const { adds } = await couple(page);
+  // as another app, a dialog or the browser's bar takes the focus, `ms` ago as it comes back
+  const focus = (on: boolean, ms = 0) => page.evaluate(([on, ms]) => {
+    const { now } = performance;
+    if (ms) performance.now = () => now.call(performance) + (ms as number);
+    document.hasFocus = () => on as boolean;
+    dispatchEvent(new Event(on ? "focus" : "blur"));
+  }, [on, ms]);
+  await pick(page, "Kitchen");
+  // past the sync the visit began with
+  await page.evaluate(() => void dispatchEvent(new Event("online")));
+  await page.waitForTimeout(500);
+  await focus(false);
+  await adds("Kitchen", "Beside", 24, 192);
+  await comes(page, () => tags(page), ["New Beside"], "it comes");
+  await page.waitForTimeout(1800);
+  assert.equal(await count(page, "Kitchen").textContent(), "1 new", "not seen from another app");
+  await focus(true);
+  await comes(page, () => count(page, "Kitchen").textContent(), "", "seen");
+  assert.deepEqual(await tags(page), ["New Beside"], "marked still");
+  await focus(false);
+  await focus(true, 5000);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await tags(page), ["New Beside"], "after a dialog");
+  await focus(false);
+  await adds("Kitchen", "Later", 24, 288);
+  await comes(page, () => tags(page), ["New Beside", "New Later"], "the next");
+  // its sync has ended
+  await page.waitForTimeout(300);
+  await focus(true, 11_000);
+  await comes(page, () => tags(page), ["New Later"], "another visit");
+  await adds("Kitchen", "Watched", 24, 384);
+  await comes(page, () => tags(page), ["New Later", "New Watched"], "one more");
+  await comes(page, () => tags(page), ["New Later"], "watched come");
+  assert.equal(await count(page, "Kitchen").textContent(), "", "both seen");
+});
+
 each("a new board says so on its row, its cards not, and opening it clears both", async (page) => {
   const { launch, away, kim } = await couple(page);
   await away();
