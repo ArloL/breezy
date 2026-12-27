@@ -51,6 +51,8 @@ export class Input {
   drag: Drag | null;
   pinchBase: PinchBase | null;
   holdHit: Hit | null;
+  /** Whether a mouse's button is down on the board. */
+  pressed = false;
   /** What the finger went down on, which a hold or drag from it acts on though the board moved under it since. */
   pressHit: Hit | null;
   /** The link it went down on, which its tap opens. */
@@ -97,10 +99,11 @@ export class Input {
 
   /**
    * A touch at screen point `p`. One that stops the camera moving does only that:
-   * the tap that follows from it is ignored.
+   * the tap that follows from it is ignored, but not where the board was on its way back after an edit, which nobody
+   * needs to stop.
    */
   touchStart(p: Point) {
-    this.stoppedCoast = this.app.view.camera.moving;
+    this.stoppedCoast = this.app.view.camera.moving && !this.app.back.going;
     this.stopCoast();
     this.app.ui.closeMenu();
     this.pressHit = this.hit(p);
@@ -211,6 +214,8 @@ export class Input {
       app.view.invalidate();
       return;
     }
+    // what is dropped stays under its finger
+    if (action !== "pan") app.back.stay();
     const d: Drag = { action, id: h.id, p0, w0: app.view.toWorld(p0), cam0: { ...app.view.cam }, sel0: [...s.selection], last: action === "pan" ? p : this.beside(p) };
     if (action === "pan") {
       d.limits = app.view.hold();
@@ -497,6 +502,6 @@ export class Input {
   }
 
   stopCoast() {
-    this.app.view.camera.catch();
+    this.app.back.pressed(() => this.app.view.camera.catch());
   }
 }

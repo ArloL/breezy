@@ -211,9 +211,9 @@ export class FakeView implements ViewPort {
 
   /** A card's front, or its back once turned, as view.ts sizes it: as wide as the screen lets it, up to BACK_W, and
    * a title and its notes tall, 12 lines at least, which an iPhone 13 mini's board above its keyboard cannot show. */
-  rectOf(c: Card): Rect {
+  rectOf(c: Card, zoom = this.cam.zoom): Rect {
     if (c.id !== this.app.state.turned) return R.cardRect(c, this.drawnHeight(c.text));
-    const w = Math.max(R.CARD_W, Math.min(R.BACK_W, (this.screen.w - 32) / this.cam.zoom));
+    const w = Math.max(R.CARD_W, Math.min(R.BACK_W, (this.screen.w - 32) / zoom));
     const lines = 1 + String(c.notes ?? "").split("\n").length;
     return { x: c.x, y: c.y, w, h: Math.max(R.BACK_MIN_H, (lines + 2) * R.GRID) };
   }
@@ -248,7 +248,7 @@ export class FakeView implements ViewPort {
 
   /** Whether the camera has stopped and no keyboard is on its way. */
   still() {
-    return !this.camera.moving && this.keyboardTimer === undefined;
+    return !this.camera.moving && this.keyboardTimer === undefined && !this.app.back.due;
   }
 
   limits() {

@@ -196,13 +196,14 @@ export class View {
   }
 
   /** A turned card is 480 wide, or what of the screen the board has less 32 pt if that is narrower, but never narrower than its front. */
-  backWidth() {
-    return Math.max(R.CARD_W, Math.min(R.BACK_W, (innerWidth - drawerWidth() - 32) / this.cam.zoom));
+  backWidth(zoom = this.cam.zoom) {
+    return Math.max(R.CARD_W, Math.min(R.BACK_W, (innerWidth - drawerWidth() - 32) / zoom));
   }
 
-  rectOf(c: Card): Rect {
+  /** Where card `c` is on the board; turned, as at `zoom`. */
+  rectOf(c: Card, zoom?: number): Rect {
     if (c.id !== this.state.turned) return R.cardRect(c, this.frontHeight(c.text, c.w));
-    const w = this.backWidth();
+    const w = this.backWidth(zoom);
     return { x: c.x, y: c.y, w, h: this.backHeight(c, w) };
   }
 
