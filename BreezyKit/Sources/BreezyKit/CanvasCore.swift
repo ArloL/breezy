@@ -525,9 +525,11 @@ public struct Hit: Sendable {
     guard let d = drag else { return }
     flight.note(.input, "release")
     defer { keyed = false }
+    // a box that only slipped was a click too
+    let slipped = marquee.map { hypot($0.w, $0.h) * zoom() <= 3 } ?? false
     drag = nil
     marquee = nil
-    if !d.moved { note(clicking) }
+    if !d.moved || slipped { note(clicking) }
     let off = held.offset
     // what was held springs from the pointer to its place on the grid
     raised = []

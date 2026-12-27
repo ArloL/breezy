@@ -98,6 +98,14 @@ private let end: [Double] = [432, 216], below: [Double] = [432, 144], home: [Dou
   #expect(off.pasted(two) == home, "called off")
 }
 
+@MainActor @Test(arguments: [1.0, 3, 20]) func aBoxLetGoWithinTheSlopOfItsPressIsAClickToo(slip: Double) {
+  let (c, clip) = cut()
+  c.press(at: Point(x: 500, y: 600))
+  c.dragged(to: Point(x: 500 + slip, y: 600))
+  c.release()
+  #expect(c.pasted(clip) == (slip <= 3 ? end : home))
+}
+
 @MainActor @Test func aCopyAndAnotherAppsTextGoWhereTheyWentBefore() {
   let (c, clip) = cut()
   c.selection = ["b"]
