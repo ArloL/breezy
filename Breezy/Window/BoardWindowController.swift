@@ -265,10 +265,10 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     guard let boardID else { return }
     // in world points, as the clip view's move as the board grows; under keys of their own, which a build from before
     // the board was bounded does not read as its fixed document's points
-    let o = canvas.showing.origin
-    state.encode(Double(o.x), forKey: "worldX")
-    state.encode(Double(o.y), forKey: "worldY")
-    state.encode(Double(scrollView.magnification), forKey: "worldZoom")
+    let o = canvas.showing.origin, back = canvas.wayBack.place
+    state.encode(back?.x ?? Double(o.x), forKey: "worldX")
+    state.encode(back?.y ?? Double(o.y), forKey: "worldY")
+    state.encode(back?.zoom ?? Double(scrollView.magnification), forKey: "worldZoom")
     state.encode(boardID as NSString, forKey: "board")
     state.encode(listShown, forKey: "listShown")
     state.encode(Double(list.view.frame.width), forKey: "listWidth")

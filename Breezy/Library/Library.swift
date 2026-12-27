@@ -446,7 +446,7 @@ extension Notification.Name {
     guard let new = spaces.move(id, to: target) else { return }
     for wc in windows { wc.left[new] = wc.left[id] }
     // the front one first, which goes on as the front one
-    for wc in shown { open(new, in: wc, at: wc.board?.here, display: false) }
+    for wc in shown { open(new, in: wc, at: wc.board?.kept, display: false) }
     places[new] = place
   }
 

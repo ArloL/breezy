@@ -70,6 +70,7 @@ extension CanvasView {
     model.act(core.view)
     guard let c = board.card(id) else { return }
     model.beginTyping()
+    wayBack.begin(id)
     core.keepTurned()
     let back = turned == id
     // TextKit 1: lighter per keystroke than TextKit 2, and it breaks lines as TextMetrics measures
@@ -104,7 +105,7 @@ extension CanvasView {
     editing = CardEditing(id: id, back: back, view: tv, name: name)
     core.flight.note(.transition, "edit", ["id": .string(id), "back": .bool(back)])
     layoutCards()
-    window?.makeFirstResponder(tv)
+    _ = wayBack.within { window?.makeFirstResponder(tv) }
     tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
     // after the editor, so that what others are sent has its caret
     hold?([id])
@@ -127,7 +128,8 @@ extension CanvasView {
     let line = convert(e.view.caretLine, from: e.view)
     r = doc(card.writingRect(caret: Rect(x: line.minX, y: line.minY, w: line.width, h: line.height), height: v.height))
     r.size.width = min(r.width, v.width)
-    scrollToVisible(r)
+    wayBack.wrote(y: Double(line.minY) - card.y, h: line.height)
+    _ = wayBack.within { scrollToVisible(r) }
   }
 
   /// Typing undoes within the session; the session itself is one step on the board's history.
@@ -171,6 +173,7 @@ extension CanvasView {
       model.update { $0.setLaneTitle(r.id, r.field.name) }
       // a lane made in this gesture is named in its step
       model.end(model.gestureStartBoard?.lane(r.id) == nil ? "New Lane" : "Rename Lane")
+      wayBack.soon()
     }
     guard let e = editing else { return }
     editing = nil
@@ -178,6 +181,7 @@ extension CanvasView {
     e.view.removeFromSuperview()
     model.endTyping(e.id, e.name, heightOf: height)
     layoutCards()
+    wayBack.soon()
   }
 
   /// Ends what goes on here, nothing lost, as another window goes on to change the board.
@@ -207,7 +211,7 @@ extension CanvasView {
     guard let e = editing else { return }
     editing = nil
     e.view.removeFromSuperview()
-    turn(e.back ? nil : e.id)
+    wayBack.within { turn(e.back ? nil : e.id) }
     beginEdit(e.id, name: e.name)
   }
 
@@ -227,6 +231,7 @@ extension CanvasView {
     model.cancel(to: to)
     window?.makeFirstResponder(to == nil ? self : nil)
     layoutCards()
+    wayBack.soon()
   }
 
   /// Someone else got there first with `ids`: the drag or rename under way on any of them goes back as it began.
@@ -249,6 +254,7 @@ extension CanvasView {
     model.act(core.view)
     guard let v = laneViews[id], let l = board.lane(id) else { return }
     model.begin()
+    wayBack.begin(id, lane: true)
     hold?([id])
     let f = LaneNameField(frame: LaneView.headerTextRect(width: v.bounds.width))
     f.stringValue = l.title
@@ -262,7 +268,7 @@ extension CanvasView {
     v.renaming = true
     v.addSubview(f)
     renaming = (id, f)
-    window?.makeFirstResponder(f)
+    _ = wayBack.within { window?.makeFirstResponder(f) }
   }
 
   /// Esc ends a rename as it ends a card's edit; a text field by itself does nothing.

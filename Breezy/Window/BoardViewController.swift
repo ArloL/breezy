@@ -125,6 +125,8 @@ final class BoardViewController: NSViewController {
   /// placement.
   func leave() -> Place? {
     canvas.endEditing()
+    let back = canvas.wayBack.place
+    canvas.wayBack.stay()
     // its window can go in mid-drag, and another on the board would find the drag still under way
     if canvas.drag != nil {
       canvas.core.cancel()
@@ -138,11 +140,12 @@ final class BoardViewController: NSViewController {
     scrollView.stopSprings()
     // the pointer may still be over the board, and others would see it there on
     canvas.onPointer?(nil)
-    keepPlace()
+    let kept = back.map(place(at:)) ?? here
+    keepPlace(kept)
     keeping?.cancel()
     // what its views do as they go moves no place
     defer { shownZoom = nil }
-    return shownZoom == nil ? nil : here
+    return shownZoom == nil ? nil : kept
   }
 
   /// Shows the board from world point `origin` at the top left, at `zoom`: past the board's margin too.
@@ -176,14 +179,22 @@ final class BoardViewController: NSViewController {
   }
 
   /// Where the board is, by the scroll view's size: the clip view's changes as scrollers that take room come and go.
-  var here: Place {
-    let z = scrollView.magnification, s = scrollView.frame.size, o = canvas.showing.origin
+  var here: Place { place(at: canvas.showing.origin, zoom: scrollView.magnification) }
+
+  /// Where it opens again: where it is, or goes back to after writing.
+  var kept: Place { canvas.wayBack.place.map(place(at:)) ?? here }
+
+  private func place(at v: WayBack.View) -> Place { place(at: NSPoint(x: v.x, y: v.y), zoom: v.zoom) }
+
+  private func place(at o: NSPoint, zoom z: CGFloat) -> Place {
+    let s = scrollView.frame.size
     return Place(x: o.x + s.width / 2 / z, y: o.y + s.height / 2 / z, zoom: z)
   }
 
   /// Keeps where the board is, if it moved since; not before its first placement.
-  func keepPlace() {
-    let now = here
+  func keepPlace() { keepPlace(kept) }
+
+  private func keepPlace(_ now: Place) {
     guard shownZoom != nil, Library.shared.places[boardID]?.isNear(now) != true else { return }
     Library.shared.places[boardID] = now
   }

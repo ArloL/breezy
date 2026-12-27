@@ -119,7 +119,7 @@ extension CanvasView {
     madeLanes.append(id)
     selection = [id]
     beginRename(id)
-    if let l = board.lane(id) { scrollToVisible(doc(Rect(x: l.x, y: l.y, w: l.w, h: Metrics.laneHeader)).insetBy(dx: -16, dy: -16)) }
+    if let l = board.lane(id) { _ = wayBack.within { scrollToVisible(doc(Rect(x: l.x, y: l.y, w: l.w, h: Metrics.laneHeader)).insetBy(dx: -16, dy: -16)) } }
   }
 
   /// A card in the middle of the view, ready to type, covering none; nothing during a drag.

@@ -44,7 +44,7 @@ extension CanvasView {
     endEditing()
     window?.makeFirstResponder(self)
     // a press catches the view where it glides, as a scroll or pinch does
-    (enclosingScrollView as? BoardScrollView)?.stopPan()
+    wayBack.press { (enclosingScrollView as? BoardScrollView)?.stopPan() }
     let m = event.modifierFlags
     // ⌃-click asks for a menu
     if m.contains(.control) { aimed?.link = nil }
@@ -57,7 +57,11 @@ extension CanvasView {
     guard drag != nil else { return }
     dragPoint = onBoard(event.locationInWindow)
     dragged()
-    if drag?.moved == true { showHand(false) }
+    if drag?.moved == true {
+      showHand(false)
+      // what one drags is to stay under the pointer
+      wayBack.stay()
+    }
     edgeScroll()
   }
 
