@@ -24,6 +24,9 @@ const shows = (page: Page) => page.evaluate(() => {
   const list = document.querySelector("#boards")!.getBoundingClientRect(), marked = [...document.querySelectorAll("#boards [aria-current]")].map((e) => e.textContent);
   return { drawer: list.width ? [list.x, list.right] : null, marked: marked.join(), board: Boolean(document.querySelector("#board")!.getClientRects().length), title: document.title };
 });
+/** What the page beside the drawer says with no board open. */
+const empty = (page: Page) => page.locator("#no-board").innerText().then((t) => t.split("\n").filter(Boolean));
+const CHOOSE = "Choose a board, or click New Board for a new one";
 const toggle = (page: Page) => page.click('#top [data-act="boards"]');
 const go = (page: Page, by: number) => page.evaluate((by) => void setTimeout(() => history.go(by)), by);
 const titled = (page: Page, title: string) => page.waitForFunction((t) => document.title === (t && `${t} – `) + "Breezy", title);
@@ -48,6 +51,7 @@ const act = async (page: Page, title: string, name: string) => {
 
 each("the drawer is open at first, stands beside the board, and its button hides and shows it, the zoom staying", async (page) => {
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  assert.deepEqual(await empty(page), [CHOOSE]);
   await pick(page, "Sample");
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "Sample", board: true, title: "Sample – Breezy" });
   const was = await rested(page), lies = await page.evaluate(() => [...document.querySelectorAll(".cards > .card, .lanes > .lane")].map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.right]).flat());
@@ -356,15 +360,18 @@ each("the open board deleted here, the next in the list shows, or the one before
   assert.equal((await shows(page)).marked, "Fourth");
 });
 
-each("with the last board deleted here, or the open one by the other with the drawer hidden, the drawer is open and the rest empty", async (page) => {
+each("with the last board deleted here, or the open one by the other with the drawer hidden, the drawer is open and the rest says how to come by one, and which the other deleted", async (page) => {
   await act(page, "Sample", "delete-board");
   await page.click('#sheet [data-sheet="danger"]');
   await page.locator(".boards-list [data-board]").waitFor({ state: "detached" });
+  assert.deepEqual(await empty(page), ["Click New Board to make one"]);
   await add(page, "Only");
+  assert.ok(await page.locator("#no-board").isHidden(), "nothing over a board");
   await act(page, "Only", "delete-board");
   await page.click('#sheet [data-sheet="danger"]');
   await titled(page, "");
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  assert.deepEqual(await empty(page), ["Click New Board to make one"], "nothing of the one deleted here");
   assert.equal(await page.locator("#top button:visible, #bottom button:visible").count(), 0);
   await page.evaluate(async () => {
     const { SyncEngine } = (await import("/sync/engine.js" as string)) as typeof import("../../web/sync/engine.ts");
@@ -382,8 +389,10 @@ each("with the last board deleted here, or the open one by the other with the dr
   await page.evaluate(() => dispatchEvent(new Event("other-deletes")));
   await titled(page, "");
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  assert.deepEqual(await empty(page), ["“Theirs” was deleted.", CHOOSE]);
   await reload(page);
   assert.deepEqual(await shows(page), { drawer: [0, WIDTH], marked: "", board: false, title: "Breezy" });
+  assert.deepEqual(await empty(page), [CHOOSE], "once");
 });
 
 each("a window made narrow and wide again keeps the board, its zoom and what is being typed, and goes by the list's page between", async (page) => {

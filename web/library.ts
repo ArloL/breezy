@@ -164,6 +164,12 @@ export class Library {
   private at = 0;
   /** Whether the list stands beside the board, in the drawer, or is a page of its own. */
   private readonly wide = matchMedia(BESIDE);
+  /** The open board's name, as the tab last said it. */
+  private titled = "";
+  /** The name of the board that was open until another deleted it, with none opened since. */
+  private deleted: string | null = null;
+  /** The board being deleted or moved here. */
+  private ending: string | null = null;
   /** What the list shows as drawn. */
   private listed = "";
   /** An invite link the open page was sent to, asked about once its entry is left. */
@@ -200,6 +206,7 @@ export class Library {
     spaces.onStatus = (g) => {
       if (g === this.group) this.arrived();
       this.renderStatus();
+      this.sayNoBoard();
       app.ui.updateSync();
       this.tellSoon();
     };
@@ -442,10 +449,14 @@ export class Library {
     if (this.app.model.inGesture && ids.length && !this.session?.held) this.session?.hold(ids);
   }
 
-  /** The open board is gone: to where it was moved, or none shows. */
+  /** The open board is gone: to where it was moved, or none shows, and the page says so if another deleted it. */
   private gone() {
     const to = this.moved.get(this.id!), place = this.left.place(this.id!);
-    if (!to || !this.spaces.groupOf(to)) return this.close();
+    if (!to || !this.spaces.groupOf(to)) {
+      const theirs = this.id !== this.ending && this.spaces.groups().some((g) => g.key === this.group!.key);
+      this.deleted = theirs ? this.titled : null;
+      return this.close();
+    }
     this.keepPlace();
     if (place) this.left.keepPlace(to, this.left.place(this.id!) ?? place);
     this.open(to);
@@ -626,7 +637,20 @@ export class Library {
 
   /** The tab says the open board's name. */
   private nameTab() {
-    document.title = this.id ? `${this.group!.store.title(this.id) || "Untitled"} – Breezy` : "Breezy";
+    if (this.id) this.titled = this.group!.store.title(this.id) || "Untitled";
+    document.title = this.id ? `${this.titled} – Breezy` : "Breezy";
+  }
+
+  /** Says beside the drawer, for as long as no board is open, how to come by one, and which the other deleted. */
+  private sayNoBoard() {
+    if (this.id) return;
+    const groups = this.spaces.groups(), any = groups.some((g) => g.store.boards().length);
+    // a space just joined may have some
+    const fetching = groups.some((g) => g.space && g.engine.status.state === "local");
+    const next = any ? "Choose a board, or click New Board for a new one" : fetching ? "" : "Click New Board to make one";
+    const line = document.getElementById("no-board")!, says = [this.deleted === null ? "" : `“${this.deleted}” was deleted.`, next];
+    // only what changed, as a screen reader says it again
+    [...line.children].forEach((e, i) => e.textContent === says[i] || (e.textContent = says[i]!));
   }
 
   changed(group: Group, boards: ReadonlySet<string>, remote: boolean) {
@@ -762,6 +786,7 @@ export class Library {
     if (!group) return this.close();
     this.id = id;
     this.group = group;
+    this.deleted = this.ending = null;
     const b = group.store.board(id);
     this.restack(b);
     document.body.dataset.screen = "board";
@@ -903,6 +928,7 @@ export class Library {
       if (place) document.querySelector<HTMLElement>(place)?.focus();
     }
     this.listed = says;
+    this.sayNoBoard();
     this.markOpen();
     this.renderStatus();
     this.renderPeople();
@@ -1284,12 +1310,14 @@ export class Library {
       this.open(moved);
     }
     if (moved) return;
+    this.ending = null;
     await ask({ title: UNSAVED, message: `“${title}” stays in “${group.name}”.`, cancel: null });
   }
 
   /** Writes what is still to be written of board `id`, open beside the list, before it goes from where it is. */
   private settle(id: string) {
     if (id !== this.id) return;
+    this.ending = id;
     this.app.endEditing();
     this.binding?.flush();
   }
