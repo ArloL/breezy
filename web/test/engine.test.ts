@@ -902,3 +902,124 @@ test("a back-off waits on the steady clock: a wall clock set back holds back no 
   await engine.sync();
   assert.deepEqual(a.store.pending(), []);
 });
+
+/** Card 0 on `a` written in and held, with each of `texts` in turn, sealed ahead. */
+const typing = async ({ a, id }: Awaited<ReturnType<typeof pair>>, ...texts: string[]) => {
+  a.engine.holdBack = () => true;
+  a.store.onChange = (_, remote) => remote || a.engine.changed();
+  for (const text of texts) {
+    a.edit(id, (x) => (x.cards[0].text = text));
+    await sealed(a);
+  }
+};
+const sealed = async (d: ReturnType<typeof device>) => {
+  for (let i = 0; i < 200 && [...d.engine.ready?.sent ?? []].some(([id, r]) => d.store.state.records[id]!.current !== r); i++) await new Promise((r) => setTimeout(r, 1));
+  for (let i = 0; i < 200 && !d.engine.ready; i++) await new Promise((r) => setTimeout(r, 1));
+};
+const texts = (d: ReturnType<typeof device>, id: string) => d.store.board(id).cards.map((c) => c.text).sort();
+/** The device of `d` opened again on what it had saved. */
+const opened = (d: ReturnType<typeof device>, server: FakeServer) => {
+  const next = device(server);
+  next.store.state = structuredClone(d.store.state);
+  return next;
+};
+
+test("a card held as the page goes is sent as last sealed, and known for its own at the next start", async () => {
+  const p = await pair(newID), { server, a, b, id } = p, was = a.transport.log.length;
+  await typing(p, "x o", "x one", "x one tw");
+  assert.deepEqual(a.transport.log.slice(was), [], "nothing goes while it is written in");
+  // typed, saved, and not sealed yet
+  a.edit(id, (x) => (x.cards[0].text = "x one two"));
+  const again = opened(a, server);
+  a.engine.leave();
+  assert.deepEqual(a.transport.log.slice(was), ["leave"]);
+  await b.engine.sync();
+  assert.deepEqual(texts(b, id), ["x one tw"]);
+  await again.engine.sync();
+  await b.engine.sync();
+  for (const d of [again, b]) assert.deepEqual(texts(d, id), ["x one two"]);
+});
+
+test("a page that stays after all goes on as if it had not been about to go", async () => {
+  const p = await pair(newID), { a, b, id } = p;
+  await typing(p, "x one");
+  a.engine.leave();
+  a.engine.leave();
+  assert.equal(a.transport.log.filter((x) => x === "leave").length, 1);
+  a.edit(id, (x) => (x.cards[0].text = "x one two"));
+  await sealed(a);
+  const { ready } = a.engine;
+  await a.engine.running;
+  await a.engine.sync();
+  // on what the server has now
+  for (let i = 0; i < 200 && a.engine.ready === ready; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(!a.transport.log.slice(-2).includes("push"), "held as before");
+  a.engine.leave();
+  await b.engine.sync();
+  assert.deepEqual(texts(b, id), ["x one two"], "and goes once more as it does go");
+  a.edit(id, (x) => (x.cards[0].text = "x one two three"));
+  a.engine.holdBack = () => false;
+  await a.engine.sync();
+  await b.engine.sync();
+  for (const d of [a, b]) assert.deepEqual(texts(d, id), ["x one two three"]);
+  assert.deepEqual(a.store.pending(), []);
+});
+
+test("of what is sealed ahead, only the newest and what may still go are kept, and what went for good", async () => {
+  const p = await pair(newID), { a, id } = p, card = a.store.board(id).cards[0].id;
+  const sent = () => a.store.state.records[card]!.sent!.map((r) => r.text);
+  await typing(p, ...Array.from({ length: 20 }, (_, i) => `x ${i}`));
+  assert.deepEqual(sent(), ["x 18", "x 19"]);
+  a.transport.online = false;
+  a.engine.leave();
+  await typing(p, "x a", "x b", "x c");
+  assert.deepEqual(sent(), ["x 19", "x b", "x c"]);
+});
+
+test("a page that goes sends nothing it can't, and does no harm", async () => {
+  for (const [what, change, want] of [
+    ["the card changed elsewhere", async (p) => (p.b.edit(p.id, (x) => (x.cards[0].text = "theirs")), p.b.engine.sync()), ["theirs"]],
+    ["the card deleted elsewhere", async (p) => (p.b.edit(p.id, (x) => x.cards.splice(0)), p.b.engine.sync()), []],
+    ["the server restored", async (p) => p.server.restore(p.server.snapshot()), ["x"]],
+    ["signed out", async (p) => void (p.a.engine.stopped = true), ["x"]],
+    ["no network", async (p) => void (p.a.transport.online = false), ["x"]],
+    ["the card emptied", async (p) => (p.a.edit(p.id, (x) => (x.cards[0].text = "")), sealed(p.a)), ["x"]],
+    ["the text taken back", async (p) => (p.a.edit(p.id, (x) => (x.cards[0].text = "x")), sealed(p.a)), ["x"]],
+    ["too long a card", async (p) => (p.a.edit(p.id, (x) => (x.cards[0].text = "x".repeat(47_000))), sealed(p.a)), ["x"]],
+  ] as [string, (p: Awaited<ReturnType<typeof pair>>) => Promise<unknown>, string[]][]) {
+    const p = await pair(newID);
+    await typing(p, "x one");
+    await change(p);
+    p.a.engine.leave();
+    p.a.engine.stopped = true;
+    await p.b.engine.sync();
+    assert.deepEqual(texts(p.b, p.id), want, what);
+  }
+});
+
+test("a new card goes with the page too, and comes back as one", async () => {
+  const p = await pair(newID), { server, a, b, id } = p;
+  await typing(p, "x");
+  a.edit(id, (x) => x.cards.push({ id: newID(), x: 300, y: 0, w: 240, text: "new", color: 1 }));
+  await sealed(a);
+  const again = opened(a, server);
+  a.engine.leave();
+  await b.engine.sync();
+  await again.engine.sync();
+  for (const d of [b, again]) assert.deepEqual(texts(d, id), ["new", "x"]);
+});
+
+test("a request made as the page goes is begun at once, to outlive it", async () => {
+  const { fetch } = globalThis, sent: [string, RequestInit][] = [];
+  globalThis.fetch = (async (url: URL, init: RequestInit) => (sent.push([String(url), init]), Response.json({}))) as typeof fetch;
+  try {
+    void new HttpTransport("https://example.com/sync.php?a=b", "s p", "token").leave([{ id: "i", base: 2, blob: "b".repeat(2000) }], "e");
+    const [[url, init]] = sent as [[string, RequestInit]];
+    assert.equal(url, "https://example.com/sync.php?a=b&space=s+p");
+    assert.equal(init.keepalive, true);
+    assert.equal((init.headers as Record<string, string>).Authorization, "Bearer token");
+    assert.deepEqual(JSON.parse(init.body as string), { writes: [{ id: "i", base: 2, blob: "b".repeat(2000) }], epoch: "e" });
+  } finally {
+    globalThis.fetch = fetch;
+  }
+});
