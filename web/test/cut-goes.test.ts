@@ -139,6 +139,16 @@ test("a click before the cut, a drag, a pan, a hold and a press called off are n
   assert.deepEqual(held.paste(), home, "a hold");
 });
 
+test("a box let go within the slop of its press is a click too", () => {
+  for (const [slip, want] of [[1, end], [3, end], [20, home]] as const) {
+    const s = apped("a");
+    s.down(500, 600);
+    s.mouse.move({ x: 500 + slip, y: 600 });
+    s.mouse.up({ x: 500 + slip, y: 600 });
+    assert.deepEqual(s.paste(), want, `${slip} pt`);
+  }
+});
+
 test("a copy, and another program's text, go where they went before, whatever was clicked", () => {
   const s = apped("a");
   s.app.select(["b"]);

@@ -132,7 +132,10 @@ export class Mouse {
     this.app.flight.note("input", "release");
     if (d.dragging) {
       if (this.pointer?.x !== x || this.pointer?.y !== y) this.app.input.dragMove(p);
-      return this.app.input.endDrag(p, { x: 0, y: 0 });
+      this.app.input.endDrag(p, { x: 0, y: 0 });
+      // a box that only slipped was a click too
+      if (d.action === "marquee" && Math.hypot(x - d.p0.x, y - d.p0.y) <= SLOP) this.app.clicked(d.click);
+      return;
     }
     this.app.clicked(d.click);
     if (d.collapse) this.app.select([d.h.id!]);
