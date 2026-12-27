@@ -38,6 +38,7 @@ enum SelfTest {
     case "zoom-and-state": zoomAndState(d)
     case "zoom-keys": MainActor.assumeIsolated { zoomKeys(d) }
     case "boards-back": MainActor.assumeIsolated { boardsBack(d) }
+    case "rename-undo": MainActor.assumeIsolated { renameUndo(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
@@ -3957,5 +3958,72 @@ extension SelfTest {
         }
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// ⌘Z after renaming a board in the list takes back the name and leaves the cards, ⇧⌘Z gives it again: of the board
+  /// shown, of another, and with a card being written in a second window. A name someone else has given since stays, and
+  /// ⌘Z then changes nothing else.
+  @MainActor fileprivate static func renameUndo(_ d: Driver) {
+    let name = "rename-undo", lib = Library.shared!, group = lib.spaces.local!, store = group.store, mine = d.wc.boardID!
+    let list = BoardsDriver(d), card = store.board(mine).cards[0].id
+    store.renameBoard(mine, "Mine")
+    let other = store.createBoard(title: "Other")
+    var b = d
+    func names() -> [String] { [mine, other].map { store.title(of: $0) ?? "none" } }
+    func check(_ what: String, _ want: [String], _ undoes: [String], colour: Int = 5) {
+      if names() != want { finish(name, "\(what): the boards are \(names()), not \(want)") }
+      if d.undoes() != undoes { finish(name, "\(what): Edit has \(d.undoes()), not \(undoes)") }
+      if d.board.card(card)?.color != colour { finish(name, "\(what): the card has colour \(d.board.card(card)?.color ?? 0), not \(colour)") }
+    }
+    func undo() { d.key("z", code: 6, mods: .command) }
+    func redo() { d.key("z", code: 6, mods: [.command, .shift]) }
+    func rename(_ id: String, _ to: String) -> [@MainActor () -> Void] {
+      [{ d.wc.list.rename(id, marked: false) }, { list.enter(to) }, { list.stroke("\r", 36) }]
+    }
+    var steps: [@MainActor () -> Void] = [{ d.model.perform("Colour") { $0.setColor([card], 5) } }]
+    steps += rename(mine, "Plans")
+    steps.append {
+      check("renamed", ["Plans", "Other"], ["Undo Rename Board", "-"])
+      undo()
+      check("⌘Z", ["Mine", "Other"], ["Undo Colour", "Redo Rename Board"])
+      if d.window.title != "Mine" { finish(name, "⌘Z left the title “\(d.window.title)”") }
+      redo()
+      check("⇧⌘Z", ["Plans", "Other"], ["Undo Rename Board", "-"])
+    }
+    steps += rename(other, "Away")
+    steps.append {
+      check("another renamed", ["Plans", "Away"], ["Undo Rename Board", "-"])
+      undo()
+      check("⌘Z on another’s name", ["Plans", "Other"], ["Undo Rename Board", "Redo Rename Board"])
+      undo()
+      undo()
+      check("⌘Z three times", ["Mine", "Other"], ["-", "Redo Colour"], colour: 1)
+      redo()
+      redo()
+    }
+    // left as it was, it is no step
+    steps += rename(mine, "Plans")
+    steps.append {
+      check("a name left alone", ["Plans", "Other"], ["Undo Rename Board", "Redo Rename Board"])
+      elsewhere(group, mine) { store.renameBoard(mine, "Theirs") }
+      undo()
+      check("⌘Z on a name someone else changed", ["Theirs", "Other"], ["Undo Colour", "Redo Rename Board"])
+      guard let wc = lib.open(mine, in: nil) else { finish(name, "no second window") }
+      b = Driver(wc)
+      b.canvas.beginEdit(card)
+      b.type(" typed")
+    }
+    steps += rename(mine, "Beside")
+    steps.append {
+      check("renamed beside the writing", ["Beside", "Other"], ["Undo Rename Board", "-"])
+      undo()
+      check("⌘Z beside the writing", ["Theirs", "Other"], ["Undo Edit Card", "Redo Rename Board"])
+      if d.board.card(card)?.text.hasSuffix(" typed") != true { finish(name, "⌘Z took back the writing: “\(d.board.card(card)?.text ?? "")”") }
+      finish(name, nil)
+    }
+    func next(_ i: Int) { d.later(0.3) { MainActor.assumeIsolated { steps[i](); if i + 1 < steps.count { next(i + 1) } } } }
+    next(0)
   }
 }

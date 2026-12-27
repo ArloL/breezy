@@ -17,6 +17,14 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   var scrollView: BoardScrollView { board!.scrollView }
   var grid: GridView { board!.grid }
   var finder: BoardFinder { board!.finder }
+  /// The steps of the board shown, or of a window with none. What is being done in another window on the board is done
+  /// first, and so a step before the next.
+  var history: BoardHistory {
+    guard let canvas = board?.canvas else { return spare }
+    canvas.model.act(canvas.core.view)
+    return canvas.model.history
+  }
+  private let spare = BoardHistory()
   /// Where this window left each board it showed.
   var left: [String: Place] = [:]
   private(set) lazy var list = BoardsViewController(owner: self)
@@ -222,6 +230,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
   /// What waits for this window to be gone to.
   var whenKey: [() -> Void] = []
+
+  func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { (board?.canvas.model.history ?? spare).undoManager }
 
   func windowDidBecomeKey(_ notification: Notification) {
     if let boardID { Library.shared.shownLast = boardID }

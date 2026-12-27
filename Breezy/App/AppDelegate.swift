@@ -201,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     alert.window.initialFirstResponder = input
     guard alert.runModal() == .alertFirstButtonReturn else { return }
     let name = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !name.isEmpty && name != g.name { g.store.rename(name) }
+    if !name.isEmpty && name != g.name { Library.shared.rename(g, name) }
   }
 
   @MainActor @objc func shareInvite(_ sender: Any?) {

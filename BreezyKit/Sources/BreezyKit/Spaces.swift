@@ -43,6 +43,8 @@ import Foundation
   public var onLive: ((Group) -> Void)?
   /// The relay refused holds the group's live layer asked for.
   public var onRefused: ((Group, Set<String>) -> Void)?
+  /// An undo or redo of a name found it changed by someone else since, and left it.
+  public var onStepLost: (() -> Void)?
   private var histories: [String: BoardHistory] = [:]
   private let transport: ((SpaceState, SpaceKeys) -> Transport?)?
   private let socket: (@MainActor (URL) -> LiveSocket)?
@@ -192,6 +194,25 @@ import Foundation
     let h = BoardHistory()
     histories[id] = h
     return h
+  }
+
+  /// Names board `id` `title`, a step of `history`, the board's shown where its person did it.
+  public func renameBoard(_ id: String, _ title: String, in history: BoardHistory?) {
+    guard let old = group(of: id)?.store.title(of: id) else { return }
+    let set = { [weak self] (t: String) -> Void in self?.group(of: id)?.store.renameBoard(id, t) }
+    set(title)
+    history?.record("Rename Board", from: old, to: title, value: { [weak self] in self?.group(of: id)?.store.title(of: id) }, set: set,
+                    lost: { [weak self] in self?.onStepLost?() })
+  }
+
+  /// Names the space of `group` `name`, a step of `history` too.
+  public func rename(_ group: Group, _ name: String, in history: BoardHistory?) {
+    guard let space = group.space else { return }
+    let old = group.store.name, set = { [weak self] (n: String) -> Void in self?.group(space: space)?.store.rename(n) }
+    set(name)
+    // one whose name hasn't come yet has none to go back to
+    if let old { history?.record("Rename Space", from: old, to: name, value: { [weak self] in self?.group(space: space)?.store.name }, set: set,
+                    lost: { [weak self] in self?.onStepLost?() }) }
   }
 
   public func group(space: String) -> Group? { spaces.first { $0.space == space } }

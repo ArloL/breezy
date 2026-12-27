@@ -39,6 +39,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS boards-back")
   }
 
+  /// The app's own check of ⌘Z after a rename in the list.
+  func testUndoTakesBackABoardsName() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
+         ["-BreezySelfTest", "rename-undo", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS rename-undo")
+  }
+
   func testDraggingACardIntoALaneStacksIt() {
     open(#"""
     {"format": 1,

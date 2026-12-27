@@ -33,7 +33,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | New lane | `L` with nothing selected, or New Lane in the toolbar; it goes right of the last one made that is still there, else right of the lane furthest right, else in the nearest space clear of cards and lanes; with `L` and the pointer on the board, that one counts only while it is seen, and the space is by the pointer; its name is ready to type |
 | Lane | drag the header to move it with its cards, the corner to resize, as far as a grid short of the next lane that way and no narrower than one grid step wider than its widest card, its cards going along in their column, double-click the header to rename |
 | Find | ⌘F searches fronts, backs and lane titles |
-| Undo / redo | ⌘Z / ⇧⌘Z |
+| Undo / redo | ⌘Z / ⇧⌘Z; on the Mac a board's or space's new name too, unless someone else has changed it since |
 
 ## Develop
 

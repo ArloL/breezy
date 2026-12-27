@@ -10,6 +10,21 @@ public final class BoardHistory {
     undoManager.groupsByEvent = false
     undoManager.levelsOfUndo = Metrics.undoLimit
   }
+
+  /// A step taken beside the board, as a name given in the list while the board shows: `value` went from `old` to `new`,
+  /// and `set` changes it. Once it is no longer what the step left, as someone else has changed it since, an undo leaves
+  /// it, and calls `lost`: it takes back nothing else instead.
+  func record(_ name: String, from old: String, to new: String, value: @escaping () -> String?, set: @escaping (String) -> Void, lost: @escaping () -> Void) {
+    guard old != new else { return }
+    undoManager.beginUndoGrouping()
+    undoManager.registerUndo(withTarget: self) { h in
+      guard value() == new else { return lost() }
+      set(old)
+      h.record(name, from: new, to: old, value: value, set: set, lost: lost)
+    }
+    undoManager.setActionName(name)
+    undoManager.endUndoGrouping()
+  }
 }
 
 /// The board being edited, with undo. A change goes through `perform`, or through a gesture
@@ -19,7 +34,7 @@ public final class BoardHistory {
 /// operations that had to remember to left lanes as no other device showed them (#528, #560, #586).
 public final class BoardModel {
   public private(set) var board: Board
-  private let history: BoardHistory
+  public let history: BoardHistory
   public var undoManager: UndoManager { history.undoManager }
   /// What others had not finished when a card was made here: it keeps clear of that until they have.
   public var beside = Beside()
