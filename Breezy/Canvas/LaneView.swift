@@ -33,7 +33,7 @@ final class LaneView: NSView {
 
   override func updateLayer() {
     layer?.backgroundColor = Theme.laneFill.cgColor
-    layer?.borderColor = (selected ? Theme.accent : ringColour ?? Theme.hairline).cgColor
+    layer?.borderColor = (selected ? Theme.ring(in: window) : ringColour ?? Theme.hairline).cgColor
     layer?.borderWidth = selected || ringColour != nil ? 2 : 1
   }
 
