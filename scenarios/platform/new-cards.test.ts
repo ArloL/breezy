@@ -6,7 +6,7 @@ import type { BrowserContextOptions, Page } from "playwright-core";
 import { newID } from "../../web/rules.ts";
 import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
 import type { Invite } from "../../web/sync/crypto.ts";
-import { ENGINES } from "./page.ts";
+import { back, ENGINES, still } from "./page.ts";
 import { goTo } from "./owner.ts";
 import { loaded, open, pick, toList } from "./left.ts";
 
@@ -192,6 +192,46 @@ each("the button leads round the new cards, and is out of the way of writing, se
   // at once, before the first counts as seen
   await button(page).tap();
   await comes(page, () => whole(page, "Far"), true, "the next");
+}, PHONE);
+
+each("the button counts from where the board goes back to after writing, not from where one wrote", async (page) => {
+  const { adds } = await couple(page);
+  await pick(page, "Kitchen");
+  await page.waitForTimeout(300);
+  await page.mouse.move(187, 300);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 60);
+  await page.keyboard.up("Control");
+  await page.mouse.wheel(0, 90);
+  await still(page);
+  // below the lane, above the +: in view here, not at the 100 % one writes at
+  const low = await page.evaluate(() => {
+    const { a, f } = new DOMMatrix(getComputedStyle(document.querySelector(".world")!).transform);
+    return { zoom: a, y: Math.ceil((innerHeight - 90 - f) / a / 24) * 24 - 72 };
+  });
+  assert.ok(low.zoom > 0.5 && low.zoom < 0.9 && low.y >= 576, JSON.stringify(low));
+  const card = (await page.locator(".cards > .card", { hasText: "Kitchen card" }).boundingBox())!;
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(card.x + 40, card.y + 16);
+  await page.waitForSelector(".card.editing");
+  await still(page);
+  await adds("Kitchen", "Far", 2400, 72);
+  await adds("Kitchen", "Low", 24, low.y);
+  await comes(page, () => tags(page), ["New Far", "New Low"], "both came");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const said: string[] = (window as unknown as { said: string[] }).said = [], b = document.querySelector<HTMLElement>("#to-new")!;
+    const look = () => {
+      const now = b.hidden ? "" : b.textContent!;
+      if (now !== (said.at(-1) ?? "")) said.push(now);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.locator('[data-act="key-done"]').tap();
+  await back(page);
+  await button(page).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => (window as unknown as { said: string[] }).said), ["1 new"]);
 }, PHONE);
 
 each("the button lies over neither the +, the lane named beside it nor the bars, at a phone's width and larger text", async (page) => {
