@@ -48,7 +48,7 @@ extension CanvasView {
     let m = event.modifierFlags
     // ⌃-click asks for a menu
     if m.contains(.control) { aimed?.link = nil }
-    core.press(at: Point(world(event)), on: aimed, clickCount: event.clickCount, shift: m.contains(.shift), option: m.contains(.option))
+    core.press(at: Point(world(event)), on: aimed, clickCount: event.clickCount, shift: m.contains(.shift) || m.contains(.command), option: m.contains(.option))
     if core.refused != nil { showPresence() }
   }
 

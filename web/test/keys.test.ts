@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { command, keyName, perform } from "../keys.ts";
+import { adds, command, keyName, perform } from "../keys.ts";
 import type { Chosen, KeyEvent, Typing } from "../keys.ts";
 
 const key = (k: string, mods: Partial<KeyEvent> = {}, ctx: { mac?: boolean; typing?: Typing; chosen?: Chosen } = {}) =>
   command({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0, ...mods }, { mac: true, typing: null, chosen: null, ...ctx });
+
+test("a click adds to the selection with ⇧, and with ⌘ on the Mac, Ctrl elsewhere", () => {
+  const none = { shiftKey: false, metaKey: false, ctrlKey: false };
+  for (const [mods, mac, elsewhere] of [[{}, false, false], [{ shiftKey: true }, true, true], [{ metaKey: true }, true, false], [{ ctrlKey: true }, false, true]] as const) {
+    assert.deepEqual([adds({ ...none, ...mods }, true), adds({ ...none, ...mods }, false)], [mac, elsewhere], JSON.stringify(mods));
+  }
+});
 
 test("⌘ shortcuts on the Mac, Ctrl elsewhere", () => {
   assert.equal(key("z", { metaKey: true }), "undo");
