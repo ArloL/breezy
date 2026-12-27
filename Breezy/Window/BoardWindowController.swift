@@ -243,6 +243,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   @objc func edit(_ sender: Any?) { board?.canvas.write() }
   /// Moves the card selected the way that is the menu item's tag.
   @objc func moveCard(_ sender: NSMenuItem) { Way(rawValue: sender.tag).map { board?.canvas.move($0) } }
+  /// ⌘V with the keyboard in the list of boards: as if one had clicked the board first.
+  @objc func paste(_ sender: Any?) {
+    guard let canvas = board?.canvas else { return }
+    window?.makeFirstResponder(canvas)
+    canvas.paste(sender)
+  }
   /// Gives the cards selected the colour that is the menu item's tag.
   @objc func colour(_ sender: NSMenuItem) { board?.canvas.setColor(sender.tag) }
 
@@ -311,6 +317,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
       return canvas.canWrite
     }
     if item.action == #selector(moveCard(_:)) { return Way(rawValue: item.tag).map(canvas.core.canMove) == true }
+    if item.action == #selector(paste(_:)) { return canvas.canPaste }
     if item.action == #selector(turnOver(_:)) { return !canvas.writing && canvas.drag == nil && (canvas.core.selectedCard ?? canvas.turned) != nil }
     if item.action == #selector(colour(_:)) {
       let colours = canvas.colours(of: canvas.selection)

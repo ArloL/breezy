@@ -115,6 +115,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
 
   /// How far what the pointer holds floats off the grid, as this Mac draws it.
   var floating: Records.Floating? { core.floating }
+  /// The system's, but in a self-test, which leaves that alone.
+  static var clipboard = NSPasteboard.general
   /// Where the board goes back to after writing.
   private(set) lazy var wayBack = makeWayBack()
   /// The last reveal noted, to note the next only when it decides otherwise, not on every key.

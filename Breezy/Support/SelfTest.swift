@@ -31,6 +31,7 @@ enum SelfTest {
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
     case "board-keys": MainActor.assumeIsolated { boardKeys(d) }
+    case "paste-from-list": MainActor.assumeIsolated { pasteFromList(d) }
     case "board-menus": MainActor.assumeIsolated { boardMenus(d) }
     case "context-menu": MainActor.assumeIsolated { contextMenu(d) }
     case "keys-and-piles": keysAndPiles(d)
@@ -1194,6 +1195,35 @@ extension SelfTest {
         ends()
       } }
     } }
+  }
+}
+
+extension SelfTest {
+  /// A card cut and another board chosen in the list, ⌘V pastes it there, the keyboard then on the board; ⌘C and ⌘X are
+  /// off in the list, and ⌘V in a name being typed there is the name's.
+  @MainActor fileprivate static func pasteFromList(_ d: Driver) {
+    let name = "paste-from-list", list = d.wc.list, store = Library.shared.spaces.local.store
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    CanvasView.clipboard = .withUniqueName()
+    d.wc.listShown = true
+    d.window.makeFirstResponder(list.outline)
+    check(!d.enabled("v", mods: .command), "Paste is on with nothing to paste")
+    d.window.makeFirstResponder(d.canvas)
+    d.canvas.selection = ["a"]
+    d.key("x", code: 7, mods: .command)
+    check(d.board.cards.isEmpty, "⌘X left \(d.board.cards.map(\.text))")
+    Library.shared.open(store.createBoard(title: "Other"), in: d.wc)
+    d.window.makeFirstResponder(list.outline)
+    check(!d.enabled("c", mods: .command) && !d.enabled("x", mods: .command), "Copy or Cut is on in the list")
+    check(d.enabled("v", mods: .command), "Paste is off in the list")
+    d.key("v", code: 9, mods: .command)
+    check(d.wc.window?.title == "Other" && d.board.cards.map(\.text) == ["Mine"], "⌘V in the list left “\(d.window.title)” with \(d.board.cards.map(\.text))")
+    check(d.window.firstResponder === d.canvas, "⌘V in the list left the keyboard with \(String(describing: d.window.firstResponder))")
+    list.rename(d.wc.boardID!)
+    let taker = sequence(first: d.window.firstResponder, next: { $0?.nextResponder }).first { $0?.responds(to: #selector(NSText.paste(_:))) == true }
+    check((taker as? NSTextView)?.isFieldEditor == true, "⌘V in a board’s name goes to \(String(describing: taker))")
+    CanvasView.clipboard.releaseGlobally()
+    finish(name, nil)
   }
 }
 

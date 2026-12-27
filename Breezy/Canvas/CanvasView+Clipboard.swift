@@ -1,14 +1,14 @@
 import AppKit
 import BreezyKit
 
-/// ⌘C, ⌘X and ⌘V on the board, through the system pasteboard: the cards as plain text and as the web app's HTML; text
+/// ⌘C, ⌘X and ⌘V on the board, through `clipboard`: the cards as plain text and as the web app's HTML; text
 /// or a link from another app pastes as one card.
 extension CanvasView: NSMenuItemValidation {
   var boardID: String? { (window?.windowController as? BoardWindowController)?.boardID }
 
   func write(_ clip: Clip?) {
     guard let clip else { return }
-    let pb = NSPasteboard.general
+    let pb = Self.clipboard
     pb.clearContents()
     pb.setString(clip.html, forType: .html)
     pb.setString(clip.text, forType: .string)
@@ -16,7 +16,7 @@ extension CanvasView: NSMenuItemValidation {
 
   /// What a paste would put on the board; a link some apps copy as a URL alone.
   var pasted: Pasted? {
-    let pb = NSPasteboard.general
+    let pb = Self.clipboard
     return Pasted(html: pb.string(forType: .html), text: pb.string(forType: .string) ?? pb.string(forType: .URL))
   }
 
