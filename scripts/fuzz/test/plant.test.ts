@@ -19,3 +19,9 @@ test("a merge that drops one side's change fails the merge probes", { timeout: 3
   const r = await new Hub({ seed: 1, web: 3, swift: 0, plant: "merge-local" }).run();
   assert.ok(r.problems.some((p) => /lost in the merge/.test(p.problem)), JSON.stringify(r.problems));
 });
+
+// nor is agreeing: a card lost on all devices alike leaves them the same
+test("a card lost on every device alike fails the run", { timeout: 300_000 }, async () => {
+  const r = await new Hub({ seed: 1, web: 3, swift: 0, plant: "lost-card" }).run();
+  assert.ok(r.problems.some((p) => /a card nobody let go/.test(p.problem)), JSON.stringify(r.problems));
+});

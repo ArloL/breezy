@@ -45,6 +45,8 @@ export const PLANTS: Plant[] = [
   { plant: "merge-local", class: "B4", level: "L1", command: test("web/test/merge.test.ts"), expect: /✖ merges match the shared cases/ },
   { plant: "merge-local", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /lost in the merge/ },
   { plant: "pushed-skip", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "2", "--swift", "2"], expect: /boards differ/ },
+  // not a past bug: a merge that loses a card on all devices alike, which holding them to one another does not see
+  { plant: "lost-card", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /a card nobody let go is gone from every device/ },
   // level 4 found it once, with cards made at once on 3 web devices (seed 38, until #509's change of how an edit ends);
   // 1,900 seeds of 3 web devices, 1 to 1500 among them, and web 2 to 5 with Swift devices, have not found it since
   { plant: "order-all", class: "B4", level: "L1", command: test("web/test/records.test.ts"), expect: /✖ order writes match the shared cases/ },

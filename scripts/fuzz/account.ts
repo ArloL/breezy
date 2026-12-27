@@ -53,8 +53,8 @@ export class Account {
     const step: Step = { came: new Map(), went: new Map() };
     const back = op.op === "undo" || (op.op === "key" && op.key === "z" && !!op.meta && !op.shift);
     const again = op.op === "redo" || (op.op === "key" && op.key === "z" && !!op.meta && !!op.shift);
-    /** The cards whose words this act may take off the screen. */
-    let touched: string[] = [];
+    /** The words this act may take off the screen. */
+    const over: string[] = [];
 
     const add = (id: string) => {
       this.cards.set(id, { by: dev, at, card: id, letGo: new Set() });
@@ -66,8 +66,8 @@ export class Account {
         if (!c || is.has(id)) continue;
         this.cards.get(id)?.letGo.add(dev);
         step.went.set(id, says(c));
+        over.push(c.text, c.notes);
       }
-      touched = ids;
     };
     const write = (text: string, id = "") => {
       const c = [...is.values()].find((c) => c.text === text || c.notes === text), [old, now] = [was.get(id), is.get(id)];
@@ -88,7 +88,7 @@ export class Account {
         // closed with neither side written on
         if (!text && !(op.back ? c.text : c.notes)) take([id]);
         write(text, id);
-        touched = [id];
+        over.push(op.back ? c.notes : c.text);
       }
     } else if (op.op === "delete") take(pick([...was.keys()], op.n, op.count));
     else if (op.op === "key" && op.key === "Backspace") take(before.selection);
@@ -107,7 +107,7 @@ export class Account {
       const mine = (t: string) => this.words.get(t)?.by === dev;
       for (const [id, c] of was) {
         const d = is.get(id);
-        if (d && says(c) !== says(d) && [c.text, c.notes, d.text, d.notes].some(mine)) touched.push(id);
+        for (const side of ["text", "notes"] as const) if (d && c[side] !== d[side] && (mine(c[side]) || mine(d[side]))) over.push(c[side]);
       }
     }
     if (!back && !again && (step.came.size || step.went.size)) {
@@ -116,7 +116,7 @@ export class Account {
     }
 
     const shown = wordsOf(is.values());
-    for (const t of wordsOf(touched.flatMap((id) => was.get(id) ?? []))) if (!shown.has(t)) this.words.get(t)?.letGo.add(dev);
+    for (const t of over) if (!shown.has(t)) this.words.get(t)?.letGo.add(dev);
     for (const id of is.keys()) this.cards.get(id)?.letGo.delete(dev);
     for (const t of shown) this.words.get(t)?.letGo.delete(dev);
   }

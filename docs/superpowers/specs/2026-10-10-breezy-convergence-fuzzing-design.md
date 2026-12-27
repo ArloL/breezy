@@ -102,7 +102,8 @@ After `--steps`, the hub heals: no more operations or faults, every link good, e
 - nothing is pending;
 - every board's overlay is empty;
 - the relay holds nothing, and every device's `mine` is empty;
-- every device sees each other one present.
+- every device sees each other one present;
+- every card made and every text written is still there, words on their card or its twin, unless someone let it go: a card by deleting it, closing it empty or undoing its making; words so too, or by writing over them, by one who saw them. The hub keeps that account from what each person did and saw, not from the stores.
 
 Along the run, every 15 s, no hold may outlive its gesture: a device holding items 120 s after its last gesture, or a relay keeping a connection's holds 45 s after its device let go, fails the run, as holds keep the others from editing. The margins leave a finish its push over a dead network.
 
