@@ -70,6 +70,7 @@ extension CanvasView {
     model.act(core.view)
     guard let c = board.card(id) else { return }
     model.beginTyping()
+    core.keepTurned()
     let back = turned == id
     // TextKit 1: lighter per keystroke than TextKit 2, and it breaks lines as TextMetrics measures
     let tv = EditorTextView(usingTextLayoutManager: false)

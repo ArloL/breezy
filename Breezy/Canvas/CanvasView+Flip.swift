@@ -29,7 +29,7 @@ extension CanvasView {
     layoutCards()
     fitBoard()
     // an edited card's own reveal keeps it, and its caret, in sight
-    if let id, editing == nil { revealTurned(id) }
+    if let id, editing == nil, !core.endingFind { revealTurned(id) }
   }
 
   @objc private func turnFrame(_ link: CADisplayLink) {
