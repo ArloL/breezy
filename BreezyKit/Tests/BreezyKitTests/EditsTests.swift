@@ -112,6 +112,17 @@ import Testing
   #expect(b.cardsInRect(Rect(x: 228, y: 36, w: 60, h: 60), heightOf: h48).map(\.id) == ["a"])
 }
 
+private struct CardSpotCase: Decodable { let name: String; let lanes: [[Double]]; let middle, want: [Double] }
+
+/// web/test/rules.test.ts plays the same.
+@Test func cardSpotWithTheViewsMiddleThere() throws {
+  for c in try JSONDecoder().decode([CardSpotCase].self, from: fixture("card-spot.json")) {
+    let b = Board(cards: [], lanes: c.lanes.map { Lane(id: "l\($0[0])", x: $0[0], y: 0, w: $0[1], h: 720, title: "") })
+    let s = b.cardSpot(near: c.middle[0] - Metrics.cardWidth / 2, c.middle[1] - Metrics.grid, heightOf: h48)
+    #expect([s.x, s.y] == c.want, "\(c.name)")
+  }
+}
+
 @Test func cardSpotIsTheLanesEndThereElseClearOfEverything() {
   let b = board([card("a", 600, 0), card("b", 24, 72)], [lane("l", 0, 0, 288, 720)])
   let inLane = b.cardSpot(near: 30, 200, heightOf: h48)

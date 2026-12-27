@@ -78,12 +78,20 @@ for (const engine of ENGINES) {
     assert.ok(await page.locator(".add .menu").isHidden());
   }, PHONE));
 
-  test(`it goes with the lane, and nothing stands there with none, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  test(`it goes with the lane to the one beside, and nothing stands there with none, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    const remove = async (id: string) => {
+      const header = (await page.locator(`[data-id="${id}"] .header`).boundingBox())!;
+      await page.mouse.click(header.x + 8, header.y + 8);
+      await page.keyboard.press("Backspace");
+    };
     await shows(page, "Doing");
-    const header = (await page.locator('[data-id="l-doing"] .header').boundingBox())!;
-    await page.mouse.click(header.x + 8, header.y + 8);
-    await page.keyboard.press("Backspace");
+    await remove("l-doing");
+    await shows(page, "Done");
+    await remove("l-done");
     await shows(page, null);
+    await press(page, "Meta+z");
+    await page.keyboard.press("Escape");
+    await shows(page, "Done");
     await press(page, "Meta+z");
     await page.keyboard.press("Escape");
     await shows(page, "Doing");

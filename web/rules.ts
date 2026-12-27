@@ -45,15 +45,19 @@ export const lane = (b: Board, id: string) => b.lanes.find((l) => l.id === id);
 /** The lane a new card with its top at `y` joins under a pointer at `px`. */
 const laneAt = (b: Board, px: number, y: number) => b.lanes.find((l) => y < l.y + l.h && contains(l, px, y));
 
+/** How far `x` is beside lane `l`. */
+const off = (l: Lane, x: number) => Math.max(l.x - x, x - l.x - l.w, 0);
+
+/** The lane a card at `at` reaches over, the nearer to `x`; of two as near, the first of `lanes`. */
+const reached = (lanes: Lane[], at: Rect, x: number) => lanes.filter((l) => intersects(l, at)).sort((m, n) => off(m, x) - off(n, x))[0];
+
 /** A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
  * is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
  * clear of other lanes, of cards, tall as `heightOf` says, and of `also`. */
 export function addCard(b: Board, x: number, y: number, px = x, heightOf: HeightOf = () => 2 * GRID, also: Rect[] = []) {
   const c: Card = { id: newID(), x: snap(x), y: snap(y), w: CARD_W, text: "", color: 1 };
   const at = cardRect(c, 2 * GRID);
-  const off = (l: Lane, x: number) => Math.max(l.x - x, x - l.x - l.w, 0);
-  const l = laneAt(b, px, y)
-    ?? b.lanes.filter((l) => intersects(l, at)).sort((m, n) => off(m, px) - off(n, px))[0];
+  const l = laneAt(b, px, y) ?? reached(b.lanes, at, px);
   if (l) {
     const beside = { ...at, x: px < l.x ? l.x - CARD_W : l.x + l.w };
     if (off(l, snap(px)) && ![...rects(b, heightOf), ...also].some((r) => intersects(r, beside))) c.x = beside.x;
@@ -262,7 +266,7 @@ export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(
 /** Where a new empty card with its top-left near (`x`, `y`) goes. By the last one `made` that is still there, while that
  * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
  * the first place clear of the rest; at the end of a lane. Else at the end of the lane it would join there, as a card let
- * go there does; else the nearest open spot, so that it covers no card. */
+ * go there does, or of the lane it would lie over, the nearer one, the left one if equal; else the nearest open spot, so that it covers no card. */
 export const cardSpot = (b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) =>
   spotInLane(b, x, y, heightOf, made, view) ?? openSpot(b, CARD_W, 2 * GRID, x, y, heightOf);
 
@@ -285,7 +289,7 @@ function spotInLane(b: Board, x: number, y: number, heightOf: HeightOf, made: Ma
     }
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
-  const l = b.lanes.find((l) => inLane(laneRect(l), at));
+  const l = b.lanes.find((l) => inLane(laneRect(l), at)) ?? reached([...b.lanes].sort((m, n) => m.x - n.x), at, x + CARD_W / 2);
   return l && laneEnd(l, at);
 }
 
