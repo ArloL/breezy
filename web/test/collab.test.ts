@@ -626,3 +626,24 @@ test("a drag cancelled by Esc lets go of its card on the other device too", asyn
   await d.settle();
   assert.deepEqual([d.other.taken().size, d.other.overlay(d.b1).size, xOf(d.store, d.b1, C1)], [0, 0, 0]);
 });
+
+test("a card typed in as its page goes is sent under its hold, and one that stays is written on with no copy", async () => {
+  const d = await setup(), e = await editing(d), { onChange } = d.store;
+  d.store.onChange = (boards, remote) => {
+    if (!remote) d.engine.changed();
+    onChange(boards, remote);
+  };
+  const before = d.pushes();
+  e.type("t mine");
+  while (!d.engine.ready) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(d.pushes(), before, "held");
+  d.engine.leave();
+  assert.deepEqual(await elsewhere(d), [["C1", "t mine"]]);
+  await d.settle();
+  assert.equal(e.ended, false);
+  e.type("t mine, more");
+  e.model.end("Edit");
+  await d.settle();
+  await d.settle();
+  assert.deepEqual(await elsewhere(d), [["C1", "t mine, more"]]);
+});

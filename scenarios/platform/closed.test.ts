@@ -1,7 +1,13 @@
 // A tab closed: what was typed in it, and its steps, in the tabs left.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demo, ENGINES, press } from "./page.ts";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { inflateRawSync } from "node:zlib";
+import type { Page } from "playwright-core";
+import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
+import { demo, doubleClick, ENGINES, press } from "./page.ts";
 import { boardIn, goTo, newCard, open, owns, shows, two, writeCard } from "./owner.ts";
 
 // a save that reads who owns the boards first lost all 24 of these in Firefox and 17 in Chromium; headless WebKit keeps
@@ -131,3 +137,71 @@ for (const engine of ENGINES) for (const at of ["blur", "structuredClone", "post
   }
   assert.deepEqual(thrown.filter((e) => !e.includes("cut short")), []);
 }));
+
+/** The site with a server on its own address, as in production, and the partner, who has the board and its card. */
+async function shared(page: Page, body: (at: string, partner: ReturnType<typeof device>, board: string) => Promise<void>) {
+  const from = new URL("/", page.url()).href, server = new FakeServer();
+  const web = createServer(async (req, res) => {
+    const url = new URL(req.url!, from);
+    if (url.pathname !== "/sync.php") {
+      const got = await fetch(url);
+      return void res.writeHead(got.status, { "Content-Type": got.headers.get("Content-Type") ?? "" }).end(Buffer.from(await got.arrayBuffer()));
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const sent = Buffer.concat(chunks), { writes, since, epoch } = sent.length ? JSON.parse(String(req.headers["content-encoding"] ? inflateRawSync(sent) : sent)) : {} as never;
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(writes ? server.push(writes, since, epoch) : server.pull(Number(url.searchParams.get("since")))));
+  }).listen(0, "127.0.0.1");
+  try {
+    await once(web, "listening");
+    const at = `http://localhost:${(web.address() as AddressInfo).port}/`;
+    await page.goto(`${at}blank`);
+    const invite = await page.evaluate(async (server) => {
+      const { Spaces } = (await import("/sync/spaces.js" as string)) as typeof import("../../web/sync/spaces.ts");
+      const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
+      const spaces = await Spaces.open(storage, { peerTransport: null }), g = spaces.newSpace(server, "Home");
+      g.store.createBoard("Shared", { lanes: [], cards: [{ id: btoa(String.fromCharCode(...new Uint8Array(16).fill(9))).replace(/=/g, ""), x: 0, y: 0, w: 240, text: "written", color: 1 }] });
+      await g.engine.sync();
+      await spaces.flushAll();
+      return g.store.invite!;
+    }, `${at}sync.php`);
+    const partner = device(server, invite);
+    await partner.engine.sync();
+    await body(at, partner, partner.store.boards()[0]!.id);
+  } finally {
+    web.close();
+    web.closeAllConnections();
+  }
+}
+
+for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as const) for (const made of [false, true]) test(`what was written in a ${made ? "new " : ""}card reaches the partner though its tab is ${way} with the card open, and is there once after, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board) => {
+  const page = await a.context().newPage(), next = await a.context().newPage();
+  for (const p of [page, next]) p.setDefaultTimeout(10_000);
+  await page.goto(at);
+  await page.locator(".boards-list .open", { hasText: "Shared" }).click();
+  await page.waitForSelector(".cards .card");
+  if (made) await newCard(page, "written too");
+  else {
+    const b = (await page.locator(".cards > .card").boundingBox())!;
+    await doubleClick(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    await page.waitForSelector(".card.editing");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" too");
+  }
+  const want = made ? ["written", "written too"] : ["written too"];
+  // past typing's save, and short of the second after which a card that no relay holds for its writer is pushed
+  await page.waitForTimeout(500);
+  const has = () => partner.store.board(board).cards.map((c) => c.text).sort();
+  await partner.engine.sync();
+  assert.deepEqual(has(), ["written"], "not pushed while it is written in");
+  if (way === "closed") await page.close({ runBeforeUnload: true });
+  else await page.evaluate(() => void Object.assign(document.createElement("a"), { href: "/version.json" }).click());
+  for (let i = 0; i < 40 && String(has()) !== String(want); i++) await new Promise((r) => setTimeout(r, 50)).then(() => partner.engine.sync());
+  assert.deepEqual(has(), want, "at the partner's");
+  await next.goto(at);
+  await shows(next, want);
+  await next.waitForFunction(() => document.body.dataset.waiting === "0");
+  await partner.engine.sync();
+  assert.deepEqual(has(), want, "once the owner is back");
+  await shows(next, want);
+})));
