@@ -99,6 +99,9 @@ export class App {
    * there once the card does not fit, which may be only once the keyboard is up; at the text's end, as on a card that
    * fits, it took the board there (#625). */
   private tapped: number | null = null;
+  /** Where the caret was as a finger scrolled the text being written, until it moves or something is typed: nothing
+   * brings its line back into sight meanwhile. */
+  scrolled: number | null = null;
   /** The cards made with + and the lanes made on this board since it opened: the next goes by the last still there. */
   private made: R.Made[] = [];
   /** Where everything stood after each number of stretches typed into the open side, since others last changed any of it;
@@ -529,6 +532,7 @@ export class App {
     // after the editor, so that what others are sent has its caret
     this.hold([id]);
     this.tapped = tap ? this.view.editorOf(id, back)!.offsetAt(tap) : null;
+    this.scrolled = null;
     // fingers need the text larger to edit it; a pointer edits at any zoom, as on the Mac
     const zoom = this.touching ? editZoom(c.w, this.view.area(), this.ui.textSize()) : 0;
     if (this.view.cam.zoom < zoom) {
@@ -557,6 +561,7 @@ export class App {
     if (!e) return;
     const f = this.view.editorOf(e.id, e.back)!, text = f.text(), depth = f.depth();
     this.tapped = null;
+    this.scrolled = null;
     this.model.update((b) => {
       if (e.back) return R.setNotes(b, e.id, text);
       R.setText(b, e.id, text);
@@ -746,6 +751,8 @@ export class App {
       if (tall || moved) this.tapped = null;
     }
     const at = tall ? field?.caret() : null;
+    if (tall && this.scrolled !== null && at === this.scrolled) return;
+    this.scrolled = null;
     const caret = at == null ? null : this.view.caretRect(e.id, e.back, at);
     const top = caret && this.view.topOf(e.id);
     this.back.wrote(caret && top != null ? { y: (caret.y - top) / zoom, h: caret.h / zoom } : null);
@@ -759,6 +766,34 @@ export class App {
     }
     if (!caret || top == null) return this.view.reveal(r, "bottom");
     this.view.reveal({ x: r.x, y: r.y + (caret.y - top) / zoom, w: r.w, h: caret.h / zoom });
+  }
+
+  /** The card being edited, if too tall to show whole. */
+  private tallEdited() {
+    const e = this.state.editing, c = e && R.card(this.drawn(), e.id);
+    return c && this.tooTall(c, this.view.cam.zoom) ? c : null;
+  }
+
+  /** Whether a finger on the text being written scrolls it. */
+  textScrolls() {
+    return !!this.tallEdited();
+  }
+
+  /** A finger moved the text being written by `dy`: no further than its first and last line. The caret stays in its place,
+   * and out of sight until it moves or something is typed. */
+  scrollText(dy: number) {
+    const c = this.tallEdited(), e = this.state.editing, { cam } = this.view;
+    if (!c || !e) return;
+    this.tapped = null;
+    this.scrolled = this.view.editorOf(e.id, e.back)?.caret() ?? null;
+    const r = this.view.rectOf(c), a = this.view.area(), first = a.top + 16 - r.y * cam.zoom, last = a.bottom - 16 - (r.y + r.h) * cam.zoom;
+    const y = Math.min(Math.max(first, cam.y), Math.max(Math.min(last, cam.y), cam.y + dy));
+    this.back.within(() => this.view.setCamera({ ...cam, y }));
+  }
+
+  /** That finger lifted: the board rests where it is. */
+  scrolledText() {
+    this.back.within(() => this.view.openAt(this.view.cam));
   }
 
   /** What shows the board, where the camera is, and the card being edited on screen: its side, rect, caret and top;

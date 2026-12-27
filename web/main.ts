@@ -8,7 +8,7 @@ import { DOUBLE_MS, Mouse } from "./mouse.ts";
 import { DoubleTap, doubleTapZoom, wheelOnCamera } from "./wheel.ts";
 import { adds, command, keyName, onMac, perform } from "./keys.ts";
 import { clipHTML, clipText, pasted } from "./clip.ts";
-import type { Clip } from "./types.ts";
+import type { Clip, Point } from "./types.ts";
 import { drawerWidth } from "./drawer.ts";
 import { pressesButton } from "./focus.ts";
 import { answered, Library } from "./library.ts";
@@ -23,6 +23,7 @@ import { WheelFrames } from "./frames.ts";
 import { UI } from "./ui.ts";
 import { Presence } from "./presence.ts";
 import { repaintStrip } from "./strip.ts";
+import { TextScroll } from "./text-scroll.ts";
 import { followTextSize } from "./text-size.ts";
 
 /** Safari's trackpad pinch. */
@@ -93,7 +94,8 @@ function record(app: App) {
   // the scenarios' own check of B1, once the board stands still: what the owner would otherwise see and have to tell
   const told = visualViewport ? toldOf(visualViewport) : () => true;
   const sight = new SightWatch({
-    read: readSight,
+    // a caret a finger scrolled away is out of sight on purpose
+    read: () => (app.scrolled === null ? readSight() : null),
     moving: () => app.view.camera.moving || !told(),
     broken: (problem, s) => {
       f.note("decision", "sight broken", { focus: box(s.focus), caret: box(s.caret), visible: box(s.visible), bar: box(s.bar), screen: box(s.screen) });
@@ -168,6 +170,23 @@ const editor = (e: Event) => (e.target as Element).closest?.('[contenteditable="
 let boardClick = false;
 /** When a finger's press that counts on from one on the board last came. */
 let pressedBoard = -Infinity;
+/** Whether page point `p` is on the caret or an end of the selection, as near as a finger takes hold of them. */
+const atMark = (p: Point) => {
+  const s = getSelection(), e = app.state.editing;
+  if (!s?.rangeCount || !e) return false;
+  const rects = s.isCollapsed ? [] : [...s.getRangeAt(0).getClientRects()], first = rects[0], last = rects.at(-1);
+  const at = app.view.editorOf(e.id, e.back)?.caret(), caret = first || at == null ? null : app.view.caretRect(e.id, e.back, at);
+  const ends = first && last ? [{ x: first.left, y: first.top, h: first.height }, { x: last.right, y: last.top, h: last.height }] : caret ? [caret] : [];
+  return ends.some((m) => Math.abs(p.x - m.x) <= 22 && p.y >= m.y - 16 && p.y <= m.y + m.h + 16);
+};
+const textScroll = new TextScroll(app, {
+  selection: () => {
+    const s = getSelection();
+    return [s?.anchorNode, s?.anchorOffset, s?.focusNode, s?.focusOffset];
+  },
+  // iOS has the page's finger drag them; Android's handles are none of the page's
+  onMark: (p) => onMac(navigator.userAgent) && atMark({ x: p.x, y: p.y + boardTop() }),
+});
 // what the frames keep of the pointers: every finger, and where a mouse is
 const touch = (e: PointerEvent) => e.pointerType !== "mouse";
 const framed = (e: PointerEvent, x: number | null, y: number | null) => app.frames.pointer(e.pointerId, x, y, touch(e));
@@ -176,6 +195,12 @@ addEventListener("pointermove", (e) => framed(e, e.clientX, e.clientY), { captur
 for (const ended of ["pointerup", "pointercancel"]) addEventListener(ended, (e) => framed(e as PointerEvent, null, null), { capture: true, passive: true });
 // before the bars' buttons act on it too
 addEventListener("pointerdown", (e) => { app.touching = touch(e); }, { capture: true, passive: true });
+// a finger on the text being written, in the page's points from the board's top, which iOS may scroll
+const inText = (e: PointerEvent): Point => ({ x: e.clientX, y: e.clientY - boardTop() });
+addEventListener("pointerdown", (e) => touch(e) && textScroll.down(e.pointerId, inText(e), e.timeStamp, !!editor(e)), { capture: true, passive: true });
+addEventListener("pointermove", (e) => touch(e) && textScroll.move(e.pointerId, inText(e), e.timeStamp), { capture: true, passive: true });
+addEventListener("pointerup", (e) => textScroll.up(e.pointerId, inText(e), e.timeStamp), { capture: true, passive: true });
+addEventListener("pointercancel", () => textScroll.end(), { capture: true, passive: true });
 board.addEventListener("pointerdown", (e) => {
   boardClick = e.pointerType === "mouse" && !editor(e);
   if (editor(e)) return;

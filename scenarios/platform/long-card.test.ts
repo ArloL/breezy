@@ -159,3 +159,36 @@ for (const engine of ENGINES) test(`a mouse's double-click on a card too tall pu
   await still(page);
   assert.equal((await editor(page))!.at, text(40).length);
 }));
+
+for (const engine of ENGINES) test(`a finger scrolls the text one writes in to its last line and its first, and a key brings the caret's line back, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 40);
+  await doubleTap(engine, page, await middleOf(page, "line 13", ID));
+  await page.waitForSelector(".card.editing");
+  await keyboard(page, ANDROID);
+  const device = new BrowserDevice(engine, page), { at } = (await editor(page))!, x = (await middleOf(page, "line 13", ID)).x + 60;
+  const swipe = async (from: number, to: number) => {
+    const steps = 6, y = (i: number) => from + ((to - from) * i) / steps;
+    await device.gesture([[0, "down", [[0, { x, y: from }]]], ...Array.from({ length: steps }, (_, i): [number, "move", [number, Point][]] => [16, "move", [[0, { x, y: y(i + 1) }]]]), [16, "up", [[0, { x, y: to }]]]]);
+  };
+  const shows = async (line: string) => {
+    const { y } = await middleOf(page, line, ID), { from, to } = await seen(page);
+    return y > from && y < to;
+  };
+  assert.ok(!(await shows("line 49")));
+  const { y } = await middleOf(page, "line 20", ID);
+  await swipe(300, 200);
+  await still(page);
+  assert.ok(Math.abs((await middleOf(page, "line 20", ID)).y - (y - 100)) < 2, "the text did not follow the finger");
+  for (let i = 0; i < 6; i++) await swipe(320, 80);
+  await still(page);
+  assert.ok(await shows("line 49"), "the last line is out of sight");
+  for (let i = 0; i < 7; i++) await swipe(80, 320);
+  await still(page);
+  assert.ok(await shows("line 10"), "the first line is out of sight");
+  assert.equal((await editor(page))!.at, at, "the caret moved");
+  for (let i = 0; i < 6; i++) await swipe(320, 80);
+  await page.keyboard.insertText("x");
+  await still(page);
+  assert.equal((await editor(page))!.at, at + 1);
+  inView(await seen(page), "after a key");
+}, { hasTouch: true, viewport: { width: ANDROID.w, height: ANDROID.h } }));
