@@ -25,6 +25,7 @@ import type { Way } from "./history.ts";
 import { BESIDE, drawerWidth, setDrawer, slideWith } from "./drawer.ts";
 import { byKeys, placeInList } from "./focus.ts";
 import { inSight, Left, placeOf, reopenAt } from "./place.ts";
+import { Unseen } from "./unseen.ts";
 import type { App } from "./app.ts";
 import type { Person } from "./presence.ts";
 import type { Size } from "./place.ts";
@@ -126,6 +127,7 @@ export class Library {
   frame?: number | null;
   touchTimer?: ReturnType<typeof setTimeout>;
   readonly left: Left;
+  readonly unseen: Unseen;
   private readonly histories = new Histories();
   private readonly tabs: Tabs | undefined;
   private readonly ledger = new Ledger();
@@ -188,6 +190,7 @@ export class Library {
     this.tabs = tabs;
     this.left = left;
     this.spaces = spaces;
+    this.unseen = new Unseen(app, this, (seen) => tabs?.post({ seen }));
     this.ended = new AbortController();
     this.reporter = new Reporter(async () => {
       const g = this.group?.store.state.server ? this.group : this.spaces.spaces.find((s) => s.store.state.server);
@@ -247,7 +250,10 @@ export class Library {
       this.grip();
       this.liveChanged();
     };
-    app.onSelect = () => this.updateLive();
+    app.onSelect = () => {
+      this.updateLive();
+      this.unseen.selected();
+    };
     app.tell = tell;
     // before every other listener: Firefox aborts the script that runs as a tab closes, one of these too, and goes on with
     // the next, which writes what that one didn't
@@ -269,7 +275,9 @@ export class Library {
       }
       this.updateLive();
       this.tellShown();
+      this.unseen.begin();
     }, { signal });
+    addEventListener("focus", () => this.unseen.soon(), { signal });
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
@@ -359,6 +367,7 @@ export class Library {
     this.ledger.note(this.noted(), this.histories.boards);
     this.spaces.follow();
     this.attach();
+    this.unseen.refresh();
     this.app.others(new Map(), new Map());
     this.showPresence(true);
     this.tellShown();
@@ -396,6 +405,7 @@ export class Library {
     if (this.listShows) this.renderList();
     this.updateLive();
     app.ui.updateSync();
+    this.unseen.owned();
     spaces.syncAll();
     const { ways, due } = this;
     [this.ways, this.due] = [[], []];
@@ -562,8 +572,15 @@ export class Library {
   }
 
   /** What another tab `told`. */
-  hear({ news, follow, live, writing = null, shows, name }: Told): void {
+  hear({ news, follow, live, writing = null, shows, name, seen }: Told): void {
     if (name !== undefined) this.spaces.heardName(name);
+    if (seen && this.owns) {
+      for (const g of this.spaces.spaces) {
+        g.store.seen(seen);
+        void g.saver.flush();
+      }
+      this.unseen.refresh();
+    }
     if (shows) {
       const was = this.shown.get(shows.tab) ?? "";
       this.shown.hear(shows.tab, shows.board ?? "");
@@ -603,6 +620,7 @@ export class Library {
     if (this.listShows) this.renderList();
     this.app.ui.update();
     this.app.ui.updateSync();
+    this.unseen.refresh();
   }
 
   /** The text of the card side being written. */
@@ -649,6 +667,7 @@ export class Library {
     s.onLive = s.onRefused = s.onChange = s.onStatus = s.onSyncNote = s.onDirty = s.onMoved = s.onSaveError = s.onUnsaved = s.flushLocal = () => {};
     if (this.frame) cancelAnimationFrame(this.frame);
     clearTimeout(this.touchTimer);
+    this.unseen.end();
     this.ended.abort();
   }
 
@@ -695,6 +714,7 @@ export class Library {
     if (this.owns && [...boards].filter((b) => group.store.rescue(b)).length) this.app.tell("A board was deleted", `What was typed on it meanwhile is on a new board, “${KEPT}”.`);
     if (this.listShows) this.renderList();
     this.app.ui.updateSync();
+    this.unseen.refresh();
   }
 
   /** A board deleted, moved to another space or gone with its space has nothing to undo any more. */
@@ -755,7 +775,7 @@ export class Library {
   }
 
   /** Whether the list is in sight, on its page or in the drawer. */
-  private get listShows() {
+  get listShows() {
     return !this.id || drawerWidth() > 0;
   }
 
@@ -838,6 +858,7 @@ export class Library {
     this.tellShown();
     this.nameTab();
     this.markOpen(true);
+    this.unseen.begin();
     this.enter();
   }
 
@@ -940,6 +961,7 @@ export class Library {
     this.showPresence(true);
     this.tellShown();
     this.nameTab();
+    this.unseen.begin();
     this.enter();
   }
 
@@ -959,6 +981,7 @@ export class Library {
     this.markOpen();
     this.renderStatus();
     this.renderPeople();
+    this.unseen.list();
   }
 
   /** Marks the open board's row; `show` scrolls to it. */
@@ -1052,9 +1075,16 @@ export class Library {
       document.querySelector<HTMLElement>('[data-act="move-board"]')!.hidden = this.spaces.groups().length < 2;
     });
     li.dataset.board = id;
+    // beside the button, whose name may be cut off, and read with it
+    const count = document.createElement("span");
+    count.className = "new-count";
+    count.id = `new-${id}`;
+    count.ariaHidden = "true";
+    count.addEventListener("click", () => open.click());
+    open.setAttribute("aria-describedby", count.id);
     const people = document.createElement("span");
     people.className = "people";
-    li.append(open, people, edit);
+    li.append(open, count, people, edit);
     return li;
   }
 
@@ -1137,6 +1167,10 @@ export class Library {
     this.session?.edited();
   }
 
+  panned() {
+    this.unseen.moved();
+  }
+
   /** `g`'s Collab, made on first use. */
   collab(g: Group) {
     if (!this.collabs.has(g)) this.collabs.set(g, new Collab(g, this.holds));
@@ -1146,6 +1180,7 @@ export class Library {
   /** About once a second, each space's Collab tick. */
   tick() {
     this.keepPlace();
+    this.unseen.soon();
     this.spaces.saveAgain();
     for (const g of this.spaces.spaces) this.collab(g).tick();
     if (!document.hidden) {
