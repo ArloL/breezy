@@ -77,6 +77,8 @@ phone("a phone's page takes the boards as it is opened or gone back to, asking n
 });
 
 phone("a phone's page told of its focus between getting the boards and opening them asks nothing over them", async (a, another) => {
+  // out of sight as it loads again, it asks for nothing yet: with both in sight the sheet would be right
+  await sight(a, false);
   const b = await another();
   await boardIn(b);
   await loads(a, 2);
