@@ -108,6 +108,8 @@ export class App {
    * for those before, as if nothing had been typed. */
   private layouts: R.Layout[] = [];
   private began: R.Layout | null = null;
+  /** What was cut here last, until a copy, and on each board the last click since: there it goes. */
+  private cut: { clip: Clip; clicks: Map<string, R.Click> } | null = null;
   /** Others' live edits of this board, from its Library. */
   overlay: () => Map<string, Fields> = () => new Map();
   /** How far below its place the card being edited is drawn, for one that another is writing in above it. */
@@ -837,6 +839,7 @@ export class App {
   copySelection(): Clip | null {
     const c = R.clip(this.model.board, this.library?.id ?? "", this.state.selection, this.heightOf);
     if (!c) return null;
+    this.cut = null;
     this.flight.note("transition", "copy", { ids: c.cards.length });
     return c;
   }
@@ -850,17 +853,35 @@ export class App {
     const ids = new Set(c.cards.map((k) => k.id));
     if (this.state.turned && ids.has(this.state.turned)) this.turn(null);
     this.model.perform("Cut", (b) => R.remove(b, ids));
+    this.cut = { clip: c, clicks: new Map() };
     this.select([]);
     this.flight.note("transition", "cut", { ids: ids.size });
     return c;
   }
 
-  /** Puts `clip` on the board near `centre`, by default the middle of the view, and selects the copies. */
+  /** A click at world point `w`, on card or lane `id` if any, as cards cut before it need it; null with none cut. */
+  clickAt(w: Point, id?: string) {
+    return this.cut && R.clicked(this.view.shown(), w, id, this.shown()[1]);
+  }
+
+  /** Notes the click `k`, for the cards cut. */
+  clicked(k: R.Click | null) {
+    if (k) this.cut?.clicks.set(this.library?.id ?? "", k);
+  }
+
+  /** The last click on this board since `clip` was cut. */
+  private clickSince(clip: Clip) {
+    const { cut } = this, ids = (c: Clip) => c.cards.map((k) => k.id).join();
+    return cut && cut.clip.board === clip.board && ids(cut.clip) === ids(clip) ? cut.clicks.get(this.library?.id ?? "") : undefined;
+  }
+
+  /** Puts `clip`, if cut, where one clicked since; else near `centre`, by default the middle of the view, or by where it
+   * stood. Selects the copies. */
   paste(clip: Clip, centre: Point = this.view.toWorld(this.view.centre())) {
     this.endEditing();
     if (this.model.inGesture) return;
     this.turn(null);
-    this.place("Paste", clip, centre);
+    this.place("Paste", clip, centre, this.clickSince(clip));
   }
 
   /** One card of `text`, copied in another program, where a card pasted from another board goes: in the clear space
@@ -885,11 +906,11 @@ export class App {
 
   /** Puts `clip` on the board as one undo step named `name`, then selects and reveals the copies. A loose copy keeps
    * clear of what others have not finished too, where it is drawn, and stays there whatever becomes of that. */
-  private place(name: string, clip: Clip, centre: Point): string[] {
+  private place(name: string, clip: Clip, centre: Point, click?: R.Click): string[] {
     let ids: string[] = [];
     const also = R.rects(...this.shown());
     this.model.perform(name, (b) => {
-      ids = R.paste(b, clip, { board: this.library?.id ?? "", centre }, this.heightOf, also);
+      ids = R.paste(b, clip, { board: this.library?.id ?? "", centre, click }, this.heightOf, also);
     });
     if (!ids.length) return ids;
     this.flight.note("transition", name.toLowerCase(), { ids: ids.length });

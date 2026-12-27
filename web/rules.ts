@@ -198,8 +198,35 @@ export function clip(b: Board, board: string, ids: ReadonlySet<string>, heightOf
   return cards.length ? { v: 1, board, cards } : null;
 }
 
+/** A click on the board, at a world point: the card it was on, where that stood, and the lane it was in or that card stood in. */
+export interface Click extends Point {
+  card?: Origin;
+  lane?: string;
+}
+
+/** A click at `p`, on card or lane `id` if any. */
+export function clicked(b: Board, p: Point, id: string | undefined, heightOf: HeightOf): Click {
+  const c = id === undefined ? undefined : card(b, id);
+  const l = c ? homeOf(b, c, heightOf) : ((id !== undefined && lane(b, id)) || b.lanes.findLast((l) => contains(l, p.x, p.y)));
+  return { x: p.x, y: p.y, ...(c ? { card: { id: c.id, x: c.x, y: c.y } } : {}), ...(l ? { lane: l.id } : {}) };
+}
+
+/** The lane that has card `c`. */
+const homeOf = (b: Board, c: Card, heightOf: HeightOf) => b.lanes.find((l) => inLane(laneRect(l), cardRect(c, heightOf(c.id))));
+
+/** Where cards cut go by the click since: into a lane, there below `after` or at its end, or loose near a point. Undefined
+ * where what was clicked is gone, the lane too. */
+function clickedPlace(b: Board, k: Click, heightOf: HeightOf): { lane: Lane; after?: Card } | Point | undefined {
+  const l = k.lane === undefined ? undefined : lane(b, k.lane), c = k.card && card(b, k.card.id), at = c && homeOf(b, c, heightOf);
+  if (l) return { lane: l, after: at === l ? c : undefined };
+  const still = k.card ? c && !at && c.x === k.card.x && c.y === k.card.y : k.lane === undefined;
+  return still ? { x: k.x, y: k.y } : undefined;
+}
+
 /**
- * Adds copies of the clip's cards and returns their ids, in clip order. On the clip's board a copy
+ * Adds copies of the clip's cards and returns their ids, in clip order. `here.click` is the last click since they were
+ * cut, if any: they go below the card it was on, one below the other, or at the end of the lane, else as a block to the
+ * clear space nearest it. Without one, or with what it was on gone or the cut undone: on the clip's board a copy
  * of a card in a lane goes right below its original, or, the original gone, before the first card
  * of that lane's column at or below where it stood; the rest, their originals gone, go where those
  * stood if no card or lane is on any of these places, else they move as a block to the clear space
@@ -207,8 +234,11 @@ export function clip(b: Board, board: string, ids: ReadonlySet<string>, heightOf
  * the board settled after each, so that a run of cut cards finds its places among those put back. `also` is taken too:
  * what others have not finished, where it is drawn.
  */
-export function paste(b: Board, clip: Clip, here: { board: string; centre: Point }, measured: HeightOf, also: Rect[] = []): string[] {
-  const same = clip.board === here.board;
+export function paste(b: Board, clip: Clip, here: { board: string; centre: Point; click?: Click }, measured: HeightOf, also: Rect[] = []): string[] {
+  const to = here.click && !clip.cards.some((k) => card(b, k.id)) ? clickedPlace(b, here.click, measured) : undefined;
+  const same = clip.board === here.board && !to;
+  const centre = to && "x" in to ? to : here.centre;
+  let after = to && "lane" in to ? to.after?.id : undefined;
   const ids = clip.cards.map(newID);
   // A copy is as tall as its clip card until the board is measured afresh: it carries the text measured.
   const copies = new Map(ids.map((id, i) => [id, clip.cards[i].h]));
@@ -217,6 +247,14 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
   const home = (r: Rect) => b.lanes.find((l) => inLane(laneRect(l), r));
   clip.cards.forEach((k, i) => {
     const copy: Card = { id: ids[i], x: k.x, y: k.y, w: k.w, text: k.text, color: k.color, ...(k.notes ? { notes: k.notes } : {}) };
+    if (to && "lane" in to) {
+      const above = after === undefined ? undefined : card(b, after);
+      // top just after that of the one above: settle orders the copy next
+      b.cards.push({ ...copy, ...(above ? { x: above.x, y: above.y + 1 } : laneEnd(to.lane, { x: here.click!.x - CARD_W / 2, y: 0, w: k.w, h: k.h })) });
+      after = copy.id;
+      gravity(b, heightOf);
+      return;
+    }
     const o = same ? card(b, k.id) : undefined;
     const kr = { x: k.x, y: k.y, w: k.w, h: k.h };
     const l = same && !o ? home(kr) : undefined;
@@ -241,7 +279,7 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
     const y0 = Math.min(...free.map(([k]) => k.y));
     const w = Math.max(...free.map(([k]) => k.x + k.w)) - x0;
     const h = Math.max(...free.map(([k]) => k.y + k.h)) - y0;
-    const at = same ? { x: x0, y: y0 } : { x: here.centre.x - w / 2, y: here.centre.y - h / 2 };
+    const at = same ? { x: x0, y: y0 } : { x: centre.x - w / 2, y: centre.y - h / 2 };
     const taken = [...rects(b, heightOf), ...also];
     const back = same && free.every(([k]) => !card(b, k.id) && !taken.some((r) => intersects(r, k)));
     const s = back ? at : openSpot(b, w, h, at.x, at.y, heightOf, also);
