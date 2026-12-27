@@ -10,6 +10,9 @@ final class BoardViewController: NSViewController {
   let zoomCapsule = ZoomCapsule()
   private var shownZoom: Int?
   let grid = GridView()
+  let begin = BeginView()
+  /// Whether what the board has is here: its first sync since it opened is over, or it was made on this Mac.
+  var fetched = false { didSet { sayBegin() } }
   private var restored = false
   /// Whether its person has scrolled, zoomed, clicked, pressed a key, chosen a menu command or edited since it opened.
   var touched = false
@@ -52,7 +55,9 @@ final class BoardViewController: NSViewController {
     view = NSView()
     grid.autoresizingMask = [.width, .height]
     scrollView.autoresizingMask = [.width, .height]
+    begin.autoresizingMask = [.width, .height]
     view.addSubview(grid)
+    view.addSubview(begin)
     view.addSubview(scrollView)
     zoomCapsule.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
     view.addSubview(zoomCapsule)
@@ -62,6 +67,7 @@ final class BoardViewController: NSViewController {
   func fill() {
     grid.frame = view.bounds
     scrollView.frame = view.bounds
+    begin.frame = view.bounds
     // the board's margin is the view's, which it has from here on
     canvas.fitBoard()
     scrollView.contentView.postsBoundsChangedNotifications = true
@@ -84,7 +90,17 @@ final class BoardViewController: NSViewController {
     canvas.onBoardChange = { [weak self] in
       self?.finder.noteClientStringWillChange()
       self?.finderClient.invalidate()
+      self?.sayBegin()
     }
+    canvas.onPresence = { [weak self] in self?.sayBegin() }
+    NotificationCenter.default.addObserver(self, selector: #selector(sayBegin), name: .boardsChanged, object: nil)
+    sayBegin()
+  }
+
+  /// Says which board it is and how to begin while nothing is on it, nor in the making by others.
+  @objc private func sayBegin() {
+    let shown = canvas.shown, empty = fetched && shown.cards.isEmpty && shown.lanes.isEmpty
+    begin.board = empty ? Library.shared.spaces.group(of: boardID)?.store.title(of: boardID) : nil
   }
 
   /// Its first placement, in a window of its size, unless the window was restored.
@@ -101,6 +117,7 @@ final class BoardViewController: NSViewController {
 
   /// The board's first sync since it opened here is done: with nothing in sight any more where it opened, it is fitted.
   func synced() {
+    fetched = true
     if !touched, onFirst == nil, shownZoom != nil, let opened, here.isNear(opened), shown(opened) == nil { fit() }
   }
 

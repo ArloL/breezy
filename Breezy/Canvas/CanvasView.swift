@@ -14,6 +14,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   var madeLanes: [String] = []
   /// Called after every board change, for the find bar.
   var onBoardChange: (() -> Void)?
+  /// After what others do on the board changes.
+  var onPresence: (() -> Void)?
 
   var selection: Set<String> {
     get { core.selection }
@@ -65,7 +67,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   /// What others do on this board.
   var presence = CanvasPresence() {
     willSet { if newValue != presence { stood = editingPlace() } }
-    didSet { if presence != oldValue { presenceChanged(from: oldValue) } }
+    didSet {
+      guard presence != oldValue else { return }
+      presenceChanged(from: oldValue)
+      onPresence?()
+    }
   }
   /// Where the card one writes in was drawn before `presence` changed.
   private var stood: NSRect?
