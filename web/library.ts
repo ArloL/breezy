@@ -277,7 +277,8 @@ export class Library {
       this.tellShown();
       this.unseen.begin();
     }, { signal });
-    addEventListener("focus", () => this.unseen.soon(), { signal });
+    addEventListener("blur", () => this.unseen.leaves(), { signal });
+    addEventListener("focus", () => this.unseen.back(), { signal });
     document.addEventListener("visibilitychange", () => document.hidden || spaces.retryAll(), { signal });
     for (const type of ["pointerdown", "click", "keydown", "wheel", "paste"]) addEventListener(type, () => (this.opened = null), { signal, capture: true, passive: true });
     addEventListener("online", () => spaces.retryAll(true), { signal });
