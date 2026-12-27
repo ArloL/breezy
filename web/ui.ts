@@ -473,7 +473,7 @@ export class UI {
   /** Says below the bar that nothing has `q`; "" says nothing. */
   private sayNone(q: string) {
     const typed = Object.assign(document.createElement("span"), { textContent: q });
-    this.$("#find-none").replaceChildren(...(q ? ["No card or lane has “", typed, "”."] : []));
+    this.$("#find-none").replaceChildren(...(q ? ["No card or lane on this board has “", typed, "”."] : []));
   }
 
   step(d: number) {

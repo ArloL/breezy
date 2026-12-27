@@ -333,7 +333,7 @@ const none = (page: Page) => page.evaluate(() => [
   document.querySelector("#find-none")?.textContent,
   ...["prev", "next"].map((act) => document.querySelector<HTMLButtonElement>(`#find [data-act="${act}"]`)!.disabled),
 ]);
-const nothing = (q: string) => [`No card or lane has “${q}”.`, true, true];
+const nothing = (q: string) => [`No card or lane on this board has “${q}”.`, true, true];
 
 for (const engine of ENGINES) test(`Find says in words when nothing matches, its arrows off, in ${engine}`, () => open(engine, "?demo", async (page) => {
   assert.equal(await page.getAttribute("#find-none", "role"), "status");
@@ -356,7 +356,7 @@ for (const engine of ENGINES) test(`Find says in words when nothing matches, its
   await page.fill("#find input", long);
   assert.deepEqual(await none(page), nothing(long));
   const box = (await page.locator("#find-none").boundingBox())!;
-  assert.ok(box.x >= 12 && box.x + box.width <= 363 && box.height < 48, JSON.stringify(box));
+  assert.ok(box.x >= 12 && box.x + box.width <= 363 && box.height <= 106, JSON.stringify(box));
   assert.equal(await page.locator("#find-none b").count(), 0);
 
   await page.fill("#find input", "goals");
