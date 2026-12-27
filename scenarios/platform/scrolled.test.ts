@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { back, demo, doubleClick, ENGINES, press, still } from "./page.ts";
+import { back, demo, doubleClick, editor, ENGINES, press, still } from "./page.ts";
 
 const open = demo();
 const PHONES = { "a Pixel": { width: 412, height: 839 }, "an iPhone 13 mini": { width: 375, height: 629 } };
@@ -178,8 +178,11 @@ for (const engine of ENGINES) for (const how of ["put into a new card", "typed o
       await page.waitForSelector(`[data-id="${id}"].selected`);
       assert.ok((await card.boundingBox())!.y + box.height > 820, "the card's end is not below the window");
     }
-    await page.keyboard.type(" and the keys\nof the hall\nand cake", { delay: 30 });
+    // on a selected card a letter opens the front, where Space would turn it
+    const first = how.startsWith("typed") ? "s" : "";
+    await page.keyboard.type(`${first} and the keys\nof the hall\nand cake`, { delay: 30 });
     await still(page);
+    assert.equal((await editor(page)).kind, "front");
     const s = await sight(page);
     assert.ok(s.caret[0]! >= s.top && s.caret[1]! <= s.bottom, `the caret at ${s.caret}, the screen from ${s.top} to ${s.bottom}`);
     assert.deepEqual(await scrolled(page), NOWHERE, "while typing");
