@@ -149,6 +149,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' && (github.event_name == 'pull_request' || needs.version.result == 'success') }}
     runs-on: macos-26-intel
     # BreezyKit's tests took 108 s to 6 min there, a Debug build of the app 4 min, the release's 6 min
+    # A job that ends after 30 min without a log is GitHub's Intel Mac frozen, in whatever step it was: 5 of the first 137
+    # here, and other repositories' (actions/runner-images#15596). No limit or log inside the job outlives that
     timeout-minutes: 25
     permissions:
       contents: read
