@@ -1,0 +1,30 @@
+open {"editing":true,"at":447,"line":41,"sel":"","y":-602,"vv":[44,384],"inner":718,"board":-44,"len":447,"caret":{"x":170,"y":348,"h":20,"top":102,"bottom":384}}
+shows 102 384 x 179
+middle {"editing":true,"at":447,"line":41,"sel":"","y":-422,"vv":[44,384],"inner":718,"board":-44,"len":447,"caret":{"x":170,"y":528,"h":20,"top":102,"bottom":384}}
+  0 down 179,118 T434:434/T434:434 | 0 touchstart 1 T434:434/T434:434 | 16 move 179,136 T434:434/T434:434 | 16 touchmove 1 T434:434/T434:434 | 33 CAM translate(-44px, -584px) scale(1) | 32 move 179,154 T434:434/T434:434 | 32 touchmove 1 T434:434/T434:434 | 49 CAM translate(-44px, -566px) scale(1) | 48 move 179,172 T434:434/T434:434 | 48 touchmove 1 T434:434/T434:434 | 64 CAM translate(-44px, -548px) scale(1) | 64 move 179,190 T434:434/T434:434 | 64 touchmove 1 T434:434/T434:434 | 82 CAM translate(-44px, -530px) scale(1) | 80 move 179,208 T434:434/T434:434 | 80 touchmove 1 T434:434/T434:434 | 99 CAM translate(-44px, -512px) scale(1) | 96 move 179,226 T434:434/T434:434 | 96 touchmove 1 T434:434/T434:434 | 114 CAM translate(-44px, -494px) scale(1) | 112 move 179,244 T434:434/T434:434 | 112 touchmove 1 T434:434/T434:434 | 131 CAM translate(-44px, -476px) scale(1) | 128 move 179,262 T434:434/T434:434 | 128 touchmove 1 T434:434/T434:434 | 152 CAM translate(-44px, -458px) scale(1) | 144 move 179,280 T434:434/T434:434 | 144 touchmove 1 T434:434/T434:434 | 171 CAM translate(-44px, -440px) scale(1) | 160 move 179,298 T434:434/T434:434 | 160 touchmove 1 T434:434/T434:434 | 187 CAM translate(-44px, -422px) scale(1) | 220 up 179,298 T434:434/T434:434 | 220 touchend 0 T434:434/T434:434
+near-fresh {"editing":true,"at":293,"line":30,"sel":"","y":-494,"vv":[44,384],"inner":718,"board":-44,"len":447,"caret":{"x":173,"y":192,"h":20,"top":102,"bottom":384},"got":{"was":[-422,293],"from":[180,306]}}
+  0 down 180,262 T434:280/T434:280 | 0 touchstart 1 T434:280/T434:280 | 16 move 180,248 T434:280/T434:280 | 16 touchmove 1 T434:280/T434:280 | 42 CAM translate(-44px, -436.333333px) scale(1) | 48 move 180,219 T434:280/T434:280 | 48 touchmove 1 T434:280/T434:280 | 59 CAM translate(-44px, -465.333333px) scale(1) | 80 move 180,190 T434:280/T434:280 | 80 touchmove 1 T434:280/T434:280 | 96 CAM translate(-44px, -494px) scale(1) | 140 up 180,190 T434:280/T434:280 | 140 touchend 0 T434:280/T434:280
+far-fresh {"editing":true,"at":293,"line":30,"sel":"","y":-434,"vv":[44,384],"inner":718,"board":-44,"len":447,"caret":{"x":173,"y":252,"h":20,"top":102,"bottom":384}}
+  0 down 179,88 T434:280/T434:280 | 0 touchstart 1 T434:280/T434:280 | 16 move 179,94 T434:280/T434:280 | 16 touchmove 1 T434:280/T434:280 | 48 move 179,106 T434:280/T434:280 | 48 touchmove 1 T434:280/T434:280 | 57 CAM translate(-44px, -476px) scale(1) | 64 move 179,112 T434:280/T434:280 | 64 touchmove 1 T434:280/T434:280 | 76 CAM translate(-44px, -470px) scale(1) | 80 move 179,118 T434:280/T434:280 | 80 touchmove 1 T434:280/T434:280 | 91 CAM translate(-44px, -464px) scale(1) | 96 move 179,124 T434:280/T434:280 | 96 touchmove 1 T434:280/T434:280 | 109 CAM translate(-44px, -458px) scale(1) | 112 move 179,130 T434:280/T434:280 | 112 touchmove 1 T434:280/T434:280 | 133 CAM translate(-44px, -452px) scale(1) | 144 move 179,142 T434:280/T434:280 | 144 touchmove 1 T434:280/T434:280 | 156 CAM translate(-44px, -440px) scale(1) | 160 move 179,148 T434:280/T434:280 | 160 touchmove 1 T434:280/T434:280 | 173 CAM translate(-44px, -434px) scale(1) | 220 up 179,148 T434:280/T434:280 | 220 touchend 0 T434:280/T434:280
+go: a touch aimed at 188,294 on the page never reached it, the visual viewport at 0,44
+near-after-key {"editing":true,"at":294,"line":30,"sel":"","y":-434,"vv":[44,384],"inner":718,"board":-44,"len":448,"caret":{"x":181,"y":252,"h":20,"top":102,"bottom":384},"got":{"was":[-434,294],"from":[188,294]}}
+  
+far-after-key {"editing":true,"at":294,"line":30,"sel":"","y":-374,"vv":[44,384],"inner":718,"board":-44,"len":448,"caret":{"x":181,"y":312,"h":20,"top":102,"bottom":384}}
+  0 down 179,88 T435:281/T435:281 | 0 touchstart 1 T435:281/T435:281 | 16 move 179,94 T435:281/T435:281 | 16 touchmove 1 T435:281/T435:281 | 32 move 179,100 T435:281/T435:281 | 32 touchmove 1 T435:281/T435:281 | 57 CAM translate(-44px, -422px) scale(1) | 64 move 179,112 T435:281/T435:281 | 64 touchmove 1 T435:281/T435:281 | 87 CAM translate(-44px, -410px) scale(1) | 80 move 179,118 T435:281/T435:281 | 80 touchmove 1 T435:281/T435:281 | 103 CAM translate(-44px, -404px) scale(1) | 96 move 179,124 T435:281/T435:281 | 96 touchmove 1 T435:281/T435:281 | 128 move 179,136 T435:281/T435:281 | 128 touchmove 1 T435:281/T435:281 | 137 CAM translate(-44px, -386px) scale(1) | 144 move 179,142 T435:281/T435:281 | 144 touchmove 1 T435:281/T435:281 | 155 CAM translate(-44px, -380px) scale(1) | 160 move 179,148 T435:281/T435:281 | 160 touchmove 1 T435:281/T435:281 | 178 CAM translate(-44px, -374px) scale(1) | 220 up 179,148 T435:281/T435:281 | 220 touchend 0 T435:281/T435:281
+selected line
+✖ probe (52415.355041ms)
+
+✖ failing tests:
+
+test at scenarios/fs-probe.e2e.ts:11:1
+✖ probe (52415.355041ms)
+  Error: a touch aimed at 180,274 on the page never reached it, the visual viewport at 0,44
+      at IosDevice.gesture (file:///Users/runner/work/breezy/breezy/scenarios/ios.ts:763:35)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async put (file:///Users/runner/work/breezy/breezy/scenarios/fs-probe.e2e.ts:54:84)
+      at async both (file:///Users/runner/work/breezy/breezy/scenarios/fs-probe.e2e.ts:61:41)
+      at async TestContext.<anonymous> (file:///Users/runner/work/breezy/breezy/scenarios/fs-probe.e2e.ts:64:44)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+exit 0 after 53 s, load { 10.07 16.72 72.51 }, 2026-12-27T18:32:27Z
