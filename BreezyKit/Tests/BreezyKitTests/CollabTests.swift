@@ -1076,6 +1076,19 @@ private let lower = [A: 72.0, B: 264, C: 336]
 
 private let (FAR, BELOW) = (id(0xf5), id(0xe6))
 
+@MainActor @Test func twoCardsHeldByTheLowerOneGoIntoTheLaneTogetherAboveACardAnotherWritesIn() async {
+  let t = await Two(more: [card(FAR, 960, 144, "far"), card(BELOW, 960, 216, "below")])
+  t.types(6)
+  t.canvas.selection = [FAR, BELOW]
+  // by the lower one onto the lane's first place, the other above the lane
+  t.canvas.press(at: Point(x: 1080, y: 240))
+  t.canvas.dragged(to: Point(x: 144, y: 72))
+  #expect(t.drawn == [FAR: -24, BELOW: 48, A: 216, B: 408, C: 480], "room for both")
+  t.canvas.release()
+  #expect(t.drawn == [FAR: 72, BELOW: 144, A: 216, B: 408, C: 480], "let go")
+  #expect(t.places == [FAR: 72, BELOW: 144, A: 216, B: 288, C: 360], "stored as without the other's lines")
+}
+
 /// The `n`th drag here that has nothing to do with the lines another adds, C standing at `cy`: C or a card far from the
 /// lane moved and let go where it was, or that card dragged farther.
 @MainActor private func drag(_ n: Int, _ t: Two, _ cy: Double) {

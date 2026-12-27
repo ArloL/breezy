@@ -305,8 +305,8 @@ export class App {
     return [b, (id) => tall.get(id) ?? this.heightOf(id)];
   }
 
-  /** The room a drag of cards `ids` by `lead` has, on the board as it began or as others left it since: among the cards as drawn,
-   * so that a card lands where it is let go. */
+  /** The room a drag of cards `ids` by `lead` has, on the board as it began or as others left it since: among the cards
+   * as drawn, so that a card lands where it is let go. */
   room(ids: ReadonlySet<string>, lead: string, heightOf = this.heightOf): R.Room {
     const b = this.model.start!, tall = this.tall();
     if (!tall.size) return { base: R.layout(b, ids), heightOf, lead };

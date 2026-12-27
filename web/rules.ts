@@ -498,9 +498,9 @@ export function makeRoom(b: Board, tall: ReadonlyMap<string, number>, heightOf: 
 }
 
 /** Ends a drag on a board drawn other than stored, for what others have in hand: on `shown`, the board as drawn with the
- * held where they are let go by `lead`, `tall` its heights. Each lands below the card of its lane it lands below there, on the
- * board as without what is only drawn, which is not this device's to store: the others as on `start`, the board the drag
- * began on, where a lane has the cards it had. */
+ * held where they are let go by `lead`, `tall` its heights. Each lands below the card of its lane it lands below there,
+ * on the board as without what is only drawn, which is not this device's to store: the others as on `start`, the board
+ * the drag began on, where a lane has the cards it had. */
 export function landDrawn(b: Board, ids: ReadonlySet<string>, shown: Board, tall: HeightOf, start: Board, heightOf: HeightOf, lead?: string) {
   settle(shown, tall, { held: ids, land: true, lead });
   const base = layout(start, ids), rect = (c: Card) => cardRect(c, tall(c.id));
