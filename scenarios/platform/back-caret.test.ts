@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { demo, doubleClick, editor, ENGINES, middleOf, still } from "./page.ts";
+import { back, demo, doubleClick, editor, ENGINES, middleOf, still } from "./page.ts";
 
 const open = demo();
 const ID = "c-hiring";
@@ -142,4 +142,53 @@ for (const engine of ENGINES) for (const shape of ["a text a line", "a text a li
     }
     await written(page, "back", 16);
   }, options));
+}
+
+const LONG = Array.from({ length: 400 }, (_, i) => ["please", "bring", "the", "minutes", "of", "January"][i % 6]).join(" ");
+
+/** Holds back every frame the page asks for while `held` is set, as a busy machine does; let go, they run in one frame,
+ * in the order they were asked for, each a callback of its own. */
+const holdsFrames = (page: Page) => page.addInitScript(() => {
+  const real = requestAnimationFrame.bind(window), cancel = cancelAnimationFrame.bind(window), waiting = new Map<number, FrameRequestCallback>();
+  let on = false, id = 0;
+  window.requestAnimationFrame = (f) => on ? (waiting.set(--id, f), id) : real(f);
+  window.cancelAnimationFrame = (n) => void (waiting.delete(n) || cancel(n));
+  Object.defineProperty(window, "held", { set(to: boolean) {
+    on = to;
+    if (on) return;
+    for (const f of waiting.values()) real(f);
+    waiting.clear();
+  } });
+});
+
+for (const engine of ENGINES) {
+  test(`at a computer a letter typed as a turn's last frame is drawn, the ones before it held up, leaves the caret in sight on a long card's back, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    await holdsFrames(page);
+    await page.reload();
+    await page.waitForSelector(`[data-id="${ID}"]`);
+    await still(page, 30_000);
+    await doubleClick(page, await middleOf(page, "hiring", ID));
+    await page.waitForSelector(".card.editing");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText(LONG);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".card.editing"));
+    await back(page);
+    await page.evaluate(() => void ((window as unknown as { held: boolean }).held = true));
+    await page.keyboard.type(" and the keys");
+    await page.waitForFunction(() => document.activeElement?.className === "notes", null, { polling: 50 });
+    // past the turn's spring
+    await page.waitForTimeout(1500);
+    const width = await page.evaluate(() => new Promise<number[]>((done) => {
+      const notes = document.activeElement as HTMLElement;
+      (window as unknown as { held: boolean }).held = false;
+      requestAnimationFrame(() => {
+        document.execCommand("insertText", false, "!");
+        const now = notes.offsetWidth;
+        setTimeout(() => done([now, notes.offsetWidth]), 500);
+      });
+    }));
+    await inView(page, "once turned");
+    assert.equal(width[0], width[1], "the back's text is not laid out at its own width as the turn ends");
+  }, { viewport: { width: 1280, height: 800 }, reducedMotion: "no-preference" }));
 }

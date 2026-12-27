@@ -594,6 +594,9 @@ export class View {
       const turn = t;
       animate(turn.p, to, fade ? { duration: 0.2, ease: "linear" } : CAMERA_SPRING).then(() => {
         if (turn.p.isAnimating() || this.turns.get(id) !== turn) return;
+        // laid out at its new size while it still counts as turning: after frames held up, a render in this same frame let
+        // the CSS ease its width from where it was last drawn, and the caret, read in a back still narrow, was panned to
+        void this.els.get(id)?.el.offsetWidth;
         this.turns.delete(id);
         turn.p.destroy();
         this.invalidate();
