@@ -9,12 +9,12 @@ final class EditorTextView: NSTextView {
   /// What its person chose in the context menu, for the next card's editor too: each edit has a new one.
   static let checkingKey = "BreezyCheckSpelling", correctingKey = "BreezyCorrectSpelling"
 
-  /// Marks misspellings unless told not to; corrects them as the Mac is set unless told otherwise, which AppKit does only
-  /// where it marks them.
+  /// Marks misspellings unless told not to. Corrects and capitalises only once chosen here, whatever the Mac is set to:
+  /// short notes turn into other words. AppKit corrects only where it marks.
   func spell() {
     let d = UserDefaults.standard
     isContinuousSpellCheckingEnabled = d.object(forKey: Self.checkingKey) as? Bool ?? true
-    if let on = d.object(forKey: Self.correctingKey) as? Bool { isAutomaticSpellingCorrectionEnabled = on }
+    isAutomaticSpellingCorrectionEnabled = d.object(forKey: Self.correctingKey) as? Bool ?? false
   }
 
   override func toggleContinuousSpellChecking(_ sender: Any?) {
