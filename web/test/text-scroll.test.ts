@@ -96,3 +96,17 @@ test("a card that fits above the keyboard is not scrolled", async () => {
   swipe(300, [-40, -40]);
   assert.equal(view.cam.y, y);
 });
+
+test("a finger scrolls the notes on a card's back too, to their last line and their first", async () => {
+  const { app, view, swipe, card } = await writing(3), a = view.area();
+  app.switchSide();
+  view.focused!.type(text(40));
+  await still(view);
+  const at = view.focused!.caret();
+  for (let i = 0; i < 10; i++) swipe(100, [150, 150]);
+  assert.equal(Math.round(card().top), a.top + 16);
+  for (let i = 0; i < 10; i++) swipe(400, [-150, -150]);
+  assert.equal(Math.round(card().bottom), a.bottom - 16);
+  assert.equal(view.focused!.caret(), at);
+  assert.ok(app.state.editing?.back);
+});
