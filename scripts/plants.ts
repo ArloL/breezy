@@ -74,10 +74,10 @@ export const PLANTS: Plant[] = [
     expect: /recolour shows on b .* WORSE/,
   },
   // the cards laid out at each move of the view, of which a zoom step makes more than one (328f000), and so drawn sharp on
-  // each step
+  // each step. In 5 turns, as one of 3 on the runner's fast spell widened the interval until the plant passed
   {
     plant: "layout-each-move", class: "B6", level: "L7", where: "bench",
-    command: ["scripts/bench-turns.sh", "3", "stress: zoom.cpu_ms"], expect: /stress: zoom\.cpu_ms .* WORSE/,
+    command: ["scripts/bench-turns.sh", "5", "stress: zoom.cpu_ms"], expect: /stress: zoom\.cpu_ms .* WORSE/,
   },
   // the Mac's SelfTest strokes, kept from the clean build and the planted one: the rules over what each drew
   { plant: "cross-fade", class: "B8", level: "L7", command: test("scripts/test/mac-plants.test.ts"), expect: /✖ nothing cross-fades as the cards change/ },
