@@ -265,7 +265,7 @@ const PAGE = `<script>
     return true;
   }
   // a card's front, without its back's text
-  const cardTexts = () => [...document.querySelectorAll(".cards > [data-id]")].map((c) => c.firstChild?.children[0]?.textContent.trim()).filter(Boolean);
+  const cardTexts = () => [...document.querySelectorAll(".cards > [data-id]")].map((c) => c.lastElementChild?.children[0]?.textContent.trim()).filter(Boolean);
   async function readCards() {
     if (!(await openCards())) return null;
     const texts = cardTexts();

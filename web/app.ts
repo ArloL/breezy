@@ -12,6 +12,7 @@ import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, editZoom, fitted } from "./place.ts";
 import { WayBack } from "./way-back.ts";
+import { LEGIBLE } from "./visit.ts";
 import { overlaid, tallOf, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
@@ -46,6 +47,8 @@ export interface State {
   taken: Map<string, Person>;
   /** The colour of whoever else has each item selected. */
   seen: Map<string, string>;
+  /** The cards marked as new. */
+  fresh: ReadonlySet<string>;
 }
 
 /** A search match. */
@@ -112,7 +115,7 @@ export class App {
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
-    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
+    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map(), fresh: new Set() };
     this.model = new Model(board);
     this.model.restack = (b) => this.stack(b);
     this.view = ports.view(this);
@@ -141,6 +144,7 @@ export class App {
       this.frames.wake();
       this.ui.updateZoom();
       this.ui.lanePassed();
+      this.space?.panned?.();
       this.presence.place();
       if (this.state.turned) this.view.invalidate();
       // one who comes back to a lane from another means that lane
@@ -1000,6 +1004,19 @@ export class App {
       this.view.centreOn({ ...R.laneRect(l), w: part(l.w, a.right - a.left, 0), h: part(l.h, a.bottom - a.top, 32) });
     }
     this.view.invalidate();
+  }
+
+  /** Glides to card `id`, in the middle of what shows, or its top if there is no room for all of it; in to 100 % from too
+   * far out to read it. */
+  goTo(id: string) {
+    const { view } = this, c = this.placed(id);
+    if (!c) return;
+    const { x, y, zoom } = view.camera.goal(), z = zoom < LEGIBLE ? 1 : zoom, r = view.rectOf(c, z), a = view.area(), m = view.centre();
+    const to = { zoom: z, x: m.x - (r.x + r.w / 2) * z, y: r.h * z + 32 > a.bottom - a.top ? a.top + 16 - r.y * z : m.y - (r.y + r.h / 2) * z }, by = z / zoom;
+    this.flight.note("decision", "reveal", { path: "new", pan: [Math.round(to.x - x), Math.round(to.y - y)], zoom: Math.round(z * 100) / 100 });
+    if (z === zoom) view.setCamera(to, true);
+    // about the one point that stands still
+    else view.zoomAround({ x: (to.x - by * x) / (1 - by), y: (to.y - by * y) / (1 - by) }, z, true);
   }
 
   /** Shows no match, and turns back what Find turned. */

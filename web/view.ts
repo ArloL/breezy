@@ -117,6 +117,9 @@ export class View {
   ready: boolean;
   area: () => Area;
   onCamera: () => void;
+  /** The marks of new cards, and the zoom they are drawn for: as large at any. */
+  private readonly tags: HTMLCollectionOf<Element>;
+  private tagZoom = 1;
   onRender: () => void;
   shown: () => Board;
   heightOf: HeightOf;
@@ -127,6 +130,7 @@ export class View {
     this.state = state;
     this.lanesEl = root.querySelector<HTMLElement>(".lanes")!;
     this.cardsEl = root.querySelector<HTMLElement>(".cards")!;
+    this.tags = this.cardsEl.getElementsByClassName("new-tag");
     this.marqueeEl = root.querySelector<HTMLElement>(".marquee")!;
     const m = document.querySelector<HTMLElement>(".measure")!;
     m.innerHTML = `<div class="card">${SHEET}</div><div class="card turned">${SHEET}</div>`;
@@ -237,8 +241,14 @@ export class View {
 
   apply(cam: Cam) {
     this.surface.apply(cam);
+    if (cam.zoom !== this.tagZoom) this.sizeTags(cam.zoom);
     this.drawGrid();
     this.onCamera();
+  }
+
+  private sizeTags(zoom: number) {
+    this.tagZoom = zoom;
+    for (const t of this.tags) (t as HTMLElement).style.scale = String(1 / zoom);
   }
 
   /** The view's size came or changed: the board takes in what shows. A board opened from
@@ -471,7 +481,7 @@ export class View {
     const who = s.taken.get(c.id);
     const mark = who?.colour ?? s.seen.get(c.id) ?? "";
     const flags = ["card", c.notes && "notes", turned && "turned", t && "turning", s.selection.has(c.id) && "selected", s.held.has(c.id) && "held",
-      s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen"].filter(Boolean).join(" ");
+      s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen", s.fresh.has(c.id) && "new"].filter(Boolean).join(" ");
     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
     const e = this.element(c.id, this.cardsEl, SHEET);
     // what the other person holds lies over the resting cards as on their screen (#647), under what is lifted here
@@ -490,7 +500,13 @@ export class View {
     // the search's hit and the card being edited, which grows over those below, are drawn over the resting cards on this screen
     // alone, whatever their place in the board's order, the edit on top; what is lifted, turned or dropped and moving stays over both (policy.ts's hitTest, as `front`)
     el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : editing ? 850000 : s.found === c.id ? 800000 : i);
-    const sheet = el.firstChild as Element;
+    const sheet = el.lastElementChild!, tag = el.firstElementChild!;
+    if (tag !== sheet && !s.fresh.has(c.id)) tag.remove();
+    else if (tag === sheet && s.fresh.has(c.id)) {
+      // first, for a screen reader to say before the card
+      el.prepend(Object.assign(document.createElement("span"), { className: "new-tag", textContent: "New" }));
+      this.sizeTags(this.cam.zoom);
+    }
     sheet.className = `sheet c${c.color}`;
     const [front, back, ear] = sheet.children as HTMLCollectionOf<HTMLElement>;
     // each face at its own size while the sheet grows or shrinks between them, cross-fading
