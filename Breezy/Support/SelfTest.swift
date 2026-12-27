@@ -45,6 +45,7 @@ enum SelfTest {
     case "inactive-ring": MainActor.assumeIsolated { inactiveRing(d) }
     case "spelling": MainActor.assumeIsolated { spelling(d) }
     case "text-menus": MainActor.assumeIsolated { textMenus(d) }
+    case "delete-return": MainActor.assumeIsolated { deleteReturn(d) }
     case "reopens": MainActor.assumeIsolated { reopens(d) }
     case "board-swap": MainActor.assumeIsolated { boardSwap(d) }
     case "two-windows": MainActor.assumeIsolated { twoWindows(d) }
@@ -4632,5 +4633,48 @@ extension SelfTest {
     d.canvas.endEditing()
     check(d.board.card("a")?.text == "MINE", "Make Upper Case left “\(d.board.card("a")?.text ?? "")”")
     done(nil)
+  }
+
+  /// Return confirms Delete board and Leave Space, which their person chose, and ⌫, again or held down, does not.
+  @MainActor fileprivate static func deleteReturn(_ d: Driver) {
+    let name = "delete-return", list = d.wc.list, mine = d.wc.boardID!
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    func press(_ w: NSWindow, _ chars: String, _ code: UInt16, again: Bool = false) -> Bool {
+      w.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: w.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: again, keyCode: code)!)
+    }
+    func there() -> Bool { Library.shared.spaces.local.store.boards.contains { $0.id == mine } }
+    d.wc.listShown = true
+    d.later(0.5) { MainActor.assumeIsolated {
+      list.delete(nil)
+      guard let sheet = d.window.attachedSheet else { finish(name, "Delete asked nothing") }
+      check(!press(sheet, "\u{7f}", 51) && !press(sheet, "\u{7f}", 51, again: true) && d.window.attachedSheet === sheet && there(), "⌫ answered the question")
+      check(press(sheet, "\u{1b}", 53), "Esc is not taken")
+      d.later(0.5) { MainActor.assumeIsolated {
+        check(d.window.attachedSheet == nil && there(), "Esc did not cancel")
+        list.delete(nil)
+        guard let sheet = d.window.attachedSheet else { finish(name, "Delete asked nothing again") }
+        check(press(sheet, "\r", 36), "Return is not taken by Delete board")
+        d.later(0.5) { MainActor.assumeIsolated {
+          check(!there(), "Return did not delete the board")
+          let space = Library.shared.spaces.join(Invite(server: "http://localhost:9/sync.php", space: newID(), secret: newID(), name: "Home"))
+          let item = NSMenuItem(title: "Leave Space…", action: #selector(AppDelegate.leaveSpace(_:)), keyEquivalent: "")
+          item.representedObject = space
+          var taken: Bool?
+          let answer = Timer(timeInterval: 0.5, repeats: false) { _ in
+            MainActor.assumeIsolated {
+              guard let w = NSApp.modalWindow else { return }
+              taken = press(w, "\r", 36)
+              if taken != true { NSApp.abortModal() }
+            }
+          }
+          RunLoop.main.add(answer, forMode: .common)
+          NSApp.sendAction(item.action!, to: NSApp.delegate, from: item)
+          check(taken == true, "Return is not taken by Leave Space")
+          check(!Library.shared.spaces.groups.contains { $0 === space }, "Return did not leave the space")
+          finish(name, nil)
+        } }
+      } }
+    } }
   }
 }

@@ -78,6 +78,15 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS text-menus")
   }
 
+  /// The app's own check that Return confirms what was chosen, and that ⌫ does not.
+  func testReturnConfirmsADeletedBoard() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
+         ["-BreezySelfTest", "delete-return", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS delete-return")
+  }
+
   func testDraggingACardIntoALaneStacksIt() {
     open(#"""
     {"format": 1,
