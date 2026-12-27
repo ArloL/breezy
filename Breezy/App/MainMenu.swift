@@ -5,6 +5,7 @@ import Sparkle
 enum MainMenu {
   static func make() -> NSMenu {
     let main = MenuBar()
+    let services = submenu("Services", [])
     let app = submenu("Breezy", [
       item("About Breezy", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       updates(),
@@ -16,12 +17,15 @@ enum MainMenu {
       item("Rename Space…", #selector(AppDelegate.renameSpace(_:))),
       item("Leave Space…", #selector(AppDelegate.leaveSpace(_:))),
       .separator(),
+      services,
+      .separator(),
       item("Hide Breezy", #selector(NSApplication.hide(_:)), "h"),
       item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
       item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
       .separator(),
       item("Quit Breezy", #selector(NSApplication.terminate(_:)), "q"),
     ])
+    NSApp.servicesMenu = services.submenu
     app.submenu?.delegate = SyncMenu.shared
     main.addItem(app)
     main.addItem(submenu("File", [
