@@ -1194,15 +1194,21 @@ extension SelfTest {
 }
 
 extension SelfTest {
-  /// A start or a click in the Dock with no window brings the board shown last, or with it gone a window without one, whose
+  /// A click in the Dock brings back the only window from there. A start or that click with no window brings the board shown last, or with it gone a window without one, whose
   /// commands are off but for ⌘N. The Boards window of builds before the sidebar, and a window without a board, are left out
   /// of what the next start brings back.
   @MainActor fileprivate static func boardsBack(_ d: Driver) {
     let name = "boards-back"
     guard let restorer = d.window.restorationClass, let id = d.wc.boardID else { finish(name, "the window has nothing to bring it back") }
     let lib = Library.shared!, store = lib.spaces.local.store
+    /// The Dock's own event, so that AppKit says whether there are windows, and does its part.
+    func click() {
+      let e = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+        targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+      do { try e.sendEvent(options: .noReply, timeout: 1) } catch { finish(name, "no click in the Dock: \(error)") }
+    }
     func dock() -> BoardWindowController {
-      _ = NSApp.delegate!.applicationShouldHandleReopen!(NSApp, hasVisibleWindows: false)
+      click()
       let all = NSApp.windows.compactMap { $0.windowController as? BoardWindowController }.filter { $0.window!.isVisible }
       guard all.count == 1 else { finish(name, "the Dock’s click with no window left \(all.count)") }
       return all[0]
@@ -1215,28 +1221,39 @@ extension SelfTest {
         if let window { finish(name, "brought back \(window.title)") }
       }
     }
-    d.wc.close()
-    d.later { MainActor.assumeIsolated {
-      let back = dock()
-      if back.boardID != id { finish(name, "the Dock’s click brought \(back.boardID ?? "no board"), not the one shown last") }
-      back.close()
-      store.deleteBoard(id)
-      d.later { MainActor.assumeIsolated {
-        let empty = dock(), e = Driver(empty)
-        if empty.boardID != nil || !empty.listShown { finish(name, "with the board shown last gone, the window shows \(empty.window!.title), its list \(empty.listShown)") }
-        for (key, mods) in [("f", NSEvent.ModifierFlags.command), ("+", .command), ("0", .command), ("l", [.command, .option])] where e.enabled(key, mods: mods) {
-          finish(name, "⌘\(key) is on without a board")
-        }
-        if empty.window!.toolbar!.items.first(where: { $0.itemIdentifier == .newLane })!.isEnabled { finish(name, "New Lane is on without a board") }
-        d.later(0.5) { MainActor.assumeIsolated {
-          shot(e, "no-board")
-          (NSApp.delegate as! AppDelegate).newBoard(nil)
-          if dock() !== empty || empty.boardID == nil || empty.boardID != store.boards.first?.id { finish(name, "⌘N did not show the new board in the window without one") }
-          if (empty.window!.firstResponder as? NSTextView)?.string != "New Board" { finish(name, "a new board’s name is not ready to be typed") }
-          finish(name, nil)
-        } }
+    d.window.miniaturize(nil)
+    d.later(1.5) { MainActor.assumeIsolated {
+      if !d.window.isMiniaturized { finish(name, "the window does not go to the Dock") }
+      click()
+      d.later(1.5) { MainActor.assumeIsolated {
+        if d.window.isMiniaturized || !d.window.isVisible { finish(name, "the Dock’s click left the only window there") }
+        closed()
       } }
     } }
+    func closed() {
+      d.wc.close()
+      d.later { MainActor.assumeIsolated {
+        let back = dock()
+        if back.boardID != id { finish(name, "the Dock’s click brought \(back.boardID ?? "no board"), not the one shown last") }
+        back.close()
+        store.deleteBoard(id)
+        d.later { MainActor.assumeIsolated {
+          let empty = dock(), e = Driver(empty)
+          if empty.boardID != nil || !empty.listShown { finish(name, "with the board shown last gone, the window shows \(empty.window!.title), its list \(empty.listShown)") }
+          for (key, mods) in [("f", NSEvent.ModifierFlags.command), ("+", .command), ("0", .command), ("l", [.command, .option])] where e.enabled(key, mods: mods) {
+            finish(name, "⌘\(key) is on without a board")
+          }
+          if empty.window!.toolbar!.items.first(where: { $0.itemIdentifier == .newLane })!.isEnabled { finish(name, "New Lane is on without a board") }
+          d.later(0.5) { MainActor.assumeIsolated {
+            shot(e, "no-board")
+            (NSApp.delegate as! AppDelegate).newBoard(nil)
+            if dock() !== empty || empty.boardID == nil || empty.boardID != store.boards.first?.id { finish(name, "⌘N did not show the new board in the window without one") }
+            if (empty.window!.firstResponder as? NSTextView)?.string != "New Board" { finish(name, "a new board’s name is not ready to be typed") }
+            finish(name, nil)
+          } }
+        } }
+      } }
+    }
   }
 
   /// A board closed and opened again shows what was in the middle of its window in the middle, at the zoom it had, also

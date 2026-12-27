@@ -36,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     if !flag { Library.shared.showWindow() }
-    return false
+    // a window in the Dock counts as visible: AppKit brings it back
+    return flag
   }
 
   func applicationWillTerminate(_ notification: Notification) { Library.shared.quit() }
