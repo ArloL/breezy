@@ -66,17 +66,34 @@ export function loadState(key: string): Promise<unknown> {
   }));
 }
 
-function change(d: IDBDatabase, apply: (s: IDBObjectStore) => void, { commit = true } = {}): Promise<void> {
+/** `apply` in a transaction, all of it or nothing. What it does in a request's handler goes through `step`: thrown there,
+ * an error would reach the page's `error` event, and the caller only word of an abort. */
+function change(d: IDBDatabase, apply: (s: IDBObjectStore, step: (run: () => void) => void) => void, { commit = true } = {}): Promise<void> {
   return new Promise((resolve, reject) => {
     const t = d.transaction("state", "readwrite");
-    apply(t.objectStore("state"));
-    // now, not after this task: Safari on iOS freezes a page hidden into its back-forward cache before then, and a
-    // transaction never committed keeps every other page of the site from reading the store
-    if (commit) t.commit();
+    const step = (run: () => void) => {
+      try {
+        run();
+      } catch (error) {
+        reject(error);
+        // or what was asked for before it is committed
+        try {
+          t.abort();
+        } catch {
+          // it ended by itself
+        }
+      }
+    };
     t.oncomplete = () => resolve();
     // Safari on iOS fails one the page froze before with no error
     t.onerror = () => reject(t.error ?? new Error("transaction failed"));
     t.onabort = () => reject(t.error ?? new Error("transaction aborted"));
+    step(() => {
+      apply(t.objectStore("state"), step);
+      // now, not after this task: Safari on iOS freezes a page hidden into its back-forward cache before then, and a
+      // transaction never committed keeps every other page of the site from reading the store
+      if (commit) t.commit();
+    });
   });
 }
 
@@ -113,16 +130,16 @@ export class NotOwner extends Error {
 export async function takeBoards(id: string, held: () => Promise<boolean>): Promise<void> {
   me = id;
   let has: boolean | undefined;
-  await attempt((d) => change(d, (s) => {
+  await attempt((d) => change(d, (s, step) => {
     const owner = s.get("owner");
-    const wait = () => {
+    const wait = () => step(() => {
       if (has === undefined) return void (s.get("owner").onsuccess = wait);
       if (!has) return;
       const was: unknown = owner.result;
       if (typeof was === "string" && was !== id) for (const n of [0, 1]) s.put(true, turnOf(was, n));
       for (const n of [0, 1]) s.delete(turnOf(id, n));
       s.put(id, "owner");
-    };
+    });
     owner.onsuccess = () => {
       held().then((yes) => (has = yes), () => (has = false));
       wait();
@@ -188,14 +205,14 @@ async function asOwner(apply: (s: IDBObjectStore) => void): Promise<void> {
   } catch {
     // once more on a reopened database; what failed may have been written all the same, its turn too, so `owner` says
     let refused = false;
-    return attempt((d) => change(d, (s) => {
+    return attempt((d) => change(d, (s, step) => {
       if (!id) return apply(s);
       const owner = s.get("owner");
-      owner.onsuccess = () => {
+      owner.onsuccess = () => step(() => {
         if ((refused = owner.result !== id)) return;
         for (const n of [0, 1]) s.delete(turnOf(id, n));
         apply(s);
-      };
+      });
     }, { commit: !id })).then(() => {
       if (refused) throw new NotOwner();
     });
