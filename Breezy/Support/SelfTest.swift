@@ -2469,7 +2469,8 @@ extension SelfTest {
 
   /// What someone else added while the app was closed is marked on the board, as large at any zoom, counted in the list
   /// and led to by the button at the board's foot; a card is seen after a second in view, in the window with the keys,
-  /// and is new in no other window then, but stays marked there until one selects it or leaves the app.
+  /// and is new in no other window then, but stays marked there until one selects it or leaves the app. One that comes to
+  /// a window without the keys is marked still once seen there.
   @MainActor fileprivate static func newCards(_ d: Driver) {
     let name = "new-cards"
     skipUnlessVisible(name, d)
@@ -2477,7 +2478,7 @@ extension SelfTest {
     var key: NSWindow? = d.window
     let method = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!
     method_setImplementation(method, imp_implementationWithBlock({ $0 === key } as @convention(block) (AnyObject) -> Bool))
-    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID()
+    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID(), came = newID()
     let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Here before")]))
     let other = store.createBoard(title: "Other")
     func add(_ card: String, _ x: Double, _ y: Double, to board: String) -> Incoming {
@@ -2526,11 +2527,26 @@ extension SelfTest {
         check("the other window, without the keys", b, marked: [far, last], button: "1 new", row: "2 new")
         key = second.window
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: second.window)
+        // the visits are caught up with what was there once a sync has ended
+        HeldServer.answers = true
+        Library.shared.spaces.retryAll(changed: true)
       }),
       (1.6, {
         check("the other window, with the keys", b, marked: [far, last], button: "1 new", row: "1 new")
         check("what was seen in the other window", a, marked: [near, last], button: "1 new", row: "1 new")
+        if space.engine.lastSynced == nil { finish(name, "no sync has ended") }
+        store.merge([add(came, 280, 240, to: id)])
+        Library.shared.changed(space, [id], remote: true)
+      }),
+      (0.5, {
+        check("a card for the window without the keys", a, marked: [near, last, came], button: "1 new", row: "2 new")
         key = first.window
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: first.window)
+      }),
+      (1.6, {
+        check("seen on going to the window", a, marked: [near, last, came], button: "1 new", row: "1 new")
+        a.canvas.selection = [came]
+        a.canvas.selection = []
         a.wc.board?.place(origin: NSPoint(x: -200, y: -200), zoom: 0.6)
         a.canvas.layoutCards()
         let t = tag(a, near) ?? .zero
