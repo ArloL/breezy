@@ -77,6 +77,8 @@ export class UI {
       // and by keys, whose click says 0, a list's menus' entries
       if (b.closest(".menu.board, .menu.space")) b.addEventListener("click", (e) => e.detail || this.act(b.dataset.act, b));
     }
+    // a finger leaves :hover on what it touched
+    for (const type of ["pointerdown", "pointermove"] as const) addEventListener(type, (e) => document.body.toggleAttribute("data-touch", e.pointerType === "touch"), { capture: true, passive: true });
     // a finger's would bring up a keyboard
     this.firstKey = new FirstKey(() => app.chosen === "card" && !app.typing && !app.touching && !this.phone() && this.$("#sheet").hidden && document.body.dataset.screen === "board", (text) => {
       app.writeOn();

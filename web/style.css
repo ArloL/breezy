@@ -21,6 +21,7 @@
   --glass-shine: rgb(255 255 255 / 0.9);
   --lift: 0 8px 24px rgb(43 42 39 / 0.12), 0 1px 3px rgb(43 42 39 / 0.08);
   --press: rgb(43 42 39 / 0.08);
+  --press-on: rgb(43 42 39 / 0.16);
   --c1: #f8eca2;
   --c2: #f5d2ca;
   --c3: #cfe0ee;
@@ -57,6 +58,7 @@
     --glass-shine: rgb(255 255 255 / 0.08);
     --lift: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
     --press: rgb(233 230 223 / 0.12);
+    --press-on: rgb(233 230 223 / 0.22);
     --c1: #4f4628;
     --c2: #553a35;
     --c3: #2f4152;
@@ -448,7 +450,6 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
 [data-drawer] .boards-list li { border-top: 0; border-radius: 8px; }
 [data-drawer] .boards-list :is(.open, .new) { height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; }
 [data-drawer] .boards-list .new { font-weight: 500; }
-[data-drawer] .boards-list li:hover { background: var(--press); }
 [data-drawer] .boards-list li:has([aria-current]) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 [data-drawer] .boards-list [aria-current] { font-weight: 600; }
 [data-drawer] .boards-list .person { box-shadow: none; }
@@ -487,3 +488,20 @@ body:not([data-screen="boards"], [data-drawer="open"], [data-sliding]) #boards {
 }
 .boards-list .people { gap: 2px; }
 .boards-list .person { width: calc(22px * var(--text)); height: calc(22px * var(--text)); border-radius: calc(11px * var(--text)); font-size: calc(10px * var(--text)); line-height: calc(22px * var(--text)); }
+
+/* Under a mouse, in the press's colour, and darker while pressed. A touchscreen beside a mouse leaves :hover on what was
+   touched: not while a finger is what points (ui.ts). */
+@media (hover: hover) {
+  .plus, .sheet-card button, .boards-list button, .edit, #keys button { transition: background-color 0.15s; }
+  body:not([data-touch]) {
+    & :is(.pill, .selection, .menu) button:enabled:hover, & #find > button:enabled:hover, & :is(#keys, .boards-list) button:hover, & .edit:hover { background-color: var(--press); }
+    & .menu button.hot:hover, & :is(.sheet-buttons, .sheet-choices) button:hover { background-color: var(--press-on); }
+    & .plus:not(.pressed):hover, & .sheet-buttons .strong:hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+    & #top .offline:hover { background-image: linear-gradient(var(--press), var(--press)); }
+    & #find .clear:hover svg { fill: var(--ink2); }
+    /* the whole row, its dots once more */
+    &[data-drawer] .boards-list li:not(:has([aria-current])):hover { background: var(--press); }
+    &[data-drawer] .boards-list :is(.open, .new):hover { background: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .plus, .sheet-card button, .boards-list button, .edit, #keys button { transition: none; } }
