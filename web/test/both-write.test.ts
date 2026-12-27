@@ -29,7 +29,8 @@ interface BothWrite {
   loose?: number;
   /** Not held to drawing one order at each rest. */
   apart?: boolean;
-  /** Held to drawing no card on another at each rest, others' unfinished cards among them. */
+  /** Held to drawing no card on another at each rest, others' unfinished cards among them, and what the
+   * people of the steps see to staying at an edit's end. */
   clear?: boolean;
 }
 
@@ -76,8 +77,9 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
     };
     let version = 1, cardsOf: Set<string>[] = [];
     const drawn = (o: ReturnType<typeof device>) => [...o.app.view.shown().cards].filter((x) => cardsOf.every((s) => s.has(x.id))).sort((p, q) => p.y - q.y).map((x) => name(x.id)).join(" ");
+    const writers = Object.entries(all).filter(([n]) => c.steps.some((s) => s[0] === n)).map(([, o]) => o);
     for (const step of c.steps) {
-      const d = all[step[0]!]!;
+      const d = all[step[0]!]!, before = writers.map((o) => column(o.app.view.shown()));
       // `then`: at once
       for (const one of step.slice(2).split(" then ")) {
         const [, what, on = "", rest = ""] = /^(\w+) ?(\w*) ?(.*)$/.exec(one)!, card = names.get(on) ?? on, [, y, text] = /^(\d*) ?(.*)$/.exec(rest)!;
@@ -110,6 +112,8 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
         for (const p of sent) o.store.accepted(p.id, p.version, p.record);
         for (const x of Object.values(all)) if (x !== o) x.store.merge(sent), x.binding.pull();
       }
+      const stays = () => c.clear && step.endsWith(" done") && assert.deepEqual(writers.map((o) => column(o.app.view.shown())), before, `nothing jumps at "${step}"`);
+      stays();
       // let go after the push, as in the app
       for (const o of Object.values(all)) o.pulled();
       for (const o of Object.values(all)) [...o.holds].filter((x) => !o.inHand().includes(x)).forEach((x) => o.holds.delete(x));
@@ -117,6 +121,7 @@ for (const c of fixture("both-write.json") as BothWrite[]) {
       // but under a drag, which floats over them
       for (const [n, o] of Object.entries(all)) o.app.state.held.size || clear(o.model.board, `${n} after "${step}"`);
       if (c.clear) for (const [n, o] of Object.entries(all)) clear(o.app.view.shown(), `${n} draws after "${step}"`);
+      stays();
       // at each rest all draw one order (#694)
       if (c.apart || Object.values(all).some((o) => o.app.state.held.size) || Object.values(all).filter((o) => o.model.inGesture).length > 1) continue;
       // of the cards all have: one made and done at once in a step is not sent before its end

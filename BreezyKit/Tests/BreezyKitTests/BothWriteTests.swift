@@ -11,7 +11,8 @@ private struct BothWrite: Decodable, CustomTestStringConvertible {
   var to: Double?
   var loose: Double?
   var apart: Bool?
-  /// Held to drawing no card on another at each rest, others' unfinished cards among them.
+  /// Held to drawing no card on another at each rest, others' unfinished cards among them, and what the
+  /// people of the steps see to staying at an edit's end.
   var clear: Bool?
   var testDescription: String { name }
 }
@@ -111,8 +112,9 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
     let cs = column(b)
     for (above, c) in zip(cs, cs.dropFirst()) { #expect(c.y >= above.y + height(above), what) }
   }
+  let writers = zip(["A", "B", "C"], all).filter { n, _ in c.steps.contains { $0.hasPrefix(n) } }.map(\.1)
   for step in c.steps {
-    let d = all[["A", "B", "C"].firstIndex(of: String(step.prefix(1)))!]
+    let d = all[["A", "B", "C"].firstIndex(of: String(step.prefix(1)))!], before = writers.map { column($0.canvas.drawn()) }
     // `then`: at once, before anything is written
     for one in step.dropFirst(2).components(separatedBy: " then ") {
       let w = one.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
@@ -158,6 +160,10 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
         x.binding.pull()
       }
     }
+    func stays() {
+      if c.clear == true, step.hasSuffix(" done") { #expect(writers.map { column($0.canvas.drawn()) } == before, "nothing jumps at \(step)") }
+    }
+    stays()
     // let go after the push, as in the app
     for o in all { o.pulled() }
     for o in all { o.holds.formIntersection(o.inHand) }
@@ -165,6 +171,7 @@ private func whatPeopleWritingInOneLaneWroteIsAllKeptAndTheirBoardsEndTheSame(c:
     // but under a drag, which floats over them
     for o in all where o.canvas.held.ids.isEmpty { clear(o.model.board, "after \(step)") }
     if c.clear == true { for o in all { clear(o.canvas.drawn(), "drawn after \(step)") } }
+    stays()
     // at each rest all draw one order, of the cards all have (#694)
     if c.apart == true || all.contains(where: { !$0.canvas.held.ids.isEmpty }) || all.filter(\.model.inGesture).count > 1 { continue }
     let drawn = all.map { $0.canvas.drawn().cards }, common = drawn.dropFirst().reduce(Set(drawn[0].map(\.id))) { $0.intersection($1.map(\.id)) }
