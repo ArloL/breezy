@@ -31,6 +31,11 @@ public struct LanePlace {
   var after: [String]?
 }
 
+/// Where the card written in or selected has the next one go: in its lane, or below where it stands loose.
+public enum NextPlace {
+  case lane(LanePlace), below(Rect)
+}
+
 extension Board {
   /// A new card at the grid point nearest (`x`, `y`), but across no lane's edge: fully inside the lane the pointer, at `px`,
   /// is in; one that would reach over a lane beside the pointer goes flush beside that, or into it where it finds no room,
@@ -182,6 +187,17 @@ extension Board {
     if let l = lanes.first(where: { $0.rect.takes(at) })
       ?? lanes.filter({ $0.rect.intersects(at) }).min(by: { (off($0), $0.x) < (off($1), $1.x) }) { return (l.column(for: at), l.y + l.h - at.h) }
     return openSpot(w: at.w, h: Metrics.newCardRoom, near: x, y, heightOf: heightOf)
+  }
+
+  /// The first place from `r` down with `newCardRoom`, a grid from every card and lane: `r`'s own if its card is gone. As
+  /// the web's + goes below the last card made.
+  func spot(below r: Rect, heightOf: HeightOf) -> (x: Double, y: Double) {
+    let g = Metrics.grid, taken = rects(heightOf)
+    var y = r.y
+    while let t = taken.first(where: { $0.intersects(Rect(x: r.x, y: y - g, w: Metrics.cardWidth, h: Metrics.newCardRoom + 2 * g)) }) {
+      y = ((t.y + t.h + g) / g).rounded(.up) * g
+    }
+    return (r.x, y)
   }
 
   /// Where card `copy`, which keeps what was typed into card `id`, goes, so that both can be read: in a lane right below

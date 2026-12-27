@@ -65,30 +65,36 @@ func newCardsNeverComeToLieOnOneAnotherAsTheyAreWritten(lines: [Int]) {
   let canvas: CanvasCore
   var writing: String?
   var theirs: [String: LiveFields] = [:]
-  let view = Rect(x: 0, y: 0, w: 960, h: 720)
+  var view = Rect(x: 0, y: 0, w: 960, h: 720)
+  var heights: [String: Double] = [:]
 
   init(_ cards: [Card], lanes: [Lane] = [lane("l", 24, 0, 288, 384), lane("m", 336, 0, 288, 384), lane("r", 648, 0, 288, 384)]) {
     canvas = CanvasCore(model: BoardModel(board: board(cards, lanes)))
-    canvas.heightOf = h48
+    canvas.heightOf = { [unowned self] in tall($0) }
     canvas.tallOf = { _ in 48 }
-    canvas.drawnRect = { $0.rect(height: 48) }
+    canvas.drawnRect = { [unowned self] in $0.rect(height: tall($0.id)) }
     canvas.overlay = { [unowned self] in theirs }
   }
 
-  func write(_ text: String) { canvas.model.type(writing!, text, depth: 1, stepped: false, heightOf: h48) }
+  func tall(_ id: String) -> Double { heights[id] ?? 48 }
+
+  func write(_ text: String) {
+    heights[writing!] = Double(text.split(separator: "\n", omittingEmptySubsequences: false).count + 1) * Metrics.grid
+    canvas.model.type(writing!, text, depth: 1, stepped: false, heightOf: tall)
+  }
 
   func done() {
-    if let id = writing { canvas.model.endTyping(id, "New Card", heightOf: h48) }
+    if let id = writing { canvas.model.endTyping(id, "New Card", heightOf: tall) }
     writing = nil
   }
 
   @discardableResult func next(_ text: String = "", meanwhile: (inout Board) -> Void = { _ in }) -> String {
-    let place = canvas.lanePlace(writing: writing, in: view)
+    let place = canvas.nextPlace(writing: writing, in: view)
     done()
     var b = canvas.board
     meanwhile(&b)
     canvas.model.applyRemote(b)
-    let id = canvas.placeCard(below: place, near: Point(x: 480, y: 360), shownHeight: h48)
+    let id = canvas.placeCard(below: place, near: Point(x: 480, y: 360), shownHeight: tall)
     canvas.selection = [id]
     canvas.model.beginTyping()
     writing = id
@@ -242,4 +248,58 @@ private let three = [card("a", 48, 72, "a"), card("b", 48, 144, "b"), card("c", 
     let id = s.next()
     #expect(s.canvas.board.card(id)?.x == 360, "the lane at \(x)")
   }
+}
+
+/// Of `n` lines, the first `n` itself.
+private func lines(_ n: Int) -> String { (["\(n)"] + Array(repeating: "more", count: n - 1)).joined(separator: "\n") }
+
+@MainActor @Test(arguments: [[1, 2, 3, 4, 5, 6], [7, 6, 5, 4, 3, 2], [1, 7, 2, 6, 3, 5]], [false, true])
+func looseCardsStandInTheOrderTypedEachBelowTheLastAndAnUndoStep(order: [Int], esc: Bool) {
+  let s = Series([], lanes: [])
+  // the app's follows what one writes
+  s.view.h = 2000
+  for n in order {
+    s.next(lines(n))
+    if esc { s.done() }
+  }
+  s.done()
+  let cards = s.canvas.board.cards.sorted { $0.y < $1.y }
+  #expect(cards.map(\.text) == order.map(lines) && Set(cards.map(\.x)).count == 1)
+  for (a, b) in zip(cards, cards.dropFirst()) { #expect(b.y - a.y - s.tall(a.id) == Metrics.grid) }
+  for _ in order { s.canvas.model.undoManager.undo() }
+  #expect(!s.canvas.model.undoManager.canUndo && s.canvas.board.cards.isEmpty)
+}
+
+@MainActor @Test func aNewCardGoesBelowTheLooseOneSelectedPastWhatLeavesNoRoomForSevenLines() {
+  let a = card("a", 360, 96, "a")
+  for (below, want) in [(336.0, 408.0), (384, 168)] {
+    let s = Series([a, card("b", 360, below, "b")], lanes: [])
+    s.canvas.selection = ["a"]
+    let id = s.next()
+    #expect(s.canvas.board.card(id).map { [$0.x, $0.y] } == [360, want], "the other at \(below)")
+  }
+  // a lane in the way, and what the other is writing
+  let s = Series([a], lanes: [lane("l", 336, 240, 288, 240)])
+  s.canvas.selection = ["a"]
+  s.theirs = ["t": ["kind": .string("card"), "pos": Records.pair(360, 504), "text": .string("theirs")]]
+  let id = s.next("1")
+  #expect(s.canvas.board.card(id).map { [$0.x, $0.y] } == [360, 576])
+}
+
+@MainActor @Test func theNextOfALooseCardLeftBlankGoesWhereThatStood() {
+  let s = Series([card("a", 360, 96, "a")], lanes: [])
+  s.canvas.selection = ["a"]
+  let blank = s.next(), next = s.next()
+  #expect(s.canvas.board.card(blank) == nil && s.canvas.board.card(next)?.y == 168)
+}
+
+/// As after a click on the empty board.
+@MainActor @Test func withNoLooseCardSelectedTheNextGoesNearTheMiddleAndCoversNone() {
+  let s = Series([], lanes: [])
+  for n in [1, 7, 3, 5, 2, 6] {
+    s.next(lines(n))
+    s.done()
+    s.canvas.selection = []
+  }
+  #expect(covering(s.canvas.board, s.tall) == 0)
 }

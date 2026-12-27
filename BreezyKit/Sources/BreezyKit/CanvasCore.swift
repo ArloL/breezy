@@ -232,23 +232,24 @@ public struct Hit: Sendable {
     return id
   }
 
-  /// Where the card written in, `writing`, else the one selected, stands, if in a lane and seen in `view`, for the next
-  /// to go right below it; for a lane instead, its end, in the column nearest the middle of `view`. Asked before the
+  /// Where the card written in, `writing`, else the one selected, stands, if seen in `view`, for the next to go right
+  /// below it; for a lane instead, its end, in the column nearest the middle of `view`. Asked before the
   /// writing ends, as a card left blank is then gone.
-  public func lanePlace(writing: String?, in view: Rect) -> LanePlace? {
+  public func nextPlace(writing: String?, in view: Rect) -> NextPlace? {
     guard let id = writing ?? (drag == nil && selection.count == 1 ? selection.first : nil) else { return nil }
     if let l = shown().lane(id) {
       let middle = Rect(x: view.x + (view.w - Metrics.cardWidth) / 2, y: l.y, w: Metrics.cardWidth, h: 0)
-      return l.rect.seen(in: view) ? LanePlace(lane: id, dx: l.column(for: middle) - l.x) : nil
+      return l.rect.seen(in: view) ? .lane(LanePlace(lane: id, dx: l.column(for: middle) - l.x)) : nil
     }
     guard let c = shown().card(id), drawnRect(c).seen(in: view) else { return nil }
-    return board.lanePlace(of: id, heightOf: heightOf)
+    return board.lanePlace(of: id, heightOf: heightOf).map { .lane($0) } ?? .below(drawnRect(c))
   }
 
-  /// A card at `place`, as one step begun here; without one, or its lane, in the middle of a view centred
+  /// A card at `next`, as one step begun here; without one, or its lane, in the middle of a view centred
   /// at `c`, covering none.
-  public func placeCard(below place: LanePlace?, near c: Point, shownHeight: HeightOf) -> String {
-    guard let place, board.lane(place.lane) != nil else { return placeCard(near: c, shownHeight: shownHeight) }
+  public func placeCard(below next: NextPlace?, near c: Point, shownHeight: HeightOf) -> String {
+    if case .below(let r) = next { return placeCard(loose: shown().spot(below: r, heightOf: shownHeight), shownHeight: shownHeight) }
+    guard case .lane(let place) = next, board.lane(place.lane) != nil else { return placeCard(near: c, shownHeight: shownHeight) }
     model.begin()
     var id = ""
     let heightOf = heightOf
@@ -259,9 +260,12 @@ public struct Hit: Sendable {
 
   /// A card in the middle of a view centred at `c`, covering none.
   public func placeCard(near c: Point, shownHeight: HeightOf) -> String {
-    let s = shown().cardSpot(near: c.x - Metrics.cardWidth / 2, c.y - Metrics.grid, heightOf: shownHeight)
+    placeCard(loose: shown().cardSpot(near: c.x - Metrics.cardWidth / 2, c.y - Metrics.grid, heightOf: shownHeight), shownHeight: shownHeight)
+  }
+
+  private func placeCard(loose s: (x: Double, y: Double), shownHeight: HeightOf) -> String {
     // a lane takes a card by the column under its middle
-    return placeCard(at: Point(x: s.x, y: s.y), pointer: s.x + Metrics.cardWidth / 2, shownHeight: shownHeight)
+    placeCard(at: Point(x: s.x, y: s.y), pointer: s.x + Metrics.cardWidth / 2, shownHeight: shownHeight)
   }
 
   // MARK: hits
