@@ -124,6 +124,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     list.follow()
   }
 
+  override func windowTitle(forDocumentDisplayName displayName: String) -> String { (document as? BoardDocument)?.title(of: self) ?? displayName }
+
   /// Says how to come by a board, for as long as none is shown.
   @objc private func sayNoBoard() {
     let any = Library.shared.spaces.groups.contains { !$0.store.boards.isEmpty }
