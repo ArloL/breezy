@@ -13,5 +13,11 @@
   { "name": "between two lanes listed right to left, as near each: the left one", "lanes": [[336, 288], [0, 288]], "middle": [312, 360], "want": [24, 672] },
   { "name": "less than half a card beside a lane: into it", "lanes": [[0, 288]], "middle": [384, 360], "want": [24, 672] },
   { "name": "well beside a lane: loose", "lanes": [[0, 288]], "middle": [432, 360], "want": [312, 336] },
-  { "name": "in a wide gap, over neither lane: loose", "lanes": [[0, 288], [600, 288]], "middle": [456, 360], "want": [336, 336] }
+  { "name": "in a wide gap, over neither lane: loose", "lanes": [[0, 288], [600, 288]], "middle": [456, 360], "want": [336, 336] },
+  { "name": "on nothing: in the middle", "lanes": [], "middle": [624, 408], "want": [504, 384] },
+  { "name": "right below the middle of the view a loose card: above it with room for seven lines", "lanes": [], "loose": [[504, 456, 48]], "middle": [624, 408], "want": [504, 240] },
+  { "name": "a loose card in the middle: below it, as near as that", "lanes": [], "loose": [[504, 384, 48]], "middle": [624, 408], "want": [504, 456] },
+  { "name": "two loose cards with room for one line between them: not there", "lanes": [], "loose": [[504, 312, 48], [504, 456, 48]], "middle": [624, 408], "want": [504, 528] },
+  { "name": "two loose cards with room for seven lines between them: there", "lanes": [], "loose": [[504, 312, 48], [504, 600, 48]], "middle": [624, 408], "want": [504, 384] },
+  { "name": "well beside a lane, a loose card right below: not over it, and in no lane", "lanes": [[0, 288]], "loose": [[312, 408, 48]], "middle": [432, 360], "want": [312, 192] }
 ]

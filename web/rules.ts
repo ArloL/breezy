@@ -265,12 +265,15 @@ const seen = (r: Rect, view: Rect) =>
 /** The lane under the middle of `view`. */
 export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(l, view.x + view.w / 2, view.y + view.h / 2))?.id;
 
+/** The height that a loose new card finds clear below its top, as it grows while one writes: seven lines. */
+const NEW_CARD_ROOM = 8 * GRID;
+
 /** Where a new empty card with its top-left near (`x`, `y`) goes. By the last one `made` that is still there, while that
  * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
- * the first place clear of the rest; at the end of a lane. Else at the end of the lane it would join there, as a card let
- * go there does, or of the lane it would lie over, the nearer one, the left one if equal; else the nearest open spot, so that it covers no card. */
+ * the first place with `NEW_CARD_ROOM`; at the end of a lane. Else at the end of the lane it would join there, as a card let
+ * go there does, or of the lane it would lie over, the nearer one, the left one if equal; else the nearest open spot with `NEW_CARD_ROOM`, so that it covers no card once written either. */
 export const cardSpot = (b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) =>
-  spotInLane(b, x, y, heightOf, made, view) ?? openSpot(b, CARD_W, 2 * GRID, x, y, heightOf);
+  spotInLane(b, x, y, heightOf, made, view) ?? openSpot(b, CARD_W, NEW_CARD_ROOM, x, y, heightOf);
 
 /** The lane that takes a card put where `cardSpot` says, told without looking for an open spot. */
 export function cardLane(...at: Parameters<typeof cardSpot>) {
@@ -287,7 +290,7 @@ function spotInLane(b: Board, x: number, y: number, heightOf: HeightOf, made: Ma
     if ([undefined, own?.id, last!.under].includes(laneUnder(b, view))) {
       if (!c) return laneEnd(own!, { ...r, w: CARD_W });
       // its top just after the last one's: the lane stacks it next
-      return own ? { x: r.x, y: r.y + GRID } : clearFrom(b, { ...r, h: 2 * GRID }, "y", "h", heightOf);
+      return own ? { x: r.x, y: r.y + GRID } : clearFrom(b, { ...r, h: NEW_CARD_ROOM }, "y", "h", heightOf);
     }
   }
   const at = { x: snap(x), y: snap(y), w: CARD_W, h: 2 * GRID };
