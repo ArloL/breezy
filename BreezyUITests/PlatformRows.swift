@@ -173,7 +173,8 @@ extension BreezyUITests {
     }
     press(.escape)
     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8)).rightClick()
-    XCTAssertFalse(app.menuItems.allElementsBoundByIndex.contains { $0.isHittable }, "the board has no menu")
+    XCTAssertEqual(app.menuItems.allElementsBoundByIndex.filter(\.isHittable).map(\.title), ["New Card", "New Lane", "Paste"], "the board's menu")
+    press(.escape)
   }
 
   /// B6, D6 and E2.

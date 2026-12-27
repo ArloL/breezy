@@ -254,12 +254,12 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
   func windowDidBecomeKey(_ notification: Notification) {
     if let boardID { Library.shared.shownLast = boardID }
     (document as? BoardDocument)?.front = self
-    board?.canvas.keysMoved()
+    board?.canvas.ringsChanged()
     for show in whenKey { show() }
     whenKey = []
   }
 
-  func windowDidResignKey(_ notification: Notification) { board?.canvas.keysMoved() }
+  func windowDidResignKey(_ notification: Notification) { board?.canvas.ringsChanged() }
 
   func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
     guard let boardID else { return }
@@ -313,8 +313,8 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     if item.action == #selector(moveCard(_:)) { return Way(rawValue: item.tag).map(canvas.core.canMove) == true }
     if item.action == #selector(turnOver(_:)) { return !canvas.writing && canvas.drag == nil && (canvas.core.selectedCard ?? canvas.turned) != nil }
     if item.action == #selector(colour(_:)) {
-      let colours = Set(canvas.selection.compactMap { canvas.board.card($0)?.color })
-      item.state = !colours.contains(item.tag) ? .off : colours.count == 1 ? .on : .mixed
+      let colours = canvas.colours(of: canvas.selection)
+      item.state = canvas.mark(item.tag, among: colours)
       return !canvas.writing && !colours.isEmpty
     }
     return true

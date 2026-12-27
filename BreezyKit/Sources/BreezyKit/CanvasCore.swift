@@ -658,21 +658,28 @@ public struct Hit: Sendable {
     return nil
   }
 
+  public func deleteSelection() { delete(selection) }
+
   /// Nothing during a drag, whose step it would end.
-  public func deleteSelection() {
-    guard drag == nil, !selection.isEmpty else { return }
+  public func delete(_ ids: Set<String>) {
+    let ids = ids.subtracting(taken())
+    guard drag == nil, !ids.isEmpty else { return }
     model.act(view)
-    let ids = selection
     if let t = turned, ids.contains(t) { turned = nil }
     model.begin()
     model.update { $0.remove(ids) }
     model.end("Delete")
-    selection = []
+    selection.subtract(ids)
   }
 
+  /// What a menu asked for on `id` is about: all that is selected if that is, else it alone.
+  public func meant(by id: String) -> Set<String> { selection.contains(id) ? selection : [id] }
+
   /// The selected cards as a clip, nil when none is a card.
-  public func copySelection(board id: String) -> Clip? {
-    guard let c = board.clip(board: id, ids: selection, heightOf: heightOf) else { return nil }
+  public func copySelection(board id: String) -> Clip? { copy(selection, board: id) }
+
+  public func copy(_ ids: Set<String>, board id: String) -> Clip? {
+    guard let c = board.clip(board: id, ids: ids, heightOf: heightOf) else { return nil }
     flight.note(.transition, "copy", ["ids": .number(Double(c.cards.count))])
     return c
   }
@@ -713,10 +720,12 @@ public struct Hit: Sendable {
     paste(Clip(board: id + " ", cards: [ClipCard(id: "", x: 0, y: 0, w: k.w, h: tallOf(k), text: text, color: k.color)]), board: id, centre: centre)
   }
 
-  public func setColor(_ color: Int) {
-    guard !selection.isEmpty else { return }
+  public func setColor(_ color: Int) { setColor(color, of: selection) }
+
+  public func setColor(_ color: Int, of ids: Set<String>) {
+    let ids = ids.subtracting(taken())
+    guard !ids.isEmpty else { return }
     model.act(view)
-    let ids = selection
     model.perform("Colour") { $0.setColor(ids, color) }
   }
 

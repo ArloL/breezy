@@ -890,3 +890,19 @@ private func twoLanes() -> Board {
   c.release()
   #expect(went.last == Vector())
 }
+
+@MainActor @Test func aMenuOnACardIsAboutItAloneUnlessItIsSelectedAndLeavesTheSelection() {
+  let c = canvas(board([card("a", 0, 0), card("b", 300, 0), card("d", 600, 0)], [lane("l", 0, 600)]))
+  c.selection = ["a", "l"]
+  #expect(c.meant(by: "a") == ["a", "l"] && c.meant(by: "b") == ["b"])
+  c.setColor(3, of: ["b"])
+  #expect(c.board.cards.map(\.color) == [1, 3, 1])
+  #expect(c.copy(["b"], board: "B")?.cards.map(\.id) == ["b"])
+  c.delete(["b"])
+  #expect(c.board.cards.map(\.id) == ["a", "d"] && c.selection == ["a", "l"])
+  // someone took it while the menu was open
+  c.taken = { ["d"] }
+  c.setColor(4, of: ["d"])
+  c.delete(["d"])
+  #expect(c.board.card("d")?.color == 1)
+}

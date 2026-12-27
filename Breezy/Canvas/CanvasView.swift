@@ -36,6 +36,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   let marquee = NSView()
   var editing: CardEditing?
   var renaming: (id: String, field: LaneNameField)?
+  /// What the open context menu is about, ringed instead of what is selected; nil with none open.
+  var pointed: Set<String>? { didSet { if pointed != oldValue { ringsChanged() } } }
   var writing: Bool { editing != nil || renaming != nil }
   var editingID: String? { editing?.id }
   var drag: Drag? { core.drag }
@@ -457,15 +459,21 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   }
 
   private func ring(_ id: String) -> CardLayer.Ring? {
+    if let pointed, pointed.contains(id) || selection.contains(id) {
+      return CardLayer.Ring(colour: Theme.cg(pointed.contains(id) ? Theme.accent : Theme.ringIdle, in: effectiveAppearance), width: 2)
+    }
     if selection.contains(id) { return CardLayer.Ring(colour: Theme.cg(Theme.ring(in: window), in: effectiveAppearance), width: 2) }
     return presence.taken[id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 2) }
       ?? presence.seen[id].map { CardLayer.Ring(colour: $0.nsColour.cgColor, width: 1) }
   }
 
-  /// The window got the keys or lost them: nothing but the rings changes.
-  func keysMoved() {
+  /// The window got the keys or lost them, or a menu opened or closed: nothing but the rings changes.
+  func ringsChanged() {
     for (id, l) in cardLayers { l.ringed(ring(id)) }
-    for v in laneViews.values where v.selected { v.needsDisplay = true }
+    for (id, v) in laneViews {
+      v.menuRing = pointed.flatMap { $0.contains(id) ? Theme.accent : selection.contains(id) ? Theme.ringIdle : nil }
+      if v.selected { v.needsDisplay = true }
+    }
   }
 
   /// Others change what is drawn, in `change`: the card one writes in stays where it is on the screen, as on the web
