@@ -108,6 +108,8 @@ import Foundation
     case "scene":
       let d = try device(c)
       return try d.run { try d.scene() }
+    case "sight-cards":
+      return try device(c).sightCards()
     case "flight":
       let d = try device(c)
       return try d.run { try d.flight() }

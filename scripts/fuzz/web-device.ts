@@ -16,8 +16,10 @@ import { Binding } from "../../web/binding.ts";
 import * as R from "../../web/rules.ts";
 import type { Board, Clip } from "../../web/types.ts";
 import { encode, decode } from "../../web/sync/base64.ts";
+import { planted } from "../../web/sync/plant.ts";
 import type { Ice, LinkState, PeerTransport } from "../../web/sync/direct.ts";
 import type { Command, DeviceCommand, Event, Me, Op, Pointer, Reply, Snapshot, Target } from "./hub.ts";
+import type { Sight } from "./account.ts";
 
 type Group = Spaces["spaces"][number];
 type Session = ReturnType<Collab["open"]>;
@@ -142,6 +144,7 @@ class WebDevice {
   clip: { text: string; cards: Clip | null } | null = null;
   /** The time a mouse event carries, which tells a double-click from two clicks. */
   clicks = 0;
+  merges = 0;
   /** Its screen: a desktop's, or a phone's that a scenario asks for. */
   screen: Screen = DESKTOP;
 
@@ -183,12 +186,19 @@ class WebDevice {
         }
         // as web/library.ts: what was typed on a board deleted elsewhere goes to one of its own
         for (const b of boards) g.store.rescue(b);
+        if (remote && planted("lost-card")) this.lose(g);
         this.histories.prune((id) => this.spaces.groupOf(id) !== null);
       };
       this.spaces.flushLocal = () => this.open?.binding.flush();
       setInterval(() => this.collab?.tick(), 1000);
       setInterval(() => this.spaces.syncAll({ polling: true }), 5000);
     });
+  }
+
+  /** The plant `lost-card`: from the 20th merge on, one card with words goes with it, as if deleted, on every device alike. */
+  lose(g: Group) {
+    const [id] = Object.entries(g.store.current()).find(([, r]) => r.kind === "card" && !r.deleted && r.text) ?? [];
+    if (this.index === 0 && id && ++this.merges === 20) g.store.apply({ [id]: { deleted: "card" } });
   }
 
   emit(e: Payload<Event>) {
@@ -577,6 +587,11 @@ class WebDevice {
     return this.open ? (this.open.app.view as FakeView).scene() : null;
   }
 
+  sightCards(): Sight | null {
+    const o = this.open;
+    return o && { board: o.id, cards: o.model.board.cards.map((c) => ({ id: c.id, text: c.text, notes: c.notes ?? "" })), selection: [...o.app.state.selection] };
+  }
+
   handle(c: DeviceCommand) {
     switch (c.cmd) {
       case "op":
@@ -629,6 +644,8 @@ class WebDevice {
         return this.snapshot();
       case "scene":
         return this.scene();
+      case "sight-cards":
+        return this.sightCards();
       case "screen":
         this.screen = c.screen;
         if (this.open) (this.open.app.view as FakeView).screen = c.screen;
