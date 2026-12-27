@@ -69,7 +69,7 @@ enum Typo {
     let heading = String(text.prefix { $0 != "\n" })
     let s = NSMutableAttributedString(string: heading + "\n", attributes: titleAttrs)
     if notes.isEmpty && placeholder {
-      s.append(NSAttributedString(string: "Double-click to write on the back", attributes: attrs(body, Theme.ink3)))
+      s.append(NSAttributedString(string: "Double-click to write on the back", attributes: attrs(body, Theme.ink2)))
     } else {
       let n = NSMutableAttributedString(string: notes, attributes: notesAttrs)
       underlineLinks(n)

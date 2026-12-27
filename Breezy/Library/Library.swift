@@ -141,6 +141,7 @@ extension Notification.Name {
   func newBoard(in group: Spaces.Group, window: BoardWindowController? = nil) {
     let id = group.store.createBoard(title: "New Board")
     guard let wc = open(id, in: window ?? front) else { return }
+    wc.board?.fetched = true
     wc.listShown = true
     wc.list.rename(id)
   }

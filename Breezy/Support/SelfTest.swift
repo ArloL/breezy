@@ -3696,6 +3696,8 @@ extension SelfTest {
     }
     /// The texts VoiceOver finds in the window, each with its help; macOS 26 has the item's own label among them.
     func texts(_ element: Any) -> [(text: String, help: String)] {
+      // what the empty board says is no one's name
+      if element is BeginView { return [] }
       let e = element as AnyObject
       let text = (element as? NSAccessibilityProtocol)?.accessibilityValue() as? String ?? (e.accessibilityLabel?() ?? nil) ?? ""
       let own = (e.accessibilityRole?() ?? nil) == .staticText ? [(text, (e.accessibilityHelp?() ?? nil) ?? "")] : []
@@ -3899,7 +3901,8 @@ extension SelfTest {
 extension SelfTest {
   /// The sign in the toolbar for a server out of reach (F21): not as the board connects, there once the first request has
   /// failed, gone with the first answer, never on a board of this Mac alone; New Lane stays where it is. It counts what waits, and
-  /// a click has it say that this is kept, until the server is back. With
+  /// a click has it say that this is kept, until the server is back. The board, empty, says its name and how to begin
+  /// once that first request is over, until a lane is on it. With
   /// -BreezyShots <dir> it captures both.
   @MainActor fileprivate static func offline(_ d: Driver) {
     let name = "offline"
@@ -3911,6 +3914,8 @@ extension SelfTest {
       guard let i = item(w, .offline) else { finish(name, "the toolbar has no such item") }
       return i.isHidden ? nil : i.image?.accessibilityDescription ?? ""
     }
+    /// What the board says of how to begin.
+    func begins() -> [String] { wc.board!.begin.says }
     /// What the sign's popover says; nil while it is not open.
     func line() -> String? { wc.keptPopover.isShown ? wc.keptLine.stringValue : nil }
     func press() {
@@ -3936,6 +3941,7 @@ extension SelfTest {
       MainActor.assumeIsolated {
         skipUnlessVisible(name, Driver(wc))
         if let s = sign(window) { finish(name, "“\(s)” shows as the board connects") }
+        if !begins().isEmpty { finish(name, "a board being fetched says \(begins())") }
         let before = newLane()
         shot(Driver(wc), "connecting")
         if !HeldServer.release() { finish(name, "no sync was waiting") }
@@ -3946,6 +3952,13 @@ extension SelfTest {
             if let s = sign(d.window) { finish(name, "a board of this Mac alone shows “\(s)”") }
             if moved(before, newLane()) { finish(name, "New Lane moved as the sign came") }
             shot(Driver(wc), "out-of-reach")
+            let how = "Double-click for a card, or click New Lane"
+            if begins() != ["Shared", how] { finish(name, "the empty board says \(begins())") }
+            space.store.renameBoard(id, "Ours")
+            if begins() != ["Ours", how] { finish(name, "renamed, the empty board says \(begins())") }
+            wc.newLane(nil)
+            if !begins().isEmpty { finish(name, "with a lane on it, the board says \(begins())") }
+            wc.canvas.endEditing()
             if let l = line() { finish(name, "unasked, the sign says “\(l)”") }
             _ = space.store.createBoard(title: "Another")
             let counts = space.engine.status.lines().first
