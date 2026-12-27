@@ -266,8 +266,16 @@ extension Notification.Name {
 
   /// What is new changed, by what came or by what was seen here: every window's marks follow, and the lists.
   func newsChanged() {
-    for wc in windows { wc.board?.unseen.refresh() }
+    for wc in windows {
+      wc.board?.unseen.refresh()
+      wc.showNew()
+    }
     NotificationCenter.default.post(name: .newsChanged, object: nil)
+  }
+
+  /// Whether anything is new but on board `id`.
+  func newElsewhere(than id: String?) -> Bool {
+    spaces.spaces.contains { g in g.store.boards.contains { $0.id != id && g.store.news(on: $0.id) != nil } }
   }
 
   /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
