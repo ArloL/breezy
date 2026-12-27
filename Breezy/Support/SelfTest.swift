@@ -30,6 +30,7 @@ enum SelfTest {
     case "edit-ended-behind": MainActor.assumeIsolated { editEndedBehind(d) }
     case "new-lane": MainActor.assumeIsolated { newLane(d) }
     case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
+    case "board-keys": MainActor.assumeIsolated { boardKeys(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -977,6 +978,103 @@ extension SelfTest {
         finish(name, nil)
       }
     }
+  }
+}
+
+extension SelfTest {
+  /// The board without the mouse: Tab to it and back, arrows from card to card into sight, Return to write, ⇧⌘N, and a
+  /// card moved by the menu's keys, which are the text's own while one writes.
+  @MainActor fileprivate static func boardKeys(_ d: Driver) {
+    let name = "board-keys", list = d.wc.list.outline
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    func keys(_ codes: UInt16..., mods: NSEvent.ModifierFlags = []) {
+      let chars: [UInt16: String] = [48: "\t", 36: "\r", 53: "\u{1b}", 123: "\u{F702}", 124: "\u{F703}", 125: "\u{F701}", 126: "\u{F700}"]
+      // as a keyboard's, whose arrows have these two
+      for c in codes { d.key(mods == .shift && c == 48 ? "\u{19}" : chars[c]!, code: c, mods: (123...126).contains(c) ? mods.union([.function, .numericPad]) : mods) }
+    }
+    let tab: UInt16 = 48, enter: UInt16 = 36, esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, down: UInt16 = 125, up: UInt16 = 126
+    func selected(_ want: Set<String>, _ what: String) { check(d.canvas.selection == want, "\(what): \(d.canvas.selection.sorted()) selected, not \(want.sorted())") }
+    func text(_ id: String) -> String { d.board.card(id)?.text ?? "none" }
+    func lane(_ x: Double) -> [String] { d.board.cards.filter { $0.x == x }.sorted { $0.y < $1.y }.map(\.id) }
+    func menu(_ title: String) -> NSMenuItem {
+      let board = NSApp.mainMenu!.item(withTitle: "Board")!.submenu!
+      return board.item(withTitle: title) ?? board.item(withTitle: "Move Card")!.submenu!.item(withTitle: title)!
+    }
+    func on() -> [String] { ["Edit Card", "Up", "Down", "Left", "Right"].filter { d.wc.validateMenuItem(menuItems[$0]!) } }
+    let menuItems = Dictionary(uniqueKeysWithValues: ["Edit Card", "Up", "Down", "Left", "Right"].map { ($0, menu($0)) })
+    func move(_ key: Int) { d.key(String(UnicodeScalar(key)!), code: 0, mods: [.command, .control]) }
+
+    d.wc.place(origin: NSPoint(x: -20, y: -20), zoom: 1)
+    d.wc.listShown = true
+    d.later(0.6) { MainActor.assumeIsolated {
+      d.window.makeFirstResponder(list)
+      check(d.canvas.selection.isEmpty && on().isEmpty, "with nothing selected the menu has \(on())")
+      // with Keyboard navigation on, by way of the two buttons
+      for _ in 0..<3 where d.window.firstResponder !== d.canvas { keys(tab) }
+      check(d.window.firstResponder === d.canvas, "Tab from the list went to \(String(describing: d.window.firstResponder))")
+      selected(["a"], "Tab from the list")
+      for _ in 0..<3 where !(d.window.firstResponder === list) { keys(tab) }
+      check(d.window.firstResponder === list, "Tab from the board went to \(String(describing: d.window.firstResponder))")
+      for _ in 0..<3 where d.window.firstResponder !== d.canvas { keys(tab, mods: .shift) }
+      check(d.window.firstResponder === d.canvas, "⇧Tab from the list went to \(String(describing: d.window.firstResponder))")
+
+      keys(down)
+      selected(["b"], "↓")
+      check(on() == ["Edit Card", "Up", "Right"], "on the lane’s last card the menu has \(on())")
+      keys(up, mods: .shift)
+      selected(["a", "b"], "⇧↑")
+      check(on().isEmpty, "with two selected the menu has \(on())")
+      keys(down)
+      keys(right)
+      selected(["m"], "→ to an empty lane")
+      _ = d.wc.validateMenuItem(menuItems["Edit Card"]!)
+      check(menuItems["Edit Card"]!.title == "Rename Lane", "with a lane selected the menu has \(menuItems["Edit Card"]!.title)")
+      keys(enter)
+      check(d.canvas.renaming?.id == "m", "Return did not rename the lane")
+      keys(esc)
+      keys(left, down)
+      selected(["b"], "← and ↓")
+
+      // writing keeps its Return and arrows
+      keys(enter)
+      check(d.canvas.editing?.id == "b" && text("b") == "Bread", "Return opened \(d.canvas.editing?.id ?? "nothing"), “\(text("b"))”")
+      check(on().isEmpty, "while a card is written the menu has \(on())")
+      d.type("!")
+      keys(enter)
+      d.type("Rye")
+      keys(left, left, up)
+      check(d.canvas.editing?.id == "b" && d.canvas.selection == ["b"], "an arrow left the card being written")
+      move(NSUpArrowFunctionKey)
+      keys(esc)
+      check(text("b") == "Bread!\nRye" && lane(24) == ["a", "b"], "written “\(text("b"))”, the lane is \(lane(24))")
+      check(d.window.firstResponder === d.canvas, "Esc left the board without the keyboard")
+
+      move(NSUpArrowFunctionKey)
+      check(lane(24) == ["b", "a"], "⌃⌘↑ made the lane \(lane(24))")
+      move(NSRightArrowFunctionKey)
+      check(lane(24) == ["a"] && lane(336) == ["b"], "⌃⌘→ made the lanes \(lane(24)) and \(lane(336))")
+      selected(["b"], "a move")
+      check(d.undoes()[0] == "Undo Move", "a move is undone by “\(d.undoes()[0])”")
+
+      // another has the next one
+      d.canvas.presence.taken = ["a": Person(device: "AA", name: "Ida")]
+      keys(left)
+      selected(["l"], "← to a lane whose card another has")
+      keys(right, right)
+      d.canvas.presence = CanvasPresence()
+      selected(["far"], "→ past the lanes")
+      let had = Set(d.board.cards.map(\.id))
+      d.later(1) { MainActor.assumeIsolated {
+        check(d.canvas.visibleRect.contains(d.canvas.doc(d.canvas.drawnRect(d.board.card("far")!))), "the card reached is out of sight")
+        d.key("n", code: 45, mods: [.command, .shift])
+        d.type("New")
+        keys(esc)
+        guard let made = d.board.cards.first(where: { !had.contains($0.id) }) else { finish(name, "⇧⌘N made no card") }
+        check(made.text == "New", "the new card reads “\(made.text)”")
+        selected([made.id], "⇧⌘N")
+        finish(name, nil)
+      } }
+    } }
   }
 }
 

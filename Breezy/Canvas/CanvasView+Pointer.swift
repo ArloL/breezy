@@ -170,7 +170,7 @@ extension CanvasView {
   }
 
   /// Pans by what `shift` asks of the area on screen, or of the one a pan under way goes to.
-  private func follow(_ path: String, _ shift: (Rect, Double) -> Vector) {
+  func follow(_ path: String, _ shift: (Rect, Double) -> Vector) {
     guard let scroll = enclosingScrollView as? BoardScrollView else { return }
     // in screen points, as the pad is; the find bar covers the insets
     let v = visibleRect, at = scroll.panTo ?? v.origin, z = Double(zoom), i = scroll.contentView.contentInsets

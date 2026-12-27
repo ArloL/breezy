@@ -120,7 +120,20 @@ public final class BoardModel {
   /// The board as the gesture under way began on it, or as others left it since.
   var start: Board? { gestureStart }
 
-  public func perform(_ name: String, _ change: (inout Board) -> Void) {
+  /// The last step `perform` made, while nothing has changed the board since.
+  private var last: Step?
+
+  /// The board before and after a step.
+  private final class Step {
+    let before: Board
+    var after: Board
+
+    init(before: Board, after: Board) { (self.before, self.after) = (before, after) }
+  }
+
+  /// `again` adds to the step before, if that was the last thing done to the board.
+  public func perform(_ name: String, again: Bool = false, _ change: (inout Board) -> Void) {
+    let last = last
     let before = board
     // a copy, set once stacked: a view takes a card the model's board holds as measured
     var b = board
@@ -130,7 +143,12 @@ public final class BoardModel {
     guard b != before else { return }
     board = b
     notify(before)
-    record(before, name)
+    if again, let last, last.after == before, undoManager.canUndo {
+      last.after = board
+      self.last = last
+    } else {
+      record(before, name)
+    }
   }
 
   public func begin(again: ((inout Board) -> Void)? = nil) {
@@ -231,6 +249,7 @@ public final class BoardModel {
   }
 
   private func notify(_ before: Board) {
+    last = nil
     changed(before)
     onEdit?()
   }
@@ -262,11 +281,12 @@ public final class BoardModel {
 
   private func record(_ before: Board, _ name: String) {
     guard board != before else { return }
-    let after = board
+    let step = Step(before: before, after: board)
     undoManager.beginUndoGrouping()
-    undoManager.registerUndo(withTarget: history) { $0.model?.restore(from: after, to: before, name) }
+    undoManager.registerUndo(withTarget: history) { $0.model?.restore(from: step.after, to: step.before, name) }
     undoManager.setActionName(name)
     undoManager.endUndoGrouping()
+    last = step
   }
 
   /// Takes the board from `from` to `to` field by field, leaving what changed since alone;

@@ -26,6 +26,9 @@ extension CanvasView {
         }
         if (core.selectedCard ?? core.lost) == nil { return }
       }
+      if let way = Self.arrows[event.keyCode] { return step(way, extend: mods.contains(.shift)) }
+      if event.keyCode == 48 { return window!.tab(from: self, event) }
+      if [36, 76].contains(event.keyCode), mods.isEmpty, canWrite { return write(at: event.timestamp) }
       let dragging = drag != nil
       if core.key(code: event.keyCode, chars: chars) {
         if dragging, drag == nil { dragCancelled() }
@@ -38,6 +41,60 @@ extension CanvasView {
     beginEdit(id)
     // the event, not its characters: ´ then e is é, and an input method gets all it needs
     editing?.view.keyDown(with: event)
+  }
+
+  private static let arrows: [UInt16: Way] = [126: .up, 125: .down, 123: .left, 124: .right]
+
+  private var view: Rect {
+    let v = visibleRect
+    return Rect(x: v.minX, y: v.minY, w: v.width, h: v.height)
+  }
+
+  /// An arrow: to the next card or lane that way, into sight.
+  private func step(_ way: Way, extend: Bool) {
+    guard let id = core.step(way, extend: extend, in: view) else { return }
+    show(id)
+    say(id)
+  }
+
+  /// Tab and ⇧Tab bring the keyboard here, and something is selected to begin from.
+  override func becomeFirstResponder() -> Bool {
+    if window.map({ $0.keyViewSelectionDirection != .directSelection }) == true, let id = core.enter(in: view) { show(id) }
+    return super.becomeFirstResponder()
+  }
+
+  /// Pans the least to show card or lane `id`, a lane by its title.
+  private func show(_ id: String) {
+    follow("key") { area, z in
+      let b = shown
+      guard let r = b.card(id).map(drawnRect) ?? b.lane(id).map({ Rect(x: $0.x, y: $0.y, w: $0.w, h: Metrics.laneHeader) }) else { return Vector() }
+      return Rect(x: r.x * z, y: r.y * z, w: r.w * z, h: r.h * z).revealShift(in: area)
+    }
+  }
+
+  /// Tells VoiceOver what an arrow reached.
+  private func say(_ id: String) {
+    guard let title = board.card(id).map({ String($0.text.prefix { $0 != "\n" }) }) ?? board.lane(id).map({ "Lane " + $0.title }) else { return }
+    NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: title, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+  }
+
+  /// The lane selected, when it is all that is.
+  var selectedLane: String? { drag == nil && selection.count == 1 ? selection.first.flatMap(board.lane)?.id : nil }
+
+  /// Whether Return, or Edit in the menu, has something to write in.
+  var canWrite: Bool { !writing && (core.selectedCard ?? core.lost ?? selectedLane) != nil }
+
+  /// Writes in the card selected, or a lane's name.
+  func write(at t: Double = ProcessInfo.processInfo.systemUptime) {
+    if let id = selectedLane { return beginRename(id) }
+    guard let id = core.opens(at: t) else { return showPresence() }
+    beginEdit(id)
+  }
+
+  /// Moves the card selected, into sight; a key held down is one step.
+  func move(_ way: Way) {
+    guard core.move(way, again: NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } == true) else { return }
+    core.selectedCard.map(show)
   }
 
   @objc func delete(_ sender: Any?) { deleteSelection() }
@@ -79,4 +136,11 @@ extension CanvasView {
 
   func addLaneAtCentre() { addLane(at: visibleWorldCentre) }
 
+}
+
+extension NSWindow {
+  /// Tab or, with ⇧, back: to the next of the window's views, which neither the board nor its list goes to by itself.
+  func tab(from view: NSView, _ event: NSEvent) {
+    if event.modifierFlags.contains(.shift) { selectKeyView(preceding: view) } else { selectKeyView(following: view) }
+  }
 }

@@ -150,6 +150,17 @@ final class BreezyUITests: XCTestCase {
   }
 
   /// The app's own check of what a click on a link opens, which must open no page.
+  func testTheBoardByKeyboard() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"""
+    {"format": 1, "lanes": [{"id": "l", "x": 0, "y": 0, "w": 288, "h": 480, "title": "To do"}, {"id": "m", "x": 312, "y": 0, "w": 288, "h": 480, "title": "Done"}],
+     "cards": [{"id": "a", "x": 24, "y": 72, "w": 240, "text": "Milk", "color": 1}, {"id": "b", "x": 24, "y": 144, "w": 240, "text": "Bread", "color": 2},
+               {"id": "far", "x": 2400, "y": 72, "w": 240, "text": "Far", "color": 3}]}
+    """#, ["-BreezySelfTest", "board-keys", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS board-keys")
+  }
+
   func testAClickOpensTheLinkDrawnThere() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"""

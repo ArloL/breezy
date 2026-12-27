@@ -111,9 +111,20 @@ public struct Hit: Sendable {
       let t = taken()
       if !selection.isDisjoint(with: t) { selection.subtract(t) }
       if !selection.isEmpty { losing = nil }
-      if selection != oldValue { onSelection() }
+      guard selection != oldValue else { return }
+      if let last = reached.last { rested = last }
+      let new = selection.subtracting(oldValue)
+      reached = new.count > 1 ? [] : reached.filter(selection.contains) + new
+      onSelection()
     }
   }
+  /// What was selected one by one, the last from which an arrow goes on.
+  private(set) var reached: [String] = []
+  /// The last of those before the selection changed.
+  private(set) var rested: String?
+
+  /// An arrow came to `id`, which is selected.
+  func reach(_ id: String) { reached = reached.filter { $0 != id } + [id] }
   /// The card showing its back.
   public var turned: String? {
     didSet {
