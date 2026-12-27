@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
+import { FakeRelay } from "../../web/test/helpers/fake-relay.ts";
 import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
 import { demo, doubleClick, ENGINES, press } from "./page.ts";
 import { boardIn, goTo, newCard, open, owns, shows, two, writeCard } from "./owner.ts";
@@ -138,9 +139,19 @@ for (const engine of ENGINES) for (const at of ["blur", "structuredClone", "post
   assert.deepEqual(thrown.filter((e) => !e.includes("cut short")), []);
 }));
 
-/** The site with a server on its own address, as in production, and the partner, who has the board and its card. */
-async function shared(page: Page, body: (at: string, partner: ReturnType<typeof device>, board: string) => Promise<void>) {
-  const from = new URL("/", page.url()).href, server = new FakeServer();
+/** The site with a server on its own address, as in production, a relay, and the partner, who has the board and its card.
+ * Without the relay nobody holds a card, and one written in is pushed a second after the last key. */
+async function shared(page: Page, body: (at: string, partner: ReturnType<typeof device>, board: string, relay: FakeRelay) => Promise<void>) {
+  const from = new URL("/", page.url()).href, server = new FakeServer(), relay = new FakeRelay({ now: Date.now });
+  server.relay = "ws://localhost:1/";
+  await page.context().routeWebSocket((url) => url.href.startsWith(server.relay!), (ws) => {
+    const s = relay.connect();
+    s.onmessage = ({ data }) => ws.send(typeof data === "string" ? data : Buffer.from(data));
+    s.onclose = ({ code }) => void ws.close({ code });
+    ws.onMessage((data) => s.send(data));
+    ws.onClose(() => s.close());
+  });
+  const runs = setInterval(() => { while (relay.queue.length) relay.queue.shift()!(); }, 5);
   const web = createServer(async (req, res) => {
     const url = new URL(req.url!, from);
     if (url.pathname !== "/sync.php") {
@@ -167,14 +178,15 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
     }, `${at}sync.php`);
     const partner = device(server, invite);
     await partner.engine.sync();
-    await body(at, partner, partner.store.boards()[0]!.id);
+    await body(at, partner, partner.store.boards()[0]!.id, relay);
   } finally {
+    clearInterval(runs);
     web.close();
     web.closeAllConnections();
   }
 }
 
-for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as const) for (const made of [false, true]) test(`what was written in a ${made ? "new " : ""}card reaches the partner though its tab is ${way} with the card open, and is there once after, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board) => {
+for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as const) for (const made of [false, true]) test(`what was written in a ${made ? "new " : ""}card reaches the partner though its tab is ${way} with the card open, and is there once after, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board, relay) => {
   const page = await a.context().newPage(), next = await a.context().newPage();
   for (const p of [page, next]) p.setDefaultTimeout(10_000);
   await page.goto(at);
@@ -189,8 +201,8 @@ for (const engine of ENGINES) for (const way of ["closed", "left by a link"] as 
     await page.keyboard.type(" too");
   }
   const want = made ? ["written", "written too"] : ["written too"];
-  // past typing's save, and short of the second after which a card that no relay holds for its writer is pushed
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1500);
+  assert.ok(relay.sockets.some((s) => s.holds.length), "the card is held");
   const has = () => partner.store.board(board).cards.map((c) => c.text).sort();
   await partner.engine.sync();
   assert.deepEqual(has(), ["written"], "not pushed while it is written in");
