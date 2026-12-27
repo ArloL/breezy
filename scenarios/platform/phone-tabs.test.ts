@@ -97,6 +97,28 @@ phone("a phone's page told of its focus between getting the boards and opening t
   assert.deepEqual([await kept(a, "told"), await kept(a, "said")], ["1", null]);
 });
 
+phone("a phone's page of whose scripts the browser drops one loads again, three times at most", async (a, another) => {
+  // of so many loads, as a load may ask for a script more than once
+  let drops = 1;
+  await a.context().route((url) => url.pathname === "/" || url.pathname === "/main.js", (route) => {
+    if (route.request().isNavigationRequest()) drops--;
+    return !route.request().isNavigationRequest() && drops >= 0 ? route.abort() : route.continue();
+  });
+  await sight(a, false);
+  const b = await another();
+  await boardIn(b);
+  assert.deepEqual([await kept(b, "loads"), await kept(b, "said")], ["2", null]);
+  drops = 3;
+  await b.reload().catch(() => {});
+  await loads(b, 6);
+  await boardIn(b);
+  drops = Infinity;
+  await b.reload().catch(() => {});
+  await loads(b, 10);
+  await b.waitForTimeout(1500);
+  assert.equal(await kept(b, "loads"), "10");
+});
+
 phone("of two pages in sight on a phone the one gone to has the boards, and they stay there", async (a, another) => {
   await newCard(a, "written in a");
   await a.evaluate(() => sessionStorage.setItem("test.beside", "1"));
