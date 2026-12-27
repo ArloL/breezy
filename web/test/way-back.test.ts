@@ -367,3 +367,30 @@ test("with a mouse nothing zooms; a board that writing moved goes back, and a do
   b.wait();
   near(b.goal(), before);
 });
+
+// as ui.ts shows the hit again at each resize of the visual viewport
+for (const [when, ms] of [["at once", 100], ["as the board goes back", 450]] as const) for (const other of [false, true]) {
+  test(`with Find open the board goes back after writing in ${other ? "another card than the hit" : "the hit"}, the keyboard gone ${when}`, () => {
+    const b = board(), [hit] = R.search(b.app.model.board, "a");
+    b.app.reveal(hit!);
+    b.arrive();
+    const from = b.goal();
+    b.twice(b.at(other ? "b" : "a"));
+    b.arrive();
+    b.wait(MINI.keyboardMs + 50);
+    b.app.reveal(hit!, true);
+    assert.equal(b.goal().zoom, 1);
+    assert.ok(b.shows(other ? "b" : "a"), "what is written is in sight");
+    b.arrive();
+    b.type(" more");
+    b.done();
+    b.wait(ms);
+    b.app.reveal(hit!, true);
+    b.wait();
+    near(b.goal(), from);
+    // its own keyboard, later, has it in the middle again
+    b.view.setCamera({ ...from, y: from.y - 400 });
+    b.app.reveal(hit!, true);
+    near(b.goal(), from);
+  });
+}
