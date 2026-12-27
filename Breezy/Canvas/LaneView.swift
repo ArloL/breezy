@@ -6,6 +6,8 @@ final class LaneView: NSView {
   var lane: Lane { didSet { if lane.title != oldValue.title { header.title = renaming ? "" : lane.title } } }
   var selected = false { didSet { if selected != oldValue { needsDisplay = true } } }
   var ringColour: NSColor? { didSet { if ringColour != oldValue { needsDisplay = true } } }
+  /// The ring while a context menu is open, whatever is selected.
+  var menuRing: NSColor? { didSet { if menuRing != oldValue { needsDisplay = true } } }
   var renaming = false { didSet { header.title = renaming ? "" : lane.title } }
   private let header = LaneHeaderView()
   private let grip = GripView()
@@ -33,8 +35,8 @@ final class LaneView: NSView {
 
   override func updateLayer() {
     layer?.backgroundColor = Theme.laneFill.cgColor
-    layer?.borderColor = (selected ? Theme.ring(in: window) : ringColour ?? Theme.hairline).cgColor
-    layer?.borderWidth = selected || ringColour != nil ? 2 : 1
+    layer?.borderColor = (menuRing ?? (selected ? Theme.ring(in: window) : ringColour ?? Theme.hairline)).cgColor
+    layer?.borderWidth = selected || ringColour != nil || menuRing != nil ? 2 : 1
   }
 
   override func viewDidChangeEffectiveAppearance() {

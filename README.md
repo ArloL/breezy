@@ -26,6 +26,7 @@ Releases update themselves with [Sparkle](https://sparkle-project.org): they dow
 | New card | double-click empty space; on the Mac also ⇧⌘N, at the end of the lane in the middle of the view, else in the nearest clear space; on the web also + → Card, each below the last one made so, or in a lane made since, while that is seen and until one pans to another lane, else at the end of the lane in the middle of the view, else in the nearest clear space; beside the + stands the lane it would go into |
 | Edit card | double-click it, or select it and type: that goes to the end of its text; on the Mac also Return, which on a lane renames it; Esc or ⌘↩ to finish; the first line is the title |
 | Card back | Space over a card, or a double-click or double tap on its corner, turns it over; Tab while editing turns it too; a crease in the corner means nothing on the back, a fold means notes |
+| Right-click | on the Mac a card, a lane and the board have menus; one on something not selected is about that alone |
 | Move by keyboard | on the Mac ⌃⌘ and an arrow, with one card selected: past the next card of its lane, or to the next lane; a loose card a grid step |
 | Stack | cards in a lane float up their column and make room where you drag one in, which lands centred in its column; ⌥-drag takes a card with those below it |
 | Colour | `1`–`5`; on the Mac also Board → Colour |

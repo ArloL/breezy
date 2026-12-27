@@ -32,6 +32,7 @@ enum SelfTest {
     case "type-on-card": MainActor.assumeIsolated { typeOnCard(d) }
     case "board-keys": MainActor.assumeIsolated { boardKeys(d) }
     case "board-menus": MainActor.assumeIsolated { boardMenus(d) }
+    case "context-menu": MainActor.assumeIsolated { contextMenu(d) }
     case "keys-and-piles": keysAndPiles(d)
     case "create-type-undo": createTypeUndo(d)
     case "close-while-editing": closeWhileEditing(d)
@@ -1127,6 +1128,104 @@ extension SelfTest {
 }
 
 extension SelfTest {
+  /// The menus of a card, a lane and the board: about what is clicked, ringed while the menu is open, or about all that is
+  /// selected if that is clicked; the selection stays.
+  @MainActor fileprivate static func contextMenu(_ d: Driver) {
+    let name = "context-menu", accent = Theme.cg(Theme.accent, in: d.canvas.effectiveAppearance), grey = Theme.cg(Theme.ringIdle, in: d.canvas.effectiveAppearance)
+    func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { finish(name, what()) } }
+    func at(_ id: String) -> NSPoint {
+      if let c = d.board.card(id) { let r = d.canvas.drawnRect(c); return NSPoint(x: r.x + 20, y: r.y + 20) }
+      let l = d.board.lane(id)!
+      return NSPoint(x: l.x + 20, y: l.y + l.h - 40)
+    }
+    func open(_ p: NSPoint) -> NSMenu {
+      guard let m = d.canvas.menu(for: d.event(.rightMouseDown, p)) else { finish(name, "no menu at \(p)") }
+      return m
+    }
+    func on(_ m: NSMenu) -> [String] { m.items.filter { !$0.isSeparatorItem && $0.isEnabled }.map(\.title) }
+    func choose(_ m: NSMenu, _ title: String) { m.performActionForItem(at: m.indexOfItem(withTitle: title)) }
+    func ring(_ id: String) -> CGColor? {
+      if let v = d.canvas.laneViews[id] { v.updateLayer(); return v.layer!.borderWidth == 2 ? v.layer!.borderColor : nil }
+      return d.canvas.cardLayers[id]?.sublayers?.first { $0.borderWidth > 0 }?.borderColor
+    }
+    func text(_ id: String) -> String { d.board.card(id)?.text ?? "none" }
+    d.wc.place(origin: NSPoint(x: -20, y: -20), zoom: 1)
+    d.canvas.layoutCards()
+
+    d.canvas.selection = ["a"]
+    var m = open(at("b"))
+    check(on(m) == ["Edit", "Turn Over", "Colour", "Copy", "Delete"], "a card’s menu has \(on(m))")
+    check(m.item(withTitle: "Colour")!.submenu!.items.filter { $0.state == .on }.map(\.title) == ["Pink"], "Colour marks another than the card’s")
+    d.canvas.menuWillOpen(m)
+    check(ring("b") == accent && ring("a") == grey && ring("l") == nil, "while its menu is open the card isn’t the one ringed")
+    check(d.canvas.selection == ["a"], "the menu selected \(d.canvas.selection)")
+    d.canvas.menuDidClose(m)
+    check(ring("b") == nil && ring("a") != nil, "the ring stayed after the menu")
+    choose(m.item(withTitle: "Colour")!.submenu!, "Green")
+    check(d.board.cards.map(\.color) == [1, 4], "Green made the colours \(d.board.cards.map(\.color))")
+    choose(m, "Turn Over")
+    check(d.canvas.turned == "b" && d.canvas.selection == ["a"], "Turn Over turned \(d.canvas.turned ?? "none")")
+    choose(open(at("b")), "Turn Over")
+    choose(m, "Delete")
+    check(d.board.cards.map(\.id) == ["a"] && d.canvas.selection == ["a"], "Delete left \(d.board.cards.map(\.id)), \(d.canvas.selection) selected")
+    d.key("z", code: 6, mods: .command)
+
+    for mods in [NSEvent.ModifierFlags.shift] {
+      d.canvas.selection = []
+      d.click(at("a"))
+      d.click(at("b"), mods: mods)
+      check(d.canvas.selection == ["a", "b"], "a click with \(mods == .command ? "⌘" : "⇧") left \(d.canvas.selection)")
+      d.click(at("a"), mods: mods)
+      check(d.canvas.selection == ["b"], "a second one left \(d.canvas.selection)")
+      d.click(at("a"), mods: mods)
+    }
+    m = open(at("a"))
+    check(on(m) == ["Colour", "Copy", "Delete"], "the menu of two selected cards has \(on(m))")
+    choose(m.item(withTitle: "Colour")!.submenu!, "Grey")
+    check(d.board.cards.map(\.color) == [5, 5], "Grey made the colours \(d.board.cards.map(\.color))")
+
+    d.canvas.presence.taken = ["b": Person(device: "AA", name: "Ida")]
+    check(on(open(at("b"))) == ["Copy"], "the menu of a card another has: \(on(open(at("b"))))")
+    d.canvas.presence = CanvasPresence()
+
+    d.canvas.selection = ["a"]
+    m = open(at("l"))
+    check(on(m) == ["New Card", "Rename", "Delete"], "a lane’s menu has \(on(m))")
+    d.canvas.menuWillOpen(m)
+    check(ring("l") == accent && ring("a") == grey, "while its menu is open the lane isn’t the one ringed")
+    d.canvas.menuDidClose(m)
+    choose(m, "New Card")
+    d.type("In the lane")
+    check(d.board.cards.last.map { $0.x == 24 && $0.text == "In the lane" } == true, "the lane’s New Card made \(d.board.cards.last!)")
+    // a menu ends what is written
+    m = open(at("l"))
+    check(d.canvas.editing == nil && d.window.firstResponder === d.canvas, "a menu left the card open")
+    choose(m, "Rename")
+    check(d.canvas.renaming?.id == "l", "Rename did not open the lane’s name")
+    d.key("\u{1b}", code: 53)
+
+    let ground = NSPoint(x: 700, y: 320), had = d.board.cards.count
+    m = open(ground)
+    check(on(m).filter { $0 != "Paste" } == ["New Card", "New Lane"], "the board’s menu has \(on(m))")
+    choose(m, "New Card")
+    d.type("Here")
+    d.key("\u{1b}", code: 53)
+    check(d.board.cards.count == had + 1 && d.canvas.drawnRect(d.board.cards.last!).contains(ground.x, ground.y), "New Card made one at \(d.canvas.drawnRect(d.board.cards.last!))")
+    choose(open(NSPoint(x: 700, y: 600)), "New Lane")
+    d.type("Later")
+    d.key("\u{1b}", code: 53)
+    check(d.board.lanes.map(\.title) == ["Doing", "Later"], "the lanes are \(d.board.lanes.map(\.title))")
+
+    d.click(at("a"), clicks: 2)
+    check(d.canvas.editing != nil, "no edit to look in")
+    d.mouse(.leftMouseDown, at("b"))
+    check(d.canvas.menu(for: d.event(.rightMouseDown, at("b"))) == nil, "a menu during a press")
+    d.mouse(.leftMouseUp, at("b"))
+    finish(name, nil)
+  }
+}
+
+extension SelfTest {
   /// Double-click makes a card ready to type; Esc finishes; ⌘Z removes it in one step.
   fileprivate static func createTypeUndo(_ d: Driver) {
     let name = "create-type-undo"
@@ -1721,7 +1820,7 @@ extension SelfTest {
       o.canvas.beginEdit(card)
       o.type(text)
     }
-    let ground = NSPoint(x: 700, y: 300)
+    let ground = NSPoint(x: 700, y: 320)
     var space: Spaces.Group!, other = ""
     let steps: [(Double, @MainActor () -> Void)] = [
       (0.5, {

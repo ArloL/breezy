@@ -75,7 +75,7 @@ enum MainMenu {
       // "Rename Lane" with a lane selected
       item("Edit Card", #selector(BoardWindowController.edit(_:)), "\r", []),
       item("Turn Over", #selector(BoardWindowController.turnOver(_:)), " ", []),
-      submenu("Colour", ["Yellow", "Pink", "Blue", "Green", "Grey"].enumerated().map { colour($1, $0 + 1) }),
+      submenu("Colour", colours.enumerated().map { colour($1, $0 + 1) }),
       submenu("Move Card", [
         move("Up", .up, NSUpArrowFunctionKey),
         move("Down", .down, NSDownArrowFunctionKey),
@@ -109,6 +109,9 @@ enum MainMenu {
     i.keyEquivalentModifierMask = mods
     return i
   }
+
+  /// The names of colours 1 to 5.
+  static let colours = ["Yellow", "Pink", "Blue", "Green", "Grey"]
 
   private static func colour(_ title: String, _ n: Int) -> NSMenuItem {
     let i = item(title, #selector(BoardWindowController.colour(_:)), "\(n)", [])
