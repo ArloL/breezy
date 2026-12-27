@@ -138,9 +138,9 @@ extension CanvasView {
   }
 
   /// A card ready to type, right below the one written in or selected, or at the end of the lane named or selected, else
-  /// in the middle of the view, covering none; nothing during a drag.
+  /// near the middle of the view, covering none; nothing during a drag.
   func addCard() {
-    let v = visibleRect, place = core.lanePlace(writing: editing?.id ?? renaming?.id, in: Rect(x: v.minX, y: v.minY, w: v.width, h: v.height))
+    let v = visibleRect, place = core.nextPlace(writing: editing?.id ?? renaming?.id, in: Rect(x: v.minX, y: v.minY, w: v.width, h: v.height))
     endEditing()
     model.act(core.view)
     guard !model.inGesture else { return }
