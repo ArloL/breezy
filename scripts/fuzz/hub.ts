@@ -7,6 +7,7 @@ import { Rng } from "./rng.ts";
 import { Relay } from "./relay.ts";
 import { Server } from "./server.ts";
 import { Link } from "./links.ts";
+import { PAGE_SIZE } from "../../web/sync/engine.ts";
 import { WebDevices } from "./web-device.ts";
 import { SwiftDevices } from "./swift-devices.ts";
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http";
@@ -110,10 +111,10 @@ export interface PeerEvent {
   bytes?: string;
 }
 
-/** What a device keeps as new, and the records that were there at its first sync or that it had as deleted since. */
+/** What a device keeps as new, and the records it had as deleted. */
 export interface News {
   unseen: string[];
-  old: string[];
+  gone: string[];
 }
 
 /** What a device sends out. */
@@ -186,6 +187,10 @@ export interface Device {
   hidden: boolean;
   link: Link;
   joined: boolean;
+  /** The records its first pull brought. */
+  known: Set<string>;
+  /** That pull while it lasts: its requests under way, and the epoch of the pages so far. */
+  first: { reqs: Set<number>; epoch: string | null } | null;
   gestureAt?: number;
   thawedAt?: number;
 }
@@ -396,7 +401,7 @@ export class Hub {
       const d: Device = {
         i, kind, backend: kind === "web" ? this.web : this.swift!, next: null, frozen: false, inbox: [], skew: 0,
         me: { device: b64(this.rng.bytes(16)), name: `d${i}` }, board: null, opened: false, gesture: null, hidden: false,
-        link: new Link(new Rng(this.rng.fork()), this.opts.profile), joined: false,
+        link: new Link(new Rng(this.rng.fork()), this.opts.profile), joined: false, known: new Set(), first: null,
       };
       this.devices.push(d);
       await this.command(d, { cmd: "new", me: d.me, seed: Number(this.rng.next64() & 0xffffffffn) });
@@ -414,6 +419,8 @@ export class Hub {
   async command(d: Device, c: { cmd: "state" }): Promise<Snapshot>;
   async command(d: Device, c: DeviceCommand): Promise<unknown>;
   async command(d: Device, c: DeviceCommand) {
+    if (c.cmd === "http") this.firstPull(d, c);
+    if (c.cmd === "op" && c.op.op === "join") d.first = { reqs: new Set(), epoch: null };
     const r = await d.backend.command({ ...c, dev: d.i });
     if (r.error) throw new Error(`device ${d.i} (${d.kind}): ${r.error}`);
     for (const [i, t] of Object.entries(r.next ?? {})) {
@@ -422,6 +429,26 @@ export class Hub {
     }
     for (const e of r.out ?? []) this.emitted(e);
     return r.reply ?? null;
+  }
+
+  /** Notes what the answer `c` tells a device that has just joined, up to its first pull's end. By the server's answers
+   * alone: asked for its own word, a device that ends its first pull too late or too soon would be believed. */
+  firstPull(d: Device, c: Extract<Message, { cmd: "http" }>) {
+    // one it gave up, frozen meanwhile, it doesn't read
+    if (!d.first?.reqs.delete(c.req) || c.status !== 200) return;
+    let page: { records?: { id: string }[]; epoch: string | null };
+    try {
+      page = JSON.parse(unb64(c.body)!.toString());
+    } catch {
+      return;
+    }
+    if (!page.records) return;
+    const { epoch } = d.first;
+    d.first.epoch = page.epoch;
+    // the server was restored: it starts over
+    if (epoch !== null && page.epoch !== epoch) return;
+    for (const { id } of page.records) d.known.add(id);
+    if (page.records.length < PAGE_SIZE) d.first = null;
   }
 
   /** Something for device `d` arrives: now, or when it thaws. */
@@ -484,8 +511,10 @@ export class Hub {
     const d = this.devices[e.dev];
     switch (e.ev) {
       case "http":
+        if (e.method === "GET") d.first?.reqs.add(e.req);
         return this.http(d, e);
       case "http-cancel": {
+        d.first?.reqs.delete(e.req);
         const c = this.conns.get(`http ${d.i} ${e.req}`);
         if (c) c.cancelled = true;
         return;
@@ -1317,11 +1346,11 @@ export class Hub {
       const d = this.devices[i];
       if (canon(s) !== want) problems.push({ dev: i, problem: "boards differ from device 0's", diff: firstDiff(snaps[0].boards, s.boards) });
       if (stable(s.makers) !== stable(snaps[0].makers)) problems.push({ dev: i, problem: "cards are by others than on device 0", diff: firstDiff(snaps[0].makers, s.makers) });
-      // nothing is seen in a run: new is all the others added since this device's first sync
-      const { unseen, old } = (await this.command(d, { cmd: "news" })) as News, before = new Set(old), got = new Set(unseen);
+      // nothing is seen in a run: new is all the others added since this device's first pull
+      const { unseen, gone } = (await this.command(d, { cmd: "news" })) as News, before = new Set([...d.known, ...gone]), got = new Set(unseen);
       const due = new Set(Object.entries(s.makers).filter(([id, by]) => by !== d.me.name && !before.has(id)).map(([id]) => id));
       const missed = [...due].filter((id) => !got.has(id)), extra = unseen.filter((id) => !due.has(id));
-      if (missed.length || extra.length) problems.push({ dev: i, problem: "keeps other cards as new than the others added since its first sync", diff: { path: "", missing: missed, extra } });
+      if (missed.length || extra.length) problems.push({ dev: i, problem: "keeps other cards as new than the others added since its first pull", diff: { path: "", missing: missed, extra } });
       if (s.pending) problems.push({ dev: i, problem: `${s.pending} records pending` });
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
       // each stacks for itself, and all measure alike here: what one shows of a board, the others do
