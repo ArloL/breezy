@@ -413,6 +413,7 @@ export class FakeUI implements UIPort {
   }
   update() {}
   updateSync() {}
+  sayBegin() {}
   updateZoom() {}
   lanePassed() {}
   textSize() {

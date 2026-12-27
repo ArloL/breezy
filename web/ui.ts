@@ -13,6 +13,7 @@ import { clampZoom } from "./view.ts";
 import { composingKey } from "./ime.ts";
 import { drawerWidth } from "./drawer.ts";
 import type { App, Match } from "./app.ts";
+import type { Board } from "./types.ts";
 
 const KEYS_H = 44;
 /** How long the sign's line stays, unless a press takes it away before. */
@@ -142,6 +143,7 @@ export class UI {
   updateSync() {
     const lib = this.app.library;
     if (!lib) return;
+    this.sayBegin();
     this.sayUnsaved(lib.unsaved());
     const sign = this.$(".offline"), away = lib.unreached();
     sign.hidden = !away;
@@ -153,6 +155,16 @@ export class UI {
     if (text === status.textContent) return;
     status.textContent = text;
     status.hidden = !text;
+  }
+
+  /** Says on an empty board which it is and how to begin, until something is on it, the other's in the making too. */
+  sayBegin() {
+    const { model, view, library } = this.app, bare = (b: Board) => !b.cards.length && !b.lanes.length;
+    const name = bare(model.board) && bare(view.shown()) ? library?.bare() ?? null : null, e = this.$("#begin");
+    e.hidden = name === null;
+    if (name === null) return;
+    const how = this.phone() ? "Tap + for a card or a lane" : "Double-click for a card, or click + for a lane";
+    [name, how].forEach((says, i) => e.children[i]!.textContent === says || (e.children[i]!.textContent = says));
   }
 
   /** Says under the sign what becomes of what is written while the server is out of reach; "" says nothing. */
