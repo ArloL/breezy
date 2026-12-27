@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inflateRawSync } from "node:zlib";
 import type { Page } from "playwright-core";
@@ -158,8 +158,9 @@ async function shared(page: Page, body: (at: string, partner: ReturnType<typeof 
     const url = new URL(req.url!, from);
     if (url.pathname === "/elsewhere") return void res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>elsewhere</title>");
     if (url.pathname !== "/sync.php") {
-      const got = await fetch(url);
-      return void res.writeHead(got.status, { "Content-Type": got.headers.get("Content-Type") ?? "" }).end(Buffer.from(await got.arrayBuffer()));
+      // the host is the site's own, whatever the path asks for
+      const { hostname, port } = new URL(from);
+      return void request({ hostname, port, path: url.pathname + url.search }, (got) => got.pipe(res.writeHead(got.statusCode!, { "Content-Type": got.headers["content-type"] ?? "" }))).on("error", () => res.destroy()).end();
     }
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
