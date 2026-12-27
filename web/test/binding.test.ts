@@ -470,6 +470,87 @@ test("a change that leaves a lane's order alone writes no place that was never s
   assert.deepEqual(store.pending().map((r) => r.id), ["y"]);
 });
 
+/** Two devices on lane "l" of a, two lines high, b and c. The second typed in c while the first deleted a, so that c is
+ * drawn right below b on both and stored where a pushed it. */
+function loose() {
+  const first = lane([at("a", 72, "1\n2"), at("b", 168), at("c", 240)]), { id } = first;
+  let version = 1;
+  const device = (store: Store) => {
+    const model = new Model(store.board(id)), restack = (b: Board) => R.gravity(b, (i) => 24 * (1 + R.card(b, i)!.text.split("\n").length), model.beside);
+    const binding = new Binding(store, model, id, restack), d = {
+      store, model, binding, open: null as string | null,
+      begin: (i: string) => { model.begin(); d.open = i; },
+      /** Types, which is written at once. */
+      type: (text: string) => { model.update((b) => (R.card(b, d.open!)!.text = text, restack(b))); binding.flush(); },
+      end: () => { d.open = null; model.end("Edit Card"); binding.flush(); },
+      /** The lane's cards from its top, as shown here, or as the board opened again shows them. */
+      order: (b = model.board) => b.cards.toSorted((p, q) => p.y - q.y).map((c) => c.id).join(""),
+      again: () => { const b = store.board(id); restack(b); return d.order(b); },
+    };
+    binding.editing = () => d.open;
+    return d;
+  };
+  const other = new Store();
+  other.merge(Object.entries(first.store.state.records).map(([id, r]) => ({ id, version, record: r.current })));
+  const x = device(first.store), y = device(other);
+  x.binding.taken = () => new Set(y.open ? [y.open] : []);
+  y.binding.taken = () => new Set(x.open ? [x.open] : []);
+  /** What each writes goes to the other; → the ids written. */
+  const sync = () => [[x, y], [y, x]].flatMap(([from, to]) => {
+    const sent = from.store.pending();
+    for (const p of sent) {
+      from.store.accepted(p.id, ++version, p.record);
+      to.store.merge([{ id: p.id, version, record: p.record }]);
+    }
+    if (sent.length) to.binding.pull();
+    to.binding.held();
+    return sent.map((p) => p.id);
+  });
+  y.begin("c");
+  y.type("typed");
+  sync();
+  x.model.perform("Delete", (b) => { R.remove(b, new Set(["a"])); x.binding.restack(b); });
+  x.binding.flush();
+  sync();
+  y.end();
+  assert.deepEqual(sync(), [], "an edit of a card made before writes no places at its end");
+  for (const d of [x, y]) assert.deepEqual([R.card(d.model.board, "c")!.y, R.card(d.store.board(id), "c")!.y], [144, 240], "drawn and stored");
+  return { x, y, sync };
+}
+
+test("a card written last in a lane stays last on both devices, though the one above it was never stored where it is drawn", () => {
+  for (const by of ["x", "y"] as const) {
+    const all = loose(), { x, y, sync } = all, d = all[by];
+    d.model.begin();
+    d.model.update((b) => b.cards.push(at("n", 216, "")));
+    d.open = "n";
+    d.type("last");
+    sync();
+    d.end();
+    const sent = sync();
+    for (const e of [x, y]) assert.deepEqual([e.order(), e.again()], ["bcn", "bcn"], by);
+    assert.deepEqual(sent, ["c"], `${by}: the place left behind, and nothing back from the other device`);
+    // nor does a rest, or another edit, write any more
+    for (const e of [x, y]) e.binding.flush();
+    assert.deepEqual(sync(), [], by);
+    d.begin("n");
+    d.end();
+    assert.deepEqual(sync(), [], `${by}: opened, nothing typed`);
+  }
+});
+
+test("a new card closed with nothing typed writes no place of the cards around it, though a place in its lane was never stored", () => {
+  const { x, sync } = loose();
+  x.model.begin();
+  x.model.update((b) => b.cards.push(at("n", 216, "")));
+  x.open = "n";
+  x.binding.flush();
+  x.open = null;
+  x.model.cancel();
+  x.binding.flush();
+  assert.deepEqual(sync(), ["n"], "the card made and taken back alone");
+});
+
 test("a long text put at a stroke into a card at a full lane's end is in the lane on both devices, and undone and redone in one step", () => {
   for (const [id, want] of [["z", ["a 24 72", "y 24 624", "z 24 696"]], ["y", ["a 24 72", "y 24 624", "z 24 960"]]] as const) {
     const { store, id: b, model, binding, theirs, shown } = lane([at("a", 72, "x" + "\n".repeat(20)), at("y", 624), at("z", 696)]);

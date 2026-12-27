@@ -50,6 +50,8 @@ export class Binding {
   raw: Board;
   /** The cards others had that `stored` last kept where they were here. */
   kept: string[] = [];
+  /** Typing in a card made here was written, but not yet the places of the cards around it, which wait for the edit's end. */
+  private made = false;
 
   constructor(store: BindingStore, model: Model, id: string, restack: (b: Board) => void) {
     this.store = store;
@@ -108,7 +110,9 @@ export class Binding {
     // where the cards around go is written once the gesture ends, as others may move them meanwhile
     if (inGesture && again) return false;
     const board = open ? this.typedInto(open) : this.model.board;
-    if (JSON.stringify(this.seen) === JSON.stringify(board)) return false;
+    // the end of an edit changes nothing itself, as each key is written: without `made` the cards above one written last
+    // would keep stored places that lie below it
+    if ((inGesture || !this.made) && JSON.stringify(this.seen) === JSON.stringify(board)) return false;
     const c = changes(open ? this.seen : this.unstacked(), board, this.id, this.store.orders(this.id));
     let dropped = false;
     for (const id of this.taken()) if (c[id] && id !== this.editing()) dropped = delete c[id];
@@ -120,6 +124,8 @@ export class Binding {
       this.wrote(c);
     }
     this.unwritten = null;
+    if (!inGesture) this.made = false;
+    else if (wrote && open && !R.card(this.model.start!, open)) this.made = true;
     // nor shown, once an edit ends
     if (dropped && open) this.waiting = this.store.board(this.id);
     else if (dropped) this.pull();
