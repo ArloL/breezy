@@ -2979,8 +2979,10 @@ extension SelfTest {
     if !d.window.isKeyWindow || d.canvas.selection != ["a"] { finish(name, "a click on a link did not bring the window forward and select its card") }
     other.close()
     expect("a click", ["https://example.org/a"]) { d.click(link) }
-    expect("a ⌘-click", ["https://example.org/a"]) { d.click(link, mods: .command) }
-    expect("a ⌃-click", []) { d.click(link, mods: .control) }
+    // it adds to the selection, and takes from it
+    expect("a ⌘-click", []) { d.click(link, mods: .command) }
+    // for a ⌃-click too AppKit asks for the menu, and waits in it
+    expect("a right-click", []) { if d.canvas.menu(for: d.event(.rightMouseDown, link)) == nil { finish(name, "no menu on a link") } }
     expect("a click on the word before it", []) { d.click(word) }
     // the first line of its two
     expect("a click on a link's short line", ["https://example.org/address_over_two_lines"]) { d.click(NSPoint(x: 510, y: 24)) }
