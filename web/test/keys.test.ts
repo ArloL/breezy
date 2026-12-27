@@ -47,19 +47,18 @@ test("board keys", () => {
   assert.equal(key("Escape"), "escape");
   assert.equal(key("Backspace"), "delete");
   assert.equal(key("Delete"), "delete");
-  assert.equal(key("3"), "colour-3");
-  assert.equal(key("6"), null);
+  assert.equal(key("3"), null);
   assert.equal(key("l"), "new-lane");
   assert.equal(key("L", { shiftKey: true }), "new-lane");
 });
 
 test("R3 with one card selected a character opens it, but for the keys the board has", () => {
   const card = { chosen: "card" as const }, off = { ...card, mac: false };
-  for (const k of ["l", "L", "a", "é", "6", "0", "?", "'", "/", "д", "😀"]) assert.equal(key(k, {}, card), "write", k);
-  // by its place L's and Digit3's: a letter is the card's text, a digit still a colour
+  for (const k of ["l", "L", "a", "é", "1", "3", "5", "6", "0", "?", "'", "/", "д", "😀"]) assert.equal(key(k, {}, card), "write", k);
+  // by its place L's and Digit3's: a letter and a digit are the card's text
   assert.equal(key("д", { code: "KeyL" }, card), "write");
-  assert.equal(key("\u0663", { code: "Digit3" }, card), "colour-3");
-  for (const [k, cmd] of [[" ", "turn"], ["1", "colour-1"], ["5", "colour-5"], ["Backspace", "delete"], ["Delete", "delete"], ["Escape", "escape"]] as const) assert.equal(key(k, {}, card), cmd, k);
+  assert.equal(key("\u0663", { code: "Digit3" }, card), "write");
+  for (const [k, cmd] of [[" ", "turn"], ["Backspace", "delete"], ["Delete", "delete"], ["Escape", "escape"]] as const) assert.equal(key(k, {}, card), cmd, k);
   assert.equal(key(")", { shiftKey: true, code: "Digit0" }, card), "zoom-reset");
   for (const k of ["Enter", "Tab", "ArrowLeft", "F5", "Dead", "Shift", "\u00a0"]) assert.equal(key(k, {}, card), null, k);
   // shortcuts stay
@@ -80,13 +79,12 @@ test("R3 with one card selected a character opens it, but for the keys the board
 });
 
 test("R3 L makes a lane only with nothing selected; with several cards or a lane a letter does nothing", () => {
-  for (const k of ["l", "L", "a", "6"]) assert.equal(key(k, {}, { chosen: "other" }), null, k);
-  assert.equal(key("3", {}, { chosen: "other" }), "colour-3");
+  for (const k of ["l", "L", "a", "1", "3", "5", "6"]) assert.equal(key(k, {}, { chosen: "other" }), null, k);
   assert.equal(key("a"), null);
   assert.equal(key("l"), "new-lane");
 });
 
-test("⇧1 types '!' and colours nothing; ⌥ and ⌘ leave board keys alone", () => {
+test("⇧1 types '!' and does nothing on the board; ⌥ and ⌘ leave board keys alone", () => {
   assert.equal(key("!", { shiftKey: true, code: "Digit1" }), null);
   assert.equal(key("3", { altKey: true }), null);
   assert.equal(key("l", { metaKey: true }), null);
@@ -161,7 +159,7 @@ test("D8 on a layout of another script the keys work by their place", () => {
   assert.equal(key("\u0660", { ...ctrl, code: "Digit0" }, off), "zoom-reset");
   assert.equal(key("\u0434", { ctrlKey: true, altKey: true, code: "KeyL" }, off), "looked-off");
   assert.equal(key("\u0434", { code: "KeyL" }), "new-lane");
-  assert.equal(key("\u0663", { code: "Digit3" }), "colour-3");
+  assert.equal(key("\u0663", { code: "Digit3" }), null);
   // typed into a card they are its text
   for (const k of ["\u0434", "\u044f", "\u0663"]) assert.equal(key(k, { code: "KeyL" }, { typing: "card" }), null, k);
 });

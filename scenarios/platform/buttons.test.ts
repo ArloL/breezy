@@ -166,8 +166,6 @@ for (const engine of ENGINES) {
     await page.keyboard.press("Enter");
     await page.locator(`[data-id="${CARD}"] .sheet.c2, [data-id="${CARD}"].c2`).waitFor({ state: "attached", timeout: 3000 });
     assert.equal(await focused(page), "colours");
-    await page.keyboard.press("3");
-    await page.locator(`[data-id="${CARD}"] .sheet.c3, [data-id="${CARD}"].c3`).waitFor({ state: "attached", timeout: 3000 });
     await reach(page, '[data-act="delete"]');
     await page.keyboard.press("Enter");
     await card.waitFor({ state: "detached", timeout: 3000 });

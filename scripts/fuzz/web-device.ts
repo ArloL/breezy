@@ -464,6 +464,8 @@ class WebDevice {
         if (!f) throw new Error("nothing has the keyboard");
         return f.type(o.text);
       }
+      case "colour":
+        return this.open!.app.colour(o.color);
       case "key": {
         // as main.ts hands a key to the app, on a Mac
         const a = this.open!.app;

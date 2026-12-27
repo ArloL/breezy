@@ -147,7 +147,7 @@ enum MainMenu {
   static let colours = ["Yellow", "Pink", "Blue", "Green", "Grey"]
 
   private static func colour(_ title: String, _ n: Int) -> NSMenuItem {
-    let i = item(title, #selector(BoardWindowController.colour(_:)), "\(n)", [])
+    let i = item(title, #selector(BoardWindowController.colour(_:)))
     i.tag = n
     return i
   }
@@ -176,7 +176,7 @@ enum MainMenu {
   }
 }
 
-/// The Board menu names the board's keys, L, ↩, Space and 1 to 5, but the board itself takes them. AppKit gives the menu what
+/// The Board menu names the board's keys, L, ↩ and Space, but the board itself takes them. AppKit gives the menu what
 /// nobody else in the window took, as when a card was taken from under its writer, who types on into nothing.
 final class MenuBar: NSMenu {
   override func performKeyEquivalent(with event: NSEvent) -> Bool {

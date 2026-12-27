@@ -3,8 +3,7 @@ import type { Card, Point } from "./types.ts";
 
 export type Command =
   | "undo" | "redo" | "select-all" | "find" | "find-next" | "find-previous" | "find-selection"
-  | "zoom-in" | "zoom-out" | "zoom-reset" | "end-edit" | "switch-side" | "turn" | "escape" | "delete" | "new-lane" | "write" | "looked-off"
-  | `colour-${string}`;
+  | "zoom-in" | "zoom-out" | "zoom-reset" | "end-edit" | "switch-side" | "turn" | "escape" | "delete" | "new-lane" | "write" | "looked-off";
 
 export type Typing = "card" | "lane" | "field" | "refused" | null;
 
@@ -37,7 +36,6 @@ export interface KeyApp {
   removeSelection(): void;
   newLane(p?: Point): void;
   writeOn(): void;
-  colour(n: number): void;
 }
 
 export interface KeyMouse {
@@ -101,7 +99,6 @@ export function command(e: KeyEvent, { mac, typing, chosen }: { mac: boolean; ty
   if (k === " ") return "turn";
   if (k === "Escape") return "escape";
   if (k === "Backspace" || k === "Delete") return "delete";
-  if (/^[1-5]$/.test(k)) return `colour-${k}`;
   if (k === "l" && !chosen) return "new-lane";
   return write;
 }
@@ -160,7 +157,5 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
     // the key's character then goes to the card's field, which has the keyboard by now
     case "write": return app.writeOn();
     case "new-lane": return app.newLane(mouse.pointer ? app.view.toWorld(mouse.pointer) : undefined);
-    default:
-      if (cmd.startsWith("colour-")) return app.colour(Number(cmd.slice(7)));
   }
 }

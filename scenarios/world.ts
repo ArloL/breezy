@@ -128,6 +128,10 @@ export class SimDevice extends Device {
     await this.op({ op: "key", key, ...mods });
   }
 
+  override async colour(n: number) {
+    await this.op({ op: "colour", color: n });
+  }
+
   async pointer(phase: PointerPhase, p: Point, extra: PointerExtra = {}) {
     await this.op({ op: "pointer", phase, x: p.x, y: p.y, ...extra });
   }

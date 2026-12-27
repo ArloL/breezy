@@ -150,6 +150,10 @@ export class MacDevice extends Device {
     if (r?.disabled) return "disabled";
   }
 
+  override async colour(n: number) {
+    await this.command({ cmd: "colour", colour: n });
+  }
+
   override get edits() {
     return true;
   }

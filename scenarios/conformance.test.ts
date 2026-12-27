@@ -78,10 +78,10 @@ parity("a click selects, another elsewhere clears", laneAndCards, async (d, made
   await d.click(centre(item(s, made[1]!)));
 });
 
-parity("a colour key recolours the card clicked, and ⌫ deletes another", laneAndCards, async (d, made) => {
+parity("a colour picked recolours the card clicked, and ⌫ deletes another", laneAndCards, async (d, made) => {
   const s = await d.scene();
   await d.click(centre(item(s, made[1]!)));
-  await d.key("4");
+  await d.colour(4);
   await d.click(centre(item(s, made[3]!)));
   await d.key("Backspace");
 });

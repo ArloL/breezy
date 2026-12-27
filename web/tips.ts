@@ -9,13 +9,11 @@ const KEYS: Record<string, [does: string, mac: string, other: string]> = {
   next: ["Next", "⌘G", "Ctrl+G"],
   "new-lane": ["New lane", "L", "L"],
   turn: ["Turn over", "Space", "Space"],
-  colours: ["Colour", "1 to 5", "1 to 5"],
   delete: ["Delete", "⌫", "Del"],
 };
 
-/** The tooltip of a button that does `act`, labelled `label`, or `colour` n; "" for one whose text says it all. */
-export function tip({ act, colour }: { act?: string; colour?: string }, label: string | null, mac: boolean) {
-  if (colour) return `${label} (${colour})`;
+/** The tooltip of a button that does `act`, labelled `label`; "" for one whose text says it all. */
+export function tip({ act }: { act?: string }, label: string | null, mac: boolean) {
   const k = KEYS[act ?? ""];
   return k ? `${k[0]} (${mac ? k[1] : k[2]})` : label ?? "";
 }
@@ -23,6 +21,5 @@ export function tip({ act, colour }: { act?: string; colour?: string }, label: s
 /** Gives button `b` its tooltip where a pointer can rest on it: on a phone a long press might show it. */
 export function tipped(b: HTMLElement) {
   if (!matchMedia("(hover: hover)").matches) return;
-  const { act, colour } = b.dataset;
-  b.title = tip({ act, colour }, colour ? b.textContent : b.getAttribute("aria-label"), onMac(navigator.userAgent));
+  b.title = tip(b.dataset, b.getAttribute("aria-label"), onMac(navigator.userAgent));
 }

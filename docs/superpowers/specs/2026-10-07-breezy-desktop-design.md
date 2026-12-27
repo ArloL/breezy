@@ -44,7 +44,6 @@ Shortcuts use ⌘ on Mac and Ctrl elsewhere. They act when no field has focus, e
 | Space | turns the card under the pointer, else the one selected card; again turns it back |
 | Esc | turns a turned card back, else clears the selection |
 | ⌫, Delete | deletes the selection; a lane's cards stay |
-| 1–5 | colours the selected cards |
 | L | new lane centred on the pointer |
 | Esc, ⌘Return (editing a card) | ends the edit |
 | Tab (editing a card) | turns it and edits the other side, in the same undo step |
