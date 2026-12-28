@@ -114,10 +114,14 @@ export interface PeerEvent {
   bytes?: string;
 }
 
-/** What a device keeps as new, and the records it had as deleted. */
+/** What a device keeps as new, and the records it had as deleted; the sides of cards, as "id text", it keeps as changed,
+ * and by its simulator's own account should; and texts by its name that it never wrote. */
 export interface News {
   unseen: string[];
   gone: string[];
+  changed: string[];
+  due: string[];
+  misnamed: string[];
 }
 
 /** What a device sends out. */
@@ -164,6 +168,8 @@ export interface Snapshot {
   boards: Record<string, { title: string; cards: CardSnapshot[]; lanes: LaneSnapshot[] }>;
   /** Who each board and card is by. */
   makers: Record<string, unknown>;
+  /** Who last wrote each card's front and back, by "id textBy" and "id notesBy"; null for nobody since it was made. */
+  writers: Record<string, unknown>;
   pending: number;
   overlays: Record<string, number>;
   mine: number;
@@ -1356,11 +1362,16 @@ export class Hub {
       const d = this.devices[i];
       if (canon(s) !== want) problems.push({ dev: i, problem: "boards differ from device 0's", diff: firstDiff(snaps[0].boards, s.boards) });
       if (stable(s.makers) !== stable(snaps[0].makers)) problems.push({ dev: i, problem: "cards are by others than on device 0", diff: firstDiff(snaps[0].makers, s.makers) });
+      if (stable(s.writers) !== stable(snaps[0].writers)) problems.push({ dev: i, problem: "cards' sides are by others than on device 0", diff: firstDiff(snaps[0].writers, s.writers) });
       // nothing is seen in a run: new is all the others added since this device's first pull
-      const { unseen, gone } = (await this.command(d, { cmd: "news" })) as News, before = new Set([...d.known, ...gone]), got = new Set(unseen);
+      const { unseen, gone, changed, due: rewritten, misnamed } = (await this.command(d, { cmd: "news" })) as News, before = new Set([...d.known, ...gone]), got = new Set(unseen);
       const due = new Set(Object.entries(s.makers).filter(([id, by]) => by !== d.me.name && !before.has(id)).map(([id]) => id));
       const missed = [...due].filter((id) => !got.has(id)), extra = unseen.filter((id) => !due.has(id));
       if (missed.length || extra.length) problems.push({ dev: i, problem: "keeps other cards as new than the others added since its first pull", diff: { path: "", missing: missed, extra } });
+      // and changed is each side another wrote since this device did, or first had the card, but on a card that is new
+      const unmarked = rewritten.filter((k) => !changed.includes(k)), marked = changed.filter((k) => !rewritten.includes(k));
+      if (unmarked.length || marked.length) problems.push({ dev: i, problem: "keeps other sides as changed than the others wrote since", diff: { path: "", missing: unmarked, extra: marked } });
+      if (misnamed.length) problems.push({ dev: i, problem: "is named for texts it never wrote", diff: { path: "", missing: [], extra: misnamed } });
       if (s.pending) problems.push({ dev: i, problem: `${s.pending} records pending` });
       if (s.shown && !s.shown.same) problems.push({ dev: i, problem: "the open board shows other than its store" });
       // each stacks for itself, and all measure alike here: what one shows of a board, the others do
