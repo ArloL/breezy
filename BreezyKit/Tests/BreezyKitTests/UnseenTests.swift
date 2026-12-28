@@ -5,12 +5,13 @@ import Testing
 /// As web/test/unseen.test.ts's, whose cases these are.
 struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
   struct Step: Decodable, Sendable {
-    var join, begin, caughtUp, resynced, reload: Bool?
-    var pull, make: [String: Record]?
+    var join, begin, caughtUp, resynced, reload, push, taken: Bool?
+    var pull, make, edit: [String: Record]?
     var delete: [String: String]?
     var epoch: String?
-    var seen, unseen, new: [String]?
+    var seen, unseen, new, typing, pending: [String]?
     var cards: [String: [String]]?
+    var writers: [String: [String?]]?
   }
 
   var name: String
@@ -28,19 +29,28 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
     s.maker = { c.me }
     return s
   }
-  var s = open(c.state ?? SpaceState()), version = 10
+  var s = open(c.state ?? SpaceState()), version = 10, sent: [(id: String, base: Int, record: Record)] = []
   for (i, step) in c.steps.enumerated() {
     let at: Comment = "step \(i + 1)"
     if step.join == true { s.join(Invite(server: testServer, space: newID(), secret: newID())) }
     if step.begin == true { s.startSyncing(server: testServer) }
     if step.join == true || step.begin == true { _ = s.note(epoch: "e1") }
+    if let typing = step.typing { s.keeps = typing.contains }
     if let pull = step.pull {
       version += 1
       s.merge(pull.map { Incoming(id: $0, version: version, record: $1) })
     }
     if step.caughtUp == true { s.caughtUp() }
-    if let make = step.make { s.apply(make.mapValues { .fields($0.fields) }) }
+    if let make = step.edit ?? step.make { s.apply(make.mapValues { .fields($0.fields) }) }
     if let delete = step.delete { s.apply(delete.mapValues { .deleted($0) }) }
+    if step.push == true {
+      sent = s.pending
+      s.sending(Dictionary(uniqueKeysWithValues: sent.map { ($0.id, $0.record) }))
+    }
+    if step.taken == true {
+      version += 1
+      for p in sent { s.accepted(p.id, version: version, record: p.record) }
+    }
     if let seen = step.seen { s.seen(seen) }
     if let epoch = step.epoch { #expect(s.note(epoch: epoch), at) }
     if step.resynced == true { s.resynced() }
@@ -48,6 +58,11 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
     if let unseen = step.unseen { #expect(s.state.unseen.sorted() == unseen, at) }
     if let new = step.new { #expect(s.state.records.keys.filter(s.isNew).sorted() == new, at) }
     for (b, ids) in step.cards ?? [:] { #expect(s.newCards(on: b).sorted() == ids, at) }
+    for (id, by) in step.writers ?? [:] {
+      let r = s.state.records[id]?.current
+      #expect([r?["textBy"]?.string, r?["notesBy"]?.string] == by, at)
+    }
+    if let pending = step.pending { #expect(s.pending.map(\.id) == pending, at) }
   }
 }
 

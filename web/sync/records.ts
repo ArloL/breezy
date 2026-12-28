@@ -17,6 +17,10 @@ export interface SyncRecord {
   /** Your Name on the device that made this card or board; none on one from before it was kept. A deleted one keeps it,
    * for the undo. */
   by?: unknown;
+  /** Your Name on the device that last changed this card's front, and its back; none where nobody did since these are
+   * kept, or without a name. An older app keeps them, but doesn't set them. They decide nothing about the text. */
+  textBy?: unknown;
+  notesBy?: unknown;
   [field: string]: unknown;
 }
 

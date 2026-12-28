@@ -5,7 +5,7 @@
 import { planted } from "./plant.ts";
 import type { SyncRecord } from "./records.ts";
 
-const TEXTS = ["text", "notes"];
+export const TEXTS = ["text", "notes"] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | null | undefined): boolean {
@@ -16,7 +16,24 @@ export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | n
 
 /** Text or notes as an edit's end leaves them (`finishEdit`): a page that goes sends them as typed, and may store either. */
 const ended = (v: unknown) => (typeof v === "string" ? v.trimEnd() : v ?? "");
-const sameText = (a: unknown, b: unknown) => same(ended(a), ended(b));
+export const sameText = (a: unknown, b: unknown) => same(ended(a), ended(b));
+
+/** Sets field `k` of `r`, or removes it for undefined. */
+function put(r: SyncRecord, k: string, v: unknown): void {
+  if (v === undefined) delete r[k];
+  else r[k] = v;
+}
+
+/** `r` with each side by who wrote it: as `base`, what the server has, says where that has the same text, so that there
+ * is nothing to push; else as `was`, what `r` was here, where the text stays; else `mine`, undefined for no name. */
+export function named(r: SyncRecord, base: SyncRecord | null, was: SyncRecord | null, mine: string | undefined): SyncRecord {
+  const live = base && base.deleted !== true ? base : null, out = { ...r };
+  for (const k of TEXTS) {
+    const from = live && sameText(r[k], live[k]) ? live : was && (was.deleted === true ? !live : sameText(r[k], was[k])) ? was : null;
+    put(out, `${k}By`, from ? from[`${k}By`] : mine);
+  }
+  return equalRecords(out, r) ? r : out;
+}
 
 /** Whether text or notes differ, but for the space at their ends. */
 export const textChanged = (a: SyncRecord, b: SyncRecord) => TEXTS.some((k) => !sameText(a[k], b[k]));
@@ -43,11 +60,13 @@ export function mergeRecord(base: SyncRecord | null | undefined, local: SyncReco
   const conflict = TEXTS.some((k) => !sameText(local[k], base[k]) && !sameText(incoming[k], base[k]) && !sameText(incoming[k], local[k]));
   for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(incoming)])) {
     const b = base[k], l = local[k], i = incoming[k];
-    const text = TEXTS.includes(k), alike = text ? sameText : same;
+    const text = k === "text" || k === "notes", alike = text ? sameText : same;
     // a space just typed is a change too, and stays
     const mine = !same(l, b) && (alike(i, b) || alike(i, l) || (k === "pos" && across(b, l) && !across(b, i))) && !(conflict && text);
     const v = mine ? l : i;
     if (v !== undefined) record[k] = v;
   }
+  // who wrote a text goes with it; one written alike on both sides is by whom the server says
+  if (!planted("merge-names")) for (const k of TEXTS) put(record, `${k}By`, (sameText(record[k], incoming[k]) ? incoming : local)[`${k}By`]);
   return { record, copy: conflict ? copyOf(local) : null };
 }

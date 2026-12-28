@@ -1,6 +1,6 @@
 // What the other person added and this device has not seen: the cases of BreezyKit/Tests/Fixtures/unseen.json, which
 // BreezyKit's UnseenTests play too. A step does one thing, then says what is kept (`unseen`), what shows as new
-// (`new`) and which cards do on a board (`cards`).
+// (`new`), which cards do on a board (`cards`), who wrote a card's front and back (`writers`) and what waits to be pushed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,33 +20,50 @@ interface Step {
   caughtUp?: true;
   /** Records made or brought back here. */
   make?: { [id: string]: SyncRecord };
+  /** Fields changed here, or records made or brought back. */
+  edit?: { [id: string]: SyncRecord };
   /** What is deleted here, by kind. */
   delete?: { [id: string]: "card" | "board" };
   seen?: string[];
   /** The server's epoch is this one from now on. */
   epoch?: string;
   resynced?: true;
+  /** What waits is sent, */
+  push?: true;
+  /** and the server took it. */
+  taken?: true;
+  /** The cards being typed in and held here, from now on. */
+  typing?: string[];
   /** The app is started again on what was saved. */
   reload?: true;
   unseen?: string[];
   new?: string[];
   cards?: { [board: string]: string[] };
+  writers?: { [id: string]: [string | null, string | null] };
+  pending?: string[];
 }
 
 const cases = JSON.parse(readFileSync(new URL("../../BreezyKit/Tests/Fixtures/unseen.json", import.meta.url), "utf8")) as { name: string; me: string; state?: StoreState; steps: Step[] }[];
 
 for (const c of cases) test(c.name, () => {
   const open = (state?: StoreState) => Object.assign(new Store(state), { maker: () => c.me });
-  let s = open(c.state), version = 10;
+  let s = open(c.state), version = 10, sent: { id: string; record: SyncRecord }[] = [];
   for (const [i, step] of c.steps.entries()) {
     const at = `step ${i + 1}`;
     if (step.join) s.join({ server: SERVER, space: newID(), secret: newID() });
     if (step.begin) s.startSyncing(SERVER);
     if (step.join || step.begin) s.noteEpoch("e1");
+    if (step.typing) s.keeps = (id) => step.typing!.includes(id);
     if (step.pull) s.merge(Object.entries(step.pull).map(([id, record]) => ({ id, version: ++version, record })));
     if (step.caughtUp) s.caughtUp();
-    if (step.make) s.apply(Object.fromEntries(Object.entries(step.make).map(([id, fields]) => [id, { fields }])));
+    const edit = step.edit ?? step.make;
+    if (edit) s.apply(Object.fromEntries(Object.entries(edit).map(([id, fields]) => [id, { fields }])));
     if (step.delete) s.apply(Object.fromEntries(Object.entries(step.delete).map(([id, deleted]) => [id, { deleted }])));
+    if (step.push) {
+      sent = s.pending();
+      s.sending(new Map(sent.map(({ id, record }) => [id, record])));
+    }
+    if (step.taken) for (const { id, record } of sent) s.accepted(id, ++version, record);
     if (step.seen) s.seen(step.seen);
     if (step.epoch) s.noteEpoch(step.epoch);
     if (step.resynced) s.resynced();
@@ -54,6 +71,11 @@ for (const c of cases) test(c.name, () => {
     if (step.unseen) assert.deepEqual(Object.keys(s.state.unseen).sort(), step.unseen, at);
     if (step.new) assert.deepEqual(Object.keys(s.state.records).filter((id) => s.isNew(id)).sort(), step.new, at);
     for (const [b, ids] of Object.entries(step.cards ?? {})) assert.deepEqual(s.newCards(b).sort(), ids, `${at}, on ${b}`);
+    for (const [id, by] of Object.entries(step.writers ?? {})) {
+      const { textBy = null, notesBy = null } = s.state.records[id]!.current;
+      assert.deepEqual([textBy, notesBy], by, `${at}, ${id}`);
+    }
+    if (step.pending) assert.deepEqual(s.pending().map((p) => p.id), step.pending, at);
   }
 });
 

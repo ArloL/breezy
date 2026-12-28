@@ -1,7 +1,9 @@
 import Foundation
 
 /// A board, lane or card as it syncs: the JSON object its blob decrypts to. A card's or board's `by` is Your Name on the
-/// device that made it; none on one from before it was kept. A deleted one keeps it, for the undo.
+/// device that made it; none on one from before it was kept. A card's `textBy` and `notesBy` are Your Name on the device
+/// that last changed its front and its back; none where nobody did since these are kept, or without a name. An older app
+/// keeps them, but doesn't set them. They decide nothing about the text. A deleted one keeps all three, for the undo.
 public struct Record: Codable, Equatable, Sendable {
   public static let format = 1
   public var fields: [String: JSONValue]
@@ -20,11 +22,29 @@ public struct Record: Codable, Equatable, Sendable {
   public var format: Int { self["format"]?.number.map { Int(min(max($0, -1e9), 1e9)) } ?? 0 }
   public var board: String? { self["board"]?.string }
 
-  /// Itself, what becomes of `was`, by whoever that was by.
+  /// Itself, what becomes of `was`, by whoever that and its sides were by.
   func by(as was: Record) -> Record {
-    guard let by = was["by"] else { return self }
     var r = self
-    r["by"] = by
+    for key in ["by", "textBy", "notesBy"] { if let by = was[key] { r[key] = by } }
+    return r
+  }
+
+  /// Itself with each side by who wrote it: as `base`, what the server has, says where that has the same text, so that
+  /// there is nothing to push; else as `was`, what it was here, where the text stays; else `mine`, nil for no name.
+  func named(base: Record?, was: Record?, mine: String?) -> Record {
+    let live = base.flatMap { $0.deleted ? nil : $0 }
+    var r = self
+    for k in Merge.texts {
+      let name: JSONValue?
+      if let live, Merge.sameText(self[k], live[k]) {
+        name = live[k + "By"]
+      } else if let was, was.deleted ? live == nil : Merge.sameText(self[k], was[k]) {
+        name = was[k + "By"]
+      } else {
+        name = mine.map(JSONValue.string)
+      }
+      r[k + "By"] = name
+    }
     return r
   }
 

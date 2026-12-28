@@ -106,5 +106,67 @@
  {"name": "in boards stored before this was kept nothing is new, but what the other adds from then on", "me": "Ada", "state": {"server": "https://example.com/breezy/sync.php", "space": "AAAAAAAAAAAAAAAAAAAAAA", "secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "cursor": 7, "held": {}, "unreadable": 0, "records": {"b": {"base": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "version": 1, "current": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}, "c1": {"base": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "version": 1, "current": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}}}, "steps": [
   {"unseen": []},
   {"pull": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c2"], "cards": {"b": ["c2"]}}
+ ]},
+ {"name": "each side of a card is by whoever last wrote it, a space at its end aside, and a move changes nothing", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"pos": [24, 0]}}, "writers": {"c1": ["Ben", "Cy"]}},
+  {"edit": {"c1": {"text": "a ", "notes": "n "}}, "writers": {"c1": ["Ben", "Cy"]}},
+  {"edit": {"c1": {"text": "mine"}}, "writers": {"c1": ["Ada", "Cy"]}},
+  {"edit": {"c1": {"notes": ""}}, "writers": {"c1": ["Ada", "Ada"]}}
+ ]},
+ {"name": "a text put back to what the server has is by whom the server says, with nothing to push", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"text": "mine"}}, "pending": ["c1"]},
+  {"edit": {"c1": {"text": "a"}}, "writers": {"c1": ["Ben", "Cy"]}, "pending": []}
+ ]},
+ {"name": "a text put back while the server took another is by this device", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"text": "mine"}}, "push": true},
+  {"edit": {"c1": {"text": "a"}}},
+  {"taken": true, "writers": {"c1": ["Ada", "Cy"]}, "pending": ["c1"]}
+ ]},
+ {"name": "without a name, what is written is by nobody", "me": "", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"text": "mine"}}, "writers": {"c1": [null, "Cy"]}}
+ ]},
+ {"name": "on boards in no space, what is written is by nobody", "me": "Ada", "steps": [
+  {"edit": {"b": {"format": 1, "kind": "board", "title": "Trip"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": ""}}},
+  {"edit": {"c1": {"text": "mine", "notes": "mine"}}, "writers": {"c1": [null, null]}}
+ ]},
+ {"name": "a deleted card brought back is by whom it was, with nothing to push", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"delete": {"c1": "card"}, "writers": {"c1": ["Ben", "Cy"]}},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n"}}, "writers": {"c1": ["Ben", "Cy"]}, "pending": []},
+  {"delete": {"c1": "card"}, "push": true},
+  {"taken": true},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n"}}, "writers": {"c1": ["Ben", "Cy"]}, "pending": ["c1"]}
+ ]},
+ {"name": "a copy of a card has no writers but its maker", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}, "writers": {"c1": [null, null]}}
+ ]},
+ {"name": "a text kept here over what the other wrote meanwhile is by this device", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"typing": ["c1"], "pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "theirs", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}, "writers": {"c1": ["Ada", "Cy"]}}
+ ]},
+ {"name": "an older app writes without a name of its own: the last one stays", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "from an older app", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}, "writers": {"c1": ["Ben", "Cy"]}, "pending": []}
  ]}
 ]

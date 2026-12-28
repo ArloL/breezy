@@ -158,5 +158,37 @@
     "incoming": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [0, 240], "size": [288, 720] },
     "record": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [600, 0], "size": [288, 720] },
     "copy": null
+  },
+  {
+    "name": "the front written here and the back there are by each writer",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Cy" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ada" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "n", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Cy", "notesBy": "Ben" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "n", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ada", "notesBy": "Ben" },
+    "copy": null
+  },
+  {
+    "name": "a front written on both sides is by the one whose text it takes, though the name changed here only",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ben" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ada" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ben" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ben" },
+    "copy": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ada" }
+  },
+  {
+    "name": "a back written there without a name is by nobody",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "n", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "notesBy": "Ben" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "n", "color": 3, "pos": [0, 0], "w": 240, "order": "V", "notesBy": "Ben" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "m", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "m", "color": 3, "pos": [0, 0], "w": 240, "order": "V" },
+    "copy": null
+  },
+  {
+    "name": "a front written alike on both sides is by whom the server says",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ada" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ben" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "b", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V", "textBy": "Ben" },
+    "copy": null
   }
 ]

@@ -5,7 +5,7 @@ import { card, copySpot, newID } from "../rules.ts";
 import { boardFrom, boardRecord, changes, deletedRecord, spaceRecord } from "./records.ts";
 import type { Edits, SyncRecord } from "./records.ts";
 import type { Orders } from "./order-key.ts";
-import { copyOf, equalRecords, mergeRecord, textChanged } from "./merge.ts";
+import { copyOf, equalRecords, mergeRecord, named, textChanged } from "./merge.ts";
 import { encode } from "./base64.ts";
 import { randomBytes } from "./crypto.ts";
 import type { Invite } from "./crypto.ts";
@@ -79,8 +79,8 @@ export const KEPT = "Kept from a deleted board";
 /** `name` as two devices' names are compared. */
 const plain = (name: string) => name.trim().toLowerCase().normalize();
 
-/** `record`, what becomes of `was`, by whoever that was by. */
-const byAs = (was: SyncRecord, record: SyncRecord): SyncRecord => ("by" in was ? { ...record, by: was.by } : record);
+/** `record`, what becomes of `was`, by whoever that and its sides were by. */
+const byAs = (was: SyncRecord, record: SyncRecord): SyncRecord => ({ ...record, ...Object.fromEntries(["by", "textBy", "notesBy"].filter((k) => k in was).map((k) => [k, was[k]])) });
 
 export class Store {
   state: StoreState;
@@ -174,9 +174,14 @@ export class Store {
     this.apply(out);
   }
 
-  /** `record`, new here: a space's card or board is by this device, whoever made what it is a copy of. */
-  private made({ by: _, ...record }: SyncRecord): SyncRecord {
-    const by = this.state.space && (record.kind === "card" || record.kind === "board") ? this.maker().trim() : "";
+  /** This device's name for what it writes in a space; undefined without one. */
+  private get mine(): string | undefined {
+    return (this.state.space && this.maker().trim()) || undefined;
+  }
+
+  /** `record`, new here: a space's card or board is by this device, whoever made or wrote what it is a copy of. */
+  private made({ by: _, textBy: _t, notesBy: _n, ...record }: SyncRecord): SyncRecord {
+    const by = record.kind === "card" || record.kind === "board" ? this.mine : undefined;
     return by ? { ...record, by } : record;
   }
 
@@ -195,11 +200,11 @@ export class Store {
         if (s.current.deleted === true) {
           // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
           if (!change.fields!.kind || this.state.records[change.fields!.board!]?.current.deleted === true) continue;
-          this.state.records[id] = { ...s, current: byAs(s.current, change.fields!) };
+          this.state.records[id] = { ...s, current: named(byAs(s.current, change.fields!), s.base, s.current, this.mine) };
           boards.add(change.fields!.board ?? id);
           continue;
         }
-        const current = { ...s.current, ...change.fields! };
+        const current = named({ ...s.current, ...change.fields! }, s.base, s.current, this.mine);
         this.state.records[id] = { ...s, current };
         boards.add(current.board ?? id);
       } else {
@@ -326,7 +331,9 @@ export class Store {
     const s = this.state.records[id];
     if (!s) return;
     const { sent, ...rest } = s;
-    this.state.records[id] = { ...rest, base: record, version };
+    // put back meanwhile to what the server had, a text is this device's again, now that the server has another
+    const current = s.current.deleted === true || record.deleted === true ? s.current : named(s.current, record, null, this.mine);
+    this.state.records[id] = { ...rest, base: record, version, current };
     this.own.add(id);
     this.onDirty();
   }
@@ -360,7 +367,7 @@ export class Store {
       let current = record;
       const kept = old && this.keeps(id) && (record.deleted === true || textChanged(record, old.base ?? {}));
       if (old && (kept || !equalRecords(old.current, old.base))) {
-        const m = kept ? { record: old.current, copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
+        const m = kept ? { record: record.deleted === true ? old.current : named(old.current, record, null, this.mine), copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
         if (kept && record.deleted === true) this.held.set(id, this.held.get(id) ?? old.base ?? {});
         current = m.record;
         // who deleted it before this device's words reached them has kept those in a card that comes with the delete
