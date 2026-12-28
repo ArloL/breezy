@@ -269,6 +269,8 @@ export class SyncEngine {
   /** What is pending, sealed ahead: a page that goes has no time to seal, only to send. */
   ready: { sent: Map<string, SyncRecord>; leave: (keepalive: boolean) => Promise<unknown> } | null = null;
   private sealed = 0;
+  /** The blobs `leave` sent and nobody was told of: taken or not, the server's records say. */
+  private left = new Set<string>();
   /** After `ready` changed. */
   onReady: () => void = () => {};
 
@@ -357,7 +359,10 @@ export class SyncEngine {
       const keys = await this.keysOf(state), transport = this.makeTransport(state, keys);
       const writes = await Promise.all(todo.map(async ({ id, base, json }) => ({ id, base, blob: encode(await keys.seal(json, decode(id)!)) })));
       if (n !== this.sealed) return;
-      this.ready = { sent, leave: (keepalive) => transport.leave(writes, epoch!, keepalive) };
+      this.ready = { sent, leave: (keepalive) => {
+        for (const w of writes) this.left.add(w.blob);
+        return transport.leave(writes, epoch!, keepalive);
+      } };
       store.sealing(sent, sent);
       this.onReady();
     } catch {
@@ -366,7 +371,7 @@ export class SyncEngine {
   }
 
   /** The page goes, or may: what was sealed ahead goes with it. Should it stay after all, the next cycle finds that the
-   * server has it. `keepalive`: the request is to outlive the page, by the browser, which must then live on itself. */
+   * server has it, and tells the others. `keepalive`: the request is to outlive the page, by the browser, which must then live on itself. */
   leave(keepalive = true): void {
     const { ready } = this;
     if (!ready || this.stopped) return;
@@ -374,7 +379,14 @@ export class SyncEngine {
     this.onReady();
     this.store.sending(ready.sent);
     this.say("left", { writes: ready.sent.size });
-    ready.leave(keepalive).then(() => this.sync(), () => this.ahead());
+    ready.leave(keepalive).then(() => this.retryNow(false), () => this.ahead());
+  }
+
+  /** Tells the others of those of `records`, the server's, that `leave` sent: at the edit's end nothing is pending, and
+   * without this they'd let go of its live text for what their store has. */
+  private tellLeft(records: Sealed[], epoch: string | null): void {
+    const own = records.filter((r) => this.left.delete(r.blob)).map(({ id, version, blob }) => ({ id, version, blob }));
+    if (own.length) this.onPushed({ version: Math.max(...own.map((r) => r.version)), epoch, records: own });
   }
 
   /** A cycle a second from now, once however many changes come meanwhile. */
@@ -501,6 +513,7 @@ export class SyncEngine {
           this.apply({ ...decoded, items: decoded.items.filter((i) => own.has(i.id) || !page.has(`${i.id} ${i.version}`)) });
           if (own.size) {
             const records = result.refused.filter((r) => own.has(r.id)).map(({ id, version, blob }) => ({ id, version, blob }));
+            for (const r of records) this.left.delete(r.blob);
             this.onPushed({ version: Math.max(...records.map((r) => r.version)), epoch: result.epoch, records });
           }
           for (const id of decoded.failed) this.blocked.add(id);
@@ -523,6 +536,7 @@ export class SyncEngine {
       this.stalls = 0;
       this.lastCycle = this.clock();
       this.update("synced");
+      if (!this.status.waiting) this.left.clear();
       // once, not on each poll that changed nothing
       if (this.noted !== `synced ${this.status.waiting}`) this.say("synced", { waiting: this.status.waiting });
     } catch (e) {
@@ -605,6 +619,7 @@ export class SyncEngine {
     this.flushLocal();
     if (!same()) return "stop";
     this.apply(decoded);
+    this.tellLeft(page.records, page.epoch);
     this.store.advance(page.cursor);
     if (page.records.length + own >= PAGE_SIZE) return "more";
     this.store.caughtUp();
