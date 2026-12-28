@@ -317,6 +317,82 @@ test("a peer that leaves or falls silent is gone", async () => {
   assert.deepEqual(b.people(B1), []);
 });
 
+/** `two`, "a" having typed "no, at seven" into C1, which it holds; `pulls` counts what "b" is told to pull. */
+async function typing() {
+  const all = await two(), { relay, a, b } = all, pulls: number[] = [];
+  b.onLeft = () => pulls.push(all.clock.t);
+  a.hold([C1]);
+  a.sendLive(B1, { [C1]: { text: "no, at seven" } }, { id: C1, back: false, at: 12 });
+  await relay.run();
+  return { ...all, pulls, shown: () => b.overlay(B1).get(C1)?.text };
+}
+
+test("as a holder leaves, the others pull after a moment and once more, what it wrote shown until a pull ends", async () => {
+  const { relay, clock, a, b, pulls, shown } = await typing(), start = clock.t;
+  a.close();
+  await relay.run();
+  assert.deepEqual([shown(), b.taken().size, b.carets(B1).length, b.people(B1).length], ["no, at seven", 0, 0, 0]);
+  clock.advance(150);
+  assert.deepEqual([pulls, shown()], [[start + 150], "no, at seven"]);
+  b.noteCursor(1);
+  assert.equal(shown(), undefined);
+  clock.advance(60_000);
+  assert.deepEqual(pulls, [start + 150, start + 1500]);
+});
+
+test("what a holder wrote that left goes after 1.5 s though no pull ends", async () => {
+  const { relay, clock, a, b, shown } = await typing();
+  a.close();
+  await relay.run();
+  let told = 0;
+  b.onChange = () => told++;
+  clock.advance(1499);
+  assert.deepEqual([shown(), told], ["no, at seven", 0]);
+  clock.advance(1);
+  assert.deepEqual([shown(), told], [undefined, 1]);
+});
+
+test("nobody pulls as one leaves who held nothing or let go before, nor once their own link is gone", async () => {
+  const idle = await two();
+  idle.b.onLeft = () => assert.fail("pulled");
+  idle.a.close();
+  await idle.relay.run();
+  idle.clock.advance(5000);
+
+  const done = await typing();
+  done.a.release();
+  await done.relay.run();
+  done.a.close();
+  await done.relay.run();
+  done.clock.advance(5000);
+  assert.deepEqual(done.pulls, []);
+
+  const gone = await typing();
+  gone.a.close();
+  await gone.relay.run();
+  gone.b.close();
+  gone.clock.advance(5000);
+  assert.deepEqual([gone.pulls, gone.shown()], [[], undefined]);
+});
+
+test("a holder whose link flaps brings one pair of pulls, after the last time it left", async () => {
+  const { relay, clock, a, pulls, shown } = await typing();
+  for (let i = 0; i < 5; i++) {
+    relay.kick(relay.sockets.find((s) => s.id === a.id)!, 1006);
+    await relay.run();
+    a.check();
+    await relay.run();
+    clock.advance(100);
+    await relay.run();
+  }
+  const last = clock.t - 100;
+  clock.advance(5000);
+  a.sendLive(B1, { [C1]: { text: "no, at seven sharp" } });
+  await relay.run();
+  assert.deepEqual(pulls, [last + 150, last + 1500]);
+  assert.equal(shown(), "no, at seven sharp");
+});
+
 test("presence repeats and a holder tells the relay it is alive", async () => {
   const { relay, clock, a } = await two();
   const presences = async () => (await sentBy(relay, a.id)).filter((s) => s.body.t === "presence").length;
@@ -659,6 +735,7 @@ test("a closed layer's holds are gone for the others, and asked for again once i
   a.close();
   await relay.run();
   assert.equal(b.taken().size, 0);
+  b.noteCursor(1);
   assert.equal(b.overlay(B1).size, 0);
   a.connect();
   await relay.run();

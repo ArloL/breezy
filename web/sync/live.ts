@@ -90,6 +90,9 @@ export const HOLD_GRACE_MS = 1_000;
 /** How long overlays wait at most for the pull of a version their sender pushed, past a slow network's retries: should it
  * never come, they would stay for good. */
 export const PUSHED_WAIT_MS = 60_000;
+/** When to pull after someone left who held something: its page sends what was written as it ends, and tells nobody.
+ * Again later, as the first may come before it on a slow network. */
+export const LEFT_PULLS_MS = [150, 1_500];
 /** How long a hidden app's live layer stays open at most for a push under way, as the push may never be answered. */
 export const LEAVE_MS = 2_000;
 let leaves = 0;
@@ -291,6 +294,12 @@ export class Live {
   onUnauthorized: () => void;
   /** After the relay welcomed this connection: the network works, and pushes announced meanwhile were missed. */
   onWelcome: () => void;
+  /** Someone who held something left a moment ago: what it sent last may be on the server. */
+  onLeft: () => void = () => {};
+  /** Those who did, as last seen: what they wrote shows on until a pull ends, or the last of LEFT_PULLS_MS begins. */
+  private parted: Peer[] = [];
+  /** Counts them, so that the pulls for the latest replace those still to come. */
+  private partings = 0;
   /** For the app's recorder: what the relay said, and the changes this layer sent and took, never a cursor. */
   note: (what: string, data?: { [k: string]: number | string | boolean }) => void;
   /** The other connections in the space, as the relay names them → when each joined or was last heard. */
@@ -504,6 +513,9 @@ export class Live {
     this.decoders.clear();
     this.holds.clear();
     this.roster.clear();
+    // the next welcome pulls
+    this.parted = [];
+    this.partings++;
     this.direct?.reset();
     if (had) this.onChange();
   }
@@ -696,6 +708,7 @@ export class Live {
         return this.sendPresence(m.id as string);
       case "leave":
         this.note("relay leave", { id: m.id as string });
+        if (this.holds.has(m.id as string)) this.holderLeft(this.peers.get(m.id as string));
         this.peers.delete(m.id as string);
         this.decoders.delete(m.id as string);
         this.holds.delete(m.id as string);
@@ -714,6 +727,19 @@ export class Live {
         return;
     }
     if (typeof m?.from === "string" && typeof m.body === "string") await this.opened(m.from, decode(m.body), "relay");
+  }
+
+  private holderLeft(p: Peer | undefined): void {
+    if (p) this.parted.push(p);
+    const n = ++this.partings;
+    LEFT_PULLS_MS.forEach((ms, i) => this.schedule(ms, () => {
+      if (n !== this.partings) return;
+      if (i === LEFT_PULLS_MS.length - 1 && this.parted.length) {
+        this.parted = [];
+        this.onChange();
+      }
+      this.onLeft();
+    }));
   }
 
   /** A binary frame from the relay: the sender's number, then the sealed body. */
@@ -874,6 +900,7 @@ export class Live {
       this.storeCursor = cursor;
     } else this.storeCursor = Math.max(this.storeCursor, cursor);
     this.current = this.connected;
+    this.parted = [];
     this.dropReleased();
     this.onChange();
   }
@@ -1056,7 +1083,7 @@ export class Live {
   overlay(board: string): Map<string, Fields> {
     const now = this.clock();
     const out = new Map<string, Fields>();
-    for (const p of this.peers.values()) {
+    for (const p of [...this.parted, ...this.peers.values()]) {
       if (p.overlayBoard !== board) continue;
       for (const [id, f] of p.overlay) {
         if (this.mine.has(id)) continue;
