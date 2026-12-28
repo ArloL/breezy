@@ -52,6 +52,7 @@ Three-way, field by field, with *base* (the old base), *local* (current) and *in
 | a field changed on one side only | that side's value |
 | a field changed on both sides to the same value | that value |
 | `text` or `notes` changed on both sides, differently | incoming's card; local's card, with its text, notes and colour, becomes a new card right below it in a lane, else beside it or at the nearest clear place, so that both can be read; this device alone chooses the place, and it syncs as any card's |
+| `pos` changed on both sides, by one across (another x) and by the other only up or down, as a lane does by closing up or making room | the one across |
 | any other field changed on both sides | incoming's value |
 | one side deleted the record | deleted; if the other side changed `text` or `notes`, its version becomes a new card as above |
 
