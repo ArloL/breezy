@@ -11,10 +11,10 @@ function change(standalone: boolean) {
   return { body, timers, block };
 }
 
-test("a change of mode in the Home Screen app puts a block of the paper's colour over the top of the page, and takes it off again", () => {
+test("a change of mode in the Home Screen app puts a block over the top of the page, of the paper's colour above the buttons, and takes it off again", () => {
   const { body, timers, block } = change(true);
   assert.deepEqual(body, [block]);
-  assert.match(block.style.cssText, /position:fixed;[^"]*top:0;height:60px;background:var\(--paper\)/);
+  assert.match(block.style.cssText, /position:fixed;[^"]*top:0;height:60px;background:linear-gradient\(var\(--paper\) 8px,transparent 0\)/);
   assert.equal(block.removed, false);
   assert.equal(timers.length, 1);
   timers[0]![0]();
