@@ -165,6 +165,10 @@ import Foundation
         guard let self, let g else { return }
         onRefused?(g, ids)
       }
+      live.onLeft = { [weak g] in
+        guard let g else { return }
+        Task { await g.engine.sync() }
+      }
       live.onWelcome = { [weak g] in g?.engine.retryNow(changed: false) }
       // a refused token is the server's to report: its 401 shows "Not in this space any more"
       live.onUnauthorized = { [weak g] in

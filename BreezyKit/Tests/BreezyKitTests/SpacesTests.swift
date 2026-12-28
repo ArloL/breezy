@@ -527,6 +527,44 @@ func aScriptedLaunchOrACopyBuildsNoDirectTransport(_ bundleID: String?, _ argume
   #expect(server.pulls.isEmpty)
 }
 
+@MainActor @Test func whatAPageSentAsItEndedInMidCardShowsAtTheOthersWithinASecondWithoutTheOldWordsInBetween() async throws {
+  let servers = Servers(), relay = FakeRelay(), c = newID()
+  let a = try liveSpaces(servers, relay), b = try liveSpaces(servers, relay)
+  let ga = a.newSpace(server: testServer, name: "Work")
+  let id = ga.store.createBoard(title: "Plans", contents: board([card(c, 0, 0, "at six")]))
+  servers.server(ga.space!).relay = "wss://relay.example/"
+  await ga.engine.sync()
+  let gb = b.join(ga.store.invite!)
+  await gb.engine.sync()
+  ga.live!.connect()
+  gb.live!.connect()
+  relay.run()
+  gb.live!.setPresence(board: id, selection: [])
+  relay.run()
+  try await Task.sleep(for: .milliseconds(100))
+  ga.live!.hold([c])
+  ga.live!.sendLive(board: id, items: [c: ["text": .string("no, at seven")]], caret: nil)
+  try await eventually {
+    relay.run()
+    return gb.live!.overlay(on: id)[c] != nil
+  }
+  // as a page's last request, which it announces to nobody
+  let page = Device(servers.server(ga.space!), joining: ga.store.invite!)
+  await page.engine.sync()
+  var seen: Set<String> = []
+  let see = { _ = seen.insert(gb.live!.overlay(on: id)[c]?["text"]?.string ?? gb.store.board(id).cards[0].text) }
+  b.onLive = { _ in see() }
+  see()
+  page.edit(id) { $0.cards[0].text = "no, at seven" }
+  await page.engine.sync()
+  ga.live!.close()
+  relay.run()
+  try await eventually { gb.store.board(id).cards[0].text == "no, at seven" }
+  see()
+  #expect(seen == ["no, at seven"])
+  gb.live!.close()
+}
+
 @MainActor @Test func leavingASpaceClosesItsLiveLayer() async throws {
   let servers = Servers(), relay = FakeRelay()
   let spaces = try liveSpaces(servers, relay)

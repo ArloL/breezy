@@ -315,6 +315,90 @@ private func colour(_ device: String) -> UInt32 { Person(device: device, name: "
   #expect(b.people(on: B1).isEmpty)
 }
 
+/// `two`, "a" having typed "no, at seven" into C1, which it holds.
+@MainActor private func typing() -> (FakeRelay, Clock, Live, Live) {
+  let all = two()
+  all.2.hold([C1])
+  all.2.sendLive(board: B1, items: [C1: ["text": .string("no, at seven")]], caret: Caret(id: C1, back: false, at: 12))
+  all.0.run()
+  return all
+}
+
+@MainActor private func shown(_ l: Live) -> String? { l.overlay(on: B1)[C1]?["text"]?.string }
+
+@MainActor @Test func asAHolderLeavesTheOthersPullAfterAMomentAndOnceMoreWhatItWroteShownUntilAPullEnds() {
+  let (relay, clock, a, b) = typing()
+  var pulls = 0
+  b.onLeft = { pulls += 1 }
+  a.close()
+  relay.run()
+  #expect(shown(b) == "no, at seven" && b.taken.isEmpty && b.carets(on: B1).isEmpty && b.people(on: B1).isEmpty)
+  clock.advance(0.14)
+  #expect(pulls == 0)
+  clock.advance(0.02)
+  #expect(pulls == 1 && shown(b) == "no, at seven")
+  b.noteCursor(1)
+  #expect(shown(b) == nil)
+  clock.advance(1.3)
+  #expect(pulls == 1)
+  clock.advance(60)
+  #expect(pulls == 2)
+}
+
+@MainActor @Test func whatAHolderWroteThatLeftGoesAfterOneAndAHalfSecondsThoughNoPullEnds() {
+  let (relay, clock, a, b) = typing()
+  a.close()
+  relay.run()
+  var told = 0
+  b.onChange = { told += 1 }
+  clock.advance(1.49)
+  #expect(shown(b) == "no, at seven" && told == 0)
+  clock.advance(0.02)
+  #expect(shown(b) == nil && told == 1)
+}
+
+@MainActor @Test func nobodyPullsAsOneLeavesWhoHeldNothingOrLetGoBeforeNorOnceTheirOwnLinkIsGone() {
+  var pulls = 0
+  let idle = two()
+  idle.3.onLeft = { pulls += 1 }
+  idle.2.close()
+  idle.0.run()
+  idle.1.advance(5)
+  let done = typing()
+  done.3.onLeft = { pulls += 1 }
+  done.2.release()
+  done.0.run()
+  done.2.close()
+  done.0.run()
+  done.1.advance(5)
+  let gone = typing()
+  gone.3.onLeft = { pulls += 1 }
+  gone.2.close()
+  gone.0.run()
+  gone.3.close()
+  gone.1.advance(5)
+  #expect(pulls == 0 && shown(gone.3) == nil)
+}
+
+@MainActor @Test func aHolderWhoseLinkFlapsBringsOnePairOfPullsAfterTheLastTimeItLeft() {
+  let (relay, clock, a, b) = typing()
+  var pulls = 0
+  b.onLeft = { pulls += 1 }
+  for _ in 0..<5 {
+    relay.kick(relay.sockets.first { $0.id == a.id }!, code: 1006)
+    relay.run()
+    a.check()
+    relay.run()
+    clock.advance(0.1)
+    relay.run()
+  }
+  #expect(pulls == 0)
+  clock.advance(5)
+  a.sendLive(board: B1, items: [C1: ["text": .string("no, at seven sharp")]], caret: nil)
+  relay.run()
+  #expect(pulls == 2 && shown(b) == "no, at seven sharp")
+}
+
 @MainActor @Test func presenceRepeatsAndAHolderTellsTheRelayItIsAlive() {
   let (relay, clock, a, _) = two()
   let presences = { sentBy(relay, a.id).filter { $0.body["t"]?.string == "presence" }.count }
@@ -610,6 +694,7 @@ private func colour(_ device: String) -> UInt32 { Person(device: device, name: "
   relay.run()
   a.close()
   relay.run()
+  b.noteCursor(1)
   #expect(b.taken.isEmpty && b.overlay(on: B1).isEmpty)
   a.connect()
   relay.run()

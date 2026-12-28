@@ -192,6 +192,9 @@ public struct Peer: Equatable, Sendable {
   /// How long overlays wait at most for the pull of a version their sender pushed, past a slow network's retries: should
   /// it never come, they would stay for good.
   public static let pushedWait: TimeInterval = 60
+  /// When to pull after someone left who held something: its page sends what was written as it ends, and tells nobody.
+  /// Again later, as the first may come before it on a slow network.
+  public static let leftPulls: [TimeInterval] = [0.15, 1.5]
   public static let idleCursor: TimeInterval = 60
   public static let maxBackoff: TimeInterval = 30
   public static let pingInterval: TimeInterval = 5
@@ -299,6 +302,8 @@ public struct Peer: Equatable, Sendable {
   public var onUnauthorized: (() -> Void)?
   /// After the relay welcomed this connection: the network works, and pushes announced meanwhile were missed.
   public var onWelcome: (() -> Void)?
+  /// Someone who held something left a moment ago: what it sent last may be on the server.
+  public var onLeft: (() -> Void)?
 
   private let makeSocket: @MainActor (URL) -> LiveSocket
   private let now: () -> Date
@@ -346,6 +351,11 @@ public struct Peer: Equatable, Sendable {
   /// The other connections in the space, as the relay names them → when each joined or was last heard.
   private var roster: [String: Date] = [:]
   private var decoders: [String: Decoders] = [:]
+  /// Those who left holding something, as last seen: what they wrote shows on until a pull ends, or the last of
+  /// `leftPulls` begins.
+  private var parted: [Peer] = []
+  /// Counts them, so that the pulls for the latest replace those still to come.
+  private var partings = 0
   private(set) var direct: Direct?
 
   /// `schedule(0, …)` runs on the next turn. `now` times only intervals here, so it need not be the wall clock.
@@ -526,6 +536,9 @@ public struct Peer: Equatable, Sendable {
     decoders = [:]
     holds = [:]
     roster = [:]
+    // the next welcome pulls
+    parted = []
+    partings += 1
     direct?.reset()
     if had { onChange?() }
   }
@@ -821,6 +834,7 @@ public struct Peer: Equatable, Sendable {
       sendPresence(to: who)
     case "leave":
       guard let who = m["id"]?.string else { return }
+      if holds[who] != nil { holderLeft(peers[who]) }
       peers[who] = nil
       decoders[who] = nil
       holds[who] = nil
@@ -837,6 +851,22 @@ public struct Peer: Equatable, Sendable {
     default:
       guard let from = m["from"]?.string, let body = m["body"]?.string.flatMap(Base64URL.decode) else { return }
       opened(from, body, direct: false)
+    }
+  }
+
+  private func holderLeft(_ p: Peer?) {
+    if let p { parted.append(p) }
+    partings += 1
+    let n = partings
+    for (i, delay) in Self.leftPulls.enumerated() {
+      schedule(delay) { [weak self] in
+        guard let self, n == partings else { return }
+        if i == Self.leftPulls.count - 1, !parted.isEmpty {
+          parted = []
+          onChange?()
+        }
+        onLeft?()
+      }
     }
   }
 
@@ -994,6 +1024,7 @@ public struct Peer: Equatable, Sendable {
       storeCursor = max(storeCursor, cursor)
     }
     current = connected
+    parted = []
     dropReleased()
     onChange?()
   }
@@ -1172,7 +1203,7 @@ public struct Peer: Equatable, Sendable {
   public func overlay(on board: String) -> [String: LiveFields] {
     let t = uptime()
     var out: [String: LiveFields] = [:]
-    for p in peers.values where p.overlayBoard == board {
+    for p in parted + peers.values where p.overlayBoard == board {
       for (id, f) in p.overlay where !mine.contains(id) {
         var shown = f
         for k in Self.moving where f[k] != nil {
