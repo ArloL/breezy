@@ -61,6 +61,9 @@ export class Model {
   /** Makes the gesture under way again on a board others changed, if it can. */
   again: ((b: Board) => void) | null;
 
+  /** Before others' changes come in: the board before and after them. */
+  onOthers: (was: Board, now: Board) => void = () => {};
+
   constructor(board: Board) {
     this.board = board;
     this.start = null;
@@ -109,6 +112,8 @@ export class Model {
 
   /** Others' changes during a gesture: it goes on as one begun on `start`, with the board as `now`, made again if it can. */
   goOn(start: Board, now = structuredClone(start)) {
+    // what a drag has moved is made again on `now`
+    this.onOthers(this.again ? this.start! : this.board, now);
     this.start = start;
     this.board = now;
     this.again?.(now);
@@ -138,6 +143,7 @@ export class Model {
   /** Ends the gesture without a step, putting the board back as it began, or as `to`. */
   cancel(to = this.start) {
     if (!this.start) return;
+    if (to !== this.start) this.onOthers(this.board, to!);
     this.board = to!;
     this.start = null;
     this.onChange();
@@ -167,6 +173,7 @@ export class Model {
   /** Changes from another device, without a step; ignored during a gesture. */
   applyRemote(board: Board) {
     if (this.inGesture) return;
+    this.onOthers(this.board, board);
     this.board = board;
     this.onChange();
   }
