@@ -286,5 +286,18 @@
   {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c2": {"text": "a"}}},
   {"caughtUp": true},
   {"resynced": true, "changed": {"c2": {"text": "a"}}}
+ ]},
+ {"name": "a card both deleted is brought back by whom it was here, not by whom the other last had it; an older text of it by this device", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben", "textBy": "Ben"}}},
+  {"caughtUp": true},
+  {"delete": {"c1": "card"}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "deleted": true, "by": "Ben", "textBy": "Cy", "notesBy": "Cy"}}, "writers": {"c1": ["Cy", "Cy"]}},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": ""}}, "writers": {"c1": ["Ben", null]}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "deleted": true, "by": "Ben", "textBy": "Cy", "notesBy": "Cy"}}},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "older", "notes": ""}}, "writers": {"c1": ["Ada", null]}},
+  {"delete": {"c1": "card"}},
+  {"reload": true},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "older", "notes": ""}}, "writers": {"c1": ["Ada", null]}}
  ]}
 ]
