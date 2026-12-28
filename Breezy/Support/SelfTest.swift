@@ -1397,7 +1397,7 @@ extension SelfTest {
     d.key("\u{1b}", code: 53)
     check(d.board.lanes.map(\.title) == ["Doing", "Later"], "the lanes are \(d.board.lanes.map(\.title))")
 
-    d.click(at("a"), clicks: 2)
+    d.doubleClick(at("a"))
     check(d.canvas.editing != nil, "no edit to look in")
     d.mouse(.leftMouseDown, at("b"))
     check(d.canvas.menu(for: d.event(.rightMouseDown, at("b"))) == nil, "a menu during a press")
