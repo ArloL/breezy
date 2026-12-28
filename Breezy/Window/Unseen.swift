@@ -23,6 +23,8 @@ extension Notification.Name {
   private var away = 0
   /// The cards marked that were out of view as they were selected.
   private var selectedAway: Set<String> = []
+  /// What was selected, and which card showed its back, when last told.
+  private var had: (selection: Set<String>, turned: String?) = ([], nil)
 
   init(_ board: BoardViewController) {
     self.board = board
@@ -40,6 +42,7 @@ extension Notification.Name {
   func begin() {
     begun = true
     visit.begin()
+    had = (canvas.selection, canvas.turned)
     cycle = group?.engine.lastSynced
     seen([.new(board.boardID)])
     refresh()
@@ -131,14 +134,18 @@ extension Notification.Name {
   /// One selects, turns a card, or begins or ends writing.
   private func selected() {
     guard begun else { return }
-    select(canvas.selection)
+    var now = canvas.selection.subtracting(had.selection)
+    if let id = canvas.turned, id != had.turned { now.insert(id) }
+    had = (canvas.selection, canvas.turned)
+    select(selectedAway.union(now))
     draw()
     // a side turned up is in view from now
     if visit.left > 0 { soon() }
   }
 
-  /// What of `ids` is selected was seen, on the side that shows, but for what ⌘A takes in out of view. Only as one selects:
-  /// what comes to a card left selected may find no one there.
+  /// What of `ids` is selected was seen, on the side that shows, but for what ⌘A takes in out of view. Only as one selects
+  /// it or turns its back up: what comes to a card left selected may find no one there, and a front that turns back up, as
+  /// at a click on another card, may never have been in view.
   private func select(_ ids: Set<String>) {
     let ids = ids.intersection(canvas.selection), marked = visit.marked.filter { ids.contains($0.id) }
     selectedAway = []
