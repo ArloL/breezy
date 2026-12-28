@@ -128,6 +128,29 @@ for (const engine of ENGINES) {
     await page.waitForFunction(() => document.getElementById("sheet")!.hidden, undefined, { timeout: 1500 });
   }));
 
+  test(`the Home Screen app's strip behind the clock is repainted as a sheet goes, cancelled, answered or put away, in ${engine}`, () => open(engine, "?demo", async (page) => {
+    // sheet.ts asks at each sheet's end; the strip itself shows only on an iPhone
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+      const seen: string[] = ((globalThis as { blocks?: string[] }).blocks = []);
+      new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => seen.push(`${(n as HTMLElement).style.height}, sheet ${document.getElementById("sheet")!.hidden ? "gone" : "up"}`)))).observe(document.body, { childList: true });
+    });
+    const blocks = () => page.evaluate(() => (globalThis as { blocks?: string[] }).blocks!.splice(0));
+    const ask = () => page.evaluate(async () => {
+      const { ask } = (await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts");
+      void ask({ title: "New Board", value: "Plan" });
+    });
+    for (const button of ["cancel", "ok"]) {
+      await ask();
+      assert.deepEqual(await blocks(), []);
+      await page.click(`#sheet [data-sheet="${button}"]`);
+      assert.deepEqual(await blocks(), ["60px, sheet gone"], button);
+    }
+    await ask();
+    await page.evaluate(async () => ((await import("/sheet.js" as string)) as typeof import("../../web/sheet.ts")).putAway());
+    assert.deepEqual(await blocks(), ["60px, sheet gone"], "put away");
+  }));
+
   test(`a held Enter doesn't answer the sheet it opened, in ${engine}`, () => open(engine, "?demo", async (page) => {
     await asker(page, { title: "Move?", ok: "Move" });
     await page.focus("#asker");

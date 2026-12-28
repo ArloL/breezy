@@ -2,6 +2,7 @@ import { closed, opened } from "./back.ts";
 import { byKeys, tabWithin } from "./focus.ts";
 import { composingKey } from "./ime.ts";
 import { DOUBLE_MS } from "./mouse.ts";
+import { repaintStrip } from "./strip.ts";
 
 export interface Answer {
   value?: string;
@@ -19,6 +20,7 @@ let up = new AbortController();
 /** Takes a sheet away unanswered. */
 export function putAway() {
   document.getElementById("sheet")!.hidden = true;
+  repaintStrip();
   changes++;
   closed("sheet");
   up.abort();
@@ -101,6 +103,7 @@ export function ask({ title, message = "", value, placeholder = "", takes, ok = 
   return new Promise((resolve) => {
     const done = (result: Answer | null) => {
       sheet.hidden = true;
+      repaintStrip();
       changes++;
       closed("sheet");
       field.blur();
