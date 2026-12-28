@@ -88,7 +88,7 @@ extension News: ExpressibleByStringLiteral {
 
   @Test func aSideIsSeenByItselfAndTheBackStaysMarkedUntilTheCardIsTurned() {
     let v = visit(front("a"), back("a"), back("b"))
-    #expect(v.left == 2 && v.tags(turned: nil, held: []) == ["a": "Changed", "b": "Back changed"])
+    #expect(v.left == 2 && v.tags(turned: nil) == ["a": "Changed", "b": "Back changed"])
     _ = v.look(0, only(front("a")))
     #expect(v.look(Visit.seen, only(front("a"))) == [front("a")])
     #expect(v.left == 2)
@@ -96,16 +96,16 @@ extension News: ExpressibleByStringLiteral {
     #expect(v.away { $0 == "b" } == ["a"])
     v.begin()
     v.now([back("a"), back("b")], unwatched: true)
-    #expect(v.tags(turned: "b", held: []) == ["a": "Back changed", "b": "Changed"])
+    #expect(v.tags(turned: "b") == ["a": "Back changed", "b": "Changed"])
     _ = v.look(5000, only(back("b")))
     #expect(v.look(5000 + Visit.seen, only(back("b"))) == [back("b")])
-    #expect(v.left == 1 && v.tags(turned: "b", held: []) == ["a": "Back changed"])
+    #expect(v.left == 1 && v.tags(turned: "b") == ["a": "Back changed"])
   }
 
   @Test func selectingACardTakesTheMarkOfTheSideThatShowsAlone() {
     let v = visit(front("a"), back("a"))
     #expect(v.select([front("a")]) == [front("a")])
-    #expect(v.tags(turned: nil, held: []) == ["a": "Back changed"])
+    #expect(v.tags(turned: nil) == ["a": "Back changed"])
   }
 
   @Test func aSideChangedAgainInTheSameVisitIsNewsAgainAndItsOldTextMarksNothing() {
@@ -137,7 +137,24 @@ extension News: ExpressibleByStringLiteral {
     _ = v.look(0, only("a"))
     _ = v.look(Visit.seen, only("a"))
     v.now(["b", front("a"), front("c")], unwatched: false)
-    #expect(v.left == 3 && v.tags(turned: nil, held: ["b", "c"]) == ["a": "New", "b": "New"])
+    v.held = ["b", "c"]
+    #expect(v.left == 3 && v.tags(turned: nil) == ["a": "New", "b": "New"])
+  }
+
+  /// Or a new one would turn into a changed one with their next words.
+  @Test func nothingIsSeenOfACardSomeoneHasUntilAFullSecondAfterTheyLetGo() {
+    let v = visit("a", "b")
+    _ = v.look(0, all)
+    v.held = ["a"]
+    #expect(v.look(Visit.seen, all) == ["b"] && v.due == nil)
+    #expect(v.select(["a"]) == [] && v.left == 1 && v.tags(turned: nil) == ["a": "New", "b": "New"])
+    v.held = []
+    #expect(v.look(5000, all) == [])
+    // had and let go of between two looks
+    v.held = ["a"]
+    v.held = []
+    #expect(v.look(5000 + Visit.seen, all) == [])
+    #expect(v.look(5000 + 2 * Visit.seen, all) == ["a"])
   }
 
   @Test func aLookAtACardIsAtTheSideThatShowsButForSpacesAtItsEnd() {
