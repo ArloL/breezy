@@ -478,15 +478,15 @@ export class View {
     const turned = s.turned === c.id;
     const t = this.turns.get(c.id), p = t?.p.get() ?? 0;
     const r = t && !t.fade ? this.turningRect(c, p) : this.rectOf(c);
-    const who = s.taken.get(c.id);
+    const who = s.taken.get(c.id), says = s.fresh.get(c.id);
     const mark = who?.colour ?? s.seen.get(c.id) ?? "";
     const flags = ["card", c.notes && "notes", turned && "turned", t && "turning", s.selection.has(c.id) && "selected", s.held.has(c.id) && "held",
-      s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen", s.fresh.has(c.id) && "new"].filter(Boolean).join(" ");
+      s.lifted.has(c.id) && "lifted", s.found === c.id && "found", editing && "editing", who && "taken", !who && mark && "seen", says && "new"].filter(Boolean).join(" ");
     const f = s.held.has(c.id) && s.float?.x !== undefined ? s.float : { x: 0, y: 0 };
     const e = this.element(c.id, this.cardsEl, SHEET);
     // what the other person holds lies over the resting cards as on their screen (#647), under what is lifted here
     const lifted = s.lifted.has(c.id), up = lifted || !!who;
-    const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, s.refused === c.id, p]);
+    const key = JSON.stringify([flags, c.x + f.x, c.y + f.y, r.w, r.h, c.color, c.text, c.notes, i, mark, who?.name, s.refused === c.id, says, p]);
     if (e.key === key && (!e.above || up || moving(e))) return;
     e.key = key;
     const el = e.el;
@@ -501,10 +501,11 @@ export class View {
     // alone, whatever their place in the board's order, the edit on top; what is lifted, turned or dropped and moving stays over both (policy.ts's hitTest, as `front`)
     el.style.zIndex = String(turned || t || lifted ? 1000000 : e.above ? 900000 : editing ? 850000 : s.found === c.id ? 800000 : i);
     const sheet = el.lastElementChild!, tag = el.firstElementChild!;
-    if (tag !== sheet && !s.fresh.has(c.id)) tag.remove();
-    else if (tag === sheet && s.fresh.has(c.id)) {
+    if (tag !== sheet && !says) tag.remove();
+    else if (tag !== sheet) tag.textContent = says!;
+    else if (says) {
       // first, for a screen reader to say before the card
-      el.prepend(Object.assign(document.createElement("span"), { className: "new-tag", textContent: "New" }));
+      el.prepend(Object.assign(document.createElement("span"), { className: "new-tag", textContent: says }));
       this.sizeTags(this.cam.zoom);
     }
     sheet.className = `sheet c${c.color}`;

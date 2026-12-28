@@ -1,10 +1,11 @@
-// What the other added shows as new and is led to (F7, quality goal 1d), in headless Chromium, Firefox and WebKit: two
+// What the other added or changed shows so and is led to (F7, quality goal 1d), in headless Chromium, Firefox and WebKit: two
 // people on one server, the other in Node.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BrowserContextOptions, Page } from "playwright-core";
 import { newID } from "../../web/rules.ts";
 import { device, FakeServer } from "../../web/test/helpers/fake-server.ts";
+import type { Card } from "../../web/types.ts";
 import type { Invite } from "../../web/sync/crypto.ts";
 import { back, ENGINES, still } from "./page.ts";
 import { goTo, owns } from "./owner.ts";
@@ -68,12 +69,19 @@ async function couple(page: Page) {
     await kim.engine.sync();
     for (const p of page.context().pages()) await p.evaluate(() => void dispatchEvent(new Event("online")));
   };
-  return { launch, away, adds, kim, server };
+  /** They change the card there from the start on board `title`. */
+  const changes = async (title: string, to: Partial<Card>) => {
+    kim.edit(ids[title]!, (b) => void Object.assign(b.cards[0]!, to));
+    await kim.engine.sync();
+    for (const p of page.context().pages()) await p.evaluate(() => void dispatchEvent(new Event("online")));
+  };
+  return { launch, away, adds, changes, kim, server, ids };
 }
 
 const count = (page: Page, title: string) => page.locator(".boards-list li[data-board]", { hasText: title }).locator(".new-count");
 const button = (page: Page) => page.locator("#to-new");
 const tags = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".card.new")].map((c) => [c.querySelector(".new-tag")!.textContent, c.querySelector(".front")!.textContent].join(" ")).sort());
+const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 /** Until `read` gives `want`, for at most 5 s. */
 async function comes<T>(page: Page, read: () => Promise<T>, want: T, what: string) {
   let got = await read();
@@ -314,6 +322,147 @@ each("the mark is as large however far out the board is, and far out the button 
   await button(page).click();
   await comes(page, async () => (await size()).card, 240, "at 100 %");
   assert.ok(await whole(page, "Beside"));
+});
+
+each("an answer on a card's back, written while the app was closed, is said on its front and reached, until the card is turned", async (page) => {
+  const { launch, away, changes } = await couple(page);
+  await pick(page, "Garden");
+  await away();
+  await changes("Garden", { x: 2400, notes: "Yes, at nine" });
+  await launch();
+  await comes(page, () => page.locator("#elsewhere").textContent().then(async (dot) => [dot, await tags(page)]), ["", ["Back changed Garden card"]], "marked");
+  await button(page).tap();
+  await comes(page, () => whole(page, "Garden card"), true, "reached");
+  await button(page).waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".cards > .card.turned").count(), 0, "not turned by it");
+  await page.waitForTimeout(1800);
+  await toList(page);
+  assert.equal(await count(page, "Garden").textContent(), "1 new", "its front in view says nothing of its back");
+  await pick(page, "Garden");
+  await page.locator(".cards > .card").tap();
+  await page.waitForSelector(".card.selected");
+  assert.deepEqual(await tags(page), ["Back changed Garden card"], "nor does selecting it");
+  await page.tap('[data-act="turn"]');
+  await frames(page);
+  assert.deepEqual(await tags(page), ["Changed Garden card"], "turned");
+  await page.waitForTimeout(1500);
+  await page.tap('[data-act="turn"]');
+  await comes(page, () => tags(page), [], "its front again");
+  await away();
+  await launch();
+  await page.waitForSelector(".cards > .card");
+  await page.waitForTimeout(500);
+  assert.deepEqual([await tags(page), await page.locator(".cards .back .notes").textContent()], [[], "Yes, at nine"], "nor after the app is opened again");
+}, PHONE);
+
+each("a card changed on both sides counts once, its front's mark lasts the visit, and one changed again in it is marked again", async (page) => {
+  const { launch, away, changes } = await couple(page), n = () => count(page, "Kitchen").textContent();
+  await pick(page, "Kitchen");
+  await away();
+  await changes("Kitchen", { x: 2400, text: "Electrician at ten", notes: "Ring twice" });
+  await launch();
+  await comes(page, () => tags(page), ["Changed Electrician at ten"], "marked");
+  assert.deepEqual([await n(), await button(page).textContent()], ["1 new", "1 new"]);
+  await button(page).click();
+  await comes(page, () => whole(page, "Electrician"), true, "reached");
+  assert.match((await page.locator(".cards > .card").textContent())!, /^Changed\s*Electrician/, "a screen reader says it first");
+  await page.waitForTimeout(1800);
+  assert.deepEqual([await tags(page), await n()], [["Changed Electrician at ten"], "1 new"], "the back is yet to be seen");
+  await page.locator(".cards > .card").click({ force: true });
+  await comes(page, () => tags(page), ["Back changed Electrician at ten"], "the front selected");
+  await page.keyboard.press("Space");
+  await comes(page, n, "", "both seen");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
+  await comes(page, () => tags(page), [], "none left");
+  for (const text of ["Electrician at noon", "Electrician at one"]) {
+    await changes("Kitchen", { text });
+    await comes(page, () => tags(page), [`Changed ${text}`], text);
+    assert.equal(await n(), "1 new");
+    await comes(page, () => tags(page), [], `${text}, watched`);
+    assert.equal(await n(), "");
+  }
+});
+
+each("of two tabs, what is looked at in the one without the boards is changed in neither, but for a later change it never showed; a card says nothing while the other holds it", async (a) => {
+  const { changes, server, ids } = await couple(a);
+  await pick(a, "Kitchen");
+  const b = await a.context().newPage(), looks = (on: boolean) => a.evaluate((on) => void (document.hasFocus = () => on), on);
+  await serve(b, server);
+  await b.goto(new URL("/", a.url()).href);
+  await loaded(b);
+  await b.waitForTimeout(500);
+  await pick(b, "Garden");
+  await b.evaluate(() => void (document.hasFocus = () => false));
+  const n = async () => [await count(a, "Kitchen").textContent(), await count(b, "Kitchen").textContent()];
+  await looks(false);
+  await changes("Kitchen", { text: "At ten" });
+  await comes(a, n, ["1 new", "1 new"], "both say so");
+  await comes(a, () => tags(a), ["Changed At ten"], "marked in the tab that shows it");
+  await looks(true);
+  await comes(a, n, ["", ""], "seen for both");
+
+  // what the first says it looked at waits
+  await a.evaluate(() => {
+    const { postMessage } = BroadcastChannel.prototype, w = window as unknown as { late: (() => void)[] };
+    w.late = [];
+    BroadcastChannel.prototype.postMessage = function (m) {
+      if (m.looked) w.late.push(() => postMessage.call(this, m));
+      else postMessage.call(this, m);
+    };
+  });
+  await changes("Kitchen", { text: "At noon" });
+  await comes(a, n, ["", "1 new"], "seen in the one alone");
+  await looks(false);
+  await changes("Kitchen", { text: "At one" });
+  await comes(a, () => tags(a), ["Changed At one"], "the later one");
+  await a.evaluate(() => (window as unknown as { late: (() => void)[] }).late.splice(0).forEach((go) => go()));
+  await a.waitForTimeout(500);
+  assert.deepEqual(await n(), ["1 new", "1 new"], "not seen by what was looked at before");
+
+  // held by the other, as the tab with the boards tells it
+  const id = await a.locator(".cards > .card").getAttribute("data-id");
+  const holds = (on: boolean) => b.evaluate(([board, id]) => {
+    const w = window as unknown as { posts?: (m: unknown) => void };
+    if (!w.posts) {
+      const { postMessage } = BroadcastChannel.prototype, wire = new BroadcastChannel("breezy-boards");
+      w.posts = (m) => postMessage.call(wire, m);
+      BroadcastChannel.prototype.postMessage = function (m) {
+        if (!m.live) postMessage.call(this, m);
+      };
+    }
+    w.posts({ live: { [board!]: { items: {}, taken: id ? { [id]: { device: "k", name: "Kim", colour: "#c33" } } : {} } } });
+  }, [ids.Kitchen!, on ? id : null] as const);
+  await holds(true);
+  await a.waitForSelector(".cards > .card.taken");
+  await frames(a);
+  assert.deepEqual(await tags(a), [], "held");
+  await comes(a, () => count(a, "Kitchen").textContent(), "", "nor counted");
+  const said = await a.evaluate(() => {
+    const w = window as unknown as { said: number };
+    w.said = 0;
+    new MutationObserver(() => (w.said += document.querySelectorAll(".new-tag").length)).observe(document.querySelector(".cards")!, { childList: true, subtree: true });
+    return w.said;
+  });
+  assert.equal(said, 0);
+  await looks(true);
+  for (const text of ["At t", "At tw", "At two"]) {
+    await changes("Kitchen", { text });
+    await holds(true);
+    await a.locator(".cards .front", { hasText: text }).waitFor();
+    await a.waitForTimeout(500);
+  }
+  assert.equal(await a.evaluate(() => (window as unknown as { said: number }).said), 0, "no tag as they write");
+  await looks(false);
+  await holds(false);
+  await comes(a, () => tags(a), ["Changed At two"], "let go");
+  await looks(true);
+  await comes(a, () => count(a, "Kitchen").textContent(), "", "seen");
+  assert.equal(await count(b, "Kitchen").textContent(), "1 new", "the other tab was not told");
+  await goTo(a);
+  await owns(a);
+  await a.waitForTimeout(300);
+  assert.equal(await count(a, "Kitchen").textContent(), "", "seen still, with the boards itself");
 });
 
 each("of two tabs, the one without the boards marks what is new too, and what is seen in it is new in neither", async (a) => {
