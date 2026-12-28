@@ -72,14 +72,15 @@ public enum News: Hashable, Sendable {
   /// What to mark.
   public var marked: Set<News> { unseen.union(kept) }
 
-  /// What the tag on each card marked says, by card, with card `turned` showing its back; none on those `held`
-  /// that are only changed.
+  /// What the tag on each card marked says, by card, with card `turned` showing its back: which side is changed of those
+  /// yet to be seen, or of all once none is; none on those `held` that are only changed.
   public func tags(turned: String?) -> [String: String] {
     Dictionary(grouping: marked, by: \.id).compactMapValues { news in
       let id = news[0].id
       if news.contains(.new(id)) { return "New" }
       if held.contains(id) { return nil }
-      return news.allSatisfy(\.ofBack) && id != turned ? "Back changed" : "Changed"
+      let left = news.filter(unseen.contains)
+      return (left.isEmpty ? news : left).allSatisfy(\.ofBack) && id != turned ? "Back changed" : "Changed"
     }
   }
 

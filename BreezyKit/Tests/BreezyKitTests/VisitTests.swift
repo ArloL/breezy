@@ -102,6 +102,18 @@ extension News: ExpressibleByStringLiteral {
     #expect(v.left == 1 && v.tags(turned: "b") == ["a": "Back changed"])
   }
 
+  @Test func theTagNamesTheSideStillUnreadAndWithNoneTheOneSeen() {
+    let v = visit(front("a"), back("a"), "b", back("b"))
+    #expect(v.tags(turned: nil) == ["a": "Changed", "b": "New"])
+    _ = v.look(0, only(front("a"), "b"))
+    _ = v.look(Visit.seen, only(front("a"), "b"))
+    #expect(v.tags(turned: nil) == ["a": "Back changed", "b": "New"])
+    #expect(v.tags(turned: "a") == ["a": "Changed", "b": "New"])
+    _ = v.look(5000, only(back("a")))
+    _ = v.look(5000 + Visit.seen, only(back("a")))
+    #expect(v.tags(turned: nil) == ["a": "Changed", "b": "New"])
+  }
+
   @Test func selectingACardTakesTheMarkOfTheSideThatShowsAlone() {
     let v = visit(front("a"), back("a"))
     #expect(v.select([front("a")]) == [front("a")])
