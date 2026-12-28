@@ -32,6 +32,8 @@ const loads = async (page: Page, n: number) => {
   for (let tries = 0; tries < 100 && await kept(page, "loads").catch(() => "") !== String(n); tries++) await page.waitForTimeout(50);
   assert.equal(await kept(page, "loads"), String(n));
 };
+/** Once `page` is in line for the boards. */
+const waits = (page: Page) => page.waitForFunction(async () => (await navigator.locks.query()).pending!.some((l) => l.name === "breezy-boards"));
 
 /** A phone's page `a` on the sample board; `b` opens another. */
 const phone = (name: string, body: (a: Page, b: () => Promise<Page>) => Promise<void>) => {
@@ -187,8 +189,11 @@ phone("a phone's page frozen as another took the boards writes nothing over them
   await b.keyboard.press("Escape");
   await still;
   await loads(a, 2);
+  await waits(a);
+  // as b goes a has the boards, and loads a third time as it gives them back: asked anything meanwhile, it may be gone
   await b.reload();
   await shows(b, ["written in a", "written in b"]);
+  await loads(a, 3);
   await sight(b, false);
   await sight(a, true);
   await boardIn(a);
