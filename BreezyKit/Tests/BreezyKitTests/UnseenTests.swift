@@ -11,6 +11,9 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
     var epoch: String?
     var seen, unseen, new, typing, pending: [String]?
     var cards: [String: [String]]?
+    var looked: [Look]?
+    var changed: [String: [String: String]]?
+    var sides: [String: [String]]?
     var writers: [String: [String?]]?
   }
 
@@ -52,12 +55,15 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
       for p in sent { s.accepted(p.id, version: version, record: p.record) }
     }
     if let seen = step.seen { s.seen(seen) }
+    if let looked = step.looked { s.looked(looked) }
     if let epoch = step.epoch { #expect(s.note(epoch: epoch), at) }
     if step.resynced == true { s.resynced() }
     if step.reload == true { s = open(try JSONDecoder().decode(SpaceState.self, from: JSONEncoder().encode(s.state))) }
     if let unseen = step.unseen { #expect(s.state.unseen.sorted() == unseen, at) }
     if let new = step.new { #expect(s.state.records.keys.filter(s.isNew).sorted() == new, at) }
     for (b, ids) in step.cards ?? [:] { #expect(s.newCards(on: b).sorted() == ids, at) }
+    if let changed = step.changed { #expect(s.state.changed == changed, at) }
+    for (id, sides) in step.sides ?? [:] { #expect(s.changedSides(of: id) == sides, at) }
     for (id, by) in step.writers ?? [:] {
       let r = s.state.records[id]?.current
       #expect([r?["textBy"]?.string, r?["notesBy"]?.string] == by, at)
@@ -92,4 +98,24 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
   ada.store.seen([c])
   ada.store.seen([c])
   #expect(ada.store.newCards(on: id).isEmpty && saves == 1 && ada.store.pending.isEmpty)
+}
+
+@MainActor @Test func aSideTheOtherChangedIsSavedOnceAsItIsLookedAtAndNothingOfItIsPushed() async {
+  let server = FakeServer(), ben = Device(server), c = newID()
+  ben.store.maker = { "Ben" }
+  let invite = ben.store.startSyncing(server: testServer), id = ben.store.createBoard(title: "Trip", contents: board([card(c, 0, 0)]))
+  await ben.engine.sync()
+  let ada = Device(server, joining: invite)
+  ada.store.maker = { "Ada" }
+  await ada.engine.sync()
+  ben.edit(id) { $0.cards[0].notes = "theirs" }
+  await ben.engine.sync()
+  await ada.engine.sync()
+  #expect(ada.store.changedSides(of: c) == ["notes"] && ben.store.state.changed.isEmpty)
+  var saves = 0
+  ada.store.onDirty = { saves += 1 }
+  let look = Look(id: c, side: "notes", text: "theirs")
+  ada.store.looked([look])
+  ada.store.looked([look])
+  #expect(ada.store.changedSides(of: c).isEmpty && saves == 1 && ada.store.pending.isEmpty)
 }

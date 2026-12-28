@@ -105,7 +105,9 @@
  ]},
  {"name": "in boards stored before this was kept nothing is new, but what the other adds from then on", "me": "Ada", "state": {"server": "https://example.com/breezy/sync.php", "space": "AAAAAAAAAAAAAAAAAAAAAA", "secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "cursor": 7, "held": {}, "unreadable": 0, "records": {"b": {"base": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "version": 1, "current": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}, "c1": {"base": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}, "version": 1, "current": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}}}, "steps": [
   {"unseen": []},
-  {"pull": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c2"], "cards": {"b": ["c2"]}}
+  {"pull": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "t", "by": "Ben"}}, "unseen": ["c2"], "cards": {"b": ["c2"]}},
+  {"changed": {}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "t"}}, "unseen": ["c2"]}
  ]},
  {"name": "each side of a card is by whoever last wrote it, a space at its end aside, and a move changes nothing", "me": "Ada", "steps": [
   {"join": true},
@@ -168,5 +170,121 @@
   {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}},
   {"caughtUp": true},
   {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "from an older app", "notes": "n", "by": "Ben", "textBy": "Ben", "notesBy": "Cy"}}, "writers": {"c1": ["Ben", "Cy"]}, "pending": []}
+ ]},
+ {"name": "a side the other rewrote is changed, the front as the back, also emptied, from what was here first", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a"}}, "sides": {"c1": ["text"]}, "unseen": []},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a b", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a", "notes": ""}}, "sides": {"c1": ["text", "notes"]}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a", "notes": ""}}},
+  {"reload": true, "changed": {"c1": {"text": "a", "notes": ""}}}
+ ]},
+ {"name": "a space at a text's end, a move, a colour and a lane's name change nothing", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}, "l": {"format": 1, "kind": "lane", "board": "b", "title": "Doing"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a ", "notes": "\n", "by": "Ben", "textBy": "Ben", "notesBy": "Ben", "pos": [24, 0], "color": 3}, "l": {"format": 1, "kind": "lane", "board": "b", "title": "Done", "textBy": "Ben"}}, "changed": {}}
+ ]},
+ {"name": "changed and changed back before one looked is not changed, nor is it from there on", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a ", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {}, "sides": {"c1": []}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a"}}}
+ ]},
+ {"name": "where both wrote on a side, it is changed from what was written here", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"edit": {"c1": {"text": "mine", "notes": "mine"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "theirs", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "mine"}}, "writers": {"c1": ["Ben", null]}}
+ ]},
+ {"name": "what this person writes on another device is not changed, and an earlier change of that side goes", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a", "notes": ""}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": " ada"}}, "changed": {"c1": {"notes": ""}}, "sides": {"c1": ["notes"]}}
+ ]},
+ {"name": "a card that is new stays so, whatever is changed on it, until it is seen", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}, "unseen": ["c1"]},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "unseen": ["c1"], "changed": {}},
+  {"seen": ["c1"], "changed": {}, "sides": {"c1": []}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "", "by": "Ben", "textBy": "Ben"}}, "unseen": [], "changed": {"c1": {"text": "b"}}}
+ ]},
+ {"name": "a side written on here is changed no more, the other still is; nor once it is put back", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}},
+  {"edit": {"c1": {"pos": [24, 0], "text": "b "}}, "changed": {"c1": {"text": "a", "notes": ""}}},
+  {"edit": {"c1": {"text": "mine"}}, "changed": {"c1": {"notes": ""}}},
+  {"edit": {"c1": {"text": "b"}}, "writers": {"c1": ["Ben", "Ben"]}, "changed": {"c1": {"notes": ""}}}
+ ]},
+ {"name": "a side looked at is changed no more, the other still is, and so is one with a later change", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}},
+  {"looked": [{"id": "c1", "side": "text", "text": "b"}, {"id": "none", "side": "text", "text": "b"}], "changed": {"c1": {"text": "a", "notes": ""}}},
+  {"looked": [{"id": "c1", "side": "text", "text": "c "}], "changed": {"c1": {"notes": ""}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "d", "notes": "n", "by": "Ben", "notesBy": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "c", "notes": ""}}},
+  {"looked": [{"id": "c1", "side": "text", "text": "d"}, {"id": "c1", "side": "notes", "text": "n"}], "changed": {}}
+ ]},
+ {"name": "a changed card deleted, by either, is changed no more, nor brought back", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}, "c3": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c3": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "a"}, "c2": {"text": "a"}, "c3": {"text": "a"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "deleted": true, "by": "Ben", "textBy": "Ben"}}, "changed": {"c2": {"text": "a"}, "c3": {"text": "a"}}},
+  {"delete": {"c2": "card"}, "changed": {"c3": {"text": "a"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c3": {"text": "a"}}},
+  {"edit": {"c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": ""}}, "changed": {"c3": {"text": "a"}}}
+ ]},
+ {"name": "what changes while a first pull lasts is not changed", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {}},
+  {"caughtUp": true, "changed": {}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "b"}}}
+ ]},
+ {"name": "a text by nobody, as by an older app or without a name, is not changed, and an earlier change of that side goes", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben"}}, "changed": {}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "c", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c1": {"text": "b"}}},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "d", "notes": "", "by": "Ben"}}, "changed": {}}
+ ]},
+ {"name": "an older app leaves the name of who wrote the side last: this person's own words from one count as the other's, and the other's as this person's", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben", "textBy": "Ben", "notesBy": "Ada"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "mine, from an older app", "notes": "theirs, from an older app", "by": "Ben", "textBy": "Ben", "notesBy": "Ada"}}, "changed": {"c1": {"text": "a"}}}
+ ]},
+ {"name": "a card known here on a board that is new is not changed there, nor once that was opened, nor on a board deleted", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"n": {"format": 1, "kind": "board", "title": "Next", "by": "Ben"}, "c1": {"format": 1, "kind": "card", "board": "n", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "sides": {"c1": [], "c2": ["text"]}},
+  {"seen": ["n"], "changed": {"c2": {"text": "a"}}},
+  {"pull": {"b": {"format": 1, "kind": "board", "deleted": true, "by": "Ada"}}, "sides": {"c2": []}}
+ ]},
+ {"name": "pulled again after the server came back from a backup, what was changed stays so, and what was looked at", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}},
+  {"looked": [{"id": "c1", "side": "text", "text": "b"}]},
+  {"epoch": "e2"},
+  {"pull": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}, "c2": {"format": 1, "kind": "card", "board": "b", "text": "b", "notes": "", "by": "Ben", "textBy": "Ben"}}, "changed": {"c2": {"text": "a"}}},
+  {"caughtUp": true},
+  {"resynced": true, "changed": {"c2": {"text": "a"}}}
  ]}
 ]

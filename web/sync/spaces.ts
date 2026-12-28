@@ -44,7 +44,7 @@ export interface SpacesOptions {
 }
 
 /** What a group's records don't say of it, for a tab that follows. */
-export type About = Pick<StoreState, "server" | "space" | "secret" | "invitedName" | "unseen"> & { status: Status; unsaved?: Unsaved };
+export type About = Pick<StoreState, "server" | "space" | "secret" | "invitedName" | "unseen" | "changed"> & { status: Status; unsaved?: Unsaved };
 
 /** Why nothing is saved: writes fail, though the next may land, or the boards couldn't be read and nothing is written, as
  * that could overwrite them. */
@@ -74,8 +74,8 @@ export class Group {
   }
 
   get about(): About {
-    const { server, space, secret, invitedName, unseen } = this.store.state;
-    return { server, space, secret, invitedName, unseen, status: this.engine.status };
+    const { server, space, secret, invitedName, unseen, changed } = this.store.state;
+    return { server, space, secret, invitedName, unseen, changed, status: this.engine.status };
   }
 
   get name(): string {
