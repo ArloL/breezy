@@ -110,6 +110,9 @@ export class Store {
   private whole = 0;
   /** What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that. */
   private held = new Map<string, SyncRecord>();
+  /** What was deleted since this app started, as it was here before: where two delete a card at once, the names in the
+   * marker are those of the other's texts, not of what an undo here brings back. */
+  private buried = new Map<string, SyncRecord>();
   /** Those in `sent` that were sealed ahead and have not gone yet. */
   private ahead = new WeakSet<SyncRecord>();
 
@@ -205,6 +208,7 @@ export class Store {
       if (change.deleted) {
         if (!s || s.current.deleted === true) continue;
         boards.add(s.current.board ?? id);
+        this.buried.set(id, s.current);
         this.state.records[id] = { ...s, current: byAs(s.current, deletedRecord(change.deleted)) };
         delete this.state.unseen[id];
         delete this.state.changed[id];
@@ -212,7 +216,7 @@ export class Store {
         if (s.current.deleted === true) {
           // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
           if (!change.fields!.kind || this.state.records[change.fields!.board!]?.current.deleted === true) continue;
-          this.state.records[id] = { ...s, current: named(byAs(s.current, change.fields!), s.base, s.current, this.mine) };
+          this.state.records[id] = { ...s, current: named(byAs(s.current, change.fields!), s.base, this.buried.get(id) ?? s.current, this.mine) };
           boards.add(change.fields!.board ?? id);
           continue;
         }
@@ -393,6 +397,7 @@ export class Store {
       if (record.kind === "board" || record.kind === "space") boards.add(id);
       this.state.records[id] = { base: record, version, current };
       this.own.delete(id);
+      if (current.deleted === true && old && old.current.deleted !== true) this.buried.set(id, old.current);
       if (current.deleted === true) delete this.state.unseen[id];
       else if (!old && !told && !this.state.first && this.byOther(current)) this.state.unseen[id] = true;
       this.track(id, told || this.state.first ? undefined : old?.current);
