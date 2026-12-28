@@ -204,4 +204,32 @@ extension News: ExpressibleByStringLiteral {
     // off both ways, whose overlaps are both negative
     #expect(!sees(x: 900, y: 900))
   }
+
+  @Test func aTagIsInViewWithItsMiddleByTheCardsTopRightCornerAndNotUnderTheButton() {
+    // the web's phone, 411 wide, at the view a board opens with: over half the card shows, its tag doesn't
+    let area = Rect(x: 0, y: 60, w: 411, h: 740)
+    let button = Rect(x: 160, y: 690, w: 90, h: 44)
+    func card(_ x: Double, _ y: Double = 300) -> Rect { Rect(x: x, y: y, w: 180, h: 72) }
+    #expect(Visit.inView(card(286), in: area, zoom: 0.75))
+    #expect(!Visit.tagInView(card(286), in: area))
+    #expect(Visit.tagInView(card(245), in: area))
+    #expect(!Visit.tagInView(card(246), in: area))
+    #expect(Visit.tagInView(card(100, 60), in: area))
+    #expect(!Visit.tagInView(card(100, 59), in: area))
+    #expect(!Visit.tagInView(card(40, 700), in: area, under: button))
+    #expect(Visit.tagInView(card(40, 680), in: area, under: button))
+    #expect(Visit.tagInView(card(100, 700), in: area, under: button))
+  }
+
+  @Test func theButtonLeadsToWhereACardThenCountsAsSeen() {
+    let area = Rect(x: 0, y: 60, w: 360, h: 400)
+    #expect(Visit.leadTo(w: 240, h: 100, in: area) == Point(x: 60, y: 210))
+    #expect(Visit.leadTo(w: 480, h: 900, in: area) == Point(x: -136, y: 76))
+    for w in [120.0, 240, 328, 329, 360, 480, 960] {
+      for h in [48.0, 368, 369, 400, 2000] {
+        let p = Visit.leadTo(w: w, h: h, in: area), r = Rect(x: p.x, y: p.y, w: w, h: h)
+        #expect(Visit.inView(r, in: area, zoom: 1) && Visit.tagInView(r, in: area), "\(w) × \(h)")
+      }
+    }
+  }
 }

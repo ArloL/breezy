@@ -100,7 +100,7 @@ extension Notification.Name {
     led = nil
     // one the keys selected out of view has come into it
     select(selectedAway)
-    let shows = sight(), faces = facing(), keyed = canvas.window?.isKeyWindow == true
+    let shows = tagSight(), faces = facing(), keyed = canvas.window?.isKeyWindow == true
     seen(visit.look(t) { keyed && shows($0.id) && faces($0) })
     draw()
     if let due = visit.due { soon(max(0, due - t)) }
@@ -114,11 +114,28 @@ extension Notification.Name {
 
   /// Which cards are in view, too far out to read or not if `far`.
   private func sight(far: Bool = false) -> (String) -> Bool {
+    let zoom = far ? Visit.legible : there.zoom
+    return sight { Visit.inView($0, in: $1, zoom: zoom) }
+  }
+
+  /// Which cards are in view with their tags, clear of the button. It covers none where it would show for that alone.
+  private func tagSight() -> (String) -> Bool {
+    let zoom = there.zoom
+    func clear(of over: Rect?) -> (String) -> Bool {
+      sight { Visit.inView($0, in: $1, zoom: zoom) && Visit.tagInView($0, in: $1, under: over) }
+    }
+    let shows = clear(of: nil)
+    guard button.shows, !visit.away(shows).isEmpty else { return shows }
+    let clip = board.view.convert(board.scrollView.contentView.frame, from: board.scrollView), f = button.frame
+    return clear(of: Rect(x: f.minX - clip.minX, y: clip.maxY - f.maxY, w: f.width, h: f.height))
+  }
+
+  /// Which cards `sees` takes, by where they are on the screen and what of that shows the board.
+  private func sight(_ sees: @escaping (Rect, Rect) -> Bool) -> (String) -> Bool {
     let b = canvas.shown, v = there, area = canvas.wayBack.area(), canvas = canvas
     return { id in
       guard let r = b.card(id).map(canvas.drawnRect) else { return false }
-      let s = Rect(x: (r.x - v.x) * v.zoom, y: (r.y - v.y) * v.zoom, w: r.w * v.zoom, h: r.h * v.zoom)
-      return Visit.inView(s, in: area, zoom: far ? Visit.legible : v.zoom)
+      return sees(Rect(x: (r.x - v.x) * v.zoom, y: (r.y - v.y) * v.zoom, w: r.w * v.zoom, h: r.h * v.zoom), area)
     }
   }
 
@@ -174,7 +191,11 @@ extension Notification.Name {
   private func draw() {
     let tags = visit.tags(turned: canvas.turned)
     if canvas.tags != tags { canvas.tags = tags }
-    away = visit.left == 0 ? 0 : visit.away(sight()).count
+    away = visit.left == 0 ? 0 : visit.away(tagSight()).count
+    showButton()
+    guard away > 0 else { return }
+    // it may have come over a tag
+    away = visit.away(tagSight()).count
     showButton()
   }
 
@@ -184,19 +205,19 @@ extension Notification.Name {
     button.show(show ? away : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
   }
 
-  /// Glides to the next new or changed card out of view: to its middle, or its top if there is no room for all of it, and
+  /// Glides to the next new or changed card out of view: to its middle, or its tag if there is no room for all of it, and
   /// in to 100 % from too far out to read it.
   @objc private func next() {
     let v = there, area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
     let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }
     let mid = Point(x: area.x + area.w / 2, y: area.y + area.h / 2)
-    let id = visit.next(visit.away(sight()), from: Point(x: v.x + mid.x / v.zoom, y: v.y + mid.y / v.zoom)) { id in
+    let id = visit.next(visit.away(tagSight()), from: Point(x: v.x + mid.x / v.zoom, y: v.y + mid.y / v.zoom)) { id in
       rect(id).map { Point(x: $0.x + $0.w / 2, y: $0.y + $0.h / 2) }
     }
     guard let id, let r = rect(id) else { return }
     board.touched = true
     let z = v.zoom < Visit.legible ? 1 : v.zoom
-    let to = WayBack.View(x: r.x + r.w / 2 - mid.x / z, y: r.h * z + 32 > area.h ? r.y - (area.y + 16) / z : r.y + r.h / 2 - mid.y / z, zoom: z)
+    let at = Visit.leadTo(w: r.w * z, h: r.h * z, in: area), to = WayBack.View(x: r.x - at.x / z, y: r.y - at.y / z, zoom: z)
     canvas.core.flight.note(.decision, "reveal", ["path": .string("new"), "pan": .array([.number(((v.x - to.x) * z).rounded()), .number(((v.y - to.y) * z).rounded())]), "zoom": .number(z)])
     canvas.wayBack.stay()
     glide(to: to)
@@ -222,6 +243,7 @@ extension Notification.Name {
 /// "2 new ›", at the foot of the board.
 final class NewCardsButton: NSButton {
   private var shown = 0
+  var shows: Bool { shown > 0 }
   /// The board, which scrolls and zooms under it.
   weak var under: NSResponder?
 

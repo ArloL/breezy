@@ -34,6 +34,20 @@ public enum News: Hashable, Sendable {
     return zoom >= legible && w > 0 && h > 0 && w * h >= min(r.w, area.w) * min(r.h, area.h) / 2
   }
 
+  /// Whether the tag of the card at `r`, in screen points, is in view in `area`, by the middle of "New", 14 in from the
+  /// card's right edge, and not under `over`; a longer tag shows by more than half there.
+  public nonisolated static func tagInView(_ r: Rect, in area: Rect, under over: Rect? = nil) -> Bool {
+    let x = r.x + r.w - 14
+    return area.contains(x, r.y) && over?.contains(x, r.y) != true
+  }
+
+  /// Where on the screen the top left of a card of this size goes to be seen in `area`: its middle in the middle, or with
+  /// no room for all of it the top or right edge in view, as its tag is there.
+  public nonisolated static func leadTo(w: Double, h: Double, in area: Rect) -> Point {
+    Point(x: w + 32 > area.w ? area.x + area.w - 16 - w : area.x + (area.w - w) / 2,
+          y: h + 32 > area.h ? area.y + 16 : area.y + (area.h - h) / 2)
+  }
+
   /// The news not yet seen.
   private var unseen: Set<News> = []
   /// Those of them there as the visit began, or that came unwatched.
