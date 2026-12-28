@@ -17,6 +17,7 @@ import * as R from "../../web/rules.ts";
 import type { Board, Clip } from "../../web/types.ts";
 import { encode, decode } from "../../web/sync/base64.ts";
 import { planted } from "../../web/sync/plant.ts";
+import { TEXTS, type Side } from "../../web/sync/merge.ts";
 import type { Ice, LinkState, PeerTransport } from "../../web/sync/direct.ts";
 import type { Command, DeviceCommand, Event, Me, News, Op, Pointer, Reply, Snapshot, Target } from "./hub.ts";
 import type { Sight } from "./account.ts";
@@ -147,6 +148,13 @@ class WebDevice {
   merges = 0;
   /** The records it had as deleted: none of them is news. */
   gone = new Set<string>();
+  /** Each side of a card as last looked through here, and as it was when this device last wrote it or first had it: by
+   * its own account, to hold the store's to. */
+  last = new Map<string, string>();
+  had = new Map<string, string>();
+  /** The texts it wrote, and those that came to it by its name though it never did. */
+  wrote = new Set<string>();
+  misnamed: string[] = [];
   /** Its screen: a desktop's, or a phone's that a scenario asks for. */
   screen: Screen = DESKTOP;
 
@@ -182,6 +190,7 @@ class WebDevice {
       };
       this.spaces.onRefused = (_, ids) => this.open?.app.refused(ids);
       this.spaces.onChange = (g, boards, remote) => {
+        this.noteTexts(g, remote);
         if (this.open && g === this.group && boards.has(this.open.id)) {
           if (g.store.title(this.open.id) === null) this.close();
           else if (remote) this.open.binding.pull();
@@ -217,6 +226,24 @@ class WebDevice {
     for (const id in records) if (records[id].current.deleted === true) this.gone.add(id);
   }
 
+  /** Notes what a change here, or a `remote` one, left on each side of each card. */
+  noteTexts(g: Group, remote: boolean) {
+    const { records, first } = g.store.state;
+    for (const [id, { current: r }] of Object.entries(records)) for (const side of r.kind === "card" ? TEXTS : []) {
+      const key = `${id} ${side}`, was = this.last.get(key), text = String(r[side] ?? "").trimEnd(), mine = r[`${side}By`] === this.spaces.me.name;
+      if (r.deleted === true) {
+        this.last.delete(key);
+        this.had.delete(key);
+        continue;
+      }
+      this.last.set(key, text);
+      // one kept here over another's counts as written here
+      if (was === text ? mine : !remote) this.wrote.add(`${key} ${text}`);
+      else if (mine && !this.wrote.has(`${key} ${text}`)) this.misnamed.push(`${key} ${text}`);
+      if (mine || was === undefined || first || (was !== text && !remote)) this.had.set(key, text);
+    }
+  }
+
   /** Has what a pull brings looked through too, as a marker for a card it never had changes no board. */
   noteGone(g: Group) {
     const pulled = g.engine.onPulled;
@@ -226,13 +253,23 @@ class WebDevice {
     };
   }
 
-  /** What it keeps as new, but for what a deleted board left behind, and what it had as deleted. */
+  /** What it keeps as new and as changed, but for what a deleted board left behind; what it had as deleted; and which sides
+   * have another text by another than when it last wrote or first had them. */
   news(): News {
     const g = this.group;
-    if (!g) return { unseen: [], gone: [] };
-    const { unseen, records } = g.store.state;
+    if (!g) return { unseen: [], gone: [], changed: [], due: [], misnamed: [] };
+    const { unseen, changed, records } = g.store.state;
     const left = (id: string) => records[id]?.current.kind === "card" && records[id].current.deleted !== true && g.store.title(records[id].current.board!) === null;
-    return { unseen: Object.keys(unseen).filter((id) => !left(id)), gone: [...this.gone] };
+    const due = [...this.last].filter(([key, text]) => {
+      const [id, side] = key.split(" ") as [string, Side];
+      const by = records[id].current[`${side}By`];
+      // by nobody where an undo brought back a card from before anyone wrote there, unaware of what was written since
+      return !unseen[id] && !left(id) && text !== this.had.get(key) && by !== undefined && by !== this.spaces.me.name;
+    }).map(([key]) => key);
+    return {
+      unseen: Object.keys(unseen).filter((id) => !left(id)), gone: [...this.gone],
+      changed: Object.entries(changed).filter(([id]) => !left(id)).flatMap(([id, sides]) => Object.keys(sides).map((side) => `${id} ${side}`)), due, misnamed: this.misnamed,
+    };
   }
 
   /** What the hub's `fetch` does for this device: the request goes out, its answer comes with an `http` command. */
@@ -697,8 +734,8 @@ class WebDevice {
 
   snapshot(): Snapshot {
     const g = this.group;
-    if (!g) return { boards: {}, makers: {}, pending: 0, overlays: {}, mine: 0, connected: false, seen: [], status: "local" };
-    const boards: Snapshot["boards"] = {}, overlays: Snapshot["overlays"] = {}, makers: Snapshot["makers"] = {};
+    if (!g) return { boards: {}, makers: {}, writers: {}, pending: 0, overlays: {}, mine: 0, connected: false, seen: [], status: "local" };
+    const boards: Snapshot["boards"] = {}, overlays: Snapshot["overlays"] = {}, makers: Snapshot["makers"] = {}, writers: Snapshot["writers"] = {};
     for (const { id, title } of g.store.boards()) {
       const b = g.store.board(id);
       boards[id] = {
@@ -707,6 +744,7 @@ class WebDevice {
         lanes: b.lanes.map((l) => ({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, title: l.title ?? "" })),
       };
       for (const r of [id, ...b.cards.map((c) => c.id)]) makers[r] = g.store.state.records[r].current.by ?? null;
+      for (const { id: c } of b.cards) for (const k of ["textBy", "notesBy"]) writers[`${c} ${k}`] = g.store.state.records[c].current[k] ?? null;
       overlays[id] = g.live?.overlay(id).size ?? 0;
     }
     const seen = [...new Set([...(g.live?.peers.values() ?? [])].map((p) => p.person?.device).filter(Boolean) as string[])].sort();
@@ -723,7 +761,7 @@ class WebDevice {
       const overlap = now.lanes.some((l, i) => now.lanes.some((m, j) => i < j && R.intersects(l, m)));
       shown = { board: this.open.id, same: content(g.store.board(this.open.id)) === content(now), places: places(now), again: places(again), overlap };
     }
-    return { boards, makers, pending: g.store.pending().length, overlays, mine: g.live?.mine.size ?? 0, connected: !!g.live?.connected, seen, status: g.engine.status.state, shown };
+    return { boards, makers, writers, pending: g.store.pending().length, overlays, mine: g.live?.mine.size ?? 0, connected: !!g.live?.connected, seen, status: g.engine.status.state, shown };
   }
 }
 

@@ -46,6 +46,11 @@ import Foundation
   private var visible = true
   /// The records it had as deleted: none of them is news.
   private var gone: Set<String> = []
+  /// Each side of a card as last looked through here, and as it was when this device last wrote it or first had it: by
+  /// its own account, to hold the store's to.
+  private var last: [String: String] = [:], had: [String: String] = [:]
+  /// The texts it wrote, and those that came to it by its name though it never did.
+  private var wrote: Set<String> = [], misnamed: Set<String> = []
   /// What ⌘C or ⌘X last took.
   private var clip: Clip?
   private let lastCut = LastCut()
@@ -77,6 +82,7 @@ import Foundation
     spaces.flushLocal = { [weak self] in self?.open?.binding.flush() }
     spaces.onChange = { [weak self] g, boards, remote in
       guard let self else { return }
+      noteTexts(g, remote)
       if let o = open, boards.contains(o.id) {
         if o.group.store.title(of: o.id) == nil { close() } else if remote { o.binding.pull() }
       }
@@ -427,6 +433,29 @@ import Foundation
     for (id, r) in g.store.state.records where r.current.deleted { gone.insert(id) }
   }
 
+  /// Notes what a change here, or a `remote` one, left on each side of each card.
+  private func noteTexts(_ g: Spaces.Group, _ remote: Bool) {
+    for (id, s) in g.store.state.records where s.current.kind == "card" {
+      for side in ["text", "notes"] {
+        let key = "\(id) \(side)", was = last[key], mine = s.current[side + "By"]?.string == spaces.me.name
+        if s.current.deleted {
+          (last[key], had[key]) = (nil, nil)
+          continue
+        }
+        var text = s.current[side]?.string ?? ""
+        while text.last?.isWhitespace == true { text.removeLast() }
+        last[key] = text
+        // one kept here over another's counts as written here
+        if was == text ? mine : !remote {
+          wrote.insert("\(key) \(text)")
+        } else if mine, !wrote.contains("\(key) \(text)") {
+          misnamed.insert("\(key) \(text)")
+        }
+        if mine || was == nil || g.store.state.first || (was != text && !remote) { had[key] = text }
+      }
+    }
+  }
+
   /// Has what a pull brings looked through too, as a marker for a card it never had changes no board.
   private func noteGone(_ g: Spaces.Group) {
     let pulled = g.engine.onPulled
@@ -436,15 +465,29 @@ import Foundation
     }
   }
 
-  /// What it keeps as new, but for what a deleted board left behind, and what it had as deleted.
+  /// What it keeps as new and as changed, but for what a deleted board left behind; what it had as deleted; and which sides
+  /// have another text by another than when it last wrote or first had them.
   func news() -> JSONValue {
-    guard let g = spaces.spaces.first else { return .object(["unseen": .array([]), "gone": .array([])]) }
-    let unseen = g.store.state.unseen.filter { id in
-      guard let r = g.store.state.records[id]?.current, r.kind == "card", !r.deleted else { return true }
+    guard let g = spaces.spaces.first else {
+      return .object(["unseen": .array([]), "gone": .array([]), "changed": .array([]), "due": .array([]), "misnamed": .array([])])
+    }
+    let state = g.store.state
+    let there = { (id: String) in
+      guard let r = state.records[id]?.current, r.kind == "card", !r.deleted else { return true }
       return r.board.map { g.store.title(of: $0) != nil } ?? false
     }
+    let unseen = state.unseen.filter(there)
+    let changed = state.changed.filter { there($0.key) }.flatMap { id, sides in sides.keys.map { "\(id) \($0)" } }
+    let due = last.filter { key, text in
+      let at = key.split(separator: " "), id = String(at[0])
+      // by nobody where an undo brought back a card from before anyone wrote there, unaware of what was written since
+      guard let by = state.records[id]?.current["\(at[1])By"]?.string else { return false }
+      return !state.unseen.contains(id) && there(id) && text != had[key] && by != spaces.me.name
+    }
     let list = { (ids: Set<String>) in JSONValue.array(ids.sorted().map(JSONValue.string)) }
-    return .object(["unseen": list(unseen), "gone": list(gone)])
+    return .object([
+      "unseen": list(unseen), "gone": list(gone), "changed": list(Set(changed)), "due": list(Set(due.keys)), "misnamed": list(misnamed),
+    ])
   }
 
   func snapshot() -> JSONValue { Snapshot.of(spaces, shown: open.map { ($0.id, $0.model, $0.group.store, $0.binding.restack) }) }
