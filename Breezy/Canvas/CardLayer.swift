@@ -84,8 +84,8 @@ final class CardLayer: CALayer {
   /// The ring, only while selected, held or selected by someone else: most cards never are, and a layer each is a layer
   /// more to commit and keep.
   private var ring: CALayer?
-  /// "New" on its top right corner, for a card the other added, with the appearance it was made in.
-  private var tag: (layer: CATextLayer, appearance: NSAppearance)?
+  /// The tag on its top right corner, for a card the other added or changed, with the appearance it was made in.
+  private var tag: (layer: CATextLayer, word: String, appearance: NSAppearance)?
 
   override init() {
     super.init()
@@ -192,24 +192,24 @@ final class CardLayer: CALayer {
   /// Another ring around the card, all else as it is.
   func ringed(_ r: Ring?) { setRing(r) }
 
-  /// Marks the card as new, or no more; the mark is as large at any `zoom`.
-  func marked(_ on: Bool, zoom: CGFloat, appearance: NSAppearance) {
-    guard on || tag != nil else { return }
+  /// Marks the card with `word`, or no more with nil; the mark is as large at any `zoom`.
+  func marked(_ word: String?, zoom: CGFloat, appearance: NSAppearance) {
+    guard word != nil || tag != nil else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
-    if !on || tag?.appearance != appearance {
+    if tag?.word != word || tag?.appearance != appearance {
       tag?.layer.removeFromSuperlayer()
       tag = nil
     }
-    guard on else { return }
+    guard let word else { return }
     if tag == nil {
-      let l = NewTag.layer(in: appearance)
+      let l = NewTag.layer(word, in: appearance)
       l.anchorPoint = CGPoint(x: 1, y: 0.5)
       // over the ring
       l.zPosition = 1
       addSublayer(l)
-      tag = (l, appearance)
+      tag = (l, word, appearance)
     }
     tag?.layer.transform = CATransform3DMakeScale(1 / zoom, 1 / zoom, 1)
     placeTag()

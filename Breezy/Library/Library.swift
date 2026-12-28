@@ -21,6 +21,8 @@ extension Notification.Name {
   /// From the notice that the Mac will sleep to the one that it woke, no window counts as showing.
   private var asleep = false
   private var peopleSeen = ""
+  /// The changed cards someone else has, by space.
+  private var changedHeld: [ObjectIdentifier: Set<String>] = [:]
   /// Boards whose windows are closing, so that the close's own flush can't close them again.
   private var closing: Set<String> = []
   /// When what gestures hold is let go.
@@ -275,7 +277,7 @@ extension Notification.Name {
 
   /// Whether anything is new but on board `id`.
   func newElsewhere(than id: String?) -> Bool {
-    spaces.spaces.contains { g in g.store.boards.contains { $0.id != id && g.store.news(on: $0.id) != nil } }
+    spaces.spaces.contains { g in g.store.boards.contains { $0.id != id && g.news(on: $0.id) != nil } }
   }
 
   /// Says what its person could not know, on `window`. Return doesn't close it, as they may be typing on, not looking;
@@ -428,6 +430,12 @@ extension Notification.Name {
         if g.live?.animating(on: d.boardID) == true { canvas.animatePresence() }
       }
       for wc in d.boardWindows { wc.showPeople(g.live?.people(on: d.boardID) ?? []) }
+    }
+    // a changed card counts once they let go of it
+    let held = Set(g.store.state.changed.keys).intersection(g.live?.taken ?? [])
+    if held != changedHeld[ObjectIdentifier(g), default: []] {
+      changedHeld[ObjectIdentifier(g)] = held
+      newsChanged()
     }
     // the list follows only when who is on which board changes, not with every cursor
     let seen = spaces.spaces.flatMap { g in

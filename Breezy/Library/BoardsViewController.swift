@@ -218,7 +218,7 @@ import BreezyKit
   @objc private func showPeople() { eachBoard { cell, id, group in cell.initials = people(on: id, in: group) } }
 
   /// Each shown board row's word of what is new on it, in place too.
-  @objc private func showNews() { eachBoard { cell, id, group in cell.new.word = group.store.news(on: id) ?? "" } }
+  @objc private func showNews() { eachBoard { cell, id, group in cell.new.word = group.news(on: id) ?? "" } }
 
   private func eachBoard(_ show: (BoardCell, String, Spaces.Group) -> Void) {
     for i in 0..<outline.numberOfRows {
@@ -266,7 +266,7 @@ import BreezyKit
     let people = cell.people
     if let b = row.board {
       cell.initials = self.people(on: b.id, in: row.group)
-      cell.new.word = row.group.store.news(on: b.id) ?? ""
+      cell.new.word = row.group.news(on: b.id) ?? ""
     }
     people.setContentCompressionResistancePriority(.required, for: .horizontal)
     let end = NSStackView(views: [people, cell.new])
