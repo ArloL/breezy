@@ -1030,6 +1030,36 @@ test("what was sealed ahead and written on is the other's once they write it, an
   for (const d of [a, b]) assert.deepEqual(texts(d, id), ["x eggs", "x milk"]);
 });
 
+for (const [what, first, second, then] of [
+  ["deleted, and that undone", (d, id) => change(d, id, { text: "x milk" }), (d, id) => d.edit(id, (x) => x.cards.splice(0)), (d, _, [card, fields]) => d.store.apply({ [card]: { fields } } as Edits)],
+  ["written on, and once more", (d, id) => change(d, id, { text: "x m" }), (d, id) => change(d, id, { text: "x mi" }), (d, id) => change(d, id, { text: "x milk" })],
+] as [string, ...((d: Pair["a"], id: string, was: [string, SyncRecord]) => void)[]][]) test(`a change made during a push, which goes right after it with its answer lost, is known for this device's own: a card ${what}`, async () => {
+  const p = await pair(newID), { a, b, id } = p, card = a.store.board(id).cards[0]!.id, push = a.transport.push.bind(a.transport);
+  a.store.onChange = (_, remote) => remote || a.engine.changed();
+  const allSealed = () => until(() => a.store.pending().every((x) => a.engine.ready?.sent.get(x.id) === x.record));
+  let was: [string, SyncRecord], pushes = 0;
+  a.transport.push = async (...args) => {
+    const result = await push(...args);
+    if (++pushes === 1) {
+      was = [card, a.store.state.records[card]!.current];
+      second!(a, id, was);
+      await allSealed();
+    } else if (pushes === 2) {
+      then!(a, id, was);
+      await allSealed();
+      throw new TransportError("unreachable");
+    }
+    return result;
+  };
+  first!(a, id, [card, a.store.state.records[card]!.current]);
+  await a.engine.sync();
+  assert.equal(pushes, 2);
+  a.engine.reset();
+  for (const d of [a, b, a, b]) await d.engine.sync();
+  clearTimeout(a.engine.timer);
+  for (const d of [a, b]) assert.deepEqual(texts(d, id), ["x milk"]);
+});
+
 test("what is taken back just as the page goes with it is taken back at the next start", async () => {
   const p = await pair(newID), { server, a, b, id } = p;
   await typing(p, "x one");
