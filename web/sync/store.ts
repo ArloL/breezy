@@ -330,6 +330,7 @@ export class Store {
   merge(items: Item[]): void {
     if (!items.length) return;
     const boards = new Set<string>(), copies: [string, SyncRecord][] = [];
+    const known = new Set(items.map((i) => i.id).filter((id) => this.state.records[id]));
     for (const { id, version, record, stale } of items) {
       const old = this.state.records[id];
       if (old && this.state.resync && stale && version <= (old.prior ?? 0)) {
@@ -347,8 +348,12 @@ export class Store {
         const m = kept ? { record: old.current, copy: copyOf(record) } : mergeRecord(old.base, old.current, record);
         if (kept && record.deleted === true) this.held.set(id, this.held.get(id) ?? old.base ?? {});
         current = m.record;
-        if (m.copy) copies.push([id, m.copy]);
+        // who deleted it before this device's words reached them has kept those in a card that comes with the delete
+        const theirs = record.deleted === true && m.copy && items.some((i) => !known.has(i.id) && i.record.kind === "card" && i.record.deleted !== true && i.record.board === m.copy!.board && !textChanged(i.record, m.copy!));
+        if (m.copy && !theirs) copies.push([id, m.copy]);
       }
+      // no more than a space of theirs: it would end the edit here
+      if (old && !kept && this.keeps(id)) current = { ...current, text: old.current.text, notes: old.current.notes };
       for (const b of [old?.current.board, current.board, record.board]) if (b) boards.add(b);
       if (record.kind === "board" || record.kind === "space") boards.add(id);
       this.state.records[id] = { base: record, version, current };

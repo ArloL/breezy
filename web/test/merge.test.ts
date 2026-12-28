@@ -25,3 +25,10 @@ test("only a deleted field of exactly true deletes a record", () => {
   assert.equal(r.record.text, "b");
   assert.equal(r.copy, null);
 });
+
+test("a space just typed stays as the other's move comes in, and theirs alone makes no copy", () => {
+  const base = { kind: "card", text: "x", notes: "", pos: [0, 0] };
+  assert.deepEqual(mergeRecord(base, { ...base, text: "x " }, { ...base, pos: [24, 0] }), { record: { ...base, text: "x ", pos: [24, 0] }, copy: null });
+  assert.deepEqual(mergeRecord(base, { ...base, text: "x " }, { ...base, text: "theirs" }), { record: { ...base, text: "theirs" }, copy: null });
+  assert.deepEqual(mergeRecord(base, { ...base, text: "x one " }, { ...base, text: "x one", pos: [24, 0] }), { record: { ...base, text: "x one ", pos: [24, 0] }, copy: null });
+});

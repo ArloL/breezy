@@ -14,12 +14,16 @@ export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | n
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]));
 }
 
-/** Whether text or notes differ. */
-export const textChanged = (a: SyncRecord, b: SyncRecord) => TEXTS.some((k) => (a[k] ?? "") !== (b[k] ?? ""));
+/** Text or notes as an edit's end leaves them (`finishEdit`): a page that goes sends them as typed, and may store either. */
+const ended = (v: unknown) => (typeof v === "string" ? v.trimEnd() : v ?? "");
+const sameText = (a: unknown, b: unknown) => same(ended(a), ended(b));
+
+/** Whether text or notes differ, but for the space at their ends. */
+export const textChanged = (a: SyncRecord, b: SyncRecord) => TEXTS.some((k) => !sameText(a[k], b[k]));
 
 /** What was typed into `r`, as a card of its own, which the store finds a place for; null when that is nothing. */
 export function copyOf(r: SyncRecord): SyncRecord | null {
-  return TEXTS.some((k) => r[k]) ? structuredClone(r) : null;
+  return TEXTS.some((k) => ended(r[k])) ? structuredClone(r) : null;
 }
 
 export function mergeRecord(base: SyncRecord | null | undefined, local: SyncRecord, incoming: SyncRecord): { record: SyncRecord; copy: SyncRecord | null } {
@@ -32,10 +36,12 @@ export function mergeRecord(base: SyncRecord | null | undefined, local: SyncReco
   }
   const record: SyncRecord = {};
   // then the copy has all that was typed here, and the card none of it
-  const conflict = TEXTS.some((k) => !same(local[k], base[k]) && !same(incoming[k], base[k]) && !same(incoming[k], local[k]));
+  const conflict = TEXTS.some((k) => !sameText(local[k], base[k]) && !sameText(incoming[k], base[k]) && !sameText(incoming[k], local[k]));
   for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(incoming)])) {
     const b = base[k], l = local[k], i = incoming[k];
-    const mine = !same(l, b) && (same(i, b) || same(i, l)) && !(conflict && TEXTS.includes(k));
+    const text = TEXTS.includes(k), alike = text ? sameText : same;
+    // a space just typed is a change too, and stays
+    const mine = !same(l, b) && (alike(i, b) || alike(i, l)) && !(conflict && text);
     const v = mine ? l : i;
     if (v !== undefined) record[k] = v;
   }

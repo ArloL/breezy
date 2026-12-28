@@ -1110,6 +1110,61 @@ test("a new card goes with the page too, and comes back as one", async () => {
   for (const d of [b, again]) assert.deepEqual(texts(d, id), ["new", "x"]);
 });
 
+/** What was typed as the page went, and the card as the edit's end leaves it; undefined for none. */
+const AS_IT_GOES: [string, Partial<Card>, Partial<Card> | undefined][] = [
+  ["a word", { text: "x one" }, { text: "x one" }],
+  ["a space", { text: "x one " }, { text: "x one" }],
+  ["empty lines", { text: "x one\n\n" }, { text: "x one" }],
+  ["a list's next mark", { text: "x one\n- " }, { text: "x one\n-" }],
+  ["a space on the back", { text: "x", notes: "one " }, { text: "x", notes: "one" }],
+  ["nothing but a space", { text: " " }, undefined],
+];
+for (const [what, typed, end] of AS_IT_GOES) for (const stored of ["its end stored", "its end lost"]) for (const [then, act, knows] of [
+  ["moved", (c: Card[]) => void (c[0]!.x = 480), true],
+  ["deleted", (c: Card[]) => void c.splice(0), true],
+  ["deleted before the words were there", (c: Card[]) => void c.splice(0), false],
+] as [string, (cards: Card[]) => void, boolean][]) test(`a card closed on ${what}, ${stored}, then ${then} by the other, comes back once`, async () => {
+  const p = await pair(newID), { server, a, b, id } = p;
+  a.engine.holdBack = () => true;
+  a.store.onChange = (_, remote) => remote || a.engine.changed();
+  change(a, id, typed);
+  if (end) await sealed(a);
+  else await new Promise((r) => setTimeout(r, 20));
+  a.engine.leave();
+  if (stored === "its end stored") a.edit(id, (x) => void (end ? Object.assign(x.cards[0]!, end) : x.cards.splice(0)));
+  const again = opened(a, server);
+  a.engine.stopped = true;
+  clearTimeout(a.engine.timer);
+  if (knows) await b.engine.sync();
+  b.edit(id, (x) => act(x.cards));
+  for (const d of [b, again, b, again]) await d.engine.sync();
+  for (const d of [again, b]) {
+    const { cards } = d.store.board(id);
+    if (!end) assert.ok(cards.length <= (then === "moved" && stored === "its end lost" ? 1 : 0), JSON.stringify(cards));
+    else {
+      assert.deepEqual(cards.map((c) => [c.text.trimEnd(), (c.notes ?? "").trimEnd()]), [[end.text, end.notes ?? ""]]);
+      if (then === "moved") assert.equal(cards[0]!.x, 480);
+    }
+  }
+});
+
+test("a card opened here stays as it is as the other's page goes on no more than a space in it", async () => {
+  for (const mine of ["x", "x ", "x mine"]) {
+    const p = await pair(newID), { a, b, id } = p, card = b.store.board(id).cards[0]!.id;
+    b.store.keeps = (k) => k === card;
+    if (mine !== "x") change(b, id, { text: mine });
+    b.engine.holdBack = () => true;
+    await typing(p, "x ");
+    change(a, id, { x: 480 });
+    await sealed(a);
+    a.engine.leave();
+    a.engine.stopped = true;
+    clearTimeout(a.engine.timer);
+    await b.engine.sync();
+    assert.deepEqual(b.store.board(id).cards.map((c) => [c.text, c.x]), [[mine, 480]]);
+  }
+});
+
 test("a request made as the page goes is begun at once, to outlive it", async () => {
   const { fetch } = globalThis, sent: [string, RequestInit][] = [];
   globalThis.fetch = (async (url: URL, init: RequestInit) => (sent.push([String(url), init]), Response.json({}))) as typeof fetch;
