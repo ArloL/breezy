@@ -2592,9 +2592,9 @@ extension SelfTest {
   }
 
   /// What someone else added while the app was closed is marked on the board, as large at any zoom, counted in the list
-  /// and led to by the button at the board's foot; a card is seen after a second in view, in the window with the keys,
-  /// and is new in no other window then, but stays marked there until one selects it or leaves the app. One that comes to
-  /// a window without the keys is marked still once seen there. A card whose front or back someone else wrote over says so
+  /// and led to by the button at the board's foot; a card is seen after a second in view with its tag, in the window
+  /// with the keys, and is new in no other window then, but stays marked there until one selects it or leaves the app. One
+  /// that comes to a window without the keys is marked still once seen there. A card whose front or back someone else wrote over says so
   /// once they let go of it, each side until it was seen, the back until the card is turned; one changed again is news again.
   /// A new one they write on still is new until it was seen after that. A front changed under a back is seen once it was up.
   @MainActor fileprivate static func newCards(_ d: Driver) {
@@ -2731,6 +2731,11 @@ extension SelfTest {
         check("both changed", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: "2 new", row: "2 new")
         let says = (a.canvas.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() }
         for s in ["Changed, Dinner on Friday", "Back changed, Which day suits the electrician? "] where !says.contains(s) { finish(name, "VoiceOver hears \(says)") }
+        // two thirds of the one at the right edge, but not its tag
+        a.wc.board?.place(origin: NSPoint(x: 160 - a.canvas.visibleRect.width * a.canvas.zoom, y: 2900), zoom: 1)
+      }),
+      (1.6, {
+        check("a front in view without its tag", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: "2 new", row: "2 new")
         a.wc.board?.place(origin: NSPoint(x: -100, y: 2900), zoom: 1)
       }),
       (1.6, {
