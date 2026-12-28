@@ -893,7 +893,7 @@ export class IosDevice extends Device {
     // + until its menu shows: a board just opened takes no touch for a moment
     for (let tries = 0; !(await this.page.evaluate(() => document.querySelector<HTMLElement>(".add .menu")?.hidden === false)); tries++) {
       if (tries === 3) throw new Error("+ opened no menu in three taps");
-      await this.tapOn(".add > button");
+      await this.tapOn(".add > .plus");
       await sleep(400);
     }
     await this.tapOn('[data-act="new-lane"]');

@@ -40,7 +40,7 @@ for (const engine of ENGINES) for (const colorScheme of ["light", "dark"] as con
 const title = (page: Page) => page.$eval(TITLE, (e) => ({ text: e.textContent, hint: getComputedStyle(e, "::after").content, w: e.getBoundingClientRect().width }));
 
 for (const engine of ENGINES) test(`a new lane's empty name shows a hint that is no part of it, in ${engine}`, () => open(engine, "?demo", async (page) => {
-  await page.tap(".add > button");
+  await page.tap(".add > .plus");
   await page.tap('[data-act="new-lane"]');
   await page.waitForFunction((t) => document.activeElement?.matches(t), TITLE);
   const lane = await page.$eval(TITLE, (e) => e.closest<HTMLElement>(".lane")!.dataset.id!);

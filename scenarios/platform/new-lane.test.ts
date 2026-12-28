@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { demo, ENGINES, press, still } from "./page.ts";
 
 const open = demo();
-const ADD = ".add > button", LANE = '[data-act="new-lane"]';
+const ADD = ".add > .plus", LANE = '[data-act="new-lane"]';
 
 const ways: Record<string, (page: Page) => Promise<unknown>> = {
   "L on the board": (page) => page.keyboard.press("l"),
