@@ -1,6 +1,6 @@
 // Three-way merge of one record, as BreezyKit's Merge: each field takes the side that changed it, the server's when
-// both did; text or notes both sides changed differently, or changed on one side and deleted on the other, go into a
-// copy card so that nothing typed is lost.
+// both did, but a place in another column over one up or down; text or notes both sides changed differently, or changed
+// on one side and deleted on the other, go into a copy card so that nothing typed is lost.
 
 import { planted } from "./plant.ts";
 import type { SyncRecord } from "./records.ts";
@@ -20,6 +20,10 @@ const sameText = (a: unknown, b: unknown) => same(ended(a), ended(b));
 
 /** Whether text or notes differ, but for the space at their ends. */
 export const textChanged = (a: SyncRecord, b: SyncRecord) => TEXTS.some((k) => !sameText(a[k], b[k]));
+
+/** Whether place `p` is in another column than `base`: put there by hand, where one up or down may be its lane's closing
+ * up or making room. A lane's as its cards', so that they stay together. */
+const across = (base: unknown, p: unknown) => Array.isArray(base) && Array.isArray(p) && base[0] !== p[0];
 
 /** What was typed into `r`, as a card of its own, which the store finds a place for; null when that is nothing. */
 export function copyOf(r: SyncRecord): SyncRecord | null {
@@ -41,7 +45,7 @@ export function mergeRecord(base: SyncRecord | null | undefined, local: SyncReco
     const b = base[k], l = local[k], i = incoming[k];
     const text = TEXTS.includes(k), alike = text ? sameText : same;
     // a space just typed is a change too, and stays
-    const mine = !same(l, b) && (alike(i, b) || alike(i, l)) && !(conflict && text);
+    const mine = !same(l, b) && (alike(i, b) || alike(i, l) || (k === "pos" && across(b, l) && !across(b, i))) && !(conflict && text);
     const v = mine ? l : i;
     if (v !== undefined) record[k] = v;
   }

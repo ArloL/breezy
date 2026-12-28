@@ -118,5 +118,45 @@
     "incoming": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "record": { "format": 1, "kind": "card", "board": "B", "text": "c", "notes": "", "color": 1, "pos": [0, 0], "w": 240, "order": "V" },
     "copy": null
+  },
+  {
+    "name": "a place in another column here counts over one up or down there",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 144], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [336, 72], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 72], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [336, 72], "w": 240, "order": "V" },
+    "copy": null
+  },
+  {
+    "name": "a place in another column there counts over one up or down here",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 144], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 72], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [336, 72], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [336, 72], "w": 240, "order": "V" },
+    "copy": null
+  },
+  {
+    "name": "of two places in other columns the server's counts",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 144], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [336, 72], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [648, 72], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [648, 72], "w": 240, "order": "V" },
+    "copy": null
+  },
+  {
+    "name": "of two places up or down the server's counts",
+    "base": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 144], "w": 240, "order": "V" },
+    "local": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 72], "w": 240, "order": "V" },
+    "incoming": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 216], "w": 240, "order": "V" },
+    "record": { "format": 1, "kind": "card", "board": "B", "text": "a", "notes": "", "color": 1, "pos": [24, 216], "w": 240, "order": "V" },
+    "copy": null
+  },
+  {
+    "name": "a lane moved across here counts over one moved down there, as its cards' places do",
+    "base": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [0, 0], "size": [288, 720] },
+    "local": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [600, 0], "size": [288, 720] },
+    "incoming": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [0, 240], "size": [288, 720] },
+    "record": { "format": 1, "kind": "lane", "board": "B", "title": "a", "pos": [600, 0], "size": [288, 720] },
+    "copy": null
   }
 ]

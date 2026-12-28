@@ -1,0 +1,13 @@
+[
+  { "name": "a card dragged to another lane, the one above it deleted", "offline": ["move y 336 144"], "online": ["delete x"], "want": { "y": [336, 144], "z": [24, 72], "p": [336, 72] } },
+  { "name": "a card dragged to another lane, the one above it dragged to a third", "offline": ["move y 336 144"], "online": ["move x 648 72"], "want": { "x": [648, 72], "y": [336, 144], "z": [24, 72], "p": [336, 72] } },
+  { "name": "two cards dragged to another lane, the one above them deleted", "offline": ["move y 336 144", "move z 336 216"], "online": ["delete x"], "want": { "y": [336, 144], "z": [336, 216], "p": [336, 72] } },
+  { "name": "a card dragged to another lane, one put in above it", "offline": ["move z 336 144"], "online": ["move p 24 73"], "want": { "x": [24, 72], "p": [24, 144], "y": [24, 216], "z": [336, 72] } },
+  { "name": "a card dragged onto the open board, the one above it deleted", "offline": ["move y 1000 408"], "online": ["delete x"], "want": { "y": [1000, 408], "z": [24, 72], "p": [336, 72] } },
+  { "name": "a card dragged to another lane, its own moved down", "offline": ["move z 336 144"], "online": ["lane a 0 240"], "want": { "x": [24, 312], "y": [24, 384], "z": [336, 144], "p": [336, 72] } },
+  { "name": "a lane moved aside, a card in it deleted", "offline": ["lane a 0 960", "lane a 1200 960"], "online": ["delete x"], "want": { "y": [1224, 1032], "z": [1224, 1104], "p": [336, 72] } },
+  { "name": "a lane moved aside, the first card in it dragged to its end", "offline": ["lane a 1200 0"], "online": ["move x 24 280"], "want": { "x": [1224, 72], "y": [1224, 144], "z": [1224, 216], "p": [336, 72] } },
+  { "name": "a lane moved aside by one and down by the other", "offline": ["lane a 1200 0"], "online": ["lane a 0 240"], "want": { "x": [1224, 72], "y": [1224, 144], "z": [1224, 216], "p": [336, 72] } },
+  { "name": "a card dragged to another lane and the one above it deleted, then the delete undone", "offline": ["move y 336 144"], "online": ["delete x"], "then": ["online undo"], "want": { "x": [24, 72], "y": [336, 144], "z": [24, 144], "p": [336, 72] } },
+  { "name": "a card dragged to another lane and the one above it deleted, then the drag undone", "offline": ["move y 336 144"], "online": ["delete x"], "then": ["offline undo"], "want": { "y": [24, 72], "z": [24, 144], "p": [336, 72] } }
+]

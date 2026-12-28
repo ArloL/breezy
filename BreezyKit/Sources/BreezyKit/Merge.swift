@@ -7,9 +7,9 @@ public struct MergeResult: Equatable, Sendable {
 }
 
 /// Three-way merge of one record: `base` as last pulled, `local` as this device has it, `incoming`
-/// from the server. Each field takes the side that changed it, the server's when both did; text
-/// or notes both sides changed differently, or changed on one side and deleted on the other, go
-/// into a copy card so that nothing typed is lost.
+/// from the server. Each field takes the side that changed it, the server's when both did,
+/// but a place in another column over one up or down; text or notes both sides changed differently,
+/// or changed on one side and deleted on the other, go into a copy card so that nothing typed is lost.
 public enum Merge {
   static let texts = ["text", "notes"]
 
@@ -26,10 +26,17 @@ public enum Merge {
     let conflict = texts.contains { local[$0] != base[$0] && incoming[$0] != base[$0] && incoming[$0] != local[$0] }
     for key in Set(base.fields.keys).union(local.fields.keys).union(incoming.fields.keys) {
       let b = base[key], l = local[key], i = incoming[key]
-      let mine = l != b && (i == b || i == l) && !(conflict && texts.contains(key))
+      let mine = l != b && (i == b || i == l || key == "pos" && across(b, l) && !across(b, i)) && !(conflict && texts.contains(key))
       out[key] = mine ? l : i
     }
     return MergeResult(record: Record(out), copy: conflict ? copy(of: local) : nil)
+  }
+
+  /// Whether place `p` is in another column than `base`: put there by hand, where one up or down may be its lane's
+  /// closing up or making room. A lane's as its cards', so that they stay together.
+  private static func across(_ base: JSONValue?, _ p: JSONValue?) -> Bool {
+    guard let a = base?.array, let b = p?.array else { return false }
+    return a.first != b.first
   }
 
   /// Whether text or notes differ.
