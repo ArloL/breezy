@@ -21,12 +21,17 @@ public struct Held: Codable, Equatable, Sendable {
 }
 
 /// A side of a card, "text" or "notes", as it was looked at.
-public struct Look: Codable, Equatable, Sendable {
+public struct Look: Codable, Hashable, Sendable {
   public var id: String
   public var side: String
   public var text: String
 
   public init(id: String, side: String, text: String) { (self.id, self.side, self.text) = (id, side, text) }
+
+  /// The side of `card` that shows, but for spaces at the end, which make no other text.
+  public init(_ card: Card, back: Bool) {
+    self.init(id: card.id, side: back ? "notes" : "text", text: Merge.ended((back ? card.notes : card.text).map(JSONValue.string)))
+  }
 }
 
 /// Everything a device keeps of its space.
@@ -408,12 +413,14 @@ public final class Store {
     return Merge.texts.filter { k in had[k].map { rewritten(r, k, had: $0) } ?? false }
   }
 
+  /// Whether the side `look` saw has that text still.
+  public func stands(_ look: Look) -> Bool { Merge.sameText(.string(look.text), state.records[look.id]?.current[look.side]) }
+
   /// These sides were seen here: one that has another text by now was not.
   public func looked(_ looks: some Sequence<Look>) {
     var any = false
     for l in looks {
-      guard var had = state.changed[l.id], had[l.side] != nil,
-            Merge.sameText(.string(l.text), state.records[l.id]?.current[l.side]) else { continue }
+      guard var had = state.changed[l.id], had[l.side] != nil, stands(l) else { continue }
       any = true
       had[l.side] = nil
       state.changed[l.id] = had.isEmpty ? nil : had
@@ -433,11 +440,19 @@ public final class Store {
     state.unseen.filter { state.records[$0]?.current.board == board && isNew($0) }
   }
 
-  /// What the list says of `board`: "New" of a new one, else how many new cards are on it; nil with none.
-  public func news(on board: String) -> String? {
-    if state.unseen.isEmpty { return nil }
+  /// The sides on `board` that show as changed, but of cards someone else has: they may be writing on still.
+  public func changes(on board: String, held: Set<String> = []) -> [Look] {
+    state.changed.keys.filter { state.records[$0]?.current.board == board && !held.contains($0) }.flatMap { id in
+      changedSides(of: id).map { Look(id: id, side: $0, text: Merge.ended(state.records[id]?.current[$0])) }
+    }
+  }
+
+  /// What the list says of `board`: "New" of a new one, else how many cards on it are new or changed, but for those
+  /// changed that someone else has; nil with none.
+  public func news(on board: String, held: Set<String> = []) -> String? {
+    if state.unseen.isEmpty && state.changed.isEmpty { return nil }
     if isNew(board) { return "New" }
-    let n = newCards(on: board).count
+    let n = newCards(on: board).count + Set(changes(on: board, held: held).map(\.id)).count
     return n > 0 ? "\(n) new" : nil
   }
 

@@ -112,6 +112,14 @@ struct Unseen: Decodable, Sendable, CustomTestStringConvertible {
   await ben.engine.sync()
   await ada.engine.sync()
   #expect(ada.store.changedSides(of: c) == ["notes"] && ben.store.state.changed.isEmpty)
+  ben.edit(id) { $0.cards[0].text = "theirs too " }
+  await ben.engine.sync()
+  await ada.engine.sync()
+  // by card, not by side, and not while the other may be writing on
+  #expect(Set(ada.store.changes(on: id)) == [Look(id: c, side: "text", text: "theirs too"), Look(id: c, side: "notes", text: "theirs")])
+  #expect(ada.store.news(on: id) == "1 new" && ada.store.news(on: id, held: [c]) == nil)
+  ada.store.looked([Look(id: c, side: "text", text: "theirs too")])
+  #expect(ada.store.changedSides(of: c) == ["notes"] && ada.store.news(on: id) == "1 new")
   var saves = 0
   ada.store.onDirty = { saves += 1 }
   let look = Look(id: c, side: "notes", text: "theirs")
