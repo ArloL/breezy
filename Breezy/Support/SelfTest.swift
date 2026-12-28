@@ -2594,7 +2594,8 @@ extension SelfTest {
   /// What someone else added while the app was closed is marked on the board, as large at any zoom, counted in the list
   /// and led to by the button at the board's foot; a card is seen after a second in view, in the window with the keys,
   /// and is new in no other window then, but stays marked there until one selects it or leaves the app. One that comes to
-  /// a window without the keys is marked still once seen there.
+  /// a window without the keys is marked still once seen there. A card whose front or back someone else wrote over says so
+  /// once they let go of it, each side until it was seen, the back until the card is turned; one changed again is news again.
   @MainActor fileprivate static func newCards(_ d: Driver) {
     let name = "new-cards"
     skipUnlessVisible(name, d)
@@ -2602,7 +2603,7 @@ extension SelfTest {
     var key: NSWindow? = d.window
     let method = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!
     method_setImplementation(method, imp_implementationWithBlock({ $0 === key } as @convention(block) (AnyObject) -> Bool))
-    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID(), came = newID()
+    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID(), came = newID(), front = newID(), rear = newID()
     let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Here before")]))
     let other = store.createBoard(title: "Other")
     func add(_ card: String, _ x: Double, _ y: Double, to board: String) -> Incoming {
@@ -2610,14 +2611,23 @@ extension SelfTest {
       r.fields["by"] = .string("Ida")
       return Incoming(id: card, version: 1, record: r)
     }
+    /// `card`, long here, as Ida has it now.
+    func wrote(_ card: String, version: Int, text: String, notes: String) -> Incoming {
+      var r = add(card, card == front ? 0 : 280, 3000, to: id).record
+      for (k, v) in ["text": text, "notes": notes, "textBy": "Ida", "notesBy": "Ida"] { r.fields[k] = .string(v) }
+      return Incoming(id: card, version: version, record: r)
+    }
+    store.merge([wrote(front, version: 1, text: "Dinner on Thursday", notes: ""), wrote(rear, version: 1, text: "Which day suits the electrician?", notes: "")])
+    store.seen([front, rear])
     store.merge([add(near, 0, 240, to: id), add(far, 6000, 0, to: id), add(last, 12000, 0, to: id), add(newID(), 0, 0, to: other)])
     Library.shared.places[id] = Place(x: 120, y: 120, zoom: 1)
     guard let first = Library.shared.open(id), let second = Library.shared.open(id, in: nil) else { finish(name, "the board does not open") }
     key = first.window
     let a = Driver(first), b = Driver(second)
     func button(_ d: Driver) -> NewCardsButton { d.wc.board!.unseen.button }
-    func check(_ what: String, _ d: Driver, marked: Set<String>, button says: String?, row: String?) {
-      if d.canvas.fresh != marked { finish(name, "\(what): \(d.canvas.fresh.count) cards are marked, not \(marked.count)") }
+    func check(_ what: String, _ d: Driver, marked: Set<String>, changed: [String: String] = [:], button says: String?, row: String?) {
+      let tags = Dictionary(uniqueKeysWithValues: marked.map { ($0, "New") }).merging(changed) { $1 }, marks = d.canvas.tags
+      if marks != tags { finish(name, "\(what): cards are marked \(marks.values.sorted()), not \(tags.values.sorted())") }
       let b = button(d), shown = b.alphaValue > 0.5 && !b.isHidden ? b.title : nil
       if shown != says { finish(name, "\(what): the button says \(shown ?? "nothing"), not \(says ?? "nothing")") }
       if store.news(on: id) != row { finish(name, "\(what): the list says \(store.news(on: id) ?? "nothing"), not \(row ?? "nothing")") }
@@ -2708,6 +2718,50 @@ extension SelfTest {
         if a.window.firstResponder !== a.canvas { finish(name, "the button took the keyboard") }
         NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
         check("out of the app", a, marked: [], button: nil, row: nil)
+        a.canvas.presence.taken = [rear: Person(device: "AA", name: "Ida")]
+        store.merge([wrote(front, version: 2, text: "Dinner on Friday", notes: ""), wrote(rear, version: 2, text: "Which day suits the electrician? ", notes: "Tuesday, after ten")])
+        Library.shared.changed(space, [id], remote: true)
+      }),
+      (0.5, {
+        check("one card changed, one they have still", a, marked: [], changed: [front: "Changed"], button: "1 new", row: "2 new")
+        a.canvas.presence.taken = [:]
+      }),
+      (0.5, {
+        check("both changed", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: "2 new", row: "2 new")
+        let says = (a.canvas.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityLabel() }
+        for s in ["Changed, Dinner on Friday", "Back changed, Which day suits the electrician? "] where !says.contains(s) { finish(name, "VoiceOver hears \(says)") }
+        a.wc.board?.place(origin: NSPoint(x: -100, y: 2900), zoom: 1)
+      }),
+      (1.6, {
+        check("the fronts seen", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: nil, row: "1 new")
+        shot(a, "changed")
+        store.merge([wrote(front, version: 3, text: "Dinner on Saturday", notes: "")])
+        Library.shared.changed(space, [id], remote: true)
+        check("changed again", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: nil, row: "2 new")
+      }),
+      (1.6, {
+        // watched come, it loses its mark as a new card does
+        check("the second change seen", a, marked: [], changed: [rear: "Back changed"], button: nil, row: "1 new")
+        a.canvas.selection = [rear]
+        a.canvas.selection = []
+        check("selected with its front up", a, marked: [], changed: [rear: "Back changed"], button: nil, row: "1 new")
+        a.canvas.turn(rear)
+        check("just turned", a, marked: [], changed: [rear: "Changed"], button: nil, row: "1 new")
+      }),
+      (0.6, { shot(a, "turned") }),
+      (1.2, {
+        check("the back seen", a, marked: [], button: nil, row: nil)
+        a.canvas.turn(nil)
+      }),
+      (0.6, {
+        check("turned back", a, marked: [], button: nil, row: nil)
+        a.canvas.selection = [front]
+        key = nil
+        store.merge([wrote(front, version: 4, text: "Dinner on Sunday", notes: "")])
+        Library.shared.changed(space, [id], remote: true)
+      }),
+      (1.6, {
+        check("a card left selected, no one there", a, marked: [], changed: [front: "Changed"], button: nil, row: "1 new")
         finish(name, nil)
       }),
     ]

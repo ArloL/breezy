@@ -5,8 +5,8 @@ extension Notification.Name {
   static let newsChanged = Notification.Name("BreezyNewsChanged")
 }
 
-/// Shows what the other added since on the board of one window, as the web app's (web/unseen.ts): a mark on each new
-/// card, and a button that says how many are out of view and leads to them. The lists say it of every board.
+/// Shows what the other added or changed since on the board of one window, as the web app's (web/unseen.ts): a mark on each
+/// such card, and a button that says how many are out of view and leads to them. The lists say it of every board.
 @MainActor final class Unseen {
   private unowned let board: BoardViewController
   let button = NewCardsButton()
@@ -19,8 +19,12 @@ extension Notification.Name {
   private var at = Double.infinity
   /// Where the button has the view glide.
   private var led: WayBack.View?
-  /// How many new cards are out of view.
+  /// How many cards with something unseen are out of view.
   private var away = 0
+  /// The cards someone else had when last asked.
+  private var taken: Set<String> = []
+  /// The cards marked that were out of view as they were selected.
+  private var selectedAway: Set<String> = []
 
   init(_ board: BoardViewController) {
     self.board = board
@@ -39,7 +43,7 @@ extension Notification.Name {
     begun = true
     visit.begin()
     cycle = group?.engine.lastSynced
-    seen([board.boardID])
+    seen([.new(board.boardID)])
     refresh()
   }
 
@@ -54,9 +58,19 @@ extension Notification.Name {
     guard begun, let group else { return }
     // what comes now happened before the visit, or with no one here to watch it
     let unwatched = group.space != nil && group.engine.lastSynced == cycle || canvas.window?.isKeyWindow != true
-    visit.now(group.store.newCards(on: board.boardID), unwatched: unwatched)
+    let store = group.store
+    let news = store.newCards(on: board.boardID).map(News.new) + store.changes(on: board.boardID, held: taken).map(News.changed)
+    visit.now(news, unwatched: unwatched) { !store.stands($0) }
     draw()
     if visit.left > 0 { soon() }
+  }
+
+  /// Others' presence changed: what they let go of may have changed.
+  func held() {
+    let now = Set(canvas.presence.taken.keys)
+    guard now != taken else { return }
+    taken = now
+    refresh()
   }
 
   /// The view moves: each frame, so no more than noted.
@@ -84,9 +98,9 @@ extension Notification.Name {
     if board.scrollView.animating || t - movedAt < Visit.rest { return soon() }
     led = nil
     // one the keys selected out of view has come into it
-    select()
-    let shows = sight(), keyed = canvas.window?.isKeyWindow == true
-    seen(visit.look(t) { keyed && shows($0) })
+    select(selectedAway)
+    let shows = sight(), faces = facing(), keyed = canvas.window?.isKeyWindow == true
+    seen(visit.look(t) { keyed && shows($0.id) && faces($0) })
     draw()
     if let due = visit.due { soon(max(0, due - t)) }
   }
@@ -107,31 +121,54 @@ extension Notification.Name {
     }
   }
 
-  /// One selects, or begins or ends writing.
+  /// Whether the side news is about is the one that shows, with the text it is about.
+  private func facing() -> (News) -> Bool {
+    let b = canvas.shown, turned = canvas.turned
+    return { news in
+      guard case .changed(let look) = news else { return true }
+      return b.card(look.id).map { Look($0, back: $0.id == turned) == look } ?? false
+    }
+  }
+
+  /// One selects, turns a card, or begins or ends writing.
   private func selected() {
     guard begun else { return }
-    select()
+    select(canvas.selection)
     draw()
+    // a side turned up is in view from now
+    if visit.left > 0 { soon() }
   }
 
-  /// What is selected was seen, but for what ⌘A takes in out of view.
-  private func select() {
-    let ids = canvas.selection.intersection(visit.marked)
-    guard !ids.isEmpty else { return }
-    let shown = ids.filter(sight(far: true))
+  /// What of `ids` is selected was seen, on the side that shows, but for what ⌘A takes in out of view. Only as one selects:
+  /// what comes to a card left selected may find no one there.
+  private func select(_ ids: Set<String>) {
+    let ids = ids.intersection(canvas.selection), marked = visit.marked.filter { ids.contains($0.id) }
+    selectedAway = []
+    guard !marked.isEmpty else { return }
+    let news = marked.filter(facing()), shows = sight(far: true), shown = news.filter { shows($0.id) }
+    selectedAway = Set(news.map(\.id)).subtracting(shown.map(\.id))
     seen(visit.select(shown))
-    if shown.count < ids.count { soon() }
+    if !selectedAway.isEmpty { soon() }
   }
 
-  private func seen(_ ids: [String]) {
-    guard let store = group?.store, ids.contains(where: store.state.unseen.contains) else { return }
+  private func seen(_ news: [News]) {
+    guard !news.isEmpty, let store = group?.store else { return }
+    var ids: [String] = [], looks: [Look] = []
+    for n in news {
+      switch n {
+      case .new(let id): ids.append(id)
+      case .changed(let look): looks.append(look)
+      }
+    }
+    guard !looks.isEmpty || ids.contains(where: store.state.unseen.contains) else { return }
     store.seen(ids)
+    store.looked(looks)
     Library.shared.newsChanged()
   }
 
   private func draw() {
-    let marked = visit.marked
-    if canvas.fresh != marked { canvas.fresh = marked }
+    let tags = visit.tags(turned: canvas.turned, held: taken)
+    if canvas.tags != tags { canvas.tags = tags }
     away = visit.left == 0 ? 0 : visit.away(sight()).count
     showButton()
   }
@@ -142,8 +179,8 @@ extension Notification.Name {
     button.show(show ? away : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
   }
 
-  /// Glides to the next new card out of view: to its middle, or its top if there is no room for all of it, and in to
-  /// 100 % from too far out to read it.
+  /// Glides to the next new or changed card out of view: to its middle, or its top if there is no room for all of it, and
+  /// in to 100 % from too far out to read it.
   @objc private func next() {
     let v = there, area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
     let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }

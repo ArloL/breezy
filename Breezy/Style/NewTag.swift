@@ -10,11 +10,11 @@ enum NewTag {
 
   static func width(_ word: String) -> CGFloat { ceil(text(word).size().width) + 14 }
 
-  /// "New", for a card.
-  static func layer(in appearance: NSAppearance) -> CATextLayer {
+  /// For a card.
+  static func layer(_ word: String, in appearance: NSAppearance) -> CATextLayer {
     let t = CATextLayer()
     appearance.performAsCurrentDrawingAppearance {
-      let s = NSMutableAttributedString(attributedString: text("New"))
+      let s = NSMutableAttributedString(attributedString: text(word))
       // resolved here: the layer draws itself later, in no appearance
       s.addAttribute(.foregroundColor, value: NSColor(cgColor: Theme.paper.cgColor)!, range: NSRange(location: 0, length: s.length))
       t.string = s
@@ -23,7 +23,7 @@ enum NewTag {
     t.cornerRadius = height / 2
     t.alignmentMode = .center
     t.contentsScale = NSScreen.main?.backingScaleFactor ?? 2
-    t.bounds = CGRect(x: 0, y: 0, width: width("New"), height: height)
+    t.bounds = CGRect(x: 0, y: 0, width: width(word), height: height)
     return t
   }
 }

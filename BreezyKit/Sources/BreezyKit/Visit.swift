@@ -1,10 +1,27 @@
 import Foundation
 
-/// What is new on a board while one is there, as the web app's `Visit` (web/visit.ts): when a card the other added counts
-/// as seen, and how long its mark stays. From opening a board, or coming back to the app on it, until leaving either.
+/// What the other did to a card.
+public enum News: Hashable, Sendable {
+  case new(String)
+  /// A side with a text one hasn't seen: with another text it is other news.
+  case changed(Look)
+
+  public var id: String {
+    switch self {
+    case .new(let id): id
+    case .changed(let look): look.id
+    }
+  }
+
+  var ofBack: Bool { if case .changed(let look) = self { look.side == "notes" } else { false } }
+}
+
+/// What is new on a board while one is there, as the web app's `Visit` (web/visit.ts): when a card the other added, or a
+/// side they changed, counts as seen, and how long its mark stays. From opening a board, or coming back to the app on it,
+/// until leaving either.
 /// docs/ui-review/2026-12-26.md, F7.
 @MainActor public final class Visit {
-  /// How long a card must be in view to be seen, in ms.
+  /// How long a card, or its side, must be in view to be seen, in ms.
   public nonisolated static let seen = 1000.0
   /// How long the board must have stood still to look at what is in view, in ms.
   public nonisolated static let rest = 150.0
@@ -17,14 +34,14 @@ import Foundation
     return zoom >= legible && w > 0 && h > 0 && w * h >= min(r.w, area.w) * min(r.h, area.h) / 2
   }
 
-  /// The new cards not yet seen.
-  private var unseen: Set<String> = []
+  /// The news not yet seen.
+  private var unseen: Set<News> = []
   /// Those of them there as the visit began, or that came unwatched.
-  private var waited: Set<String> = []
+  private var waited: Set<News> = []
   /// Seen in this visit, and marked still.
-  private var kept: Set<String> = []
-  /// Since when each unseen card in view is.
-  private var since: [String: Double] = [:]
+  private var kept: Set<News> = []
+  /// Since when each of the unseen in view is.
+  private var since: [News: Double] = [:]
   /// The cards led to since all were.
   private var led: Set<String> = []
 
@@ -36,55 +53,67 @@ import Foundation
     since = [:]
   }
 
-  /// The cards new here are `ids` now. Those that come `unwatched`, from before the visit or to a window without the keys,
-  /// count as there when it began.
-  public func now(_ ids: some Sequence<String>, unwatched: Bool) {
-    let next = Set(ids).subtracting(kept)
+  /// What is new here is `news` now. What comes `unwatched`, from before the visit or to a window without the keys, counts
+  /// as there when it began. What was seen is marked no more once `past`: its side has another text by now.
+  public func now(_ news: some Sequence<News>, unwatched: Bool, past: (Look) -> Bool = { _ in false }) {
+    kept = kept.filter { if case .changed(let look) = $0 { !past(look) } else { true } }
+    let next = Set(news).subtracting(kept)
     if unwatched { waited.formUnion(next.subtracting(unseen)) }
     since = since.filter { next.contains($0.key) }
     unseen = next
   }
 
   /// How many cards are yet to be seen.
-  public var left: Int { unseen.count }
+  public var left: Int { Set(unseen.map(\.id)).count }
 
-  /// The cards to mark.
-  public var marked: Set<String> { unseen.union(kept) }
+  /// What to mark.
+  public var marked: Set<News> { unseen.union(kept) }
 
-  /// At `t`, in ms, the board at rest, `shows` says which cards are in view, none in a window without the keys; → those
-  /// now seen.
-  public func look(_ t: Double, _ shows: (String) -> Bool) -> [String] {
-    var seen: [String] = []
-    for id in unseen {
-      if !shows(id) { since[id] = nil }
-      else if let s = since[id] { if t - s >= Self.seen { seen.append(id) } }
-      else { since[id] = t }
+  /// What the tag on each card marked says, by card, with card `turned` showing its back; none on those `held` by
+  /// someone else that are only changed.
+  public func tags(turned: String?, held: Set<String>) -> [String: String] {
+    Dictionary(grouping: marked, by: \.id).compactMapValues { news in
+      let id = news[0].id
+      if news.contains(.new(id)) { return "New" }
+      if held.contains(id) { return nil }
+      return news.allSatisfy(\.ofBack) && id != turned ? "Back changed" : "Changed"
     }
-    for id in seen {
-      see(id)
-      // what came while one was here has been watched come
-      if waited.contains(id) { kept.insert(id) }
+  }
+
+  /// At `t`, in ms, the board at rest, `shows` says what is in view, nothing in a window without the keys; → what is
+  /// now seen.
+  public func look(_ t: Double, _ shows: (News) -> Bool) -> [News] {
+    var seen: [News] = []
+    for n in unseen {
+      if !shows(n) { since[n] = nil }
+      else if let s = since[n] { if t - s >= Self.seen { seen.append(n) } }
+      else { since[n] = t }
+    }
+    for n in seen {
+      see(n)
+      // what came while one was here has been watched come, and a back one turned up for has been gone to
+      if waited.contains(n), !n.ofBack { kept.insert(n) }
     }
     return seen
   }
 
-  /// When to look again, by the cards in view; nil for none.
+  /// When to look again, by what is in view; nil for none.
   public var due: Double? { since.values.min().map { $0 + Self.seen } }
 
   /// The board moves: what was in view may not be.
   public func moved() { since = [:] }
 
-  /// `ids` were selected, so they are marked no more; → those that were yet to be seen.
-  public func select(_ ids: some Sequence<String>) -> [String] {
-    ids.filter { id in
-      kept.remove(id)
-      defer { see(id) }
-      return unseen.contains(id)
+  /// The cards of `news` were selected, so it is marked no more; → what was yet to be seen.
+  public func select(_ news: some Sequence<News>) -> [News] {
+    news.filter { n in
+      kept.remove(n)
+      defer { see(n) }
+      return unseen.contains(n)
     }
   }
 
-  /// The cards to lead to: those unseen that `shows` doesn't have in view.
-  public func away(_ shows: (String) -> Bool) -> [String] { unseen.filter { !shows($0) } }
+  /// The cards to lead to: those with something unseen that `shows` doesn't have in view, whichever side they show.
+  public func away(_ shows: (String) -> Bool) -> [String] { Set(unseen.map(\.id)).filter { !shows($0) } }
 
   /// Which of `ids` to lead to next: the nearest to `from`, by its middle, that wasn't led to yet.
   public func next(_ ids: [String], from: Point, middle: (String) -> Point?) -> String? {
@@ -96,8 +125,8 @@ import Foundation
     return id
   }
 
-  private func see(_ id: String) {
-    unseen.remove(id)
-    since[id] = nil
+  private func see(_ n: News) {
+    unseen.remove(n)
+    since[n] = nil
   }
 }

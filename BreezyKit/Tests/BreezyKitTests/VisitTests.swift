@@ -1,18 +1,25 @@
 import Testing
 @testable import BreezyKit
 
-/// When a card the other added counts as seen and how long its mark stays, on a clock of the test's own: the cases of
-/// web/test/visit.test.ts.
-@MainActor struct VisitTests {
-  private func only(_ ids: String...) -> (String) -> Bool { { ids.contains($0) } }
-  // not two closures in one `let`: Swift 6.4.4 gives both properties the first
-  private func all(_ id: String) -> Bool { true }
-  private func none(_ id: String) -> Bool { false }
+/// So that a name alone stands for a new card.
+extension News: ExpressibleByStringLiteral {
+  public init(stringLiteral id: String) { self = .new(id) }
+}
 
-  /// A visit that began with `ids` new.
-  private func visit(_ ids: String...) -> Visit {
+/// When a card the other added or changed counts as seen and how long its mark stays, on a clock of the test's own: those
+/// of new cards are the cases of web/test/visit.test.ts.
+@MainActor struct VisitTests {
+  private func only(_ news: News...) -> (News) -> Bool { { news.contains($0) } }
+  // not two closures in one `let`: Swift 6.4.4 gives both properties the first
+  private func all(_ news: News) -> Bool { true }
+  private func none(_ news: News) -> Bool { false }
+  private func front(_ id: String, _ text: String = "theirs") -> News { .changed(Look(id: id, side: "text", text: text)) }
+  private func back(_ id: String, _ text: String = "theirs") -> News { .changed(Look(id: id, side: "notes", text: text)) }
+
+  /// A visit that began with `news`.
+  private func visit(_ news: News...) -> Visit {
     let v = Visit()
-    v.now(ids, unwatched: true)
+    v.now(news, unwatched: true)
     return v
   }
 
@@ -47,7 +54,7 @@ import Testing
     v.now(["late", "live"], unwatched: false)
     #expect(v.marked == ["late", "live"])
     _ = v.look(0, all)
-    #expect(v.look(Visit.seen, all).sorted() == ["late", "live"])
+    #expect(Set(v.look(Visit.seen, all)) == ["late", "live"])
     #expect(v.marked == ["late"])
   }
 
@@ -56,7 +63,7 @@ import Testing
     v.now(["watched"], unwatched: false)
     v.now(["watched", "missed"], unwatched: true)
     _ = v.look(0, all)
-    #expect(v.look(Visit.seen, all).sorted() == ["missed", "watched"])
+    #expect(Set(v.look(Visit.seen, all)) == ["missed", "watched"])
     #expect(v.marked == ["missed"])
   }
 
@@ -79,12 +86,73 @@ import Testing
     #expect(v.left == 0 && v.marked == ["a"])
   }
 
+  @Test func aSideIsSeenByItselfAndTheBackStaysMarkedUntilTheCardIsTurned() {
+    let v = visit(front("a"), back("a"), back("b"))
+    #expect(v.left == 2 && v.tags(turned: nil, held: []) == ["a": "Changed", "b": "Back changed"])
+    _ = v.look(0, only(front("a")))
+    #expect(v.look(Visit.seen, only(front("a"))) == [front("a")])
+    #expect(v.left == 2)
+    // out of view alone counts for the button, whichever side shows
+    #expect(v.away { $0 == "b" } == ["a"])
+    v.begin()
+    v.now([back("a"), back("b")], unwatched: true)
+    #expect(v.tags(turned: "b", held: []) == ["a": "Back changed", "b": "Changed"])
+    _ = v.look(5000, only(back("b")))
+    #expect(v.look(5000 + Visit.seen, only(back("b"))) == [back("b")])
+    #expect(v.left == 1 && v.tags(turned: "b", held: []) == ["a": "Back changed"])
+  }
+
+  @Test func selectingACardTakesTheMarkOfTheSideThatShowsAlone() {
+    let v = visit(front("a"), back("a"))
+    #expect(v.select([front("a")]) == [front("a")])
+    #expect(v.tags(turned: nil, held: []) == ["a": "Back changed"])
+  }
+
+  @Test func aSideChangedAgainInTheSameVisitIsNewsAgainAndItsOldTextMarksNothing() {
+    let v = visit(front("a", "one"))
+    _ = v.look(0, all)
+    #expect(v.look(Visit.seen, all) == [front("a", "one")])
+    #expect(v.left == 0 && v.marked == [front("a", "one")])
+    // the time in view of the text before doesn't count
+    v.now([front("a", "two")], unwatched: false) { $0.text != "two" }
+    #expect(v.left == 1 && v.marked == [front("a", "two")])
+    #expect(v.look(5000, all) == [])
+    #expect(v.look(5000 + Visit.seen, all) == [front("a", "two")])
+    // watched come, and seen
+    #expect(v.marked == [])
+  }
+
+  @Test func whatOneWritesOverAChangeSeenTakesItsMark() {
+    let v = visit(front("a"))
+    _ = v.look(0, all)
+    _ = v.look(Visit.seen, all)
+    v.now([], unwatched: false) { _ in false }
+    #expect(v.marked == [front("a")])
+    v.now([], unwatched: false) { _ in true }
+    #expect(v.marked == [])
+  }
+
+  @Test func aCardMarkedNewSaysSoWhateverChangesAndOneSomeoneHasSaysNoChange() {
+    let v = visit("a", "b", front("c"))
+    _ = v.look(0, only("a"))
+    _ = v.look(Visit.seen, only("a"))
+    v.now(["b", front("a"), front("c")], unwatched: false)
+    #expect(v.left == 3 && v.tags(turned: nil, held: ["b", "c"]) == ["a": "New", "b": "New"])
+  }
+
+  @Test func aLookAtACardIsAtTheSideThatShowsButForSpacesAtItsEnd() {
+    let c = Card(id: "a", x: 0, y: 0, text: "Front \n", notes: "Back")
+    #expect(Look(c, back: false) == Look(id: "a", side: "text", text: "Front"))
+    #expect(Look(c, back: true) == Look(id: "a", side: "notes", text: "Back"))
+    #expect(Look(Card(id: "a", x: 0, y: 0, text: ""), back: true).text == "")
+  }
+
   @Test func theButtonLeadsToTheNearestCardOutOfViewThenTheNextAndRoundAgain() {
     let v = visit("near", "far", "here"), at = ["near": 100.0, "far": 900, "here": 0]
     func go(_ from: String) -> String? {
-      v.next(v.away(only("here", from)), from: Point(x: at[from]!, y: 0)) { Point(x: at[$0]!, y: 0) }
+      v.next(v.away { ["here", from].contains($0) }, from: Point(x: at[from]!, y: 0)) { Point(x: at[$0]!, y: 0) }
     }
-    #expect(v.away(only("here")).sorted() == ["far", "near"])
+    #expect(v.away { $0 == "here" }.sorted() == ["far", "near"])
     #expect(go("here") == "near")
     #expect(go("near") == "far")
     #expect(go("far") == "near")
