@@ -52,8 +52,8 @@ jobs:
   desktop:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'desktop' }}
     runs-on: macos-latest
-    # 75 for the devices, the hub and the plants, and 25 for the browsers' own set
-    timeout-minutes: 100
+    # 75 for the devices, the hub and the plants, and 40 for the browsers' own set
+    timeout-minutes: 115
     permissions:
       contents: read
     # every night films the browsers and keeps a failing case's films, unless dispatched with none: a desktop night with
@@ -131,7 +131,8 @@ jobs:
     # cases only macOS can play among them
     - name: Platform rows and trace replays
       if: ${{ !cancelled() }}
-      timeout-minutes: 25
+      # 28 on 2026-12-28, on one of the slower runners: they differ by a quarter
+      timeout-minutes: 40
       run: node --test --test-force-exit scenarios/platform/*.test.ts
     # passing too, as a failure is read against a pass; after the page tests, which leave a red case's record there
     - if: ${{ always() }}
