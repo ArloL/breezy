@@ -496,6 +496,35 @@ test("a hidden app whose push is not answered closes its live layer 2 s on, and 
   assert.deepEqual(await elsewhere(d), [["C1", "t mine"]]);
 });
 
+// Android kills Chrome tens of ms after its page is hidden: what was sealed had reached the server, the push after it
+// failed as the browser died, and the page let go of the card before it was dead itself
+test("a page whose push fails as it is hidden leaves with its card held, on which the others pull", async () => {
+  const d = await setup(), { e } = await typingWatched(d);
+  let pulls = 0;
+  d.other.onLeft = () => pulls++;
+  d.transport.online = false;
+  e.model.end("Edit");
+  d.collab.hidden();
+  for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 1)).then(d.settle);
+  assert.deepEqual([d.live.connected, d.live.mine.size, d.other.taken().size], [false, 0, 0]);
+  d.clock.advance(150);
+  assert.equal(pulls, 1);
+});
+
+test("a page shown again just before it left says then what it let go of", async () => {
+  const d = await setup(), { e } = await typingWatched(d), { live } = d, announce = live.sendPushed.bind(live);
+  let sent = () => {};
+  live.sendPushed = (p) => (live.out = new Promise<void>((r) => (sent = r)), announce(p));
+  e.model.end("Edit");
+  d.collab.hidden();
+  for (let i = 0; i < 20 && live.mine.size; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.deepEqual([live.connected, live.mine.size, d.other.taken().size], [true, 0, 1]);
+  live.connect();
+  sent();
+  for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 1)).then(d.settle);
+  assert.deepEqual([live.connected, d.other.taken().size], [true, 0]);
+});
+
 test("an app shown again before its push is answered keeps its live layer, and one hidden with nothing to push closes it at once", async () => {
   const d = await setup();
   const { e, told } = await typingWatched(d);

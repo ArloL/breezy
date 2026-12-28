@@ -249,6 +249,8 @@ export class Live {
   wanted: boolean;
   /** Which `closeAfter` is waiting to close, 0 for none. */
   leaving = 0;
+  /** What it let go of while leaving, which the relay is told only should it stay. */
+  private letGo: string[] = [];
   failures: number;
   retrying: boolean;
   /** Counts back-offs, so that one overtaken by an earlier reconnect does nothing. */
@@ -380,6 +382,9 @@ export class Live {
   /** Opens unless open already, waiting to retry, or refused for good. */
   connect(): void {
     this.wanted = true;
+    const gone = this.letGo.filter((id) => !this.mine.has(id));
+    this.letGo = [];
+    if (gone.length && this.connected) this.frame({ t: "release", ids: gone.sort() });
     if (!this.ws && !this.retrying && !this.stopped) this.open();
   }
 
@@ -436,6 +441,7 @@ export class Live {
     if (this.ws) this.note("relay closed", { holding: this.mine.size });
     this.wanted = false;
     this.leaving = 0;
+    this.letGo = [];
     // opening again, as when the app shows again, need not wait out a back-off
     this.retrying = false;
     this.retries++;
@@ -1000,10 +1006,14 @@ export class Live {
     const ids = [...this.mine].filter((id) => !keep.has(id)).sort();
     if (!ids.length) return;
     for (const id of ids) this.mine.delete(id);
-    if (this.mine.size) return void (this.connected && this.frame({ t: "release", ids }));
+    // its holds go with its socket, on which others pull: let go of first, by a page killed before it could tell of what it
+    // sent, they had others wait for their next poll
+    const leaving = this.leaving > 0 && !this.wanted;
+    if (leaving) this.letGo.push(...ids);
+    if (this.mine.size) return void (this.connected && !leaving && this.frame({ t: "release", ids }));
     this.lastLive = null;
     for (const p of this.pipes) p.restart();
-    if (this.connected) this.frame({ t: "release" });
+    if (this.connected && !leaving) this.frame({ t: "release" });
   }
 
   /** What the gesture under way changed of what it holds, and where the held items were when it began (`starts`, as
