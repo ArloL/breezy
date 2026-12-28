@@ -1,0 +1,6 @@
+[
+  { "name": "a card added under four that wrap on the Mac alone, its top the stored one of the last", "heights": { "a": [72, 48], "b": [72, 48], "c": [72, 48], "d": [72, 48] }, "steps": ["mac a", "mac b", "mac c", "mac d", "phone n"], "want": "a b c d n" },
+  { "name": "a loose card older than those dropped there", "heights": { "a": [72, 48], "b": [72, 48], "c": [72, 48], "d": [72, 48] }, "loose": "n", "steps": ["mac a", "mac b", "mac c", "mac d", "phone n"], "want": "a b c d n" },
+  { "name": "two cards added at once at a lane's end, the first wrapping on the Mac alone", "heights": { "m": [72, 48] }, "steps": ["mac a", "mac m & phone n"], "want": "a m n" },
+  { "name": "two cards added at once at a lane's end, the second wrapping on the Mac alone", "heights": { "n": [72, 48] }, "steps": ["mac a", "mac m & phone n"], "want": "a m n" }
+]
