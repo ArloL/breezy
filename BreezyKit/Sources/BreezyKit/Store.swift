@@ -157,12 +157,17 @@ public final class Store {
     apply(changes)
   }
 
-  /// `record`, new here: a space's card or board is by this device, whoever made what it is a copy of.
+  /// This device's name for what it writes in a space; nil without one.
+  private var mine: String? {
+    let name = state.space == nil ? "" : maker().trimmingCharacters(in: .whitespacesAndNewlines)
+    return name.isEmpty ? nil : name
+  }
+
+  /// `record`, new here: a space's card or board is by this device, whoever made or wrote what it is a copy of.
   private func made(_ record: Record) -> Record {
-    let own = state.space != nil && (record.kind == "card" || record.kind == "board")
-    let by = own ? maker().trimmingCharacters(in: .whitespacesAndNewlines) : ""
     var r = record
-    r["by"] = by.isEmpty ? nil : .string(by)
+    r["by"] = record.kind == "card" || record.kind == "board" ? mine.map(JSONValue.string) : nil
+    (r["textBy"], r["notesBy"]) = (nil, nil)
     return r
   }
 
@@ -183,12 +188,12 @@ public final class Store {
           if s.current.deleted {
             // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
             guard f["kind"] != nil, !(f["board"]?.string.flatMap { state.records[$0]?.current.deleted } ?? false) else { continue }
-            s.current = Record(f).by(as: s.current)
+            s.current = Record(f).by(as: s.current).named(base: s.base, was: s.current, mine: mine)
             state.records[id] = s
             boards.insert(f["board"]?.string ?? id)
             continue
           }
-          s.current.fields.merge(f) { _, new in new }
+          s.current = Record(s.current.fields.merging(f) { _, new in new }).named(base: s.base, was: s.current, mine: mine)
           state.records[id] = s
           boards.insert(s.current.board ?? id)
         } else {
@@ -231,6 +236,8 @@ public final class Store {
     s.base = record
     s.version = version
     s.sent = nil
+    // put back meanwhile to what the server had, a text is this device's again, now that the server has another
+    if !s.current.deleted, !record.deleted { s.current = s.current.named(base: record, was: nil, mine: mine) }
     state.records[id] = s
     own.insert(id)
     onDirty?()
@@ -324,7 +331,7 @@ public final class Store {
       var current = item.record
       let kept = keeps(item.id) && (item.record.deleted || Merge.textChanged(item.record, old?.base ?? Record([:])))
       if let old, kept || old.pending {
-        let m = kept ? MergeResult(record: old.current, copy: Merge.copy(of: item.record)) : Merge.record(base: old.base, local: old.current, incoming: item.record)
+        let m = kept ? MergeResult(record: item.record.deleted ? old.current : old.current.named(base: item.record, was: nil, mine: mine), copy: Merge.copy(of: item.record)) : Merge.record(base: old.base, local: old.current, incoming: item.record)
         current = m.record
         if kept, item.record.deleted, held[item.id] == nil { held[item.id] = old.base ?? Record([:]) }
         if let copy = m.copy { copies.append((item.id, copy)) }

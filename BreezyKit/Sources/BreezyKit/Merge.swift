@@ -29,6 +29,10 @@ public enum Merge {
       let mine = l != b && (i == b || i == l || key == "pos" && across(b, l) && !across(b, i)) && !(conflict && texts.contains(key))
       out[key] = mine ? l : i
     }
+    // who wrote a text goes with it; one written alike on both sides is by whom the server says
+    if !planted("merge-names") {
+      for k in texts { out[k + "By"] = (sameText(out[k], incoming[k]) ? incoming : local)[k + "By"] }
+    }
     return MergeResult(record: Record(out), copy: conflict ? copy(of: local) : nil)
   }
 
@@ -38,6 +42,13 @@ public enum Merge {
     guard let a = base?.array, let b = p?.array else { return false }
     return a.first != b.first
   }
+
+  /// Text or notes but for the space at their end, as the web compares them.
+  static func ended(_ v: JSONValue?) -> String {
+    let s = v?.string ?? ""
+    return String(s[..<(s.lastIndex { !$0.isWhitespace }.map(s.index(after:)) ?? s.startIndex)])
+  }
+  static func sameText(_ a: JSONValue?, _ b: JSONValue?) -> Bool { ended(a) == ended(b) }
 
   /// Whether text or notes differ.
   static func textChanged(_ a: Record, _ b: Record) -> Bool { texts.contains { a[$0]?.string ?? "" != b[$0]?.string ?? "" } }
