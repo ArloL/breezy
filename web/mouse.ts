@@ -28,6 +28,7 @@ export interface MouseApp {
     pressed?: boolean;
   };
   losing: string | null;
+  byKey: boolean;
   ui: { closeMenu(): void };
   endEditing(): void;
   turn(id: string | null): void;
@@ -66,7 +67,12 @@ export class Mouse {
     this.pointer = null;
   }
 
-  down({ x, y, shiftKey, altKey }: Point & { shiftKey: boolean; altKey: boolean }, t: number) {
+  down(e: Point & { shiftKey: boolean; altKey: boolean }, t: number) {
+    this.pressed(e, t);
+    this.app.byKey = false;
+  }
+
+  private pressed({ x, y, shiftKey, altKey }: Point & { shiftKey: boolean; altKey: boolean }, t: number) {
     const app = this.app;
     const s = app.state;
     const p = { x, y };
@@ -101,7 +107,14 @@ export class Mouse {
   }
 
   /** `buttons` as the event has them: a press whose button is up lost its release, as to a right-click or a window switch. */
-  move({ x, y, buttons }: Point & { buttons?: number }) {
+  move(e: Point & { buttons?: number }) {
+    // browsers send one to a still pointer too, as what lies under it changes
+    const still = !this.press && this.pointer?.x === e.x && this.pointer.y === e.y;
+    this.moved(e);
+    if (!still) this.app.byKey = false;
+  }
+
+  private moved({ x, y, buttons }: Point & { buttons?: number }) {
     const p = { x, y };
     this.pointer = p;
     const d = this.press;
@@ -117,7 +130,13 @@ export class Mouse {
     this.app.input.beginDrag(d.action, d.h, d.p0, p);
   }
 
-  up({ x, y }: Point) {
+  up(p: Point) {
+    const pressed = !!this.press;
+    this.released(p);
+    if (pressed) this.app.byKey = false;
+  }
+
+  private released({ x, y }: Point) {
     const d = this.press;
     this.press = null;
     this.app.input.pressed = false;

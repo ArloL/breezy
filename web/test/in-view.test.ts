@@ -57,6 +57,28 @@ test("Space over another card, the pointer moved, turns that one", () => {
   assert.equal(app.state.turned, "b");
 });
 
+test("Space turns what a key selected until the pointer moves", () => {
+  /** Clicks "a", does `key`, and gives what Space turns, then what it does with the pointer moved a little. */
+  const turned = (does: (app: App, mouse: Mouse, at: Point) => void) => {
+    const { app, view, mouse, key } = desk([card("a", 0), card("b", 100, { x: 600 })]);
+    const at = over(view, app.model.board.cards[0]!);
+    mouse.down({ ...at, shiftKey: false, altKey: false }, 0);
+    mouse.up(at);
+    does(app, mouse, at);
+    key("turn");
+    const first = app.state.turned;
+    app.turn(null);
+    mouse.move({ x: at.x + 1, y: at.y });
+    key("turn");
+    return [first, app.state.turned];
+  };
+  assert.deepEqual(turned(() => {}), ["a", "a"]);
+  assert.deepEqual(turned((app) => app.select(["b"])), ["b", "a"], "Find's Esc, a paste, a new card");
+  assert.deepEqual(turned((app, mouse, at) => (app.select(["b"]), mouse.move(at))), ["b", "a"], "a move to where it is, as a browser sends once what lies there changes, is none");
+  assert.deepEqual(turned((app) => app.selectAll()), [null, "a"], "nor is one of several meant");
+  assert.deepEqual(turned((app) => app.select([])), ["a", "a"], "with nothing selected the pointer counts");
+});
+
 test("turned back after the board moved down a long back, the front shows", () => {
   const { app, view, key, goal, shows } = desk([card("a", 0, { notes: long })]);
   app.flip("a");

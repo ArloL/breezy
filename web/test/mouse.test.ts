@@ -24,6 +24,7 @@ function fakeApp(hits: Record<string, Hit> = {}, links: Record<string, string> =
     clicked: () => {},
     view: { toWorld: (p: Point) => p },
     losing: null as string | null,
+    byKey: false,
     ui: { closeMenu: () => {} },
     input: {
       drag: null as { action: DragAction } | null,

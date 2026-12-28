@@ -41,7 +41,7 @@ Shortcuts use ⌘ on Mac and Ctrl elsewhere. They act when no field has focus, e
 | ⌘F | opens find; ⌘G, ⇧⌘G next and previous match; ⌘E finds the selected card's first line |
 | ⌘+ (or ⌘=), ⌘- | zoom by 1.25×, animated, about what is selected or written in: its middle stays where it is on the screen, moved only so far that what fits ends wholly in view; about the view's centre with nothing selected in view |
 | ⌘0, ⇧0 | 100 %, about the same; ⇧0 by key position |
-| Space | turns the card under the pointer, else the one selected card; again turns it back |
+| Space | turns the card under the pointer, else the one selected card, which also comes first once a key selected it, as ⌘V does, until the pointer moves; again turns it back |
 | Esc | turns a turned card back, else clears the selection |
 | ⌫, Delete | deletes the selection; a lane's cards stay |
 | L | new lane centred on the pointer |
