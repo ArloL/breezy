@@ -118,6 +118,9 @@ public final class Store {
   private var whole = 0
   /// What the server last had of a card kept here though deleted there, by id: what was typed into it differs from that.
   private var held: [String: Record] = [:]
+  /// What was deleted since this app started, as it was here before: where two delete a card at once, the names in the
+  /// marker are those of the other's texts, not of what an undo here brings back.
+  private var buried: [String: Record] = [:]
 
   public init(state: SpaceState = SpaceState()) { self.state = state }
 
@@ -193,6 +196,7 @@ public final class Store {
       case .deleted(let kind):
         guard var s = state.records[id], !s.current.deleted else { continue }
         boards.insert(s.current.board ?? id)
+        buried[id] = s.current
         s.current = Record.marker(kind).by(as: s.current)
         state.records[id] = s
         state.unseen.remove(id)
@@ -202,7 +206,7 @@ public final class Store {
           if s.current.deleted {
             // a whole record, as undoing a delete writes, brings it back; a field edit, as to a card deleted elsewhere, does not
             guard f["kind"] != nil, !(f["board"]?.string.flatMap { state.records[$0]?.current.deleted } ?? false) else { continue }
-            s.current = Record(f).by(as: s.current).named(base: s.base, was: s.current, mine: mine)
+            s.current = Record(f).by(as: s.current).named(base: s.base, was: buried[id] ?? s.current, mine: mine)
             state.records[id] = s
             boards.insert(f["board"]?.string ?? id)
             continue
@@ -355,6 +359,7 @@ public final class Store {
       if item.record.kind == "board" || item.record.kind == "space" { boards.insert(item.id) }
       state.records[item.id] = StoredRecord(base: item.record, version: item.version, current: current)
       own.remove(item.id)
+      if current.deleted, let old, !old.current.deleted { buried[item.id] = old.current }
       if current.deleted {
         state.unseen.remove(item.id)
       } else if old == nil, !state.first, byOther(current) {
