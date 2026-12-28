@@ -1,11 +1,13 @@
 // Shows what the other added or changed since: a mark on each such card of the open board, how many are out of view, and in the list,
 // or by a dot on the button that leads to it, on which boards the rest are.
-import { AWAY_MS, cardOf, inView, LEGIBLE, lookOf, markOf, REST_MS, tagOf, Visit } from "./visit.ts";
+import { AWAY_MS, cardOf, inView, LEGIBLE, lookOf, markOf, REST_MS, tagInView, tagOf, Visit } from "./visit.ts";
 import type { Mark } from "./visit.ts";
 import type { App } from "./app.ts";
 import type { Told } from "./follow.ts";
 import type { Library } from "./library.ts";
 import type { Look, Store } from "./sync/store.ts";
+import type { Rect } from "./types.ts";
+import type { Area } from "./view.ts";
 
 /** What the list says of each board with something new, by board; a changed card that is `held` doesn't count yet. */
 function rows(store: Store, held: (id: string) => boolean): Map<string, string> {
@@ -165,7 +167,8 @@ export class Unseen {
     const { front } = this;
     // one selected out of view may have come into it
     if (front) this.select(this.outside);
-    this.seen(this.visit.look(t, (m) => front && !this.held(m) && this.faces(m) && this.shows(cardOf(m))));
+    const over = this.over();
+    this.seen(this.visit.look(t, (m) => front && !this.held(m) && this.faces(m) && this.shows(cardOf(m)) && this.tagShows(cardOf(m), over)));
     this.draw();
     const due = this.visit.due();
     if (due !== null) this.soon(Math.max(0, due - t));
@@ -188,17 +191,35 @@ export class Unseen {
     return !lookOf(mark) || mark === markOf({ id, side, text: this.app.placed(id)?.[side] ?? "" });
   }
 
-  /** The cards to lead to: with something not yet seen, on whichever side, and out of view. */
-  private away() {
-    return [...new Set(this.visit.away((m) => this.hushed(m) || this.shows(cardOf(m))).map(cardOf))];
+  /** The cards to lead to: with something not yet seen, on whichever side, and out of view, itself or its tag, which the
+   * button at `over` may cover. */
+  private away(over = this.over()) {
+    return [...new Set(this.visit.away((m) => this.hushed(m) || (this.shows(cardOf(m)) && this.tagShows(cardOf(m), over))).map(cardOf))];
+  }
+
+  /** Where the button lies over the board; null where it would show for nothing but a tag it covers itself. */
+  private over(): Area | null {
+    return this.away(null).length ? this.app.ui.toNew : null;
   }
 
   /** Whether card `id` is in view once the camera gets where it is going, too far out to read or not if `far`. */
   private shows(id: string, far = false) {
+    const { view } = this.app, r = this.onScreen(id);
+    return !!r && inView(r, view.area(), far ? LEGIBLE : view.camera.goal().zoom);
+  }
+
+  /** Whether the tag of card `id` is in view then, clear of the button at `over`. */
+  private tagShows(id: string, over: Area | null) {
+    const r = this.onScreen(id);
+    return !!r && tagInView(r, this.app.view.area(), over);
+  }
+
+  /** Where card `id` is on the screen once the camera gets where it is going. */
+  private onScreen(id: string): Rect | null {
     const { view } = this.app, c = this.app.placed(id), { x, y, zoom } = view.camera.goal();
-    if (!c) return false;
+    if (!c) return null;
     const r = view.rectOf(c);
-    return inView({ x: r.x * zoom + x, y: r.y * zoom + y, w: r.w * zoom, h: r.h * zoom }, view.area(), far ? LEGIBLE : zoom);
+    return { x: r.x * zoom + x, y: r.y * zoom + y, w: r.w * zoom, h: r.h * zoom };
   }
 
   /** What was selected just now was seen. What comes to a card left selected may find no one there, and what another
@@ -254,7 +275,10 @@ export class Unseen {
       app.state.fresh = tags;
       app.view.invalidate();
     }
-    app.ui.sayNew(lib.id ? this.away().length : 0);
+    const away = () => (lib.id ? this.away().length : 0), n = away();
+    app.ui.sayNew(n);
+    // it may have come over a tag
+    if (n) app.ui.sayNew(away());
     this.list();
   }
 

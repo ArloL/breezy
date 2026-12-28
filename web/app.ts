@@ -12,7 +12,7 @@ import { box, Flight, type Value } from "./flight.ts";
 import { FrameRecorder } from "./frames.ts";
 import { cornerOn, editZoom, fitted } from "./place.ts";
 import { WayBack } from "./way-back.ts";
-import { LEGIBLE } from "./visit.ts";
+import { leadTo, LEGIBLE } from "./visit.ts";
 import { overlaid, tallOf, unmade, type Fields } from "./sync/overlay.ts";
 
 /** The card being edited, which side of it, and the undo step the edit records. */
@@ -1079,8 +1079,8 @@ export class App {
   goTo(id: string) {
     const { view } = this, c = this.placed(id);
     if (!c) return;
-    const { x, y, zoom } = view.camera.goal(), z = zoom < LEGIBLE ? 1 : zoom, r = view.rectOf(c, z), a = view.area(), m = view.centre();
-    const to = { zoom: z, x: m.x - (r.x + r.w / 2) * z, y: r.h * z + 32 > a.bottom - a.top ? a.top + 16 - r.y * z : m.y - (r.y + r.h / 2) * z }, by = z / zoom;
+    const { x, y, zoom } = view.camera.goal(), z = zoom < LEGIBLE ? 1 : zoom, r = view.rectOf(c, z), at = leadTo({ w: r.w * z, h: r.h * z }, view.area());
+    const to = { zoom: z, x: at.x - r.x * z, y: at.y - r.y * z }, by = z / zoom;
     this.flight.note("decision", "reveal", { path: "new", pan: [Math.round(to.x - x), Math.round(to.y - y)], zoom: Math.round(z * 100) / 100 });
     if (z === zoom) view.setCamera(to, true);
     // about the one point that stands still

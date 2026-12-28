@@ -182,6 +182,12 @@ export class UI {
     this.placeNew();
   }
 
+  /** Where the button that leads to them is; null while it is hidden. */
+  get toNew(): DOMRect | null {
+    const b = this.$("#to-new");
+    return b.hidden || b.dataset.leaving ? null : b.getBoundingClientRect();
+  }
+
   /** The button that leads to them, not while one writes, has something selected or looks for something, nor until the
    * board is back from the writing, as other cards are in view there: `Unseen` counts once it rests. */
   private placeNew() {

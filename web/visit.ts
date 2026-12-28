@@ -22,6 +22,24 @@ export function inView(r: Rect, area: Area, zoom: number): boolean {
   return zoom >= LEGIBLE && w > 0 && h > 0 && w * h >= room / 2;
 }
 
+/** From a card's right edge to the middle of its tag "New", in screen points; a longer tag shows by more than half there. */
+const TAG_IN = 14;
+
+/** Whether the tag of the card at `r`, in screen points, is in view in `area`, by its middle, and not under `over`. */
+export function tagInView(r: Rect, area: Area, over: Area | null = null): boolean {
+  const x = r.x + r.w - TAG_IN, within = (a: Area) => x >= a.left && x <= a.right && r.y >= a.top && r.y <= a.bottom;
+  return within(area) && !(over && within(over));
+}
+
+/** Where on the screen the top left of a card of this size goes to be seen in `area`: its middle in the middle, or with no
+ * room for all of it the top or right edge in view, as its tag is there. */
+export function leadTo({ w, h }: { w: number; h: number }, area: Area): Point {
+  return {
+    x: w + 32 > area.right - area.left ? area.right - 16 - w : (area.left + area.right - w) / 2,
+    y: h + 32 > area.bottom - area.top ? area.top + 16 : (area.top + area.bottom - h) / 2,
+  };
+}
+
 /** What there is to see: a new card, by its id, or a changed side, by its text too, so that one changed again is to be
  * seen again. */
 export type Mark = string;

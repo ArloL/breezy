@@ -1,7 +1,7 @@
 // When a card the other added, or a side they changed, counts as seen, how long its mark stays and what it says, on a clock of the test's own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardOf, inView, LEGIBLE, lookOf, markOf, SEEN_MS, tagOf, Visit } from "../visit.ts";
+import { cardOf, inView, leadTo, LEGIBLE, lookOf, markOf, SEEN_MS, tagInView, tagOf, Visit } from "../visit.ts";
 
 const all = () => true, none = () => false, only = (...ids: string[]) => (id: string) => ids.includes(id);
 const marks = (v: Visit) => [...v.marked()].sort();
@@ -144,4 +144,29 @@ test("in view is half a card, or half the room for one larger than that, and non
   assert.ok(!inView(card, area, LEGIBLE - 0.01));
   // off both ways, whose overlaps are both negative
   assert.ok(!inView({ x: 900, y: 900, w: 200, h: 80 }, area, 1));
+});
+
+test("a tag is in view with its middle, by the card's top right corner, and not under the button", () => {
+  // a phone 411 wide at the view a board opens with: over half the card shows, its tag doesn't
+  const phone = { left: 0, right: 411, top: 60, bottom: 800 }, cut = { x: 286, y: 300, w: 180, h: 72 };
+  assert.ok(inView(cut, phone, 0.75));
+  assert.ok(!tagInView(cut, phone));
+  assert.ok(tagInView({ ...cut, x: 245 }, phone));
+  assert.ok(!tagInView({ ...cut, x: 246 }, phone));
+  assert.ok(tagInView({ ...cut, x: 100, y: 60 }, phone));
+  assert.ok(!tagInView({ ...cut, x: 100, y: 59 }, phone));
+  const button = { left: 160, right: 250, top: 690, bottom: 734 };
+  assert.ok(!tagInView({ ...cut, x: 40, y: 700 }, phone, button));
+  assert.ok(tagInView({ ...cut, x: 40, y: 680 }, phone, button));
+  assert.ok(tagInView({ ...cut, x: 100, y: 700 }, phone, button));
+});
+
+test("the button leads to where a card then counts as seen: to its middle, or to its tag if it is larger than the view", () => {
+  const area = { left: 0, right: 360, top: 60, bottom: 460 };
+  assert.deepEqual(leadTo({ w: 240, h: 100 }, area), { x: 60, y: 210 });
+  assert.deepEqual(leadTo({ w: 480, h: 900 }, area), { x: -136, y: 76 });
+  for (const w of [120, 240, 328, 329, 360, 480, 960]) for (const h of [48, 368, 369, 400, 2000]) {
+    const r = { ...leadTo({ w, h }, area), w, h };
+    assert.ok(inView(r, area, 1) && tagInView(r, area), `${w} × ${h}`);
+  }
 });
