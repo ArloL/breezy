@@ -4584,17 +4584,12 @@ extension SelfTest {
     } }
   }
 
-  /// A card written in has its misspellings marked and nothing in it corrected or capitalised, even where the Mac is set
-  /// to; what its person chooses in the context menu holds from then on, in the next card and on a back.
+  /// A card written in has its misspellings marked, and corrected as the Mac is set when the writing begins; what its
+  /// person chooses in the context menu, on or off, holds from then on, in the next card and on a back.
   @MainActor fileprivate static func spelling(_ d: Driver) {
     let name = "spelling", store = UserDefaults.standard, keys = [EditorTextView.checkingKey, EditorTextView.correctingKey]
     let kept = keys.map { store.object(forKey: $0) }
     keys.forEach(store.removeObject)
-    // the Mac's own setting on, whatever a scripted run was launched with
-    var args = store.volatileDomain(forName: UserDefaults.argumentDomain)
-    args["NSAutomaticSpellingCorrectionEnabled"] = true
-    store.removeVolatileDomain(forName: UserDefaults.argumentDomain)
-    store.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
     func done(_ failure: String?) -> Never {
       for (k, v) in zip(keys, kept) { store.set(v, forKey: k) }
       finish(name, failure)
@@ -4607,6 +4602,14 @@ extension SelfTest {
       let now = (e.isContinuousSpellCheckingEnabled, e.isAutomaticSpellingCorrectionEnabled)
       if now != (marked, corrected) { done("\(what): misspellings are marked \(now.0), corrected \(now.1), not \(marked), \(corrected)") }
       return e
+    }
+    /// The Mac's own setting as this app sees it, whatever a scripted run was launched with.
+    func mac(_ on: Bool) {
+      var args = store.volatileDomain(forName: UserDefaults.argumentDomain)
+      args["NSAutomaticSpellingCorrectionEnabled"] = on
+      store.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+      store.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
+      if NSSpellChecker.isAutomaticSpellingCorrectionEnabled != on { done("the Mac's correction could not be set \(on ? "on" : "off")") }
     }
     let notes = ["evtl kino ", "ggf reifen wechseln ", "i recieve teh parcel "]
     /// Each note typed key by key into the emptied front, as the text then reads.
@@ -4625,16 +4628,21 @@ extension SelfTest {
       }
       press(note[...])
     }
-    if !NSSpellChecker.isAutomaticSpellingCorrectionEnabled { done("the Mac's correction could not be set on") }
-    _ = write("a first card", marked: true, corrected: false)
-    write("its back", back: true, marked: true, corrected: false).toggleContinuousSpellChecking(nil)
-    _ = write("the marks switched off", marked: false, corrected: false)
-    write("another card", marked: false, corrected: false).toggleContinuousSpellChecking(nil)
-    type(notes, [], corrected: false) { read in
-      if read != notes { done("unasked, \(notes) became \(read)") }
-      write("before the choice", marked: true, corrected: false).toggleAutomaticSpellingCorrection(nil)
-      _ = write("the correction chosen", back: true, marked: true, corrected: true)
-      type(notes, [], corrected: true) { read in done(read == notes ? "chosen, nothing is corrected in \(notes)" : nil) }
+    mac(false)
+    _ = write("a first card, the Mac's correction off", marked: true, corrected: false)
+    mac(true)
+    write("its back, the Mac's correction on", back: true, marked: true, corrected: true).toggleContinuousSpellChecking(nil)
+    _ = write("the marks switched off", marked: false, corrected: true)
+    write("another card", marked: false, corrected: true).toggleContinuousSpellChecking(nil)
+    type(notes, [], corrected: true) { read in
+      if read == notes { done("with the Mac's correction on, nothing is corrected in \(notes)") }
+      mac(false)
+      write("the Mac's correction off again", marked: true, corrected: false).toggleAutomaticSpellingCorrection(nil)
+      _ = write("switched on over the Mac", back: true, marked: true, corrected: true)
+      mac(true)
+      write("switched on, as the Mac", marked: true, corrected: true).toggleAutomaticSpellingCorrection(nil)
+      _ = write("switched off over the Mac", back: true, marked: true, corrected: false)
+      type(notes, [], corrected: false) { read in done(read == notes ? nil : "switched off, \(notes) became \(read)") }
     }
   }
 }

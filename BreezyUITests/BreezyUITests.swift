@@ -60,7 +60,7 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS inactive-ring")
   }
 
-  /// The app's own check of the marks under misspellings, which last from one card to the next.
+  /// The app's own check of marking and correcting misspellings, by the Mac's setting until chosen in Breezy.
   func testMisspellingsAreMarkedAsChosen() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
     open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
