@@ -1,16 +1,18 @@
-// Shows what the other added since: a mark on each new card of the open board, how many are out of view, and in the list,
+// Shows what the other added or changed since: a mark on each such card of the open board, how many are out of view, and in the list,
 // or by a dot on the button that leads to it, on which boards the rest are.
-import { AWAY_MS, inView, LEGIBLE, REST_MS, Visit } from "./visit.ts";
+import { AWAY_MS, cardOf, inView, LEGIBLE, lookOf, markOf, REST_MS, tagOf, Visit } from "./visit.ts";
+import type { Mark } from "./visit.ts";
 import type { App } from "./app.ts";
+import type { Told } from "./follow.ts";
 import type { Library } from "./library.ts";
-import type { Store } from "./sync/store.ts";
+import type { Look, Store } from "./sync/store.ts";
 
-/** What the list says of each board with something new, by board. */
-function rows(store: Store): Map<string, string> {
+/** What the list says of each board with something new, by board; a changed card that is `held` doesn't count yet. */
+function rows(store: Store, held: (id: string) => boolean): Map<string, string> {
   const cards = new Map<string, number>(), says = new Map<string, string>();
-  for (const id of Object.keys(store.state.unseen)) {
-    if (!store.isNew(id)) continue;
-    const { kind, board } = store.state.records[id]!.current;
+  const { unseen, changed, records } = store.state;
+  for (const id of [...Object.keys(unseen).filter((id) => store.isNew(id)), ...Object.keys(changed).filter((id) => store.changedSides(id).length && !held(id))]) {
+    const { kind, board } = records[id]!.current;
     if (kind === "board") says.set(id, "New");
     else cards.set(board!, (cards.get(board!) ?? 0) + 1);
   }
@@ -18,11 +20,17 @@ function rows(store: Store): Map<string, string> {
   return says;
 }
 
+/** What there is to see on `board`. */
+function marks(store: Store, board: string): Mark[] {
+  const { changed, records } = store.state, on = Object.keys(changed).filter((id) => records[id]?.current.board === board);
+  return [...store.newCards(board), ...on.flatMap((id) => store.changedSides(id).map((side) => markOf({ id, side, text: String(records[id]!.current[side] ?? "") })))];
+}
+
 export class Unseen {
   private readonly app: App;
   private readonly lib: Library;
   /** Tells the tab with the boards what was seen in this one. */
-  private readonly tell: (ids: string[]) => void;
+  private readonly tell: (told: Told) => void;
   private readonly visit = new Visit();
   /** When the open board's space had last synced as the visit began. */
   private cycle = -Infinity;
@@ -32,9 +40,9 @@ export class Unseen {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private at = Infinity;
   /** What was seen here without the boards: the tab that had them may be gone without having saved it. */
-  private readonly saw = new Set<string>();
+  private readonly saw = { seen: new Set<string>(), looked: new Map<Mark, Look>() };
 
-  constructor(app: App, lib: Library, tell: (ids: string[]) => void) {
+  constructor(app: App, lib: Library, tell: (told: Told) => void) {
     this.app = app;
     this.lib = lib;
     this.tell = tell;
@@ -67,8 +75,12 @@ export class Unseen {
 
   /** This tab has the boards now. */
   owned() {
-    for (const g of this.lib.spaces.spaces) g.store.seen(this.saw);
-    this.saw.clear();
+    const { seen, looked } = this.saw;
+    for (const g of this.lib.spaces.spaces) {
+      g.store.seen(seen);
+      g.store.looked(looked.values());
+    }
+    for (const s of [seen, looked]) s.clear();
     if (this.lib.group) this.cycle = this.lib.group.engine.lastCycle;
     this.refresh();
   }
@@ -76,7 +88,7 @@ export class Unseen {
   /** The records changed, or what was seen of them. */
   refresh(unwatched = this.catching || !this.front) {
     const { id, group } = this.lib;
-    if (id) this.visit.now(group!.store.newCards(id), unwatched);
+    if (id) this.visit.now(marks(group!.store, id), unwatched);
     this.draw();
     if (this.visit.left) this.soon();
   }
@@ -100,6 +112,18 @@ export class Unseen {
     this.soon();
   }
 
+  /** A card was turned over: its other side shows. */
+  turned() {
+    this.moved();
+    this.draw();
+  }
+
+  /** What others hold is another. */
+  taken() {
+    this.draw();
+    this.soon();
+  }
+
   /** Looks at what is in view in `ms`, unless it does before. */
   soon(ms = REST_MS) {
     const at = performance.now() + ms;
@@ -118,10 +142,26 @@ export class Unseen {
     const { view } = this.app, t = performance.now();
     if (view.camera.moving || view.wheeling() || t - this.movedAt < REST_MS) return this.soon();
     const { front } = this;
-    this.seen(this.visit.look(t, (id) => front && this.shows(id)));
+    this.seen(this.visit.look(t, (m) => front && !this.held(m) && this.faces(m) && this.shows(cardOf(m))));
     this.draw();
     const due = this.visit.due();
     if (due !== null) this.soon(Math.max(0, due - t));
+  }
+
+  /** Whether `mark` is of a changed card the other holds, and may be writing on still. */
+  private held(mark: Mark) {
+    return !!lookOf(mark) && this.app.state.taken.has(cardOf(mark));
+  }
+
+  /** Whether the side `mark` is of is the one its card shows. */
+  private faces(mark: Mark) {
+    const look = lookOf(mark);
+    return !look || (look.side === "notes") === (this.app.state.turned === look.id);
+  }
+
+  /** The cards to lead to: with something not yet seen, on whichever side, and out of view. */
+  private away() {
+    return [...new Set(this.visit.away((m) => this.held(m) || this.shows(cardOf(m))).map(cardOf))];
   }
 
   /** Whether card `id` is in view once the camera gets where it is going, too far out to read or not if `far`. */
@@ -132,9 +172,9 @@ export class Unseen {
     return inView({ x: r.x * zoom + x, y: r.y * zoom + y, w: r.w * zoom, h: r.h * zoom }, view.area(), far ? LEGIBLE : zoom);
   }
 
-  /** What is selected was seen, but for what ⌘A takes in out of view. */
+  /** What is selected was seen, but for its other side and what ⌘A takes in out of view. */
   selected() {
-    const { fresh, selection } = this.app.state, ids = [...selection].filter((id) => fresh.has(id) && this.shows(id, true));
+    const { selection } = this.app.state, ids = [...this.visit.marked()].filter((m) => selection.has(cardOf(m)) && this.faces(m) && this.shows(cardOf(m), true));
     if (!ids.length) return;
     this.seen(this.visit.select(ids));
     this.draw();
@@ -143,7 +183,7 @@ export class Unseen {
   /** Leads to the next new card out of view. */
   next() {
     const { app, visit } = this, { view } = app, { x, y, zoom } = view.camera.goal(), c = view.centre();
-    const id = visit.next(visit.away((id) => this.shows(id)), { x: (c.x - x) / zoom, y: (c.y - y) / zoom }, (id) => {
+    const id = visit.next(this.away(), { x: (c.x - x) / zoom, y: (c.y - y) / zoom }, (id) => {
       const card = app.placed(id), r = card && view.rectOf(card);
       return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
     });
@@ -152,28 +192,35 @@ export class Unseen {
   }
 
   /** Kept at once, as a phone may end the app. */
-  private seen(ids: string[]) {
-    const { group, owns } = this.lib, news = ids.filter((id) => group!.store.state.unseen[id]);
-    if (!news.length) return;
-    group!.store.seen(news);
+  private seen(marks: Mark[]) {
+    const { group, owns } = this.lib, looked = marks.flatMap((m) => lookOf(m) ?? []);
+    const seen = marks.filter((m) => !lookOf(m) && group!.store.state.unseen[m]);
+    if (!seen.length && !looked.length) return;
+    group!.store.seen(seen);
+    group!.store.looked(looked);
     if (owns) return void group!.saver.flush();
-    for (const id of news) this.saw.add(id);
-    this.tell(news);
+    for (const id of seen) this.saw.seen.add(id);
+    for (const look of looked) this.saw.looked.set(markOf(look), look);
+    this.tell(seen.length ? { seen, looked } : { looked });
   }
 
   private draw() {
-    const { app, lib, visit } = this, marked = visit.marked(), { fresh } = app.state;
-    if (marked.size !== fresh.size || [...marked].some((id) => !fresh.has(id))) {
-      app.state.fresh = marked;
+    const { app, lib, visit } = this, { fresh, turned } = app.state, by = Map.groupBy(visit.marked(), cardOf), tags = new Map<string, string>();
+    for (const [id, marks] of by) {
+      const says = tagOf(marks.filter((m) => !this.held(m)), (m) => visit.saw(m), turned === id);
+      if (says) tags.set(id, says);
+    }
+    if (tags.size !== fresh.size || [...tags].some(([id, says]) => fresh.get(id) !== says)) {
+      app.state.fresh = tags;
       app.view.invalidate();
     }
-    app.ui.sayNew(lib.id ? visit.away((id) => this.shows(id)).length : 0);
+    app.ui.sayNew(lib.id ? this.away().length : 0);
     this.list();
   }
 
   /** Says it in the list, in place, and by the dot of what is on other boards. */
   list() {
-    const { lib } = this, says = new Map(lib.spaces.spaces.flatMap((g) => [...rows(g.store)]));
+    const { lib } = this, { taken } = this.app.state, says = new Map(lib.spaces.spaces.flatMap((g) => [...rows(g.store, (id) => taken.has(id))]));
     const dot = document.getElementById("elsewhere")!, there = [...says.keys()].some((id) => id !== lib.id) ? "New on another board" : "";
     if (dot.textContent !== there) dot.textContent = there;
     if (!lib.listShows) return;

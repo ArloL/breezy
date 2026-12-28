@@ -152,7 +152,7 @@ body {
 }
 .card.seen::after { border-width: 1px; }
 .card.taken::before, .lane.taken::before { content: attr(data-who); position: absolute; left: -4px; bottom: calc(100% + 6px); z-index: 1; pointer-events: none; }
-/* what the other added, not yet seen: sized against the zoom by view.ts */
+/* what the other added or changed, not yet seen: sized against the zoom by view.ts */
 .new-tag { position: absolute; right: -6px; top: calc(-1px - 9px * var(--text)); z-index: 2; pointer-events: none; transform-origin: 100% 50%; }
 .new-tag, .new-count {
   padding: 0 calc(7px * var(--text)); border-radius: calc(9px * var(--text)); background: var(--ink); color: var(--paper);

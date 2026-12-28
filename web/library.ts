@@ -190,7 +190,7 @@ export class Library {
     this.tabs = tabs;
     this.left = left;
     this.spaces = spaces;
-    this.unseen = new Unseen(app, this, (seen) => tabs?.post({ seen }));
+    this.unseen = new Unseen(app, this, (told) => tabs?.post(told));
     this.ended = new AbortController();
     this.reporter = new Reporter(async () => {
       const g = this.group?.store.state.server ? this.group : this.spaces.spaces.find((s) => s.store.state.server);
@@ -1131,9 +1131,11 @@ export class Library {
     for (const [item, p] of Object.entries(this.said()?.taken ?? {})) taken.set(item, p);
     const key = JSON.stringify([[...seen], [...taken].map(([item, p]) => [item, p.device, p.name])]);
     const overlay = this.session?.overlay().size ?? 0;
-    if (force || key !== this.presenceKey || overlay || this.overlaySize) {
+    const other = force || key !== this.presenceKey;
+    if (other || overlay || this.overlaySize) {
       this.presenceKey = key;
       this.app.others(taken, seen);
+      if (other) this.unseen.taken();
       this.app.stay();
       if (inFrame) this.app.view.render();
       else this.app.view.invalidate();

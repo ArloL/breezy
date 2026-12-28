@@ -47,8 +47,8 @@ export interface State {
   taken: Map<string, Person>;
   /** The colour of whoever else has each item selected. */
   seen: Map<string, string>;
-  /** The cards marked as new. */
-  fresh: ReadonlySet<string>;
+  /** What the tag of each card with something new says. */
+  fresh: ReadonlyMap<string, string>;
 }
 
 /** A search match. */
@@ -122,7 +122,7 @@ export class App {
 
   constructor(board: Board, ports: Ports) {
     this.touching = true;
-    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map(), fresh: new Set() };
+    this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map(), fresh: new Map() };
     this.model = new Model(board);
     this.model.restack = (b) => this.stack(b);
     this.model.onOthers = (was, b) => { for (const m of this.made) R.putBelow(m, was, b); };
@@ -238,6 +238,7 @@ export class App {
     this.peek = null;
     this.flight.note("transition", "turn", { from: s.turned, to: next });
     this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
+    this.library?.unseen.turned();
     // with room around it, as a back is turned to be read
     const r = show && next && this.view.rectOf(this.placed(next)!), a = this.view.area();
     const from = { ...this.view.camera.goal() }, pan = r && this.view.reveal(r, "top", 48);
