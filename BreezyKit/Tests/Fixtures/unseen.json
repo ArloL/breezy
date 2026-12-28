@@ -299,5 +299,12 @@
   {"delete": {"c1": "card"}},
   {"reload": true},
   {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "older", "notes": ""}}, "writers": {"c1": ["Ada", null]}}
+ ]},
+ {"name": "a card the other deleted, brought back here with an older text, is by this device on that side alone", "me": "Ada", "steps": [
+  {"join": true},
+  {"pull": {"b": {"format": 1, "kind": "board", "title": "Trip", "by": "Ada"}, "c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "", "by": "Ben", "textBy": "Ben"}}},
+  {"caughtUp": true},
+  {"pull": {"c1": {"format": 1, "kind": "card", "deleted": true, "by": "Ben", "textBy": "Ben"}}},
+  {"edit": {"c1": {"format": 1, "kind": "card", "board": "b", "text": "a", "notes": "older"}}, "writers": {"c1": ["Ben", "Ada"]}}
  ]}
 ]
