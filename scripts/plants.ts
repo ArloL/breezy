@@ -44,6 +44,9 @@ export const PLANTS: Plant[] = [
   },
   { plant: "merge-local", class: "B4", level: "L1", command: test("web/test/merge.test.ts"), expect: /✖ merges match the shared cases/ },
   { plant: "merge-local", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /lost in the merge/ },
+  // not a past bug: the names of who wrote a card's sides merged as any field, so that one stands by the other's words
+  { plant: "merge-names", class: "B4", level: "L1", command: test("web/test/merge.test.ts"), expect: /✖ merges match the shared cases/ },
+  { plant: "merge-names", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "3", "--web", "3", "--swift", "0"], expect: /is named for texts it never wrote/ },
   { plant: "pushed-skip", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "2", "--swift", "2"], expect: /boards differ/ },
   // not a past bug: a merge that loses a card on all devices alike, which holding them to one another does not see
   { plant: "lost-card", class: "B4", level: "L4", command: ["node", "scripts/fuzz.ts", "--seeds", "1", "--web", "3", "--swift", "0"], expect: /a card nobody let go is gone from every device/ },
