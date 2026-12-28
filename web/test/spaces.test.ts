@@ -531,6 +531,43 @@ test("a push is announced, and an announced push is pulled at once", async () =>
   assert.equal(gb.store.title(id), "Plans");
 });
 
+test("what a page sent as it ended in mid-card shows at the others within a second, without the old words in between", async () => {
+  const srv = servers(), relay = new FakeRelay(), c = newID();
+  const a = await liveSpaces(srv, relay), b = await liveSpaces(srv, relay);
+  const ga = a.newSpace(SERVER, "Work"), id = ga.store.createBoard("Plans", { cards: [card(c, "at six")], lanes: [] });
+  const server = srv.server(ga.space);
+  server.relay = "wss://relay.example/";
+  await ga.engine.sync();
+  const gb = b.join(ga.store.invite!);
+  await gb.engine.sync();
+  await settleLive(ga, gb);
+  ga.live!.connect();
+  gb.live!.connect();
+  await relay.run();
+  gb.live!.setPresence({ board: id, selection: [] });
+  await relay.run();
+  await Promise.all([ga.engine.running, gb.engine.running]);
+  ga.engine.holdBack = () => true;
+  ga.live!.hold([c]);
+  const ready = new Promise<void>((r) => (ga.engine.onReady = () => ga.engine.ready && r()));
+  ga.store.apply(changes(ga.store.board(id), { cards: [card(c, "no, at seven")], lanes: [] }, id, ga.store.orders(id)));
+  ga.live!.sendLive(id, { [c]: { text: "no, at seven" } });
+  await ready;
+  await relay.run();
+  const seen = new Set<unknown>();
+  const see = () => seen.add(gb.live!.overlay(id).get(c)?.text ?? gb.store.board(id).cards[0].text);
+  b.onLive = b.onChange = see;
+  see();
+  ga.engine.leave();
+  ga.engine.stopped = true;
+  ga.live!.close();
+  await relay.run();
+  for (let i = 0; i < 100 && gb.store.board(id).cards[0].text !== "no, at seven"; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(gb.store.board(id).cards[0].text, "no, at seven");
+  assert.deepEqual([...seen], ["no, at seven"]);
+  gb.live!.close();
+});
+
 test("leaving a space closes its live layer", async () => {
   const srv = servers(), relay = new FakeRelay();
   const spaces = await liveSpaces(srv, relay);

@@ -308,6 +308,7 @@ export class Spaces {
         if (!extra && version <= g.store.state.cursor) return;
         if (!(extra && (await g.engine.receivePushed(extra)))) g.engine.sync();
       };
+      live.onLeft = () => g.engine.sync();
       live.onWelcome = () => g.engine.retryNow(false);
       live.note = (what, data) => this.onSyncNote(g, what, data);
       live.onChange = () => this.onLive(g);
