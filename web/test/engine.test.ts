@@ -9,7 +9,8 @@ import { encode, decode } from "../sync/base64.ts";
 import { inflateRawSync } from "node:zlib";
 import { newID } from "../rules.ts";
 import * as R from "../rules.ts";
-import type { Board } from "../types.ts";
+import type { Board, Card } from "../types.ts";
+import type { Edits, SyncRecord } from "../sync/records.ts";
 
 type Sent = { headers: Record<string, string>; body: string | ArrayBuffer };
 
@@ -916,6 +917,10 @@ const sealed = async (d: ReturnType<typeof device>) => {
   for (let i = 0; i < 200 && [...d.engine.ready?.sent ?? []].some(([id, r]) => d.store.state.records[id]!.current !== r); i++) await new Promise((r) => setTimeout(r, 1));
   for (let i = 0; i < 200 && !d.engine.ready; i++) await new Promise((r) => setTimeout(r, 1));
 };
+const until = async (done: () => boolean) => {
+  for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(done());
+};
 const texts = (d: ReturnType<typeof device>, id: string) => d.store.board(id).cards.map((c) => c.text).sort();
 /** The device of `d` opened again on what it had saved. */
 const opened = (d: ReturnType<typeof device>, server: FakeServer) => {
@@ -969,11 +974,77 @@ test("of what is sealed ahead, only the newest and what may still go are kept, a
   const p = await pair(newID), { a, id } = p, card = a.store.board(id).cards[0].id;
   const sent = () => a.store.state.records[card]!.sent!.map((r) => r.text);
   await typing(p, ...Array.from({ length: 20 }, (_, i) => `x ${i}`));
-  assert.deepEqual(sent(), ["x 18", "x 19"]);
+  assert.deepEqual(sent(), ["x 19"]);
+  a.edit(id, (x) => (x.cards[0].text = "x 20"));
+  assert.deepEqual(sent(), ["x 19", "x 20"], "until the newest is sealed");
+  await sealed(a);
   a.transport.online = false;
   a.engine.leave();
   await typing(p, "x a", "x b", "x c");
-  assert.deepEqual(sent(), ["x 19", "x b", "x c"]);
+  assert.deepEqual(sent(), ["x 20", "x c"]);
+});
+
+type Pair = Awaited<ReturnType<typeof pair>>;
+const change = (d: Pair["a"], id: string, to: Partial<Card>) => d.edit(id, (x) => void Object.assign(x.cards[0], to));
+/** What a card is made, and how that is taken back. */
+const TAKEN_BACK: [string, (d: Pair["a"], id: string) => void, (d: Pair["a"], id: string, was: [string, SyncRecord]) => void][] = [
+  ["text", (d, id) => change(d, id, { text: "x\nEggs" }), (d, id) => change(d, id, { text: "x" })],
+  ["place", (d, id) => change(d, id, { x: 288 }), (d, id) => change(d, id, { x: 0 })],
+  ["a delete, undone", (d, id) => d.edit(id, (x) => x.cards.splice(0)), (d, id, [card, fields]) => d.store.apply({ [card]: { fields } } as Edits)],
+];
+
+for (const [what, make, back] of TAKEN_BACK) for (const how of ["held", "offline", "with another card still held", "then opened again"]) test(`what was sealed ahead and taken back is the other's once they make it: ${what}, ${how}`, async () => {
+  const p = await pair(newID), { server, a, b, id } = p, card = a.store.board(id).cards[0]!.id;
+  const was = a.store.state.records[card]!.current;
+  const allSealed = () => until(() => a.store.pending().every((x) => a.engine.ready?.sent.has(x.id)));
+  await typing(p);
+  a.transport.online = how !== "offline";
+  make(a, id);
+  await allSealed();
+  if (how === "with another card still held") a.edit(id, (x) => x.cards.push({ id: newID(), x: 0, y: 480, w: 240, text: "new", color: 1 }));
+  await allSealed();
+  back(a, id, [card, was]);
+  await until(() => !a.engine.ready?.sent.has(card));
+  const d = how === "then opened again" ? opened(a, server) : a;
+  d.engine.holdBack = () => false;
+  d.transport.online = true;
+  await d.engine.sync();
+  await b.engine.sync();
+  make(b, id);
+  await b.engine.sync();
+  const theirs = b.store.board(id);
+  for (const x of [d, d, b]) await x.engine.sync();
+  clearTimeout(a.engine.timer);
+  for (const x of [d, b]) assert.deepEqual(x.store.board(id), theirs);
+});
+
+test("what was sealed ahead and written on is the other's once they write it, and both are kept", async () => {
+  const p = await pair(newID), { a, b, id } = p;
+  await typing(p, "x milk", "x eggs");
+  change(b, id, { text: "x milk" });
+  await b.engine.sync();
+  a.engine.holdBack = () => false;
+  await a.engine.sync();
+  await b.engine.sync();
+  clearTimeout(a.engine.timer);
+  for (const d of [a, b]) assert.deepEqual(texts(d, id), ["x eggs", "x milk"]);
+});
+
+test("what is taken back just as the page goes with it is taken back at the next start", async () => {
+  const p = await pair(newID), { server, a, b, id } = p;
+  await typing(p, "x one");
+  a.edit(id, (x) => x.cards.push({ id: newID(), x: 0, y: 480, w: 240, text: "new", color: 1 }));
+  await until(() => a.engine.ready?.sent.size === 2);
+  // the other card is being sealed anew, and what was ready goes
+  change(a, id, { text: "x" });
+  const again = opened(a, server);
+  a.engine.leave();
+  a.engine.stopped = true;
+  await b.engine.sync();
+  assert.deepEqual(texts(b, id), ["new", "x one"]);
+  await again.engine.sync();
+  await b.engine.sync();
+  for (const d of [again, b]) assert.deepEqual(texts(d, id), ["new", "x"]);
 });
 
 test("a page that goes sends nothing it can't, and does no harm", async () => {

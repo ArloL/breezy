@@ -349,6 +349,7 @@ export class SyncEngine {
     }
     if (!sent.size) {
       this.ready = null;
+      store.sealing(sent, sent);
       return this.onReady();
     }
     store.sealing(sent, this.ready?.sent);
@@ -357,6 +358,7 @@ export class SyncEngine {
       const writes = await Promise.all(todo.map(async ({ id, base, json }) => ({ id, base, blob: encode(await keys.seal(json, decode(id)!)) })));
       if (n !== this.sealed) return;
       this.ready = { sent, leave: () => transport.leave(writes, epoch!) };
+      store.sealing(sent, sent);
       this.onReady();
     } catch {
       // the cycle that fails as this did says so

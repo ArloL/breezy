@@ -635,7 +635,8 @@ test("a card typed in as its page goes is sent under its hold, and one that stay
   };
   const before = d.pushes();
   e.type("t mine");
-  while (!d.engine.ready) await new Promise((r) => setTimeout(r, 1));
+  for (let i = 0; i < 200 && !d.engine.ready; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(d.engine.ready, "sealed");
   assert.equal(d.pushes(), before, "held");
   d.engine.leave();
   assert.deepEqual(await elsewhere(d), [["C1", "t mine"]]);
