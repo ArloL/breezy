@@ -280,6 +280,8 @@ export class Store {
       const s = this.state.records[id];
       const same = s?.sent?.find((r) => equalRecords(r, record));
       if (same) this.ahead.delete(same);
+      // its note may be gone, by an answer or a merge since it was sealed: noted anew, it is one that went
+      this.ahead.delete(record);
       if (!s || same) continue;
       this.state.records[id] = { ...s, sent: [...(s.sent ?? []), record].slice(-SENT_KEPT) };
     }
