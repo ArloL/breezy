@@ -12,7 +12,7 @@ Layers: 1 the platform's own input, automated; 2 replays of recorded traces, on 
 | A4 | Dead keys and ⌥ accents | 1 | 1 | – | untested |
 | A5 | Press-and-hold accent popup | 1 | 1 | – | untested |
 | A6 | AltGr and ⌥ characters on other layouts | 1 | 1 | – | untested |
-| A7 | Autocorrect, suggestions, undoing a correction | 1 | – | 1, 3 | green on android (autocorrect); on mac nothing was corrected though the menu said so, as AppKit corrects only where it marks misspellings, fixed: misspellings are marked, and nothing is corrected or capitalised until *Correct Spelling Automatically* is ticked in Edit ▸ Spelling and Grammar or the card's menu; then words are corrected and ⌘Z takes it back, by hand on macOS 27; what is chosen lasts (self-tests `spelling`, `text-menus`) |
+| A7 | Autocorrect, suggestions, undoing a correction | 1 | – | 1, 3 | green on android (autocorrect); on mac nothing was corrected though the menu said so, as AppKit corrects only where it marks misspellings, fixed: misspellings are marked, and corrected as System Settings says until *Correct Spelling Automatically* is ticked or unticked in Edit ▸ Spelling and Grammar or the card's menu; ⌘Z takes it back, by hand on macOS 27; what is chosen lasts (self-tests `spelling`, `text-menus`) |
 | A8 | Text replacements, smart quotes and dashes | 1 | 1 | – | untested |
 | A9 | Dictation | 3 | 3 | 3 | untested |
 | A10 | Swipe typing | – | – | 1, 3 | green on android (swiped words) |

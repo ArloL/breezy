@@ -17,12 +17,11 @@ final class EditorTextView: NSTextView {
   ]
   private var was: [Bool] = []
 
-  /// Marks misspellings unless told not to. Corrects and capitalises only once chosen, whatever the Mac is set to:
-  /// short notes turn into other words. AppKit corrects only where it marks. The rest follows the Mac until ticked.
+  /// Marks misspellings unless told not to, without which AppKit corrects nothing. The rest follows the Mac until ticked.
   func spell() {
     let d = UserDefaults.standard
     isContinuousSpellCheckingEnabled = true
-    isAutomaticSpellingCorrectionEnabled = false
+    isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
     for c in Self.choices { if let on = d.object(forKey: c.key) as? Bool { self[keyPath: c.on] = on } }
     was = Self.choices.map { self[keyPath: $0.on] }
   }
