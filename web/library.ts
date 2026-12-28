@@ -254,7 +254,14 @@ export class Library {
     const resume = () => this.binding?.resume();
     addEventListener("pagehide", resume, { signal, capture: true });
     document.addEventListener("visibilitychange", resume, { signal, capture: true });
+    const leave = (keepalive: boolean) => spaces.spaces.forEach((g) => g.engine.leave(keepalive));
+    // Chrome swiped out of Android's recents is killed 15 to 60 ms after its page is hidden, often before the push below is
+    // sealed: what is sealed goes at once, and not by the browser, which is killed too. Where it needs a new connection that
+    // is too late as well, so it goes 400 ms before, as the window loses the focus
+    const send = () => app.state.editing && leave(false);
+    addEventListener("blur", () => matchMedia("(pointer: coarse)").matches && send(), { signal });
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden) send();
       // the edit ends first, as its end pushes what was typed and the live layer waits for that (#578)
       if (document.hidden) {
         app.hidden();
@@ -285,11 +292,11 @@ export class Library {
       const c = R.card(b, id);
       return c ? app.view.frontHeight(c.text, c.w) : 0;
     }, app.model.beside);
-    const leave = () => spaces.spaces.forEach((g) => g.engine.leave());
+    const closing = () => leave(true);
     // ⌘Q in Firefox leaves no time after it; listening only then, as `askLeaving`
-    spaces.onReady = () => spaces.spaces.some((g) => g.engine.ready) ? addEventListener("beforeunload", leave, { signal }) : removeEventListener("beforeunload", leave);
+    spaces.onReady = () => spaces.spaces.some((g) => g.engine.ready) ? addEventListener("beforeunload", closing, { signal }) : removeEventListener("beforeunload", closing);
     // first, as what ends the edit may be cut short
-    addEventListener("pagehide", leave, { signal });
+    addEventListener("pagehide", closing, { signal });
     const hide = () => {
       // a page closed is hidden only after this: the step goes to the other tabs while it still can
       if (this.tabs) app.hidden();
