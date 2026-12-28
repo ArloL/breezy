@@ -677,3 +677,71 @@ test("a card typed in as its page goes is sent under its hold, and one that stay
   await d.settle();
   assert.deepEqual(await elsewhere(d), [["C1", "t mine, more"]]);
 });
+
+/** `d`'s device types in C1, sends it as its page may go, by `leave`, and has what `then` does before Done or with it.
+ * What the other is told: the text it shows as each `pushed` comes, and the versions. */
+async function leftOnce(then: { early?: "taken" | "lost" | "answer lost" | "refused" | "late" | "taken late"; polls?: boolean; more?: boolean; hidden?: boolean }) {
+  const d = await setup(), { e } = await typingWatched(d), { onChange } = d.store, leave = d.transport.leave.bind(d.transport);
+  const told: number[] = [], shown: unknown[] = [];
+  d.other.onPushed = (version, extra) => void (told.push(version), shown.push([d.other.overlay(d.b1).get(C1)?.text, extra?.records.map((r) => [r.id, r.version])]));
+  d.store.onChange = (boards, remote) => {
+    if (!remote) d.engine.changed();
+    onChange(boards, remote);
+  };
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 2)).then(d.settle);
+  };
+  let answer = () => {};
+  if (then.early === "lost") d.transport.leave = async () => Promise.reject(new Error("lost"));
+  if (then.early === "answer lost") d.transport.leave = async (...args) => (await leave(...args), Promise.reject(new Error("lost")));
+  if (then.early === "late") d.transport.leave = async (...args) => (await leave(...args), new Promise<void>((r) => (answer = r)));
+  if (then.early === "taken late") d.transport.leave = async (...args) => (await new Promise<void>((r) => (answer = r)), leave(...args));
+  d.engine.changed();
+  for (let i = 0; i < 200 && !d.engine.ready; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(d.engine.ready, "sealed");
+  if (then.early === "refused") await elsewhere(d, (s) => s.apply({ [C1]: { fields: { color: 5 } } }));
+  const taken = d.transport.server.version + 1;
+  d.engine.leave(false);
+  if (!then.early?.endsWith("late")) await settle();
+  const early = [...told];
+  if (then.polls !== false) await d.engine.sync();
+  await settle();
+  const polled = [...told];
+  if (then.more) e.type("t mine, more");
+  e.model.end("Edit");
+  if (then.hidden) {
+    d.collab.hidden();
+    d.live.connect();
+  }
+  await settle();
+  answer();
+  await settle();
+  clearTimeout(d.engine.timer);
+  assert.deepEqual([d.live.connected, d.live.mine.size, d.other.taken().size, d.store.pending().length], [true, 0, 0, 0]);
+  return { taken, early, polled, told, shown };
+}
+
+// the others drew the card from its live text alone, which the hold's end took away with nothing to push (#871)
+for (const hidden of [false, true]) test(`what went as the ${hidden ? "page was hidden and shown again" : "window lost the focus"} is told to the others once, before the hold ends`, async () => {
+  const { taken, early, told, shown } = await leftOnce({ hidden });
+  assert.deepEqual([early, told], [[taken], [taken]]);
+  assert.deepEqual(shown, [["t mine", [[C1, taken]]]]);
+});
+
+test("what went early is told once however late its answer, and not as taken where it was not", async () => {
+  for (const early of ["late", "answer lost"] as const) {
+    const { taken, polled, told } = await leftOnce({ early });
+    assert.deepEqual([polled, told], [[taken], [taken]], early);
+  }
+  // the edit's end pushes beside it
+  for (const early of ["late", "taken late"] as const) {
+    const { taken, polled, told } = await leftOnce({ early, polls: false });
+    assert.deepEqual([polled, told], [[], [taken]], early);
+  }
+  for (const early of ["lost", "refused"] as const) {
+    const { polled, told } = await leftOnce({ early });
+    assert.deepEqual([polled, told.length], [[], 1], early);
+  }
+  const { taken, told } = await leftOnce({ more: true });
+  assert.deepEqual(told, [taken, taken + 1]);
+});
