@@ -356,7 +356,7 @@ each("an answer on a card's back, written while the app was closed, is said on i
   assert.deepEqual([await tags(page), await page.locator(".cards .back .notes").textContent()], [[], "Yes, at nine"], "nor after the app is opened again");
 }, PHONE);
 
-each("a card changed on both sides counts once, its front's mark lasts the visit, and one changed again in it is marked again", async (page) => {
+each("a card changed on both sides counts once and says which is left to see, and one changed again in it is marked again", async (page) => {
   const { launch, away, changes } = await couple(page), n = () => count(page, "Kitchen").textContent();
   await pick(page, "Kitchen");
   await away();
@@ -367,8 +367,8 @@ each("a card changed on both sides counts once, its front's mark lasts the visit
   await button(page).click();
   await comes(page, () => whole(page, "Electrician"), true, "reached");
   assert.match((await page.locator(".cards > .card").textContent())!, /^Changed\s*Electrician/, "a screen reader says it first");
-  await page.waitForTimeout(1800);
-  assert.deepEqual([await tags(page), await n()], [["Changed Electrician at ten"], "1 new"], "the back is yet to be seen");
+  await comes(page, () => tags(page), ["Back changed Electrician at ten"], "the front seen, the back is what is left");
+  assert.equal(await n(), "1 new");
   const at = (await page.locator(".cards > .card").boundingBox())!;
   await page.mouse.click(at.x + 40, at.y + 20);
   await comes(page, () => tags(page), ["Back changed Electrician at ten"], "the front selected");

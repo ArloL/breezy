@@ -36,10 +36,12 @@ export const cardOf = (mark: Mark): string => lookOf(mark)?.id ?? mark;
 
 const ofBack = (mark: Mark) => lookOf(mark)?.side === "notes";
 
-/** What the tag on a card says by its marks, with its back shown if `turned`. */
-export function tagOf(marks: Mark[], turned: boolean): string {
+/** What the tag on a card says by its marks, with its back shown if `turned`: which side is changed of those `unread`, or
+ * of all once none is. */
+export function tagOf(marks: Mark[], turned: boolean, unread: (mark: Mark) => boolean = () => true): string {
   if (marks.some((m) => !lookOf(m))) return "New";
-  return marks.every(ofBack) && !turned ? "Back changed" : "Changed";
+  const left = marks.filter(unread);
+  return (left.length ? left : marks).every(ofBack) && !turned ? "Back changed" : "Changed";
 }
 
 /** From opening a board, or coming back to the app on it, until leaving either. */
@@ -72,6 +74,11 @@ export class Visit {
     for (const id of next) if (unwatched && !this.unseen.has(id)) this.waited.add(id);
     for (const id of this.since.keys()) if (!next.has(id)) this.since.delete(id);
     this.unseen = next;
+  }
+
+  /** Whether `id` is yet to be seen. */
+  unread(id: Mark): boolean {
+    return this.unseen.has(id);
   }
 
   /** How many marks are yet to be seen. */
