@@ -34,18 +34,12 @@ export function lookOf(mark: Mark): Look | null {
 }
 export const cardOf = (mark: Mark): string => lookOf(mark)?.id ?? mark;
 
-/** What the tag on a card says by its marks, `kept` those already seen, with its back shown if `turned`; "" for no tag. */
-export function tagOf(marks: Iterable<Mark>, kept: (mark: Mark) => boolean, turned: boolean): string {
-  let says = "";
-  for (const m of marks) {
-    const side = lookOf(m)?.side;
-    if (!side) return "New";
-    const shows = (side === "notes") === turned;
-    // one seen stays on its own side
-    if (shows || (side === "text" && !kept(m))) says = "Changed";
-    else if (!kept(m)) says ||= "Back changed";
-  }
-  return says;
+const ofBack = (mark: Mark) => lookOf(mark)?.side === "notes";
+
+/** What the tag on a card says by its marks, with its back shown if `turned`. */
+export function tagOf(marks: Mark[], turned: boolean): string {
+  if (marks.some((m) => !lookOf(m))) return "New";
+  return marks.every(ofBack) && !turned ? "Back changed" : "Changed";
 }
 
 /** From opening a board, or coming back to the app on it, until leaving either. */
@@ -67,18 +61,17 @@ export class Visit {
   }
 
   /** What is new here is `ids` now. Those that come `unwatched`, from before the visit or with the app not in front,
-   * count as there when it began. */
-  now(ids: Iterable<string>, unwatched: boolean): void {
+   * count as there when it began. What was seen is marked no more once `past`: its side has another text by now. */
+  now(ids: Iterable<string>, unwatched: boolean, past: (look: Look) => boolean = () => false): void {
+    for (const id of this.kept) {
+      const look = lookOf(id);
+      if (look && past(look)) this.kept.delete(id);
+    }
     // one seen here may still be told of as new by the tab with the boards
     const next = new Set([...ids].filter((id) => !this.kept.has(id)));
     for (const id of next) if (unwatched && !this.unseen.has(id)) this.waited.add(id);
     for (const id of this.since.keys()) if (!next.has(id)) this.since.delete(id);
     this.unseen = next;
-  }
-
-  /** Whether `id` was seen, and is marked still. */
-  saw(id: Mark): boolean {
-    return this.kept.has(id);
   }
 
   /** How many marks are yet to be seen. */
@@ -101,8 +94,8 @@ export class Visit {
     }
     for (const id of seen) {
       this.see(id);
-      // what came while one was here has been watched come
-      if (this.waited.has(id)) this.kept.add(id);
+      // what came while one was here has been watched come, and a back has been turned to
+      if (this.waited.has(id) && !ofBack(id)) this.kept.add(id);
     }
     return seen;
   }
@@ -112,9 +105,9 @@ export class Visit {
     return this.since.size ? Math.min(...this.since.values()) + SEEN_MS : null;
   }
 
-  /** The board moves: what was in view may not be. */
-  moved(): void {
-    this.since.clear();
+  /** The board moves: what was in view may not be; or of `which` alone the time in view counts no more. */
+  moved(which: (id: Mark) => boolean = () => true): void {
+    for (const id of this.since.keys()) if (which(id)) this.since.delete(id);
   }
 
   /** `ids` were selected, so they are marked no more; → those that were yet to be seen. */

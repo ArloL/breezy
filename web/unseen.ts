@@ -20,10 +20,13 @@ function rows(store: Store, held: (id: string) => boolean): Map<string, string> 
   return says;
 }
 
+/** Side `side` of card `id` with the text it has. */
+const sideOf = (store: Store, id: string, side: Look["side"]) => markOf({ id, side, text: String(store.state.records[id]?.current[side] ?? "") });
+
 /** What there is to see on `board`. */
 function marks(store: Store, board: string): Mark[] {
   const { changed, records } = store.state, on = Object.keys(changed).filter((id) => records[id]?.current.board === board);
-  return [...store.newCards(board), ...on.flatMap((id) => store.changedSides(id).map((side) => markOf({ id, side, text: String(records[id]!.current[side] ?? "") })))];
+  return [...store.newCards(board), ...on.flatMap((id) => store.changedSides(id).map((side) => sideOf(store, id, side)))];
 }
 
 export class Unseen {
@@ -42,6 +45,11 @@ export class Unseen {
   /** What was seen here without the boards: the tab that had them may be gone without having saved it. */
   private readonly saw = { seen: new Set<string>(), looked: new Map<Mark, Look>() };
 
+  /** What was selected when last told. */
+  private selection: ReadonlySet<string> = new Set();
+  /** The cards marked that were out of view as they were selected. */
+  private outside: ReadonlySet<string> = new Set();
+
   constructor(app: App, lib: Library, tell: (told: Told) => void) {
     this.app = app;
     this.lib = lib;
@@ -51,12 +59,18 @@ export class Unseen {
   /** The open board is another, or none, or the app comes or goes. */
   begin() {
     const { id, group } = this.lib;
-    this.visit.begin();
+    this.starts();
     if (id) {
       this.cycle = group!.engine.lastCycle;
       this.seen([id]);
     }
     this.refresh();
+  }
+
+  private starts() {
+    this.visit.begin();
+    this.selection = this.app.state.selection;
+    this.outside = new Set();
   }
 
   leaves() {
@@ -69,7 +83,7 @@ export class Unseen {
     const away = performance.now() - this.leftAt;
     this.leftAt = Infinity;
     if (away < AWAY_MS) return this.soon();
-    this.visit.begin();
+    this.starts();
     this.refresh(true);
   }
 
@@ -88,7 +102,7 @@ export class Unseen {
   /** The records changed, or what was seen of them. */
   refresh(unwatched = this.catching || !this.front) {
     const { id, group } = this.lib;
-    if (id) this.visit.now(marks(group!.store, id), unwatched);
+    if (id) this.visit.now(marks(group!.store, id), unwatched, (look) => sideOf(group!.store, look.id, look.side) !== markOf(look));
     this.draw();
     if (this.visit.left) this.soon();
   }
@@ -106,20 +120,27 @@ export class Unseen {
 
   /** The board moves: each frame, so no more than noted. */
   moved() {
-    if (!this.visit.left) return;
+    if (!this.waits) return;
     this.movedAt = performance.now();
     this.visit.moved();
     this.soon();
   }
 
-  /** A card was turned over: its other side shows. */
-  turned() {
+  /** Whether there is something to look for. */
+  private get waits() {
+    return this.visit.left > 0 || this.outside.size > 0;
+  }
+
+  /** A card was turned: the back of `id`, or a front. That of a selected one is selected with it. */
+  turned(id: string | null) {
     this.moved();
+    if (id) this.select([id]);
     this.draw();
   }
 
-  /** What others hold is another. */
+  /** What others hold is another. What they let go of is looked at from then on. */
   taken() {
+    this.visit.moved((m) => this.held(m));
     this.draw();
     this.soon();
   }
@@ -127,7 +148,7 @@ export class Unseen {
   /** Looks at what is in view in `ms`, unless it does before. */
   soon(ms = REST_MS) {
     const at = performance.now() + ms;
-    if (!this.visit.left || at >= this.at) return;
+    if (!this.waits || at >= this.at) return;
     clearTimeout(this.timer);
     this.at = at;
     this.timer = setTimeout(() => this.look(), ms);
@@ -142,26 +163,34 @@ export class Unseen {
     const { view } = this.app, t = performance.now();
     if (view.camera.moving || view.wheeling() || t - this.movedAt < REST_MS) return this.soon();
     const { front } = this;
+    // one selected out of view may have come into it
+    if (front) this.select(this.outside);
     this.seen(this.visit.look(t, (m) => front && !this.held(m) && this.faces(m) && this.shows(cardOf(m))));
     this.draw();
     const due = this.visit.due();
     if (due !== null) this.soon(Math.max(0, due - t));
   }
 
-  /** Whether `mark` is of a changed card the other holds, and may be writing on still. */
+  /** Whether the other holds the card of `mark`, and may be writing on it still: it is not seen until they let go, or a new
+   * one would be changed by their next words. */
   private held(mark: Mark) {
-    return !!lookOf(mark) && this.app.state.taken.has(cardOf(mark));
+    return this.app.state.taken.has(cardOf(mark));
   }
 
-  /** Whether the side `mark` is of is the one its card shows. */
+  /** Whether `mark` is neither shown nor counted for now: a new card is, held or not. */
+  private hushed(mark: Mark) {
+    return !!lookOf(mark) && this.held(mark);
+  }
+
+  /** Whether what `mark` is of is what its card shows: that side, with that text. */
   private faces(mark: Mark) {
-    const look = lookOf(mark);
-    return !look || (look.side === "notes") === (this.app.state.turned === look.id);
+    const id = cardOf(mark), side = this.app.state.turned === id ? "notes" : "text";
+    return !lookOf(mark) || mark === markOf({ id, side, text: this.app.placed(id)?.[side] ?? "" });
   }
 
   /** The cards to lead to: with something not yet seen, on whichever side, and out of view. */
   private away() {
-    return [...new Set(this.visit.away((m) => this.held(m) || this.shows(cardOf(m))).map(cardOf))];
+    return [...new Set(this.visit.away((m) => this.hushed(m) || this.shows(cardOf(m))).map(cardOf))];
   }
 
   /** Whether card `id` is in view once the camera gets where it is going, too far out to read or not if `far`. */
@@ -172,12 +201,23 @@ export class Unseen {
     return inView({ x: r.x * zoom + x, y: r.y * zoom + y, w: r.w * zoom, h: r.h * zoom }, view.area(), far ? LEGIBLE : zoom);
   }
 
-  /** What is selected was seen, but for its other side and what ⌘A takes in out of view. */
+  /** What was selected just now was seen. What comes to a card left selected may find no one there, and what another
+   * takes from the selection leaves the rest as it was. */
   selected() {
-    const { selection } = this.app.state, ids = [...this.visit.marked()].filter((m) => selection.has(cardOf(m)) && this.faces(m) && this.shows(cardOf(m), true));
-    if (!ids.length) return;
-    this.seen(this.visit.select(ids));
-    this.draw();
+    const { selection } = this.app.state, now = [...selection].filter((id) => !this.selection.has(id));
+    this.selection = selection;
+    if (this.select([...this.outside, ...now])) this.draw();
+  }
+
+  /** What of `ids` is selected, as nothing the other holds is, was seen, but for its other side and, until it comes into view, what ⌘A takes in out of
+   * view; → whether any was. */
+  private select(ids: Iterable<string>) {
+    const { selection } = this.app.state, of = new Set(ids);
+    const marks = [...this.visit.marked()].filter((m) => of.has(cardOf(m)) && selection.has(cardOf(m)) && this.faces(m));
+    const shown = marks.filter((m) => this.shows(cardOf(m), true));
+    this.outside = new Set(marks.filter((m) => !shown.includes(m)).map(cardOf));
+    this.seen(this.visit.select(shown));
+    return shown.length > 0;
   }
 
   /** Leads to the next new card out of view. */
@@ -207,8 +247,8 @@ export class Unseen {
   private draw() {
     const { app, lib, visit } = this, { fresh, turned } = app.state, by = Map.groupBy(visit.marked(), cardOf), tags = new Map<string, string>();
     for (const [id, marks] of by) {
-      const says = tagOf(marks.filter((m) => !this.held(m)), (m) => visit.saw(m), turned === id);
-      if (says) tags.set(id, says);
+      const shown = marks.filter((m) => !this.hushed(m));
+      if (shown.length) tags.set(id, tagOf(shown, turned === id));
     }
     if (tags.size !== fresh.size || [...tags].some(([id, says]) => fresh.get(id) !== says)) {
       app.state.fresh = tags;

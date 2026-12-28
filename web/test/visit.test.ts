@@ -36,6 +36,12 @@ test("time out of view, or with the board moving, doesn't count", () => {
   assert.deepEqual(v.look(2100, all), []);
   assert.deepEqual(v.look(3099, all), []);
   assert.deepEqual(v.look(3100, all), ["a"]);
+  // of one card alone, as the other takes it
+  const two = visit("a", "b");
+  two.look(0, all);
+  two.moved((id) => id === "a");
+  assert.deepEqual(two.look(1000, all), ["b"]);
+  assert.deepEqual(two.look(2000, all), ["a"]);
 });
 
 test("a card that comes while one is there loses its mark once seen; one that comes as the board catches up keeps it", () => {
@@ -66,36 +72,46 @@ test("a card seen here is not new again while the tab with the boards has yet to
   assert.deepEqual([v.left, marks(v)], [0, ["a"]]);
 });
 
-test("a side changed again in the same visit is to be seen again, but for spaces at its end, and its other side by itself", () => {
-  const [one, two, back] = [markOf({ id: "a", side: "text", text: "one" }), markOf({ id: "a", side: "text", text: "two" }), markOf({ id: "a", side: "notes", text: "one" })];
-  const v = visit(one, back);
+const front = (id: string, text = "theirs") => markOf({ id, side: "text", text }), back = (id: string, text = "theirs") => markOf({ id, side: "notes", text });
+
+test("a side is seen by itself, and changed again in the same visit is to be seen again, but for spaces at its end", () => {
+  const one = front("a", "one"), two = front("a", "two"), v = visit(one, back("a"));
   v.look(0, only(one));
   assert.deepEqual(v.look(SEEN_MS, only(one)), [one]);
-  assert.deepEqual([v.left, v.saw(one), v.saw(back)], [1, true, false]);
-  v.now([markOf({ id: "a", side: "text", text: "one \n" }), back], false);
+  assert.deepEqual([v.left, marks(v)], [1, [back("a"), one].sort()]);
+  v.now([front("a", "one \n"), back("a")], false);
   assert.equal(v.left, 1);
-  v.now([two, back], false);
-  assert.equal(v.left, 2);
+  // the text seen marks nothing once there is another
+  v.now([two, back("a")], false, (look) => look.text !== "two");
+  assert.deepEqual([v.left, marks(v)], [2, [back("a"), two].sort()]);
   assert.deepEqual(v.look(5000, only(two)), []);
   assert.deepEqual(v.look(5000 + SEEN_MS, only(two)), [two]);
-  assert.deepEqual([...v.marked()].map(cardOf), ["a", "a"]);
-  assert.deepEqual([lookOf(back), lookOf("a"), cardOf("a")], [{ id: "a", side: "notes", text: "one" }, null, "a"]);
+  assert.deepEqual(marks(v), [back("a")]);
+  assert.deepEqual([lookOf(back("a")), lookOf("a"), cardOf(two), cardOf("a")], [{ id: "a", side: "notes", text: "theirs" }, null, "a", "a"]);
 });
 
-test("the tag says which side changed, and once that was seen says it there alone; a card still new stays so", () => {
-  const front = markOf({ id: "a", side: "text", text: "x" }), back = markOf({ id: "a", side: "notes", text: "x" });
-  const says = (marks: string[], ...kept: string[]) => [false, true].map((turned) => tagOf(marks, (m) => kept.includes(m), turned));
-  assert.deepEqual(says([front]), ["Changed", "Changed"]);
-  assert.deepEqual(says([back]), ["Back changed", "Changed"]);
-  for (const both of [[front, back], [back, front]]) {
-    assert.deepEqual(says(both), ["Changed", "Changed"]);
-    assert.deepEqual(says(both, front), ["Changed", "Changed"]);
-    assert.deepEqual(says(both, back), ["Changed", "Changed"]);
-  }
-  assert.deepEqual(says([front], front), ["Changed", ""]);
-  assert.deepEqual(says([back], back), ["", "Changed"]);
-  assert.deepEqual(says([back, "a"], "a"), ["New", "New"]);
-  assert.deepEqual(says([]), ["", ""]);
+test("a front seen keeps its mark for the visit, a back seen doesn't, and selecting a side takes its mark alone", () => {
+  const v = visit(front("a"), back("a"), front("b"), back("b"));
+  v.look(0, only(front("a"), back("a")));
+  v.look(SEEN_MS, only(front("a"), back("a")));
+  assert.deepEqual(marks(v), [front("a"), front("b"), back("b")].sort());
+  assert.deepEqual(v.select([front("b")]), [front("b")]);
+  assert.deepEqual(marks(v), [front("a"), back("b")].sort());
+});
+
+test("the tag says which side changed; a card still marked as new says that until the visit ends, though a change to it counts", () => {
+  const says = (...marks: string[]) => [false, true].map((turned) => tagOf(marks, turned));
+  assert.deepEqual(says(front("a")), ["Changed", "Changed"]);
+  assert.deepEqual(says(back("a")), ["Back changed", "Changed"]);
+  assert.deepEqual(says(back("a"), front("a")), ["Changed", "Changed"]);
+  const v = visit("a");
+  v.look(0, all);
+  v.look(SEEN_MS, all);
+  v.now([back("a")], false);
+  assert.deepEqual([v.left, says(...v.marked())], [1, ["New", "New"]]);
+  v.begin();
+  v.now([back("a")], true);
+  assert.deepEqual(says(...v.marked()), ["Back changed", "Changed"]);
 });
 
 test("the button leads to the nearest card out of view, then the next, and round again", () => {
