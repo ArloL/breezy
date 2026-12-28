@@ -17,6 +17,7 @@ export interface KeyApp {
   state: { selection: ReadonlySet<string>; turned: string | null };
   chosen: Chosen;
   losing: string | null;
+  byKey: boolean;
   library?: { lookedOff(): Promise<boolean> };
   ui: { openFind(text?: string): void; findStep(d: number): void; menuOpen(): boolean; closeMenu(): void };
   view: { toWorld(p: Point): Point };
@@ -140,7 +141,9 @@ export function perform(app: KeyApp, cmd: Command, mouse: KeyMouse) {
     case "switch-side": return app.switchSide();
     case "turn": {
       const sel = app.selectedCards();
-      const id = app.scrolledFrom(mouse.pointer) ?? mouse.hoveredCard() ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
+      // after a key what is selected counts, until the pointer moves
+      const under = app.byKey && s.selection.size ? null : app.scrolledFrom(mouse.pointer) ?? mouse.hoveredCard();
+      const id = under ?? (sel.length === 1 && s.selection.size === 1 ? sel[0].id : null);
       app.flip(id === s.turned ? null : id);
       return app.turnedAt(mouse.pointer);
     }

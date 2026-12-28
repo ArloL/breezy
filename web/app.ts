@@ -95,6 +95,8 @@ export class App {
   private typed = 0;
   /** The card selected until someone else took it, with nothing done since. */
   losing: string | null = null;
+  /** Whether something was selected since the mouse last moved or pressed, as by a key. */
+  byKey = false;
   /** Where in its text a finger opened the card being edited, until it is typed in or its caret moved: the caret goes
    * there once the card does not fit, which may be only once the keyboard is up; at the text's end, as on a card that
    * fits, it took the board there (#625). */
@@ -206,7 +208,9 @@ export class App {
 
   /** Selects `ids`, leaving out what someone else holds. */
   select(ids: Iterable<string>) {
+    const before = this.state.selection;
     this.state.selection = new Set([...ids].filter((id) => !this.state.taken.has(id)));
+    if ([...this.state.selection].some((id) => !before.has(id))) this.byKey = true;
     if (this.state.selection.size) this.losing = null;
     this.view.invalidate();
     this.ui.update();

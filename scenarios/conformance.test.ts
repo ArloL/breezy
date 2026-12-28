@@ -92,6 +92,16 @@ parity("Space turns the card clicked over", laneAndCards, async (d, made) => {
   await d.key(" ");
 });
 
+parity("⌘X and ⌘V of a card dragged onto another, then Space, turns the one pasted, not the one under the pointer", async (d, made) => {
+  made.push(await d.addCard(200, 500), await d.addCard(600, 200));
+}, async (d, made) => {
+  const s = await d.scene(), under = item(s, made[0]!);
+  await d.drag(centre(item(s, made[1]!)), { x: under.x + under.w - 30, y: under.y + 10 });
+  await d.key("x", { meta: true });
+  await d.key("v", { meta: true });
+  await d.key(" ");
+});
+
 parity("a double-click on a card's corner turns it, and on another's turns that one", laneAndCards, async (d, made) => {
   const corner = (i: SceneItem) => ({ x: i.x + i.w - 8, y: i.y + i.h - 8 });
   await d.doubleClick(corner(item(await d.scene(), made[1]!)));
