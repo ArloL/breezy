@@ -286,16 +286,21 @@ export class Store {
     this.onDirty();
   }
 
-  /** `records` are being sealed ahead, and may go as the page does, with no time to note it then. They take the place of
-   * those sealed before, but for `ready`, which goes until these are sealed. */
+  /** `records`, all that is sealed ahead now, may go as the page does, with no time to note it then. Those sealed before
+   * are forgotten, but for `ready`, which goes until these are sealed: what never went and another writes is theirs. */
   sealing(records: Map<string, SyncRecord>, ready?: Map<string, SyncRecord>): void {
     let noted = false;
-    for (const [id, record] of records) {
-      const s = this.state.records[id]!, is = ready?.get(id), sent = (s.sent ?? []).filter((r) => !this.ahead.has(r) || (is && equalRecords(r, is)));
-      if (sent.some((r) => equalRecords(r, record))) continue;
-      this.ahead.add(record);
-      this.state.records[id] = { ...s, sent: [...sent, record].slice(-SENT_KEPT) };
-      noted = true;
+    for (const [id, s] of Object.entries(this.state.records)) {
+      const record = records.get(id), is = ready?.get(id), old = s.sent ?? [];
+      const sent = old.filter((r) => !this.ahead.has(r) || (is && equalRecords(r, is)));
+      if (record && !sent.some((r) => equalRecords(r, record))) {
+        this.ahead.add(record);
+        sent.push(record);
+        noted = true;
+      } else if (sent.length === old.length) continue;
+      this.state.records[id] = { ...s, sent: sent.slice(-SENT_KEPT) };
+      // of a card written on, its next save tells: one more after each would double them
+      noted ||= !record;
     }
     if (noted) this.onDirty();
   }
