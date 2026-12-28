@@ -34,24 +34,24 @@ async function serve(page: Page, server: FakeServer) {
 
 /** Robin's device, `page`, on the boards Kitchen and Garden, each with a lane and a card of theirs and left there; and
  * Kim's, which `adds` a card to a board. */
-async function couple(page: Page) {
+async function couple(page: Page, at = { x: 170, y: 300, zoom: 1 }) {
   const server = new FakeServer(), origin = new URL("/", page.url()).href;
   await serve(page, server);
   await page.goto(new URL("/place.js", origin).href);
-  const { invite, ids } = await page.evaluate(async ([origin, lane]) => {
+  const { invite, ids } = await page.evaluate(async ([origin, lane, at]) => {
     const { storage } = (await import("/sync/idb.js" as string)) as typeof import("../../web/sync/idb.ts");
     const { Store } = (await import("/sync/store.js" as string)) as typeof import("../../web/sync/store.ts");
     const { newID } = (await import("/rules.js" as string)) as typeof import("../../web/rules.ts");
     const s = new Store(), ids: Record<string, string> = {};
     for (const title of ["Kitchen", "Garden"]) {
       ids[title] = s.createBoard(title, { lanes: [{ id: newID(), x: 0, y: 0, w: 288, h: 576, title: lane! }], cards: [{ id: newID(), x: 24, y: 72, w: 240, text: `${title} card`, color: 1 }] });
-      await storage.save(`place:${ids[title]}`, { x: 170, y: 300, zoom: 1 });
+      await storage.save(`place:${ids[title]}`, at);
     }
     s.startSyncing(`${origin}sync.php`);
     await storage.save(`space:${s.state.space}`, s.state);
     await storage.save("me", { device: newID(), name: "Robin" });
     return { invite: s.invite!, ids };
-  }, [origin, LONG]);
+  }, [origin, LONG, at] as const);
   const launch = async () => {
     await page.goto(origin);
     await loaded(page);
@@ -153,6 +153,33 @@ each("a card on the board the app opens on keeps its mark, though the sync bring
   await page.locator(".card", { hasText: "While away" }).tap();
   await comes(page, () => tags(page), [], "one selected");
 }, PHONE);
+
+each("a card most of which shows is not seen while its tag is off the screen or under the button, which leads to it", async (page) => {
+  // as a board opens on a phone this wide: the second lane's cards show by a little over half
+  const { adds } = await couple(page, { x: 205, y: 300, zoom: 0.75 });
+  await pick(page, "Kitchen");
+  await page.waitForTimeout(300);
+  await adds("Kitchen", "Cut off", 312, 72);
+  await comes(page, () => tags(page), ["New Cut off"], "it comes");
+  const x = await page.evaluate(() => document.querySelector(".card.new")!.getBoundingClientRect().x);
+  assert.ok(x > 280 && x < 290, `it shows from ${x}`);
+  await page.waitForTimeout(1800);
+  assert.deepEqual([await tags(page), await button(page).textContent()], [["New Cut off"], "1 new"], "its tag off the screen");
+  const y = await page.evaluate(() => {
+    const b = document.querySelector("#to-new")!.getBoundingClientRect(), { d, f } = new DOMMatrix(getComputedStyle(document.querySelector(".world")!).transform);
+    return Math.ceil((b.top - f) / d / 24) * 24;
+  });
+  await adds("Kitchen", "Covered", -24, y);
+  await comes(page, () => button(page).textContent(), "2 new", "its tag under the button");
+  await page.waitForTimeout(1800);
+  assert.deepEqual([await tags(page), await button(page).textContent()], [["New Covered", "New Cut off"], "2 new"], "nor is that one seen");
+  await button(page).tap();
+  await comes(page, () => whole(page, "Cut off"), true, "led to the one");
+  await comes(page, () => tags(page), ["New Covered"], "seen there");
+  await button(page).tap();
+  await comes(page, () => tags(page), [], "and the other");
+  await button(page).waitFor({ state: "hidden" });
+}, { viewport: { width: 411, height: 800 }, hasTouch: true });
 
 each("a card that comes with another app in front is not seen, and keeps its mark once one is back, for that visit; after a dialog's while the visit goes on", async (page) => {
   const { adds } = await couple(page);
