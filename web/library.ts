@@ -573,11 +573,12 @@ export class Library {
   }
 
   /** What another tab `told`. */
-  hear({ news, follow, live, writing = null, shows, name, seen }: Told): void {
+  hear({ news, follow, live, writing = null, shows, name, seen = [], looked = [] }: Told): void {
     if (name !== undefined) this.spaces.heardName(name);
-    if (seen && this.owns) {
+    if ((seen.length || looked.length) && this.owns) {
       for (const g of this.spaces.spaces) {
         g.store.seen(seen);
+        g.store.looked(looked);
         void g.saver.flush();
       }
       this.unseen.refresh();

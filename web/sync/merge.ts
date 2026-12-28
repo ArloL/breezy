@@ -6,6 +6,8 @@ import { planted } from "./plant.ts";
 import type { SyncRecord } from "./records.ts";
 
 export const TEXTS = ["text", "notes"] as const;
+/** A side of a card: its front or its back. */
+export type Side = (typeof TEXTS)[number];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | null | undefined): boolean {
@@ -15,7 +17,7 @@ export function equalRecords(a: SyncRecord | null | undefined, b: SyncRecord | n
 }
 
 /** Text or notes as an edit's end leaves them (`finishEdit`): a page that goes sends them as typed, and may store either. */
-const ended = (v: unknown) => (typeof v === "string" ? v.trimEnd() : v ?? "");
+export const ended = (v: unknown) => (typeof v === "string" ? v.trimEnd() : v ?? "");
 export const sameText = (a: unknown, b: unknown) => same(ended(a), ended(b));
 
 /** Sets field `k` of `r`, or removes it for undefined. */

@@ -1,11 +1,13 @@
-// What the other person added and this device has not seen: the cases of BreezyKit/Tests/Fixtures/unseen.json, which
+// What the other person added or changed and this device has not seen: the cases of BreezyKit/Tests/Fixtures/unseen.json, which
 // BreezyKit's UnseenTests play too. A step does one thing, then says what is kept (`unseen`), what shows as new
-// (`new`), which cards do on a board (`cards`), who wrote a card's front and back (`writers`) and what waits to be pushed.
+// (`new`), which cards do on a board (`cards`), what is kept of
+// the sides the other changed (`changed`), which show so (`sides`), who wrote a card's front and back (`writers`) and what
+// waits to be pushed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Store } from "../sync/store.ts";
-import type { StoreState } from "../sync/store.ts";
+import type { Look, StoreState } from "../sync/store.ts";
 import type { SyncRecord } from "../sync/records.ts";
 import { PAGE_SIZE } from "../sync/engine.ts";
 import { newID } from "../rules.ts";
@@ -25,6 +27,7 @@ interface Step {
   /** What is deleted here, by kind. */
   delete?: { [id: string]: "card" | "board" };
   seen?: string[];
+  looked?: Look[];
   /** The server's epoch is this one from now on. */
   epoch?: string;
   resynced?: true;
@@ -39,6 +42,8 @@ interface Step {
   unseen?: string[];
   new?: string[];
   cards?: { [board: string]: string[] };
+  changed?: StoreState["changed"];
+  sides?: { [card: string]: string[] };
   writers?: { [id: string]: [string | null, string | null] };
   pending?: string[];
 }
@@ -65,12 +70,15 @@ for (const c of cases) test(c.name, () => {
     }
     if (step.taken) for (const { id, record } of sent) s.accepted(id, ++version, record);
     if (step.seen) s.seen(step.seen);
+    if (step.looked) s.looked(step.looked);
     if (step.epoch) s.noteEpoch(step.epoch);
     if (step.resynced) s.resynced();
     if (step.reload) s = open(JSON.parse(JSON.stringify(s.state)));
     if (step.unseen) assert.deepEqual(Object.keys(s.state.unseen).sort(), step.unseen, at);
     if (step.new) assert.deepEqual(Object.keys(s.state.records).filter((id) => s.isNew(id)).sort(), step.new, at);
     for (const [b, ids] of Object.entries(step.cards ?? {})) assert.deepEqual(s.newCards(b).sort(), ids, `${at}, on ${b}`);
+    if (step.changed) assert.deepEqual(s.state.changed, step.changed, at);
+    for (const [id, sides] of Object.entries(step.sides ?? {})) assert.deepEqual(s.changedSides(id), sides, `${at}, ${id}`);
     for (const [id, by] of Object.entries(step.writers ?? {})) {
       const { textBy = null, notesBy = null } = s.state.records[id]!.current;
       assert.deepEqual([textBy, notesBy], by, `${at}, ${id}`);
@@ -102,4 +110,24 @@ test("a space joined whose boards take two pages has nothing new, then what the 
   ada.store.seen([c]);
   ada.store.seen([c]);
   assert.deepEqual([ada.store.newCards(id), saves, ada.store.pending()], [[], 1, []]);
+});
+
+test("a side the other changed is saved once as it is looked at, and nothing of it is pushed", async () => {
+  const server = new FakeServer(), [ben, ada] = [device(server), device(server)], c = newID();
+  ben.store.maker = () => "Ben";
+  ada.store.maker = () => "Ada";
+  const invite = ben.store.startSyncing(SERVER)!, id = ben.store.createBoard("Trip", { cards: [card(c)], lanes: [] });
+  await ben.engine.sync();
+  ada.store.join(invite);
+  await ada.engine.sync();
+  ben.edit(id, (b) => void (b.cards[0]!.notes = "theirs"));
+  await ben.engine.sync();
+  await ada.engine.sync();
+  assert.deepEqual([ada.store.changedSides(c), ben.store.state.changed], [["notes"], {}]);
+  let saves = 0;
+  ada.store.onDirty = () => saves++;
+  const look: Look = { id: c, side: "notes", text: "theirs" };
+  ada.store.looked([look]);
+  ada.store.looked([look]);
+  assert.deepEqual([ada.store.changedSides(c), saves, ada.store.pending()], [[], 1, []]);
 });
