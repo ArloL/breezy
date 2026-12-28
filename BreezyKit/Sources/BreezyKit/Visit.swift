@@ -42,6 +42,9 @@ public enum News: Hashable, Sendable {
   private var kept: Set<News> = []
   /// Since when each of the unseen in view is.
   private var since: [News: Double] = [:]
+  /// The cards someone else has, and may be writing on still: none is seen until they let go, or their next words would
+  /// make a new one a changed one.
+  public var held: Set<String> = [] { didSet { since = since.filter { !held.contains($0.key.id) } } }
   /// The cards led to since all were.
   private var led: Set<String> = []
 
@@ -69,9 +72,9 @@ public enum News: Hashable, Sendable {
   /// What to mark.
   public var marked: Set<News> { unseen.union(kept) }
 
-  /// What the tag on each card marked says, by card, with card `turned` showing its back; none on those `held` by
-  /// someone else that are only changed.
-  public func tags(turned: String?, held: Set<String>) -> [String: String] {
+  /// What the tag on each card marked says, by card, with card `turned` showing its back; none on those `held`
+  /// that are only changed.
+  public func tags(turned: String?) -> [String: String] {
     Dictionary(grouping: marked, by: \.id).compactMapValues { news in
       let id = news[0].id
       if news.contains(.new(id)) { return "New" }
@@ -85,7 +88,7 @@ public enum News: Hashable, Sendable {
   public func look(_ t: Double, _ shows: (News) -> Bool) -> [News] {
     var seen: [News] = []
     for n in unseen {
-      if !shows(n) { since[n] = nil }
+      if held.contains(n.id) || !shows(n) { since[n] = nil }
       else if let s = since[n] { if t - s >= Self.seen { seen.append(n) } }
       else { since[n] = t }
     }
@@ -105,7 +108,7 @@ public enum News: Hashable, Sendable {
 
   /// The cards of `news` were selected, so it is marked no more; → what was yet to be seen.
   public func select(_ news: some Sequence<News>) -> [News] {
-    news.filter { n in
+    news.filter { !held.contains($0.id) }.filter { n in
       kept.remove(n)
       defer { see(n) }
       return unseen.contains(n)

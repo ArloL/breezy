@@ -21,8 +21,6 @@ extension Notification.Name {
   private var led: WayBack.View?
   /// How many cards with something unseen are out of view.
   private var away = 0
-  /// The cards someone else had when last asked.
-  private var taken: Set<String> = []
   /// The cards marked that were out of view as they were selected.
   private var selectedAway: Set<String> = []
 
@@ -59,17 +57,17 @@ extension Notification.Name {
     // what comes now happened before the visit, or with no one here to watch it
     let unwatched = group.space != nil && group.engine.lastSynced == cycle || canvas.window?.isKeyWindow != true
     let store = group.store
-    let news = store.newCards(on: board.boardID).map(News.new) + store.changes(on: board.boardID, held: taken).map(News.changed)
+    let news = store.newCards(on: board.boardID).map(News.new) + store.changes(on: board.boardID, held: visit.held).map(News.changed)
     visit.now(news, unwatched: unwatched) { !store.stands($0) }
     draw()
     if visit.left > 0 { soon() }
   }
 
-  /// Others' presence changed: what they let go of may have changed.
+  /// Others' presence changed: what they let go of may have changed, and is looked at from now.
   func held() {
     let now = Set(canvas.presence.taken.keys)
-    guard now != taken else { return }
-    taken = now
+    guard now != visit.held else { return }
+    visit.held = now
     refresh()
   }
 
@@ -167,7 +165,7 @@ extension Notification.Name {
   }
 
   private func draw() {
-    let tags = visit.tags(turned: canvas.turned, held: taken)
+    let tags = visit.tags(turned: canvas.turned)
     if canvas.tags != tags { canvas.tags = tags }
     away = visit.left == 0 ? 0 : visit.away(sight()).count
     showButton()

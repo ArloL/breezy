@@ -2596,6 +2596,7 @@ extension SelfTest {
   /// and is new in no other window then, but stays marked there until one selects it or leaves the app. One that comes to
   /// a window without the keys is marked still once seen there. A card whose front or back someone else wrote over says so
   /// once they let go of it, each side until it was seen, the back until the card is turned; one changed again is news again.
+  /// A new one they write on still is new until it was seen after that.
   @MainActor fileprivate static func newCards(_ d: Driver) {
     let name = "new-cards"
     skipUnlessVisible(name, d)
@@ -2603,7 +2604,7 @@ extension SelfTest {
     var key: NSWindow? = d.window
     let method = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!
     method_setImplementation(method, imp_implementationWithBlock({ $0 === key } as @convention(block) (AnyObject) -> Bool))
-    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID(), came = newID(), front = newID(), rear = newID()
+    let space = HeldServer.space(), store = space.store, near = newID(), far = newID(), last = newID(), came = newID(), front = newID(), rear = newID(), begun = newID()
     let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: newID(), x: 0, y: 0, text: "Here before")]))
     let other = store.createBoard(title: "Other")
     func add(_ card: String, _ x: Double, _ y: Double, to board: String) -> Incoming {
@@ -2613,7 +2614,7 @@ extension SelfTest {
     }
     /// `card`, long here, as Ida has it now.
     func wrote(_ card: String, version: Int, text: String, notes: String) -> Incoming {
-      var r = add(card, card == front ? 0 : 280, 3000, to: id).record
+      var r = add(card, card == rear ? 280 : 0, card == begun ? 3120 : 3000, to: id).record
       for (k, v) in ["text": text, "notes": notes, "textBy": "Ida", "notesBy": "Ida"] { r.fields[k] = .string(v) }
       return Incoming(id: card, version: version, record: r)
     }
@@ -2755,6 +2756,21 @@ extension SelfTest {
       }),
       (0.6, {
         check("turned back", a, marked: [], button: nil, row: nil)
+        // one still being written on, long in view
+        a.canvas.presence.taken = [begun: Person(device: "AA", name: "Ida")]
+        store.merge([wrote(begun, version: 1, text: "Elec", notes: "")])
+        Library.shared.changed(space, [begun], remote: true)
+      }),
+      (1.6, {
+        check("a new card they write on", a, marked: [begun], button: nil, row: "1 new")
+        store.merge([wrote(begun, version: 2, text: "Electrician", notes: "")])
+        Library.shared.changed(space, [begun], remote: true)
+        check("their next words", a, marked: [begun], button: nil, row: "1 new")
+        a.canvas.presence.taken = [:]
+      }),
+      (0.8, { check("let go of just now", a, marked: [begun], button: nil, row: "1 new") }),
+      (0.8, {
+        check("let go of over a second ago", a, marked: [], button: nil, row: nil)
         a.canvas.selection = [front]
         key = nil
         store.merge([wrote(front, version: 4, text: "Dinner on Sunday", notes: "")])
