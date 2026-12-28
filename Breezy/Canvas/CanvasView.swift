@@ -38,9 +38,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
   let marquee = NSView()
   var editing: CardEditing? { didSet { onDoing?() } }
   var renaming: (id: String, field: LaneNameField)? { didSet { onDoing?() } }
-  /// The cards marked as new.
-  var fresh: Set<String> = [] { didSet { needsLayout = true } }
-  /// After one selects, or begins or ends writing.
+  /// What the tag on each card marked says, by card.
+  var tags: [String: String] = [:] { didSet { needsLayout = true } }
+  /// After one selects, turns a card, or begins or ends writing.
   var onDoing: (() -> Void)?
   /// What the open context menu is about, ringed instead of what is selected; nil with none open.
   var pointed: Set<String>? { didSet { if pointed != oldValue { ringsChanged() } } }
@@ -453,7 +453,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
       let look = CardLayer.Look(card: c, back: c.id == turned, editing: c.id == editingID, dark: dark,
                                 turning: turning.map { CardLayer.Turning(p: $0.p, back: backSize()) })
       l.configure(look, size: r.size, ring: ring(c.id), scale: s, appearance: effectiveAppearance)
-      l.marked(fresh.contains(c.id), zoom: zoom, appearance: effectiveAppearance)
+      l.marked(tags[c.id], zoom: zoom, appearance: effectiveAppearance)
     }
     appearing = []
     for (id, l) in cardLayers where !live.contains(id) {

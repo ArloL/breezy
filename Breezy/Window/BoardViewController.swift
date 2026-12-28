@@ -96,7 +96,10 @@ final class BoardViewController: NSViewController {
       self?.sayBegin()
       self?.unseen.soon()
     }
-    canvas.onPresence = { [weak self] in self?.sayBegin() }
+    canvas.onPresence = { [weak self] in
+      self?.sayBegin()
+      self?.unseen.held()
+    }
     NotificationCenter.default.addObserver(self, selector: #selector(sayBegin), name: .boardsChanged, object: nil)
     sayBegin()
   }

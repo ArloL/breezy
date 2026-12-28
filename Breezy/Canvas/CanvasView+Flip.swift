@@ -16,6 +16,7 @@ extension CanvasView {
     (enclosingScrollView as? BoardScrollView)?.frames?.wake()
     let affected = [turned, id].compactMap { $0 }
     turned = id
+    onDoing?()
     let fade = Spring.reduced
     for cid in affected {
       let to: Double = cid == id ? 1 : 0
