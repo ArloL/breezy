@@ -232,13 +232,13 @@ export class App {
   turn(id: string | null, show = true) {
     const s = this.state;
     const next = id && R.card(this.model.board, id) ? id : null;
-    if (next === s.turned) return;
+    const was = s.turned;
+    if (next === was) return;
     this.beforeFind = undefined;
     if (!next && this.peek?.wrote) this.back.further(this.peek);
     this.peek = null;
-    this.flight.note("transition", "turn", { from: s.turned, to: next });
-    this.view.animateTurn([s.turned, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
-    this.library?.unseen.turned();
+    this.flight.note("transition", "turn", { from: was, to: next });
+    this.view.animateTurn([was, next].filter((x): x is string => Boolean(x)), () => (s.turned = next));
     // with room around it, as a back is turned to be read
     const r = show && next && this.view.rectOf(this.placed(next)!), a = this.view.area();
     const from = { ...this.view.camera.goal() }, pan = r && this.view.reveal(r, "top", 48);
@@ -247,6 +247,7 @@ export class App {
       const why = r.w * this.view.cam.zoom + 32 > a.right - a.left || r.h * this.view.cam.zoom + 32 > a.bottom - a.top ? "too big" : "fits";
       this.flight.note("decision", "reveal", { path: "back", why, pan: [Math.round(pan.x), Math.round(pan.y)] });
     }
+    this.library?.unseen.turned(next);
     this.ui.update();
   }
 
