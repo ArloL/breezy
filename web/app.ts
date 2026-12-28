@@ -122,6 +122,7 @@ export class App {
     this.state = { selection: new Set(), turned: null, editing: null, renaming: null, held: new Set(), lifted: new Set(), float: null, marquee: null, found: null, query: "", hit: null, blocked: false, refused: null, taken: new Map(), seen: new Map() };
     this.model = new Model(board);
     this.model.restack = (b) => this.stack(b);
+    this.model.onOthers = (was, b) => { for (const m of this.made) R.putBelow(m, was, b); };
     this.view = ports.view(this);
     this.view.shown = () => this.drawn();
     this.presence = ports.presence(this.view);
@@ -355,7 +356,7 @@ export class App {
     let id!: string;
     this.model.update((b) => {
       const at = anchor === "corner" ? w : { x: w.x - R.CARD_W / 2, y: w.y - R.GRID };
-      const s = anchor === "open" ? R.cardSpot(shown, at.x, at.y, heightOf, this.made, this.showing()) : at;
+      const s = anchor === "open" ? R.cardSpot(shown, at.x, at.y, heightOf, this.goBy(shown), this.showing()) : at;
       // a finger's card goes by where it lies, a pointer's by where the pointer is
       const [y, px] = anchor === "corner" ? [s.y, s.x] : [R.snap(s.y), s.x + R.CARD_W / 2];
       id = R.placeCard(b, s.x, y, px, this.heightOf, this.model.beside);
@@ -365,10 +366,15 @@ export class App {
     if (anchor === "open") this.made.push({ id, under: this.under() });
   }
 
+  /** What the next card made with + goes by, on the board as `shown`. */
+  private goBy(shown: Board): R.Made[] {
+    return this.made.map((m) => ({ ...m, answered: R.answered(m, shown, this.model.board) }));
+  }
+
   /** The lane that a card made now with + goes into, if any. */
   laneForPlus() {
     const [shown, heightOf] = this.shown(), w = this.view.toWorld(this.view.centre());
-    return R.cardLane(shown, w.x - R.CARD_W / 2, w.y - R.GRID, heightOf, this.made, this.showing());
+    return R.cardLane(shown, w.x - R.CARD_W / 2, w.y - R.GRID, heightOf, this.goBy(shown), this.showing());
   }
 
   /** What of the world shows once the camera gets where it is going. */

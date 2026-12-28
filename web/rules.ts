@@ -293,6 +293,37 @@ export function paste(b: Board, clip: Clip, here: { board: string; centre: Point
 export interface Made {
   id: string;
   under?: string;
+  /** The cards others have put below it since, by id, each with the one it came to stand right under. */
+  theirs?: Map<string, string>;
+  /** Whether another's card stands right below it. */
+  answered?: boolean;
+}
+
+/** The ids of the cards below card `id` in its lane, top first. */
+export function below(b: Board, id: string): string[] {
+  const rect = (d: Card) => cardRect(d, 2 * GRID), c = card(b, id), l = c && b.lanes.find((l) => inLane(l, rect(c)));
+  if (!l) return [];
+  return b.cards.filter((d) => d.y > c.y && sharesColumn(rect(d), rect(c)) && inLane(l, rect(d))).sort((p, q) => p.y - q.y).map((d) => d.id);
+}
+
+/** Notes what others put below card `m`, `b` being `was` before that. */
+export function putBelow(m: Made, was: Board, b: Board) {
+  if (!card(was, m.id)) return;
+  const had = below(was, m.id), ids = below(b, m.id);
+  for (const [i, id] of ids.entries()) {
+    const at = had.indexOf(id);
+    // new there, or moved up past one that still stands there
+    if (at < 0 || had.slice(0, at).some((x) => ids.indexOf(x) > i)) (m.theirs ??= new Map()).set(id, ids[i - 1] ?? m.id);
+  }
+}
+
+/** Whether another's card stands right below card `m` on `shown`, put there by them, not moved up there on `b`, this
+ * device's board, by its person; also where what stood between has gone. */
+export function answered(m: Made, shown: Board, b: Board) {
+  const ids = below(shown, m.id), [next] = ids, over = next && m.theirs?.get(next);
+  if (!next) return false;
+  // or on its way there, as the live link tells
+  return over ? over === m.id || !ids.includes(over) : !below(b, m.id).includes(next);
 }
 
 /** Whether a person would say they see `r` in `view`: half its width, or half a card's, and a line of text show. */
@@ -307,8 +338,8 @@ export const laneUnder = (b: Board, view: Rect) => b.lanes.find((l) => contains(
 const NEW_CARD_ROOM = 8 * GRID;
 
 /** Where a new empty card with its top-left near (`x`, `y`) goes. By the last one `made` that is still there, while that
- * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane or else at
- * the first place with `NEW_CARD_ROOM`; at the end of a lane. Else at the end of the lane it would join there, as a card let
+ * is seen in `view` and no other lane has come under the middle since: right below a card, next in its lane, or at that
+ * lane's end once it is `answered`, or else at the first place with `NEW_CARD_ROOM`; at the end of a lane. Else at the end of the lane it would join there, as a card let
  * go there does, or of the lane it would lie over, the nearer one, the left one if equal; else the nearest open spot with `NEW_CARD_ROOM`, so that it covers no card once written either. */
 export const cardSpot = (b: Board, x: number, y: number, heightOf: HeightOf, made: Made[], view: Rect) =>
   spotInLane(b, x, y, heightOf, made, view) ?? openSpot(b, CARD_W, NEW_CARD_ROOM, x, y, heightOf);
@@ -326,7 +357,7 @@ function spotInLane(b: Board, x: number, y: number, heightOf: HeightOf, made: Ma
   if (r && seen(r, view)) {
     const own = c ? b.lanes.find((l) => inLane(laneRect(l), r)) : lane(b, last!.id);
     if ([undefined, own?.id, last!.under].includes(laneUnder(b, view))) {
-      if (!c) return laneEnd(own!, { ...r, w: CARD_W });
+      if (!c || (own && last!.answered)) return laneEnd(own!, { ...r, w: CARD_W });
       // its top just after the last one's: the lane stacks it next
       return own ? { x: r.x, y: r.y + GRID } : clearFrom(b, { ...r, h: NEW_CARD_ROOM }, "y", "h", heightOf);
     }
