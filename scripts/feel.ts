@@ -441,8 +441,8 @@ if (only.has("cursor")) {
 }
 
 const cardAt = (br: Browser) => br.run<Point & { left: number }>(`(() => { const r = document.querySelector(".card").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 20, left: r.x }; })()`);
-// the selection bar's Colour on a, as a click picks it
-const pickColour = (n: number) => a.run(`document.querySelector('.colours [data-colour="${n}"]').click()`);
+// the selection bar's Colour on a, as a press picks it: click() is what keys do, which not every reference's entries answer
+const pickColour = (n: number) => a.run(`for (const type of ["pointerdown", "pointerup"]) document.querySelector('.colours [data-colour="${n}"]').dispatchEvent(new PointerEvent(type))`);
 
 if (only.has("drag")) {
   group = "drag";
