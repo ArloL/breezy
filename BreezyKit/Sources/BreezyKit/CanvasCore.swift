@@ -156,6 +156,8 @@ public struct Hit: Sendable {
   public var boardID: () -> String? = { nil }
   /// The click that a press under way is, unless it becomes a drag.
   private var clicking: Click?
+  /// Of the system's click count, what makes no double-click: all up to the last press that added or took.
+  private var uncounted = 0
   /// The selection box being drawn.
   public private(set) var marquee: Rect?
   /// Where a press or a move, pressed or not, last left the pointer; nil off the board.
@@ -334,16 +336,18 @@ public struct Hit: Sendable {
   /// have moved another card there. What went with the end, as a card left blank, leaves the board.
   public func press(at p: Point, on seen: Hit? = nil, clickCount: Int = 1, shift: Bool = false, option: Bool = false) {
     losing = nil
+    if clickCount == 1 { uncounted = 0 }
+    let clicks = clickCount - uncounted
     // on the screen, as the web app notes a press, not on the board
     let cam = camera()
     flight.note(.input, "press", ["x": .number((p.x * cam.zoom + cam.x).rounded()), "y": .number((p.y * cam.zoom + cam.y).rounded()),
-                                  "clicks": .number(Double(clickCount))])
+                                  "clicks": .number(Double(clicks))])
     pointer = p
     defer { keyed = false }
     let seen = seen ?? hit(at: p)
-    take(seen, at: p, clickCount: clickCount, shift: shift, option: option)
+    take(seen, at: p, clickCount: clicks, shift: shift, option: option)
     // a double-click's first was one already, and what it does may have changed the board
-    guard clickCount != 2 else { return }
+    guard clicks != 2 else { return }
     if drag == nil { clicked(at: p, on: seen.card ?? seen.lane) } else { clicking = click(at: p, on: seen.card ?? seen.lane) }
   }
 
@@ -390,6 +394,7 @@ public struct Hit: Sendable {
     if let c = hit {
       if shift {
         selection.formSymmetricDifference([c.id])
+        uncounted += clickCount
         return
       }
       if option {
@@ -421,6 +426,7 @@ public struct Hit: Sendable {
         return
       }
       if shift {
+        uncounted += clickCount
         selection.formSymmetricDifference([l.id])
         return
       }

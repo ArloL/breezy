@@ -96,6 +96,8 @@ export class Mouse {
     if (double) return app.input.doubleClick(p, h);
     const click = app.clickAt(w, h.id);
     const a = pressAction(h, { shift: shiftKey, alt: altKey }, s.selection);
+    // a press that adds or takes starts no double-click, or a grab right after it would open the card
+    if (a.select === "toggle") this.last = null;
     // only an empty hit, which has no id, leaves the selection or turns nothing
     if (a.select === "only") app.select([h.id!]);
     if (a.select === "toggle") app.toggle(h.id!);

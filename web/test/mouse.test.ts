@@ -117,6 +117,29 @@ test("a third quick press is a click again", () => {
   assert.deepEqual(names(app).filter((n) => n === "double").length, 1);
 });
 
+test("a ⇧-press that adds or takes starts no double-click, on a card or a lane's name", () => {
+  for (const kind of ["card", "header"] as const) {
+    const app = fakeApp({ "10,10": { kind, id: "a" } });
+    const m = new Mouse(app);
+    const click = (t: number, mods = {}) => (m.down(at(10, 10, mods), t), m.up({ x: 10, y: 10 }));
+    click(0, { shiftKey: true });
+    click(100, { shiftKey: true });
+    click(200);
+    assert.ok(!names(app).includes("double"), kind);
+    assert.equal(names(app).filter((n) => n === "toggle").length, 2);
+    click(300);
+    assert.equal(names(app).at(-1), "double");
+  }
+});
+
+test("a ⇧-press on the empty board, which adds nothing, still starts a double-click", () => {
+  const app = fakeApp(), m = new Mouse(app);
+  m.down(at(10, 10, { shiftKey: true }), 0);
+  m.up({ x: 10, y: 10 });
+  m.down(at(10, 10), 100);
+  assert.equal(names(app).at(-1), "double");
+});
+
 test("a press anywhere but the turned card turns it back, its fold too", () => {
   const app = fakeApp({ "10,10": { kind: "card", id: "b" }, "50,50": { kind: "fold", id: "b" } });
   app.state.turned = "a";
