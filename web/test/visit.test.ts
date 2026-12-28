@@ -104,6 +104,14 @@ test("the tag says which side changed; a card still marked as new says that unti
   assert.deepEqual(says(front("a")), ["Changed", "Changed"]);
   assert.deepEqual(says(back("a")), ["Back changed", "Changed"]);
   assert.deepEqual(says(back("a"), front("a")), ["Changed", "Changed"]);
+  // the front seen, the back is what is left, until that is too
+  const both = visit(front("a"), back("a")), now = () => [false, true].map((turned) => tagOf([...both.marked()], turned, (m) => both.unread(m)));
+  assert.deepEqual(now(), ["Changed", "Changed"]);
+  both.look(0, only(front("a")));
+  both.look(SEEN_MS, only(front("a")));
+  assert.deepEqual(now(), ["Back changed", "Changed"]);
+  both.select([back("a")]);
+  assert.deepEqual(now(), ["Changed", "Changed"]);
   const v = visit("a");
   v.look(0, all);
   v.look(SEEN_MS, all);
