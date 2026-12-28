@@ -109,7 +109,7 @@ extension Board {
   }
 
   /// Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its
-  /// centre below the next one's; lanes grow to fit.
+  /// centre below the next one's, and of two level ones in the board's, as heights differ between devices; lanes grow to fit.
   /// Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
   /// keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the
   /// one the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from
@@ -147,7 +147,7 @@ extension Board {
         members = inside
         let top = members.filter(\.held).min { $0.rect.y < $1.rect.y }
         func key(_ b: Box) -> (Double, Int, Double, Int) {
-          guard let top else { return (b.rect.y, 1, b.rect.h, b.index) }
+          guard let top else { return (b.rect.y, 1, 0, b.index) }
           return b.held ? (top.rect.y + top.rect.h / 2, 0, b.rect.y, b.index) : (b.rect.y + b.rect.h / 2, 1, b.rect.y, b.index)
         }
         var placed: [Rect] = []

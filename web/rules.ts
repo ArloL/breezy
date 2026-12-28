@@ -616,7 +616,7 @@ function column(l: Lane, r: Rect) {
 
 /**
  * Floats the cards in each lane up their columns in order of their tops, as one that grew at a stroke has its centre
- * below the next one's; lanes grow to fit.
+ * below the next one's, and of two level ones in the board's, as heights differ between devices; lanes grow to fit.
  * Cards `held` in a drag stay where they are but are ordered by centres, as a block by their top card, and
  * keep their places free, centred in the column under them; `land` moves them in. Those above or below `lead`, the one
  * the drag holds them by, that are over no lane go into its lane with it. With `base` the others start from where they
@@ -648,7 +648,7 @@ export function settle(
       members = inside;
       const top = members.filter((x) => x.held).reduce<Box | null>((t, x) => (!t || x.rect.y < t.rect.y ? x : t), null);
       const key = (x: Box) =>
-        x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : top ? [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index] : [x.rect.y, 1, x.rect.h, x.index];
+        x.held ? [top!.rect.y + top!.rect.h / 2, 0, x.rect.y, x.index] : top ? [x.rect.y + x.rect.h / 2, 1, x.rect.y, x.index] : [x.rect.y, 1, x.index];
       members.sort((p, q) => compare(key(p), key(q)));
       const placed: Rect[] = [];
       for (const x of members) {
