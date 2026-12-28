@@ -1165,17 +1165,41 @@ test("a card opened here stays as it is as the other's page goes on no more than
   }
 });
 
-test("a request made as the page goes is begun at once, to outlive it", async () => {
-  const { fetch } = globalThis, sent: [string, RequestInit][] = [];
-  globalThis.fetch = (async (url: URL, init: RequestInit) => (sent.push([String(url), init]), Response.json({}))) as typeof fetch;
-  try {
-    void new HttpTransport("https://example.com/sync.php?a=b", "s p", "token").leave([{ id: "i", base: 2, blob: "b".repeat(2000) }], "e");
-    const [[url, init]] = sent as [[string, RequestInit]];
-    assert.equal(url, "https://example.com/sync.php?a=b&space=s+p");
-    assert.equal(init.keepalive, true);
-    assert.equal((init.headers as Record<string, string>).Authorization, "Bearer token");
-    assert.deepEqual(JSON.parse(init.body as string), { writes: [{ id: "i", base: 2, blob: "b".repeat(2000) }], epoch: "e" });
-  } finally {
-    globalThis.fetch = fetch;
+test("what was sealed goes as the page is hidden, and the push right after it doubles nothing", async () => {
+  for (const [typed, end] of [["x one", "x one"], ["x one ", "x one"]] as const) for (const late of [false, true]) {
+    const p = await pair(newID), { a, b, id } = p, leave = a.transport.leave.bind(a.transport);
+    let gone = () => {};
+    if (late) a.transport.leave = async (...args) => (await new Promise<void>((r) => (gone = r)), leave(...args));
+    await typing(p, typed);
+    a.engine.leave(false);
+    // the edit ends, and its push is on its way beside
+    a.engine.holdBack = () => false;
+    change(a, id, { text: end });
+    await a.engine.sync();
+    gone();
+    await new Promise((r) => setTimeout(r, 5));
+    clearTimeout(a.engine.timer);
+    await a.engine.sync();
+    await b.engine.sync();
+    for (const d of [a, b]) assert.deepEqual(texts(d, id), [end]);
+    assert.deepEqual([a.store.pending(), a.engine.status.state], [[], "synced"]);
+  }
+});
+
+test("a request made as the page goes is begun at once, to outlive it where asked", async () => {
+  const { fetch } = globalThis;
+  for (const keepalive of [true, false]) {
+    const sent: [string, RequestInit][] = [];
+    globalThis.fetch = (async (url: URL, init: RequestInit) => (sent.push([String(url), init]), Response.json({}))) as typeof fetch;
+    try {
+      void new HttpTransport("https://example.com/sync.php?a=b", "s p", "token").leave([{ id: "i", base: 2, blob: "b".repeat(2000) }], "e", keepalive);
+      const [[url, init]] = sent as [[string, RequestInit]];
+      assert.equal(url, "https://example.com/sync.php?a=b&space=s+p");
+      assert.equal(init.keepalive, keepalive);
+      assert.equal((init.headers as Record<string, string>).Authorization, "Bearer token");
+      assert.deepEqual(JSON.parse(init.body as string), { writes: [{ id: "i", base: 2, blob: "b".repeat(2000) }], epoch: "e" });
+    } finally {
+      globalThis.fetch = fetch;
+    }
   }
 });

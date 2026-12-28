@@ -246,3 +246,73 @@ for (const engine of ENGINES) test(`a card is written on, as one, after its tab 
   await shows(page, ["written too, and more"]);
   assert.ok(await page.locator("#sheet").isHidden(), "nothing is said of it");
 })));
+
+const hide = (hidden: boolean) => {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+
+// Android kills Chrome, all of it, 15 to 60 ms after a page swiped out of recents is hidden: nothing is sealed any more,
+// and no request handed to the browser is made
+for (const engine of ENGINES) test(`what was written reaches the partner though the browser is swiped away with the card open, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board, relay) => {
+  await openShared(a, at);
+  await writeOn(a);
+  await a.waitForTimeout(1500);
+  assert.ok(relay.held.length, "the card is held");
+  await a.evaluate(() => {
+    const { fetch } = window;
+    SubtleCrypto.prototype.encrypt = () => new Promise(() => {});
+    window.fetch = (url, init) => init?.keepalive ? Promise.reject(new TypeError("killed")) : fetch(url, init);
+  });
+  await a.evaluate(hide, true);
+  const has = () => partner.store.board(board).cards.map((c) => c.text);
+  for (let i = 0; i < 40 && has()[0] === "written"; i++) await new Promise((r) => setTimeout(r, 50)).then(() => partner.engine.sync());
+  assert.deepEqual(has(), ["written too"]);
+})));
+
+// a new connection takes longer than that: the window loses the focus 400 ms before
+for (const engine of ENGINES) for (const phone of [true, false]) test(`a card being written ${phone ? "goes as a phone's" : "stays as a computer's"} window loses the focus, and is written on as one, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board, relay) => {
+  await openShared(a, at);
+  await writeOn(a);
+  await a.waitForTimeout(1500);
+  assert.ok(relay.held.length, "the card is held");
+  await a.evaluate((phone) => {
+    const was = window.matchMedia;
+    window.matchMedia = (q) => q === "(pointer: coarse)" ? { matches: phone } as MediaQueryList : was.call(window, q);
+    dispatchEvent(new Event("blur"));
+  }, phone);
+  await a.waitForTimeout(500);
+  const has = async () => (await partner.engine.sync(), partner.store.board(board).cards.map((c) => c.text));
+  assert.deepEqual(await has(), [phone ? "written too" : "written"]);
+  await a.keyboard.type(", and more");
+  await a.keyboard.press("Escape");
+  await a.waitForTimeout(1500);
+  assert.deepEqual(await has(), ["written too, and more"]);
+  await shows(a, ["written too, and more"]);
+  assert.ok(await a.locator("#sheet").isHidden(), "nothing is said of it");
+})));
+
+for (const engine of ENGINES) test(`a card open as the page is hidden is there once, and written on once it shows again, in ${engine}`, () => open(engine, "?demo", (a) => shared(a, async (at, partner, board) => {
+  await openShared(a, at);
+  await writeOn(a);
+  await a.waitForTimeout(500);
+  const has = async () => (await partner.engine.sync(), partner.store.board(board).cards.map((c) => c.text));
+  const left: string[] = [];
+  a.on("request", (r) => r.method() === "POST" && left.push(r.url()));
+  await a.evaluate(hide, true);
+  await a.waitForFunction(() => document.body.dataset.waiting === "0");
+  assert.deepEqual(await has(), ["written too"]);
+  await a.evaluate(hide, false);
+  await a.waitForTimeout(1500);
+  left.length = 0;
+  await a.evaluate(hide, true);
+  await a.waitForTimeout(300);
+  assert.deepEqual(left, [], "nothing pending, nothing sent");
+  await a.evaluate(hide, false);
+  await writeOn(a);
+  await a.keyboard.press("Escape");
+  await a.waitForTimeout(1500);
+  assert.deepEqual(await has(), ["written too too"]);
+  await shows(a, ["written too too"]);
+  assert.ok(await a.locator("#sheet").isHidden(), "nothing is said of it");
+})));

@@ -66,7 +66,7 @@ export interface Transport {
   pull(since: number): Promise<Page>;
   push(writes: Write[], since?: number, epoch?: string | null): Promise<PushResult>;
   /** Pushes as the page goes: begun at once, it outlives the page. */
-  leave(writes: Write[], epoch: string): Promise<unknown>;
+  leave(writes: Write[], epoch: string, keepalive: boolean): Promise<unknown>;
 }
 
 /** What the server took of a push, as another device may take it without a pull. */
@@ -180,10 +180,10 @@ export class HttpTransport implements Transport {
     return this.send({}, { writes, ...(since === undefined ? {} : { since }), ...(epoch === undefined ? {} : { epoch }) });
   }
 
-  leave(writes: Write[], epoch: string): Promise<unknown> {
+  leave(writes: Write[], epoch: string, keepalive: boolean): Promise<unknown> {
     const url = new URL(this.server);
     url.searchParams.set("space", this.space);
-    return fetch(url, { method: "POST", headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ writes, epoch }), keepalive: true });
+    return fetch(url, { method: "POST", headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ writes, epoch }), keepalive });
   }
 }
 
@@ -267,7 +267,7 @@ export class SyncEngine {
   restarting: boolean;
   stalls: number;
   /** What is pending, sealed ahead: a page that goes has no time to seal, only to send. */
-  ready: { sent: Map<string, SyncRecord>; leave: () => Promise<unknown> } | null = null;
+  ready: { sent: Map<string, SyncRecord>; leave: (keepalive: boolean) => Promise<unknown> } | null = null;
   private sealed = 0;
   /** After `ready` changed. */
   onReady: () => void = () => {};
@@ -357,7 +357,7 @@ export class SyncEngine {
       const keys = await this.keysOf(state), transport = this.makeTransport(state, keys);
       const writes = await Promise.all(todo.map(async ({ id, base, json }) => ({ id, base, blob: encode(await keys.seal(json, decode(id)!)) })));
       if (n !== this.sealed) return;
-      this.ready = { sent, leave: () => transport.leave(writes, epoch!) };
+      this.ready = { sent, leave: (keepalive) => transport.leave(writes, epoch!, keepalive) };
       store.sealing(sent, sent);
       this.onReady();
     } catch {
@@ -366,15 +366,15 @@ export class SyncEngine {
   }
 
   /** The page goes, or may: what was sealed ahead goes with it. Should it stay after all, the next cycle finds that the
-   * server has it. */
-  leave(): void {
+   * server has it. `keepalive`: the request is to outlive the page, by the browser, which must then live on itself. */
+  leave(keepalive = true): void {
     const { ready } = this;
     if (!ready || this.stopped) return;
     this.ready = null;
     this.onReady();
     this.store.sending(ready.sent);
     this.say("left", { writes: ready.sent.size });
-    ready.leave().then(() => this.sync(), () => this.ahead());
+    ready.leave(keepalive).then(() => this.sync(), () => this.ahead());
   }
 
   /** A cycle a second from now, once however many changes come meanwhile. */
