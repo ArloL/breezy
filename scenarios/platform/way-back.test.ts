@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
 import { back, demo, ENGINES, still } from "./page.ts";
+import type { Engine } from "./browsers.ts";
 
 const open = demo();
 const PHONE = { hasTouch: true, viewport: { width: 375, height: 740 } };
@@ -13,11 +14,10 @@ const where = (page: Page) => page.evaluate(() => {
   const m = new DOMMatrix(getComputedStyle(document.querySelector(".world")!).transform);
   return [m.e, m.f, m.a].map((n) => Math.round(n * 100) / 100);
 });
-/** Two quick taps on the middle of card `id`'s first line. */
-async function twice(page: Page, id: string) {
-  const b = (await page.locator(`.cards > [data-id="${id}"]`).boundingBox())!, at = [b.x + 40, b.y + 16] as const;
-  await page.touchscreen.tap(...at);
-  await page.touchscreen.tap(...at);
+/** Two quick taps on the middle of card `id`'s first line, as quick to the app on a busy Mac. */
+async function twice(engine: Engine, page: Page, id: string) {
+  const b = (await page.locator(`.cards > [data-id="${id}"]`).boundingBox())!, at = { x: b.x + 40, y: b.y + 16 };
+  await new BrowserDevice(engine, page).gesture([[0, "down", [[0, at]]], [40, "up", [[0, at]]], [60, "down", [[0, at]]], [40, "up", [[0, at]]]]);
   await page.waitForSelector(`.card.editing[data-id="${id}"]`);
   await still(page);
 }
@@ -29,16 +29,16 @@ for (const engine of ENGINES) test(`the board goes back to where it was once a c
   }).map((c) => c.dataset.id!));
   assert.equal(from[2], 0.75);
   assert.ok(ids.length > 1, `two cards in sight: ${ids}`);
-  await twice(page, ids[0]!);
+  await twice(engine, page, ids[0]!);
   assert.equal((await where(page))[2], 1);
-  await twice(page, ids[1]!);
+  await twice(engine, page, ids[1]!);
   assert.equal((await where(page))[2], 1);
   await page.keyboard.type("!");
   await page.locator('[data-act="key-done"]').tap();
   await back(page);
   assert.deepEqual(await where(page), from, "after two cards");
   // turned over while it is written
-  await twice(page, ids[0]!);
+  await twice(engine, page, ids[0]!);
   await page.locator('[data-act="key-turn"]').tap();
   await page.keyboard.type("note");
   await page.locator('[data-act="key-done"]').tap();
