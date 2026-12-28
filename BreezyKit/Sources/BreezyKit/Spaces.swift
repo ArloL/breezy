@@ -23,6 +23,8 @@ import Foundation
     /// Nil for On this device.
     public var space: String? { store.state.space }
     public var name: String { space == nil ? Spaces.localName : store.name ?? Spaces.unnamed }
+    /// What the list says of `board`.
+    public func news(on board: String) -> String? { store.news(on: board, held: live?.taken ?? []) }
   }
 
   public let directory: URL
