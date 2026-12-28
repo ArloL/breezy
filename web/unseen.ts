@@ -248,7 +248,7 @@ export class Unseen {
     const { app, lib, visit } = this, { fresh, turned } = app.state, by = Map.groupBy(visit.marked(), cardOf), tags = new Map<string, string>();
     for (const [id, marks] of by) {
       const shown = marks.filter((m) => !this.hushed(m));
-      if (shown.length) tags.set(id, tagOf(shown, turned === id));
+      if (shown.length) tags.set(id, tagOf(shown, turned === id, (m) => visit.unread(m)));
     }
     if (tags.size !== fresh.size || [...tags].some(([id, says]) => fresh.get(id) !== says)) {
       app.state.fresh = tags;
