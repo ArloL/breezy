@@ -72,6 +72,40 @@ import Testing
   #expect(c.board.lane("m") == lane("m", 480, 0, 288))
 }
 
+/// The system counts on through ⇧-presses, which start no double-click.
+@MainActor @Test(arguments: [Point(x: 100, y: 90), Point(x: 100, y: 10)]) func aShiftPressThatAddsOrTakesStartsNoDoubleClick(at p: Point) {
+  let c = canvas(board([card("a", 24, 72)], [lane("l", 0, 0, 288)]))
+  var doubles = 0
+  c.onDoubleClick = { _ in doubles += 1 }
+  for n in 1...2 {
+    c.press(at: p, clickCount: n, shift: true)
+    c.release()
+  }
+  #expect(c.selection.isEmpty)
+  c.press(at: p, clickCount: 3)
+  #expect(c.drag != nil)
+  c.release()
+  #expect(doubles == 0)
+  c.press(at: p, clickCount: 4)
+  #expect(doubles == 1)
+  c.release()
+  // a new series counts from one again
+  c.press(at: p, clickCount: 1)
+  c.release()
+  c.press(at: p, clickCount: 2)
+  #expect(doubles == 2)
+}
+
+@MainActor @Test func aShiftPressOnTheEmptyBoardStillStartsADoubleClick() {
+  let c = canvas(board([]))
+  var doubles = 0
+  c.onDoubleClick = { _ in doubles += 1 }
+  c.press(at: Point(x: 10, y: 10), shift: true)
+  c.release()
+  c.press(at: Point(x: 10, y: 10), clickCount: 2)
+  #expect(doubles == 1)
+}
+
 @MainActor @Test func whatSomeoneElseHoldsCannotBePressed() {
   let c = canvas(board([card("a", 0, 0)]))
   c.taken = { ["a"] }
