@@ -20,6 +20,15 @@ public struct Held: Codable, Equatable, Sendable {
   public var blob: String
 }
 
+/// A side of a card, "text" or "notes", as it was looked at.
+public struct Look: Codable, Equatable, Sendable {
+  public var id: String
+  public var side: String
+  public var text: String
+
+  public init(id: String, side: String, text: String) { (self.id, self.side, self.text) = (id, side, text) }
+}
+
 /// Everything a device keeps of its space.
 public struct SpaceState: Codable, Equatable, Sendable {
   public var server: String?
@@ -39,6 +48,8 @@ public struct SpaceState: Codable, Equatable, Sendable {
   public var relay: String?
   /// The cards and boards the other person added since, not yet seen on this device.
   public var unseen: Set<String> = []
+  /// The cards here before of which the other person changed a side since: what this device had there, by "text" and "notes".
+  public var changed: [String: [String: String]] = [:]
   /// Until the first pull of a space just joined is through: what it brings was there before.
   public var first = false
 
@@ -51,7 +62,8 @@ public struct SpaceState: Codable, Equatable, Sendable {
 }
 
 extension SpaceState {
-  /// Files from before `epoch` and `resync` read as not resyncing, those from before `unseen` as with nothing new.
+  /// Files from before `epoch` and `resync` read as not resyncing, those from before `unseen` and `changed` as with nothing
+  /// new.
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     server = try c.decodeIfPresent(String.self, forKey: .server)
@@ -66,6 +78,7 @@ extension SpaceState {
     invitedName = try c.decodeIfPresent(String.self, forKey: .invitedName)
     relay = try c.decodeIfPresent(String.self, forKey: .relay)
     unseen = try c.decodeIfPresent(Set<String>.self, forKey: .unseen) ?? []
+    changed = try c.decodeIfPresent([String: [String: String]].self, forKey: .changed) ?? [:]
     first = try c.decodeIfPresent(Bool.self, forKey: .first) ?? false
   }
 }
@@ -183,6 +196,7 @@ public final class Store {
         s.current = Record.marker(kind).by(as: s.current)
         state.records[id] = s
         state.unseen.remove(id)
+        state.changed[id] = nil
       case .fields(let f):
         if var s = state.records[id] {
           if s.current.deleted {
@@ -195,6 +209,7 @@ public final class Store {
           }
           s.current = Record(s.current.fields.merging(f) { _, new in new }).named(base: s.base, was: s.current, mine: mine)
           state.records[id] = s
+          track(id)
           boards.insert(s.current.board ?? id)
         } else {
           guard f["kind"] != nil, !(f["board"]?.string.flatMap { state.records[$0]?.current.deleted } ?? false) else { continue }
@@ -345,6 +360,7 @@ public final class Store {
       } else if old == nil, !state.first, byOther(current) {
         state.unseen.insert(item.id)
       }
+      track(item.id, was: state.first ? nil : old?.current)
     }
     for (id, copy) in copies { add(copy, of: id) }
     onDirty?()
@@ -353,9 +369,51 @@ public final class Store {
 
   /// Whether `r` is a card or board someone else made: one without a maker's name is from before it was kept.
   private func byOther(_ r: Record) -> Bool {
-    guard r.kind == "card" || r.kind == "board", let by = r["by"]?.string else { return false }
+    (r.kind == "card" || r.kind == "board") && other(r["by"])
+  }
+
+  /// Whether `name` is someone else's.
+  private func other(_ name: JSONValue?) -> Bool {
+    guard let by = name?.string else { return false }
     let plain = { (name: String) in name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     return !plain(by).isEmpty && plain(by) != plain(maker())
+  }
+
+  /// Card `id` is another than before: of a side the other changed, `changed` keeps what it `was` here, unless it has that
+  /// from an earlier change; and lets go what is as it was, or this person's own by now.
+  private func track(_ id: String, was: Record? = nil) {
+    let r = state.records[id]!.current
+    var had = state.changed[id] ?? [:]
+    if let was, r.kind == "card", !was.deleted, !state.unseen.contains(id) {
+      for k in Merge.texts where had[k] == nil { had[k] = Merge.ended(was[k]) }
+    }
+    had = r.deleted ? [:] : had.filter { rewritten(r, $0, had: $1) }
+    state.changed[id] = had.isEmpty ? nil : had
+  }
+
+  /// Whether the other wrote side `k` of `r`, where this device `had` another text.
+  private func rewritten(_ r: Record, _ k: String, had: String) -> Bool {
+    !Merge.sameText(.string(had), r[k]) && other(r[k + "By"])
+  }
+
+  /// The sides of card `id` that show as changed: none of a new card, or on a new board.
+  public func changedSides(of id: String) -> [String] {
+    guard let had = state.changed[id], let r = state.records[id]?.current, !state.unseen.contains(id),
+          let board = r.board, !state.unseen.contains(board), title(of: board) != nil else { return [] }
+    return Merge.texts.filter { k in had[k].map { rewritten(r, k, had: $0) } ?? false }
+  }
+
+  /// These sides were seen here: one that has another text by now was not.
+  public func looked(_ looks: some Sequence<Look>) {
+    var any = false
+    for l in looks {
+      guard var had = state.changed[l.id], had[l.side] != nil,
+            Merge.sameText(.string(l.text), state.records[l.id]?.current[l.side]) else { continue }
+      any = true
+      had[l.side] = nil
+      state.changed[l.id] = had.isEmpty ? nil : had
+    }
+    if any { onDirty?() }
   }
 
   /// Whether board or card `id` shows as new: on a board that is new itself, no card does.
@@ -383,7 +441,9 @@ public final class Store {
     var any = false
     for id in ids where state.unseen.remove(id) != nil {
       any = true
-      if state.records[id]?.current.kind == "board" { state.unseen = state.unseen.filter { state.records[$0]?.current.board != id } }
+      guard state.records[id]?.current.kind == "board" else { continue }
+      state.unseen = state.unseen.filter { state.records[$0]?.current.board != id }
+      state.changed = state.changed.filter { state.records[$0.key]?.current.board != id }
     }
     if any { onDirty?() }
   }

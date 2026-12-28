@@ -126,6 +126,41 @@ test("a tab that follows works out nothing as new itself, has what it is told, o
   assert.deepEqual(a.spaces.groupFor(g.space!)!.store.newCards(id), ["c"], "it follows from what it had");
 });
 
+test("a tab that follows has the changed sides told to it, lets go of one written on in it, and tells what text it looked at", async () => {
+  const { storage, a, b } = await two();
+  await a.spaces.setName("Ada");
+  b.spaces.heardName("Ada");
+  const g = a.spaces.newSpace(SERVER, "Work"), id = g.store.createBoard("Shared");
+  let version = 0;
+  const theirs = (c: string, text: string) => g.store.merge([{ id: c, version: ++version, record: { kind: "card", board: id, text, by: "Ada", ...(version > 3 && { textBy: "Ben" }) } }]);
+  for (const c of ["c", "d", "e"]) theirs(c, "x");
+  b.hear(a.tell());
+  const follows = b.spaces.groupFor(g.space!)!.store, sides = (s: typeof follows) => ["c", "d", "e"].filter((c) => s.changedSides(c).length);
+  for (const c of ["c", "d", "e"]) theirs(c, "y");
+  const news = a.tell()!, told = news.groups[g.key]!, { changed: _, ...before } = told.about;
+  // from a tab of before this was kept
+  b.spaces.heard({ [g.key]: { about: before as typeof told.about, records: told.records } });
+  assert.deepEqual([follows.board(id).cards.map((c) => c.text), sides(follows)], [["y", "y", "y"], []]);
+  b.hear(news);
+  assert.deepEqual([sides(g.store), sides(follows)], [["c", "d", "e"], ["c", "d", "e"]]);
+  follows.apply({ e: { fields: { text: "mine" } } });
+  assert.deepEqual(sides(follows), ["c", "d"]);
+  // the other's next change comes before the tab with the boards hears what was looked at
+  theirs("d", "z");
+  const looks = ["c", "d"].map((c) => ({ id: c, side: "text" as const, text: "y" }));
+  g.store.looked(structuredClone(looks));
+  follows.looked(looks);
+  assert.deepEqual([sides(g.store), sides(follows)], [["d", "e"], []]);
+  b.hear(a.tell());
+  assert.deepEqual(sides(follows), ["d"], "the one written on here stays let go");
+  await a.spaces.stop();
+  b.spaces.own(structuredClone(await storage.loadAll()));
+  const owned = b.spaces.groupFor(g.space!)!;
+  assert.deepEqual(owned.store.state.changed, { d: { text: "x" } });
+  b.spaces.follow();
+  assert.deepEqual(sides(owned.store), ["d"], "it follows from what it had");
+});
+
 test("what was changed as the boards were on their way is changed once in them, beside what was changed meanwhile", async () => {
   const { storage, a, b, board } = await two(), group = b.spaces.local;
   group.store.apply({ a: { fields: { text: "in b" } }, d: { fields: { ...group.store.state.records.c!.current, text: "new in b" } } });

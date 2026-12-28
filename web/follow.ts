@@ -6,6 +6,7 @@ import type { Person } from "./presence.ts";
 import { equalRecords } from "./sync/merge.ts";
 import type { Fields } from "./sync/overlay.ts";
 import type { SyncRecord } from "./sync/records.ts";
+import type { Look } from "./sync/store.ts";
 import type { Live } from "./sync/live.ts";
 import type { About } from "./sync/spaces.ts";
 
@@ -47,6 +48,8 @@ export interface Told {
   name?: string;
   /** Cards and boards seen in a tab without the boards, new until then. */
   seen?: string[];
+  /** Sides of cards seen in one, changed until then: with what it showed, as there may be a later change by now. */
+  looked?: Look[];
 }
 
 /** What others have not finished on a board. */
