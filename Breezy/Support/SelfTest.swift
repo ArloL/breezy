@@ -2670,7 +2670,8 @@ extension SelfTest {
         check("the other window, with the keys", b, marked: [far, last], button: "1 new", row: "1 new")
         check("what was seen in the other window", a, marked: [near, last], button: "1 new", row: "1 new")
         if space.engine.lastSynced == nil { finish(name, "no sync has ended") }
-        store.merge([add(came, 280, 240, to: id)])
+        // in the middle of what first showed, so in view with its tag in a smaller window too, and with the list open
+        store.merge([add(came, 0, 120, to: id)])
         Library.shared.changed(space, [id], remote: true)
       }),
       (0.5, {
@@ -2736,7 +2737,8 @@ extension SelfTest {
       }),
       (1.6, {
         check("a front in view without its tag", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: "2 new", row: "2 new")
-        a.wc.board?.place(origin: NSPoint(x: -100, y: 2900), zoom: 1)
+        // far enough left for the tag of the back too, which is twice as wide
+        a.wc.board?.place(origin: NSPoint(x: -8, y: 2900), zoom: 1)
       }),
       (1.6, {
         check("the fronts seen", a, marked: [], changed: [front: "Changed", rear: "Back changed"], button: nil, row: "1 new")
