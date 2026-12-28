@@ -2596,7 +2596,7 @@ extension SelfTest {
   /// and is new in no other window then, but stays marked there until one selects it or leaves the app. One that comes to
   /// a window without the keys is marked still once seen there. A card whose front or back someone else wrote over says so
   /// once they let go of it, each side until it was seen, the back until the card is turned; one changed again is news again.
-  /// A new one they write on still is new until it was seen after that.
+  /// A new one they write on still is new until it was seen after that. A front changed under a back is seen once it was up.
   @MainActor fileprivate static func newCards(_ d: Driver) {
     let name = "new-cards"
     skipUnlessVisible(name, d)
@@ -2772,8 +2772,23 @@ extension SelfTest {
       (0.8, {
         check("let go of over a second ago", a, marked: [], button: nil, row: nil)
         a.canvas.selection = [front]
+        a.canvas.turn(front)
+        store.merge([wrote(front, version: 4, text: "Dinner on Monday", notes: "")])
+        Library.shared.changed(space, [id], remote: true)
+      }),
+      (1.6, {
+        check("the front changed, its back up", a, marked: [], changed: [front: "Changed"], button: nil, row: "1 new")
+        // the other card, where the back doesn't cover it
+        a.click(NSPoint(x: 505, y: 3012))
+        if a.canvas.turned != nil || a.canvas.selection != [rear] { finish(name, "the click on the other card selected \(a.canvas.selection)") }
+        check("another card clicked", a, marked: [], changed: [front: "Changed"], button: nil, row: "1 new")
+      }),
+      (0.8, { check("its front up just now", a, marked: [], changed: [front: "Changed"], button: nil, row: "1 new") }),
+      (0.8, {
+        check("its front up over a second", a, marked: [], button: nil, row: nil)
+        a.canvas.selection = [front]
         key = nil
-        store.merge([wrote(front, version: 4, text: "Dinner on Sunday", notes: "")])
+        store.merge([wrote(front, version: 5, text: "Dinner on Sunday", notes: "")])
         Library.shared.changed(space, [id], remote: true)
       }),
       (1.6, {
