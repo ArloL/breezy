@@ -262,6 +262,11 @@ final class MoveMenu: NSObject, NSMenuDelegate {
   static let title = "Move Board to"
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    MainActor.assumeIsolated { menu.item(withTitle: Self.title)?.submenu = Move.menu(for: Library.shared.front?.boardID) }
+    MainActor.assumeIsolated {
+      let item = menu.item(withTitle: Self.title), to = Move.menu(for: Library.shared.front?.boardID)
+      item?.submenu = to
+      // AppKit switches it off while it has no submenu, and not on again once it has one
+      item?.isEnabled = to != nil
+    }
   }
 }
