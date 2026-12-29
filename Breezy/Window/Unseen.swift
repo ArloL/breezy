@@ -19,8 +19,10 @@ extension Notification.Name {
   private var at = Double.infinity
   /// Where the button has the view glide.
   private var led: WayBack.View?
+  /// Where it last did.
+  private var stop: WayBack.View?
   /// How many cards with something unseen are out of view.
-  private var away = 0
+  private var outside = 0
   /// The cards marked that were out of view as they were selected.
   private var selectedAway: Set<String> = []
   /// What was selected, and which card showed its back, when last told.
@@ -96,7 +98,8 @@ extension Notification.Name {
   private func look() {
     at = .infinity
     let t = systemUptime()
-    if board.scrollView.animating || t - movedAt < Visit.rest { return soon() }
+    if board.scrollView.animating { return soon() }
+    if t - movedAt < Visit.rest { return soon(Visit.rest - (t - movedAt)) }
     led = nil
     // one the keys selected out of view has come into it
     select(selectedAway)
@@ -125,7 +128,7 @@ extension Notification.Name {
       sight { Visit.inView($0, in: $1, zoom: zoom) && Visit.tagInView($0, in: $1, under: over) }
     }
     let shows = clear(of: nil)
-    guard button.shows, !visit.away(shows).isEmpty else { return shows }
+    guard button.shows, !away(shows).isEmpty else { return shows }
     let clip = board.view.convert(board.scrollView.contentView.frame, from: board.scrollView), f = button.frame
     return clear(of: Rect(x: f.minX - clip.minX, y: clip.maxY - f.maxY, w: f.width, h: f.height))
   }
@@ -147,6 +150,9 @@ extension Notification.Name {
       return b.card(look.id).map { Look($0, back: $0.id == turned) == look } ?? false
     }
   }
+
+  /// The cards the button leads to, by which are in view.
+  private func away(_ shows: (String) -> Bool) -> [String] { visit.away(shows, faces: facing()) }
 
   /// One selects, turns a card, or begins or ends writing.
   private func selected() {
@@ -191,30 +197,34 @@ extension Notification.Name {
   private func draw() {
     let tags = visit.tags(turned: canvas.turned)
     if canvas.tags != tags { canvas.tags = tags }
-    away = visit.left == 0 ? 0 : visit.away(tagSight()).count
+    outside = visit.left == 0 ? 0 : away(tagSight()).count
     showButton()
-    guard away > 0 else { return }
+    guard outside > 0 else { return }
     // it may have come over a tag
-    away = visit.away(tagSight()).count
+    outside = away(tagSight()).count
     showButton()
   }
 
   /// Not while one writes, has something selected or looks for something.
   private func showButton() {
-    let show = away > 0 && !canvas.writing && canvas.selection.isEmpty && !board.scrollView.isFindBarVisible
-    button.show(show ? away : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
+    let show = outside > 0 && !canvas.writing && canvas.selection.isEmpty && !board.scrollView.isFindBarVisible
+    button.show(show ? outside : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
   }
 
   /// Whether there is one out of view to lead to, also while the button is away.
-  var leads: Bool { begun && visit.left > 0 && !visit.away(tagSight()).isEmpty }
+  var leads: Bool { begun && visit.left > 0 && !away(tagSight()).isEmpty }
 
   /// Glides to the next new or changed card out of view: to its middle, or its tag if there is no room for all of it, and
-  /// in to 100 % from too far out to read it.
+  /// in to 100 % from too far out to read it. What it leads on from was seen. Before one can have seen where it last led, as at
+  /// a double click's second, it does nothing: it would leave a card behind to come back to.
   @objc func next() {
-    let v = there, area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
+    let v = there, t = systemUptime()
+    if let stop, abs(stop.x - v.x) < 1, abs(stop.y - v.y) < 1, abs(stop.zoom - v.zoom) < 0.01, !visit.rested(t) { return }
+    if canvas.window?.isKeyWindow == true { seen(visit.pass(t, tagSight())) }
+    let area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
     let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }
     let mid = Point(x: area.x + area.w / 2, y: area.y + area.h / 2)
-    let id = visit.next(visit.away(tagSight()), from: Point(x: v.x + mid.x / v.zoom, y: v.y + mid.y / v.zoom)) { id in
+    let id = visit.next(away(tagSight()), from: Point(x: v.x + mid.x / v.zoom, y: v.y + mid.y / v.zoom)) { id in
       rect(id).map { Point(x: $0.x + $0.w / 2, y: $0.y + $0.h / 2) }
     }
     guard let id, let r = rect(id) else { return }
@@ -224,6 +234,8 @@ extension Notification.Name {
     canvas.core.flight.note(.decision, "reveal", ["path": .string("new"), "pan": .array([.number(((v.x - to.x) * z).rounded()), .number(((v.y - to.y) * z).rounded())]), "zoom": .number(z)])
     canvas.wayBack.stay()
     glide(to: to)
+    stop = to
+    moved()
     draw()
   }
 

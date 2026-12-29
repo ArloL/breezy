@@ -25,6 +25,9 @@ public enum News: Hashable, Sendable {
   public nonisolated static let seen = 1000.0
   /// How long the board must have stood still to look at what is in view, in ms.
   public nonisolated static let rest = 150.0
+  /// How long the board must then have been looked at for the button to lead on, in ms, and what is in view to count as
+  /// seen by that: 0.3 s after its glide.
+  public nonisolated static let pass = 150.0
   /// Further out than this a card is not read.
   public nonisolated static let legible = 0.5
 
@@ -61,13 +64,17 @@ public enum News: Hashable, Sendable {
   public var held: Set<String> = [] { didSet { since = since.filter { !held.contains($0.key.id) } } }
   /// The cards led to since all were.
   private var led: Set<String> = []
+  /// What the button led on from unseen, as its card showed its other side or someone else had it.
+  private var skipped: Set<News> = []
+  /// Since when the board is looked at, at rest; nil as it moves.
+  private var still: Double?
 
   public init() {}
 
   /// It ends, and maybe another begins: what was seen is marked no more.
   public func begin() {
-    (unseen, waited, kept, led) = ([], [], [], [])
-    since = [:]
+    (unseen, waited, kept, led, skipped) = ([], [], [], [], [])
+    moved()
   }
 
   /// What is new here is `news` now. What comes `unwatched`, from before the visit or to a window without the keys, counts
@@ -101,25 +108,35 @@ public enum News: Hashable, Sendable {
   /// At `t`, in ms, the board at rest, `shows` says what is in view, nothing in a window without the keys; → what is
   /// now seen.
   public func look(_ t: Double, _ shows: (News) -> Bool) -> [News] {
+    still = still ?? t
     var seen: [News] = []
     for n in unseen {
       if held.contains(n.id) || !shows(n) { since[n] = nil }
       else if let s = since[n] { if t - s >= Self.seen { seen.append(n) } }
       else { since[n] = t }
     }
-    for n in seen {
-      see(n)
-      // what came while one was here has been watched come, and a back one turned up for has been gone to
-      if waited.contains(n), !n.ofBack { kept.insert(n) }
-    }
+    watched(seen)
     return seen
+  }
+
+  /// Whether at `t` the board has been at rest for long enough to lead on from what it shows.
+  public func rested(_ t: Double) -> Bool { still.map { t - $0 >= Self.pass } ?? false }
+
+  /// At `t` the button leads on from the cards `shows` has in view; → what is now seen. What can't be, for the side its card
+  /// shows or who has it, stays unseen, and the button leads back to it only once it can.
+  public func pass(_ t: Double, _ shows: (String) -> Bool) -> [News] {
+    guard rested(t) else { return [] }
+    let here = unseen.filter { shows($0.id) }, seen = here.filter { t - (since[$0] ?? t) >= Self.pass }
+    watched(Array(seen))
+    skipped.formUnion(here.subtracting(seen))
+    return Array(seen)
   }
 
   /// When to look again, by what is in view; nil for none.
   public var due: Double? { since.values.min().map { $0 + Self.seen } }
 
   /// The board moves: what was in view may not be.
-  public func moved() { since = [:] }
+  public func moved() { (since, still) = ([:], nil) }
 
   /// The cards of `news` were selected, so it is marked no more; → what was yet to be seen.
   public func select(_ news: some Sequence<News>) -> [News] {
@@ -130,8 +147,11 @@ public enum News: Hashable, Sendable {
     }
   }
 
-  /// The cards to lead to: those with something unseen that `shows` doesn't have in view, whichever side they show.
-  public func away(_ shows: (String) -> Bool) -> [String] { Set(unseen.map(\.id)).filter { !shows($0) } }
+  /// The cards to lead to: those with something unseen that `shows` doesn't have in view, whichever side they show, but for
+  /// what the button led on from and still can't be seen there: `faces` says whether the side it is about shows.
+  public func away(_ shows: (String) -> Bool, faces: (News) -> Bool = { _ in true }) -> [String] {
+    Set(unseen.filter { !skipped.contains($0) || !held.contains($0.id) && faces($0) }.map(\.id)).filter { !shows($0) }
+  }
 
   /// Which of `ids` to lead to next: the nearest to `from`, by its middle, that wasn't led to yet.
   public func next(_ ids: [String], from: Point, middle: (String) -> Point?) -> String? {
@@ -141,6 +161,15 @@ public enum News: Hashable, Sendable {
     let id = at.first { !led.contains($0.id) }?.id
     if let id { led.insert(id) }
     return id
+  }
+
+  /// `news` was in view for long enough.
+  private func watched(_ news: [News]) {
+    for n in news {
+      see(n)
+      // what came while one was here has been watched come, and a back one turned up for has been gone to
+      if waited.contains(n), !n.ofBack { kept.insert(n) }
+    }
   }
 
   private func see(_ n: News) {

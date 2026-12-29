@@ -234,7 +234,7 @@ each("a new board says so on its row, its cards not, and opening it clears both"
   assert.equal(await count(page, "Trip").textContent(), "");
 }, PHONE);
 
-each("the button leads round the new cards, and is out of the way of writing, selecting, finding and the + menu", async (page) => {
+each("the button leads to the new cards, and is out of the way of writing, selecting, finding and the + menu", async (page) => {
   const { adds } = await couple(page);
   await pick(page, "Kitchen");
   await page.waitForTimeout(300);
@@ -263,9 +263,39 @@ each("the button leads round the new cards, and is out of the way of writing, se
   await button(page).tap();
   await comes(page, () => whole(page, "Near"), true, "the nearest");
   assert.equal(await button(page).textContent(), "1 new");
-  // at once, before the first counts as seen
+  await still(page);
+  await page.waitForTimeout(350);
   await button(page).tap();
   await comes(page, () => whole(page, "Far"), true, "the next");
+}, PHONE);
+
+each("tapped at any pace, the button leads to each card once and to the end, a changed back too, and its count never rises", async (page) => {
+  const { launch, away, adds, changes } = await couple(page);
+  await away();
+  await changes("Kitchen", { notes: "Since Monday" });
+  for (const [i, text] of ["One", "Two", "Three", "Four"].entries()) await adds("Kitchen", text, 1200 * (i + 1), 72);
+  await launch();
+  await pick(page, "Kitchen");
+  await comes(page, () => button(page).textContent(), "4 new", "all");
+  await page.waitForTimeout(400);
+  const said = await page.evaluate(async () => {
+    const b = document.querySelector<HTMLElement>("#to-new")!, said = [4], stops: string[] = [];
+    // two at once, then at a pace that falls into the glide and out of it
+    for (let i = 0; i < 40 && !b.hidden && !b.dataset.leaving; i++) {
+      b.click();
+      if (i % 5 === 0) b.click();
+      await new Promise((r) => setTimeout(r, 450));
+      const n = b.hidden || b.dataset.leaving ? 0 : parseInt(b.textContent!);
+      if (n !== said.at(-1)) said.push(n);
+      const mid = [...document.querySelectorAll<HTMLElement>(".card.new")].find((c) => { const r = c.getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - innerWidth / 2) < 8; })?.innerText.match(/One|Two|Three|Four/)?.[0];
+      if (mid && mid !== stops.at(-1)) stops.push(mid);
+    }
+    return { said, stops };
+  });
+  assert.deepEqual(said, { said: [4, 3, 2, 1, 0], stops: ["One", "Two", "Three", "Four"] });
+  await page.waitForTimeout(1300);
+  await toList(page);
+  assert.equal(await count(page, "Kitchen").textContent(), "1 new", "the back is still to be turned to");
 }, PHONE);
 
 each("the button counts from where the board goes back to after writing, not from where one wrote", async (page) => {

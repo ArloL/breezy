@@ -9,6 +9,9 @@ import type { Point, Rect } from "./types.ts";
 export const SEEN_MS = 1000;
 /** How long the board must have stood still to look at what is in view, in ms. */
 export const REST_MS = 150;
+/** How long the board must then have been looked at for the button to lead on, in ms, and what is in view to count as seen
+ * by that: 0.3 s after its glide. */
+export const PASS_MS = 150;
 /** How long the window must have been without the focus for its return to begin a visit, in ms: a dialog or the
  * browser's bar takes the focus as another app does, and nothing tells them apart. */
 export const AWAY_MS = 10_000;
@@ -74,10 +77,15 @@ export class Visit {
   private since = new Map<string, number>();
   /** The cards led to since all were. */
   private led = new Set<string>();
+  /** What the button led on from unseen, as its card showed its other side or the other held it. */
+  private skipped = new Set<string>();
+  /** Since when the board is looked at, at rest; null as it moves. */
+  private still: number | null = null;
 
   /** It ends, and maybe another begins: what was seen is marked no more. */
   begin(): void {
-    for (const s of [this.unseen, this.waited, this.kept, this.since, this.led]) s.clear();
+    for (const s of [this.unseen, this.waited, this.kept, this.since, this.led, this.skipped]) s.clear();
+    this.still = null;
   }
 
   /** What is new here is `ids` now. Those that come `unwatched`, from before the visit or with the app not in front,
@@ -111,18 +119,35 @@ export class Visit {
 
   /** At `t`, the board at rest, `shows` says which are in view, none with the app not in front; → those now seen. */
   look(t: number, shows: (id: string) => boolean): string[] {
+    this.still ??= t;
     const seen: string[] = [];
     for (const id of this.unseen) {
       if (!shows(id)) this.since.delete(id);
       else if (!this.since.has(id)) this.since.set(id, t);
       else if (t - this.since.get(id)! >= SEEN_MS) seen.push(id);
     }
-    for (const id of seen) {
-      this.see(id);
-      // what came while one was here has been watched come, and a back has been turned to
-      if (this.waited.has(id) && !ofBack(id)) this.kept.add(id);
-    }
+    this.watched(seen);
     return seen;
+  }
+
+  /** Whether at `t` the board has been at rest for long enough to lead on from what it shows. */
+  rested(t: number): boolean {
+    return this.still !== null && t - this.still >= PASS_MS;
+  }
+
+  /** At `t` the button leads on from what `shows` has in view; → those now seen. What can't be, for the side its card shows
+   * or who holds it, stays unseen, but is `passed`. */
+  pass(t: number, shows: (id: string) => boolean): string[] {
+    if (!this.rested(t)) return [];
+    const here = [...this.unseen].filter(shows), seen = here.filter((id) => t - (this.since.get(id) ?? t) >= PASS_MS);
+    this.watched(seen);
+    for (const id of here) if (this.unseen.has(id)) this.skipped.add(id);
+    return seen;
+  }
+
+  /** Whether the button led on from `id` unseen: it leads back to it only once it can be seen. */
+  passed(id: Mark): boolean {
+    return this.skipped.has(id);
   }
 
   /** When to look again, by the cards in view; null for none. */
@@ -131,8 +156,9 @@ export class Visit {
   }
 
   /** The board moves: what was in view may not be; or of `which` alone the time in view counts no more. */
-  moved(which: (id: Mark) => boolean = () => true): void {
-    for (const id of this.since.keys()) if (which(id)) this.since.delete(id);
+  moved(which?: (id: Mark) => boolean): void {
+    if (!which) this.still = null;
+    for (const id of this.since.keys()) if (!which || which(id)) this.since.delete(id);
   }
 
   /** `ids` were selected, so they are marked no more; → those that were yet to be seen. */
@@ -161,6 +187,15 @@ export class Visit {
     const id = at.find(({ id }) => !this.led.has(id))?.id ?? null;
     if (id) this.led.add(id);
     return id;
+  }
+
+  /** `ids` were in view for long enough. */
+  private watched(ids: string[]): void {
+    for (const id of ids) {
+      this.see(id);
+      // what came while one was here has been watched come, and a back has been turned to
+      if (this.waited.has(id) && !ofBack(id)) this.kept.add(id);
+    }
   }
 
   private see(id: string): void {
