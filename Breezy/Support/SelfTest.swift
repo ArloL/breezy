@@ -2813,15 +2813,15 @@ extension SelfTest {
     next(0)
   }
 
-  /// View's Show Next New Card leads where the button does, also while one writes and the button is away; dim with none
-  /// out of view.
+  /// View's Show Next New Card leads where the button does, also while one writes and the button is away: to each once,
+  /// at any pace, and dim with none out of view.
   @MainActor fileprivate static func nextNew(_ d: Driver) {
     let name = "next-new"
     skipUnlessVisible(name, d)
     guard let item = NSApp.mainMenu!.item(withTitle: "View")!.submenu!.item(withTitle: "Show Next New Card") else { finish(name, "View has no Show Next New Card") }
-    let store = HeldServer.space().store, here = newID(), far = newID(), last = newID()
+    let store = HeldServer.space().store, here = newID(), far = newID(), middle = newID(), last = newID()
     let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: here, x: 0, y: 0, text: "Here before")]))
-    store.merge([(far, 6000.0), (last, 12000.0)].map { card, x in
+    store.merge([(far, 6000.0), (middle, 12000), (last, 18000)].map { card, x in
       var r = Records.card(Card(id: card, x: x, y: 0, text: "By Ida"), board: id, order: "a5")
       r.fields["by"] = .string("Ida")
       return Incoming(id: card, version: 1, record: r)
@@ -2838,18 +2838,29 @@ extension SelfTest {
       if a.canvas.writing || a.window.firstResponder !== a.canvas { finish(name, "\(what): the keyboard is with \(String(describing: a.window.firstResponder))") }
     }
     func choose() { _ = a.window.firstResponder?.tryToPerform(item.action!, with: item) }
+    /// Every 0.3 s, into the glides and out of them, until it is off.
+    @MainActor func again(_ i: Int) {
+      if i == 40 { finish(name, "chosen every 0.3 s, the command is on still, \(store.news(on: id) ?? "nothing") in the list") }
+      if wc.validateMenuItem(item) {
+        choose()
+        return d.later(0.3) { MainActor.assumeIsolated { again(i + 1) } }
+      }
+      d.later(3) { MainActor.assumeIsolated {
+        check("led to the last", on: false, at: last)
+        if let left = store.news(on: id) { finish(name, "led to the last, the list says \(left)") }
+        finish(name, nil)
+      } }
+    }
     d.later(0.6) { MainActor.assumeIsolated {
       check("just opened", on: true)
       a.canvas.beginEdit(here)
       check("writing", on: true)
+      // the second before one can have seen a card
+      choose()
       choose()
       d.later(3) { MainActor.assumeIsolated {
         check("led from the writing", on: true, at: far)
-        choose()
-        d.later(3) { MainActor.assumeIsolated {
-          check("led to the last", on: false, at: last)
-          finish(name, nil)
-        } }
+        again(0)
       } }
     } }
   }
