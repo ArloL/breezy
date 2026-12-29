@@ -188,6 +188,41 @@ extension News: ExpressibleByStringLiteral {
     #expect(v.next(["gone"], from: Point(x: 0, y: 0)) { _ in nil } == nil)
   }
 
+  @Test func whatTheButtonLeadsOnFromWasSeenOnceTheBoardStoodStillForAMomentAndKeepsItsMark() {
+    let v = visit("a", "b"), pass = Visit.pass
+    #expect(!v.rested(0) && v.pass(0) { $0 == "a" } == [])
+    _ = v.look(100, only("a"))
+    #expect(!v.rested(99 + pass) && v.pass(99 + pass) { $0 == "a" } == [])
+    // another came into view since
+    v.now(["a", "b", "c"], unwatched: false)
+    _ = v.look(99 + pass, only("a", "c"))
+    #expect(v.rested(100 + pass) && v.pass(100 + pass) { $0 != "b" } == ["a"])
+    #expect(v.marked == ["a", "b", "c"] && v.left == 2)
+    v.moved()
+    #expect(!v.rested(5000) && v.pass(5000) { _ in true } == [])
+  }
+
+  /// Or it would lead round and round between two such cards.
+  @Test func theButtonLeadsBackToABackNotTurnedToOrACardSomeoneHadOnlyOnceItCanBeSeen() {
+    let v = visit(back("a"), "b", "c")
+    v.held = ["b"]
+    func away(turned: String? = nil) -> [String] { v.away({ _ in false }) { !$0.ofBack || $0.id == turned }.sorted() }
+    #expect(away() == ["a", "b", "c"])
+    _ = v.look(0, none)
+    #expect(v.pass(Visit.pass) { $0 != "c" } == [])
+    #expect(v.left == 3 && away() == ["c"])
+    #expect(away(turned: "a") == ["a", "c"])
+    v.held = []
+    #expect(away() == ["b", "c"])
+    v.now([back("a", "again"), "b", "c"], unwatched: false)
+    #expect(away() == ["a", "b", "c"])
+    _ = v.look(5000, none)
+    _ = v.pass(5000 + Visit.pass) { _ in true }
+    v.begin()
+    v.now([back("a", "again")], unwatched: true)
+    #expect(away() == ["a"])
+  }
+
   @Test func inViewIsHalfACardOrHalfTheRoomForOneLargerThanThatAndNoneTooFarOutToRead() {
     let area = Rect(x: 0, y: 50, w: 400, h: 400)
     func sees(x: Double = 100, y: Double = 100, h: Double = 80, zoom: Double = 1) -> Bool {

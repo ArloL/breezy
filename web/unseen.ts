@@ -6,7 +6,7 @@ import type { App } from "./app.ts";
 import type { Told } from "./follow.ts";
 import type { Library } from "./library.ts";
 import type { Look, Store } from "./sync/store.ts";
-import type { Rect } from "./types.ts";
+import type { Cam, Rect } from "./types.ts";
 import type { Area } from "./view.ts";
 
 /** What the list says of each board with something new, by board; a changed card that is `held` doesn't count yet. */
@@ -40,6 +40,8 @@ export class Unseen {
   /** When the open board's space had last synced as the visit began. */
   private cycle = -Infinity;
   private movedAt = -Infinity;
+  /** Where the button last had the view glide. */
+  private stop: Cam | null = null;
   /** When the window last lost the focus. */
   private leftAt = Infinity;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -162,13 +164,14 @@ export class Unseen {
 
   private look() {
     this.at = Infinity;
-    const { view } = this.app, t = performance.now();
-    if (view.camera.moving || view.wheeling() || t - this.movedAt < REST_MS) return this.soon();
+    const { view } = this.app, t = performance.now(), rests = REST_MS - (t - this.movedAt);
+    if (view.camera.moving || view.wheeling()) return this.soon();
+    if (rests > 0) return this.soon(rests);
     const { front } = this;
     // one selected out of view may have come into it
     if (front) this.select(this.outside);
     const over = this.over();
-    this.seen(this.visit.look(t, (m) => front && !this.held(m) && this.faces(m) && this.shows(cardOf(m)) && this.tagShows(cardOf(m), over)));
+    this.seen(this.visit.look(t, (m) => front && this.seeable(m) && this.inSight(m, over)));
     this.draw();
     const due = this.visit.due();
     if (due !== null) this.soon(Math.max(0, due - t));
@@ -191,10 +194,20 @@ export class Unseen {
     return !lookOf(mark) || mark === markOf({ id, side, text: this.app.placed(id)?.[side] ?? "" });
   }
 
-  /** The cards to lead to: with something not yet seen, on whichever side, and out of view, itself or its tag, which the
-   * button at `over` may cover. */
+  /** Whether what `mark` is of can be seen once its card is in view. */
+  private seeable(mark: Mark) {
+    return !this.held(mark) && this.faces(mark);
+  }
+
+  /** Whether the card of `mark` is in view with its tag, which the button at `over` may cover. */
+  private inSight(mark: Mark, over: Area | null) {
+    return this.shows(cardOf(mark)) && this.tagShows(cardOf(mark), over);
+  }
+
+  /** The cards to lead to: with something not yet seen, on whichever side, and out of view, but for what the button led on
+   * from and still can't be seen there. */
   private away(over = this.over()) {
-    return [...new Set(this.visit.away((m) => this.hushed(m) || (this.shows(cardOf(m)) && this.tagShows(cardOf(m), over))).map(cardOf))];
+    return [...new Set(this.visit.away((m) => this.hushed(m) || (this.visit.passed(m) && !this.seeable(m)) || this.inSight(m, over)).map(cardOf))];
   }
 
   /** Where the button lies over the board; null where it would show for nothing but a tag it covers itself. */
@@ -241,14 +254,25 @@ export class Unseen {
     return shown.length > 0;
   }
 
-  /** Leads to the next new card out of view. */
+  /** Leads to the next new card out of view, and what it leads on from was seen. A tap before one can have seen where the last
+   * one led, as a double tap's second, does nothing: it would leave a card behind to come back to. */
   next() {
-    const { app, visit } = this, { view } = app, { x, y, zoom } = view.camera.goal(), c = view.centre();
+    const { app, visit, stop } = this, { view } = app, { x, y, zoom } = view.camera.goal(), c = view.centre(), t = performance.now();
+    const there = stop && Math.abs(stop.x - x) < 1 && Math.abs(stop.y - y) < 1 && Math.abs(stop.zoom - zoom) < 0.01;
+    if (there && !visit.rested(t)) return;
+    if (this.front) {
+      const over = this.over();
+      this.seen(visit.pass(t, (m) => this.inSight(m, over)));
+    }
     const id = visit.next(this.away(), { x: (c.x - x) / zoom, y: (c.y - y) / zoom }, (id) => {
       const card = app.placed(id), r = card && view.rectOf(card);
       return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
     });
-    if (id) app.goTo(id);
+    if (id) {
+      app.goTo(id);
+      this.stop = view.camera.goal();
+      this.moved();
+    }
     this.draw();
   }
 

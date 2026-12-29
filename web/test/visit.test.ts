@@ -1,7 +1,7 @@
 // When a card the other added, or a side they changed, counts as seen, how long its mark stays and what it says, on a clock of the test's own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardOf, inView, leadTo, LEGIBLE, lookOf, markOf, SEEN_MS, tagInView, tagOf, Visit } from "../visit.ts";
+import { cardOf, inView, leadTo, LEGIBLE, lookOf, markOf, PASS_MS, SEEN_MS, tagInView, tagOf, Visit } from "../visit.ts";
 
 const all = () => true, none = () => false, only = (...ids: string[]) => (id: string) => ids.includes(id);
 const marks = (v: Visit) => [...v.marked()].sort();
@@ -130,6 +130,38 @@ test("the button leads to the nearest card out of view, then the next, and round
   assert.equal(go("near"), "far");
   assert.equal(go("far"), "near");
   assert.equal(v.next(["gone"], { x: 0, y: 0 }, () => null), null);
+});
+
+test("what the button leads on from was seen once the board stood still for a moment, not before, and keeps its mark", () => {
+  const v = visit("a", "b");
+  assert.deepEqual([v.rested(0), v.pass(0, only("a"))], [false, []], "not looked at yet");
+  v.look(100, only("a"));
+  assert.deepEqual([v.rested(99 + PASS_MS), v.pass(99 + PASS_MS, only("a"))], [false, []]);
+  // another came into view since
+  v.now(["a", "b", "c"], false);
+  v.look(99 + PASS_MS, only("a", "c"));
+  assert.ok(v.rested(100 + PASS_MS));
+  assert.deepEqual(v.pass(100 + PASS_MS, only("a", "c")), ["a"]);
+  assert.deepEqual([marks(v), v.left, v.unread("a")], [["a", "b", "c"], 2, false]);
+  v.moved();
+  assert.deepEqual([v.rested(5000), v.pass(5000, all)], [false, []], "as it moves");
+  v.look(5000, all);
+  v.moved((id) => id === "b");
+  assert.ok(v.rested(5000 + PASS_MS), "one card taken by the other leaves the board at rest");
+  assert.deepEqual(v.pass(5000 + PASS_MS, only("b")), []);
+});
+
+test("what the button leads on from unseen, as a back not turned to, stays so and is passed, until it changes or the visit ends", () => {
+  const back = (text: string) => markOf({ id: "a", side: "notes", text }), v = visit(back("one"), "b");
+  v.look(0, none);
+  assert.deepEqual(v.pass(PASS_MS, (m) => cardOf(m) === "a"), []);
+  assert.deepEqual([v.left, v.passed(back("one")), v.passed("b")], [2, true, false]);
+  v.now([back("two"), "b"], false);
+  assert.ok(!v.passed(back("two")));
+  v.now([back("one"), "b"], false);
+  v.begin();
+  v.now([back("one")], true);
+  assert.ok(!v.passed(back("one")));
 });
 
 test("in view is half a card, or half the room for one larger than that, and none too far out to read", () => {
