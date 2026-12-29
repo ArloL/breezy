@@ -382,8 +382,9 @@ jobs:
   # The platform rows and trace replays (scenarios/platform) in Chromium, Firefox and WebKit, fewer for
   # the files scenarios/platform/browsers.ts lists, on Linux
   # and before the merge (decided 2026-12-23): on a Mac, after it, they took 15 of its minutes and were red 32 times from
-  # 2026-12-19 to 2026-12-23, at least 19 of them for a wrong test and 2 for a fault of the app. In two parts of about
-  # as long (scripts/pages-parts.ts): under 4 minutes of tests each expected on 4 CPUs. The cases are written in a Mac's keys and
+  # 2026-12-19 to 2026-12-23, at least 19 of them for a wrong test and 2 for a fault of the app. In three parts of about
+  # as long (scripts/pages-parts.ts): about 5.5 to 7 minutes of tests each expected on 4 CPUs, where two took 7 to 9.
+  # The cases are written in a Mac's keys and
   # press Linux's own here (scenarios/chord.ts); those only macOS can play (page.ts's needsMac) are skipped here and
   # run in the desktop job, and all of them on a Mac each night
   pages:
@@ -399,10 +400,10 @@ jobs:
       # each part's reds, not the first's alone
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     env:
       MISE_ENV: linux
-      PARTS: 2
+      PARTS: 3
       # scenarios/platform/browsers.ts
       BREEZY_FEWER_BROWSERS: 1
       # no Linux build
