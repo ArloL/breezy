@@ -10,7 +10,7 @@ type Tab = {
   page: EventTarget;
 };
 type Want = { tab: Tab; name: string; cb: Grant; resolve: (value: unknown) => void; reject: (reason: unknown) => void; stolen?: boolean };
-type Seen = { tab: Tab; owns: boolean; waited: boolean; failed: boolean; goods?: string; events: string[]; idle: boolean; useHere: (soft?: boolean) => void; saved: () => void };
+type Seen = { tab: Tab; owns: boolean; waited: boolean; failed: boolean; goods?: string; events: string[]; before?: string[]; idle: boolean; useHere: (soft?: boolean) => void; saved: () => void };
 
 const aborted = () => new DOMException("aborted", "AbortError");
 
@@ -147,9 +147,9 @@ const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-/** Opens a tab: whether it owns the boards so far, whether it was told to wait, and what happened in order. A `slow` tab
- * saves on handing over only once `saved` is called. One `inPlace` gives its `name` along; without, a tab is as those
- * of the version before; a `phone`'s is of this one. */
+/** Opens a tab: whether it owns the boards so far, whether it was told to wait, and what happened in order, also `before`
+ * it was told that it owns them. A `slow` tab saves on handing over only once `saved` is called. One `inPlace` gives its
+ * `name` along; without, a tab is as those of the version before; a `phone`'s is of this one. */
 function open(device: Device, { slow = false, inPlace = false, phone = false, name = "", broken = false } = {}) {
   const tab = device.tab();
   if (broken) device.broken.add(tab);
@@ -181,6 +181,7 @@ function open(device: Device, { slow = false, inPlace = false, phone = false, na
     }),
     handedOver: () => seen.events.push("handed over"),
   }).then((goods) => {
+    seen.before = [...seen.events];
     seen.owns = true;
     seen.goods = goods;
   });
@@ -472,6 +473,21 @@ test("a tab gone to while the boards are already coming to it asks no other tab 
   assert.deepEqual([c.owns, b.events], [true, ["given"]]);
   await new Promise((r) => setTimeout(r, 2300));
   assert.deepEqual([b.events, c.events], [["given"], []]);
+});
+
+test("a tab asked for its first boards before it has them open is told that it has them, and only then gives them", async () => {
+  const { device, a, b } = await two(), { take } = device;
+  let write = () => {};
+  device.take = (tab, id, held) => new Promise<void>((r) => (write = r)).then(() => take.call(device, tab, id, held));
+  b.useHere();
+  await settled();
+  a.useHere();
+  await settled();
+  device.take = take;
+  write();
+  await settled();
+  assert.deepEqual([b.before, b.events], [[], ["given"]]);
+  assert.deepEqual(a.events, ["given", "back, changed, with b's"]);
 });
 
 test("a stamp read for a steal and answered after the owner gave the boards takes them from nobody", async (t) => {
