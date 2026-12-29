@@ -1272,7 +1272,10 @@ extension SelfTest {
     /// What Move Board to offers; nil when it is off.
     func groups() -> [String]? {
       file.delegate!.menuNeedsUpdate!(file)
-      return file.item(withTitle: "Move Board to")!.submenu?.items.map(\.title)
+      // as it opens, AppKit switches off what has neither an action nor a submenu
+      file.update()
+      let item = file.item(withTitle: "Move Board to")!
+      return item.isEnabled ? item.submenu?.items.map(\.title) : nil
     }
     check(!d.canvas.validateMenuItem(delete), "Delete is on with nothing selected")
     d.canvas.selection = ["a"]
