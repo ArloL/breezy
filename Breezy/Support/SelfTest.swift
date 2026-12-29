@@ -55,6 +55,7 @@ enum SelfTest {
     case "board-list": MainActor.assumeIsolated { boardList(d) }
     case "first-sync": MainActor.assumeIsolated { firstSync(d) }
     case "new-cards": MainActor.assumeIsolated { newCards(d) }
+    case "next-new": MainActor.assumeIsolated { nextNew(d) }
     case "find-back": findBack(d)
     case "undo-follow": MainActor.assumeIsolated { undoFollow(d) }
     case "lane-line": MainActor.assumeIsolated { laneLine(d) }
@@ -2810,6 +2811,47 @@ extension SelfTest {
       d.later(steps[i].0) { MainActor.assumeIsolated { steps[i].1(); if i + 1 < steps.count { next(i + 1) } } }
     }
     next(0)
+  }
+
+  /// View's Show Next New Card leads where the button does, also while one writes and the button is away; dim with none
+  /// out of view.
+  @MainActor fileprivate static func nextNew(_ d: Driver) {
+    let name = "next-new"
+    skipUnlessVisible(name, d)
+    guard let item = NSApp.mainMenu!.item(withTitle: "View")!.submenu!.item(withTitle: "Show Next New Card") else { finish(name, "View has no Show Next New Card") }
+    let store = HeldServer.space().store, here = newID(), far = newID(), last = newID()
+    let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: here, x: 0, y: 0, text: "Here before")]))
+    store.merge([(far, 6000.0), (last, 12000.0)].map { card, x in
+      var r = Records.card(Card(id: card, x: x, y: 0, text: "By Ida"), board: id, order: "a5")
+      r.fields["by"] = .string("Ida")
+      return Incoming(id: card, version: 1, record: r)
+    })
+    Library.shared.places[id] = Place(x: 120, y: 120, zoom: 1)
+    if d.wc.validateMenuItem(item) { finish(name, "on where nothing is new") }
+    guard let wc = Library.shared.open(id, in: nil) else { finish(name, "the board does not open") }
+    let a = Driver(wc)
+    func check(_ what: String, on: Bool, at card: String? = nil) {
+      if wc.validateMenuItem(item) != on { finish(name, "\(what): the command is \(on ? "off" : "on")") }
+      guard let card else { return }
+      let c = a.canvas.doc(a.canvas.frontRect(a.board.card(card)!)), v = a.canvas.showing
+      if abs(c.midX - v.midX) > 2 || abs(c.midY - v.midY) > 2 { finish(name, "\(what): it led to \(v), the card is at \(c)") }
+      if a.canvas.writing || a.window.firstResponder !== a.canvas { finish(name, "\(what): the keyboard is with \(String(describing: a.window.firstResponder))") }
+    }
+    func choose() { _ = a.window.firstResponder?.tryToPerform(item.action!, with: item) }
+    d.later(0.6) { MainActor.assumeIsolated {
+      check("just opened", on: true)
+      a.canvas.beginEdit(here)
+      check("writing", on: true)
+      choose()
+      d.later(3) { MainActor.assumeIsolated {
+        check("led from the writing", on: true, at: far)
+        choose()
+        d.later(3) { MainActor.assumeIsolated {
+          check("led to the last", on: false, at: last)
+          finish(name, nil)
+        } }
+      } }
+    } }
   }
 
   /// A board opened where it was left goes to its cards when they turn out, with its first sync, to have been moved

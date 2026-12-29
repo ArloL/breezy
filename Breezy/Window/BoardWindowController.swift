@@ -239,6 +239,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     list.rename(boardID)
   }
 
+  @objc func showNextNew(_ sender: Any?) { board?.showNextNew() }
   @objc func newLane(_ sender: Any?) { board?.canvas.addLaneAtCentre() }
   @objc func newCard(_ sender: Any?) { board?.canvas.addCard() }
   @objc func turnOver(_ sender: Any?) { board?.canvas.core.turnSelected() }
@@ -322,6 +323,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     }
     if item.action == #selector(moveCard(_:)) { return Way(rawValue: item.tag).map(canvas.core.canMove) == true }
     if item.action == #selector(paste(_:)) { return canvas.canPaste }
+    if item.action == #selector(showNextNew(_:)) { return board?.unseen.leads == true }
     if item.action == #selector(turnOver(_:)) { return !canvas.writing && canvas.drag == nil && (canvas.core.selectedCard ?? canvas.turned) != nil }
     if item.action == #selector(colour(_:)) {
       let colours = canvas.colours(of: canvas.selection)

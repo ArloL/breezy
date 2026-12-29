@@ -205,9 +205,12 @@ extension Notification.Name {
     button.show(show ? away : 0, above: board.view.convert(board.scrollView.contentView.frame, from: board.scrollView))
   }
 
+  /// Whether there is one out of view to lead to, also while the button is away.
+  var leads: Bool { begun && visit.left > 0 && !visit.away(tagSight()).isEmpty }
+
   /// Glides to the next new or changed card out of view: to its middle, or its tag if there is no room for all of it, and
   /// in to 100 % from too far out to read it.
-  @objc private func next() {
+  @objc func next() {
     let v = there, area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
     let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }
     let mid = Point(x: area.x + area.w / 2, y: area.y + area.h / 2)
