@@ -330,10 +330,20 @@ final class BoardViewController: NSViewController {
   }
 
   func find(_ action: NSTextFinder.Action) {
+    stopWriting()
+    finder.performAction(action)
+  }
+
+  /// Leads to the next new card from the menu, also while one writes, which would keep the view with the card written on.
+  func showNextNew() {
+    stopWriting()
+    unseen.next()
+  }
+
+  private func stopWriting() {
     let writing = canvas.editing != nil || canvas.renaming != nil
     canvas.endEditing()
     // a name's field leaves the keyboard with the window
     if writing { view.window?.makeFirstResponder(canvas) }
-    finder.performAction(action)
   }
 }

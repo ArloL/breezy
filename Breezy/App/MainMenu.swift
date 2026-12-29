@@ -66,6 +66,8 @@ enum MainMenu {
       item("Zoom Out", #selector(BoardWindowController.zoomOut(_:)), "-"),
       item("Actual Size", #selector(BoardWindowController.actualSize(_:)), "0"),
       .separator(),
+      item("Show Next New Card", #selector(BoardWindowController.showNextNew(_:))),
+      .separator(),
       item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
     ]))
     main.addItem(submenu("Board", [

@@ -288,6 +288,14 @@ final class BreezyUITests: XCTestCase {
     XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS new-cards")
   }
 
+  func testAMenuCommandLeadsToTheNextNewCard() throws {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+    open(#"{"format": 1, "lanes": [], "cards": [{"id": "a", "x": 0, "y": 0, "w": 240, "text": "Mine", "color": 1}]}"#,
+         ["-BreezySelfTest", "next-new", "-BreezySelfTestOut", out.path])
+    XCTAssertTrue(app.wait(for: .notRunning, timeout: 60))
+    XCTAssertEqual(try String(contentsOf: out, encoding: .utf8), "PASS next-new")
+  }
+
   /// The app's own check of a first sync that ends after its person has touched the board, or before.
   func testAFirstSyncMovesNoViewItsPersonTouched() throws {
     let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
