@@ -26,7 +26,7 @@ public enum News: Hashable, Sendable {
   /// How long the board must have stood still to look at what is in view, in ms.
   public nonisolated static let rest = 150.0
   /// How long the board must then have been looked at for the button to lead on, in ms, and what is in view to count as
-  /// seen by that: 0.3 s after its glide.
+  /// seen by that: 0.3 s after its glide has ended, which is some while after it looks still.
   public nonisolated static let pass = 150.0
   /// Further out than this a card is not read.
   public nonisolated static let legible = 0.5
@@ -68,12 +68,15 @@ public enum News: Hashable, Sendable {
   private var skipped: Set<News> = []
   /// Since when the board is looked at, at rest; nil as it moves.
   private var still: Double?
+  /// Whether a tap on the button waits for the board to have rested.
+  private var early = false
 
   public init() {}
 
   /// It ends, and maybe another begins: what was seen is marked no more.
   public func begin() {
     (unseen, waited, kept, led, skipped) = ([], [], [], [], [])
+    early = false
     moved()
   }
 
@@ -122,6 +125,24 @@ public enum News: Hashable, Sendable {
   /// Whether at `t` the board has been at rest for long enough to lead on from what it shows.
   public func rested(_ t: Double) -> Bool { still.map { t - $0 >= Self.pass } ?? false }
 
+  /// The button is tapped at `t`, the board still where it last led; → whether it leads on. Before one can have seen what is
+  /// there it doesn't, but such a tap is kept until then once the board `looks` still: one, however many come.
+  public func tap(_ t: Double, looks: Bool) -> Bool {
+    let now = rested(t)
+    early = !now && (early || looks)
+    return now
+  }
+
+  /// Whether the tap kept is to be carried out at `t`: once.
+  public func tapped(_ t: Double) -> Bool {
+    guard early, rested(t) else { return false }
+    early = false
+    return true
+  }
+
+  /// One does something else: the tap kept is no more.
+  public func untap() { early = false }
+
   /// At `t` the button leads on from the cards `shows` has in view; → what is now seen. What can't be, for the side its card
   /// shows or who has it, stays unseen, and the button leads back to it only once it can.
   public func pass(_ t: Double, _ shows: (String) -> Bool) -> [News] {
@@ -132,8 +153,10 @@ public enum News: Hashable, Sendable {
     return Array(seen)
   }
 
-  /// When to look again, by what is in view; nil for none.
-  public var due: Double? { since.values.min().map { $0 + Self.seen } }
+  /// When to look again, by what is in view and the tap kept; nil for neither.
+  public var due: Double? {
+    [since.values.min().map { $0 + Self.seen }, early ? still.map { $0 + Self.pass } : nil].compactMap(\.self).min()
+  }
 
   /// The board moves: what was in view may not be.
   public func moved() { (since, still) = ([:], nil) }

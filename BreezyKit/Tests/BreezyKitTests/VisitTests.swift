@@ -202,6 +202,35 @@ extension News: ExpressibleByStringLiteral {
     #expect(!v.rested(5000) && v.pass(5000) { _ in true } == [])
   }
 
+  @Test func aTapOnceTheBoardLooksStillIsKeptUntilOneCanHaveSeenWhatIsThere() {
+    let v = visit("a", "b"), pass = Visit.pass
+    #expect(!v.tap(0, looks: false))
+    _ = v.look(100, all)
+    #expect(v.due == 100 + Visit.seen && !v.tapped(100 + pass))
+    v.moved()
+    // one, however many come
+    for looks in [true, true, false] { #expect(!v.tap(200, looks: looks)) }
+    // the glide's last fraction of a point
+    v.moved()
+    #expect(v.due == nil && !v.tapped(5000))
+    _ = v.look(300, all)
+    #expect(v.due == 300 + pass && !v.tapped(299 + pass))
+    #expect(v.tapped(300 + pass))
+    #expect(!v.tapped(300 + pass) && v.due == 300 + Visit.seen)
+    v.moved()
+    _ = v.tap(400, looks: true)
+    _ = v.look(500, all)
+    #expect(v.tap(500 + pass, looks: true))
+    #expect(!v.tapped(500 + pass))
+    for does in [v.untap, v.begin] {
+      v.moved()
+      _ = v.tap(600, looks: true)
+      does()
+      _ = v.look(700, all)
+      #expect(!v.tapped(700 + pass))
+    }
+  }
+
   /// Or it would lead round and round between two such cards.
   @Test func theButtonLeadsBackToABackNotTurnedToOrACardSomeoneHadOnlyOnceItCanBeSeen() {
     let v = visit(back("a"), "b", "c")

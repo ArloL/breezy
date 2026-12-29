@@ -1,6 +1,7 @@
 // Shows what the other added or changed since: a mark on each such card of the open board, how many are out of view, and in the list,
 // or by a dot on the button that leads to it, on which boards the rest are.
 import { AWAY_MS, cardOf, inView, LEGIBLE, lookOf, markOf, REST_MS, tagInView, tagOf, Visit } from "./visit.ts";
+import { DOUBLE_MS } from "./mouse.ts";
 import type { Mark } from "./visit.ts";
 import type { App } from "./app.ts";
 import type { Told } from "./follow.ts";
@@ -40,8 +41,9 @@ export class Unseen {
   /** When the open board's space had last synced as the visit began. */
   private cycle = -Infinity;
   private movedAt = -Infinity;
-  /** Where the button last had the view glide. */
+  /** Where the button last had the view glide, and when. */
   private stop: Cam | null = null;
+  private ledAt = -Infinity;
   /** When the window last lost the focus. */
   private leftAt = Infinity;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -79,6 +81,12 @@ export class Unseen {
 
   leaves() {
     this.leftAt = performance.now();
+    this.visit.untap();
+  }
+
+  /** One presses `on`, a key there or the wheel: but on the button it is something else than leading on. */
+  does(on: EventTarget | null) {
+    if (!(on instanceof Element && on.closest("#to-new"))) this.visit.untap();
   }
 
   /** The window has the focus again. Another visit begins after a while without it, but not `begin`'s wait for a sync:
@@ -173,6 +181,7 @@ export class Unseen {
     const over = this.over();
     this.seen(this.visit.look(t, (m) => front && this.seeable(m) && this.inSight(m, over)));
     this.draw();
+    if (this.visit.tapped(t) && front && this.stays) this.next();
     const due = this.visit.due();
     if (due !== null) this.soon(Math.max(0, due - t));
   }
@@ -254,12 +263,27 @@ export class Unseen {
     return shown.length > 0;
   }
 
+  /** Whether the board is where the button last led, or on its way there. */
+  private get stays() {
+    const { stop } = this, { x, y, zoom } = this.app.view.camera.goal();
+    return !!stop && Math.abs(stop.x - x) < 1 && Math.abs(stop.y - y) < 1 && Math.abs(stop.zoom - zoom) < 0.01;
+  }
+
+  /** Whether the board looks still, its spring still going its last fraction of a point. */
+  private get looksStill() {
+    const { cam } = this.app.view.camera, { x, y, zoom } = this.app.view.camera.goal();
+    return Math.hypot(cam.x - x, cam.y - y) < 1 && Math.abs(cam.zoom - zoom) < 0.001;
+  }
+
   /** Leads to the next new card out of view, and what it leads on from was seen. A tap before one can have seen where the last
-   * one led, as a double tap's second, does nothing: it would leave a card behind to come back to. */
+   * one led would leave a card behind to come back to: it waits until one can, or as the board glides, or as a double tap's
+   * second, does nothing. */
   next() {
-    const { app, visit, stop } = this, { view } = app, { x, y, zoom } = view.camera.goal(), c = view.centre(), t = performance.now();
-    const there = stop && Math.abs(stop.x - x) < 1 && Math.abs(stop.y - y) < 1 && Math.abs(stop.zoom - zoom) < 0.01;
-    if (there && !visit.rested(t)) return;
+    const { app, visit } = this, { view } = app, { x, y, zoom } = view.camera.goal(), c = view.centre(), t = performance.now();
+    if (this.stays && !visit.tap(t, this.looksStill && t - this.ledAt >= DOUBLE_MS)) {
+      const due = visit.due();
+      return this.soon(due === null ? REST_MS : Math.max(0, due - t));
+    }
     if (this.front) {
       const over = this.over();
       this.seen(visit.pass(t, (m) => this.inSight(m, over)));
@@ -271,6 +295,7 @@ export class Unseen {
     if (id) {
       app.goTo(id);
       this.stop = view.camera.goal();
+      this.ledAt = t;
       this.moved();
     }
     this.draw();

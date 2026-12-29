@@ -10,7 +10,7 @@ export const SEEN_MS = 1000;
 /** How long the board must have stood still to look at what is in view, in ms. */
 export const REST_MS = 150;
 /** How long the board must then have been looked at for the button to lead on, in ms, and what is in view to count as seen
- * by that: 0.3 s after its glide. */
+ * by that: 0.3 s after its glide has ended, which is some 0.7 s after it looks still. */
 export const PASS_MS = 150;
 /** How long the window must have been without the focus for its return to begin a visit, in ms: a dialog or the
  * browser's bar takes the focus as another app does, and nothing tells them apart. */
@@ -81,11 +81,14 @@ export class Visit {
   private skipped = new Set<string>();
   /** Since when the board is looked at, at rest; null as it moves. */
   private still: number | null = null;
+  /** Whether a tap on the button waits for the board to have rested. */
+  private early = false;
 
   /** It ends, and maybe another begins: what was seen is marked no more. */
   begin(): void {
     for (const s of [this.unseen, this.waited, this.kept, this.since, this.led, this.skipped]) s.clear();
     this.still = null;
+    this.early = false;
   }
 
   /** What is new here is `ids` now. Those that come `unwatched`, from before the visit or with the app not in front,
@@ -135,6 +138,26 @@ export class Visit {
     return this.still !== null && t - this.still >= PASS_MS;
   }
 
+  /** The button is tapped at `t`, the board still where it last led; → whether it leads on. Before one can have seen what is
+   * there it doesn't, but such a tap is kept until then once the board `looks` still: one, however many come. */
+  tap(t: number, looks: boolean): boolean {
+    const now = this.rested(t);
+    this.early = !now && (this.early || looks);
+    return now;
+  }
+
+  /** Whether the tap kept is to be carried out at `t`: once. */
+  tapped(t: number): boolean {
+    const now = this.early && this.rested(t);
+    if (now) this.early = false;
+    return now;
+  }
+
+  /** One does something else: the tap kept is no more. */
+  untap(): void {
+    this.early = false;
+  }
+
   /** At `t` the button leads on from what `shows` has in view; → those now seen. What can't be, for the side its card shows
    * or who holds it, stays unseen, but is `passed`. */
   pass(t: number, shows: (id: string) => boolean): string[] {
@@ -150,9 +173,11 @@ export class Visit {
     return this.skipped.has(id);
   }
 
-  /** When to look again, by the cards in view; null for none. */
+  /** When to look again, by the cards in view and the tap kept; null for neither. */
   due(): number | null {
-    return this.since.size ? Math.min(...this.since.values()) + SEEN_MS : null;
+    const at = [...this.since.values()].map((t) => t + SEEN_MS);
+    if (this.early && this.still !== null) at.push(this.still + PASS_MS);
+    return at.length ? Math.min(...at) : null;
   }
 
   /** The board moves: what was in view may not be; or of `which` alone the time in view counts no more. */
