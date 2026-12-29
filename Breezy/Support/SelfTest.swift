@@ -2814,14 +2814,15 @@ extension SelfTest {
   }
 
   /// View's Show Next New Card leads where the button does, also while one writes and the button is away: to each once,
-  /// at any pace, and dim with none out of view.
+  /// at any pace, and dim with none out of view. Chosen as soon as the board looks still, it leads on by itself, once, but
+  /// not if one selects something meanwhile.
   @MainActor fileprivate static func nextNew(_ d: Driver) {
     let name = "next-new"
     skipUnlessVisible(name, d)
     guard let item = NSApp.mainMenu!.item(withTitle: "View")!.submenu!.item(withTitle: "Show Next New Card") else { finish(name, "View has no Show Next New Card") }
-    let store = HeldServer.space().store, here = newID(), far = newID(), middle = newID(), last = newID()
+    let store = HeldServer.space().store, here = newID(), far = newID(), second = newID(), third = newID(), fourth = newID(), last = newID()
     let id = store.createBoard(title: "Shared", contents: Board(cards: [Card(id: here, x: 0, y: 0, text: "Here before")]))
-    store.merge([(far, 6000.0), (middle, 12000), (last, 18000)].map { card, x in
+    store.merge([(far, 6000.0), (second, 12000), (third, 18000), (fourth, 24000), (last, 30000)].map { card, x in
       var r = Records.card(Card(id: card, x: x, y: 0, text: "By Ida"), board: id, order: "a5")
       r.fields["by"] = .string("Ida")
       return Incoming(id: card, version: 1, record: r)
@@ -2838,6 +2839,18 @@ extension SelfTest {
       if a.canvas.writing || a.window.firstResponder !== a.canvas { finish(name, "\(what): the keyboard is with \(String(describing: a.window.firstResponder))") }
     }
     func choose() { _ = a.window.firstResponder?.tryToPerform(item.action!, with: item) }
+    /// Chooses it, and does `then` once the view is within a point of `card` and no double click's time any more.
+    func chooseAndSee(_ card: String, _ then: @escaping @MainActor () -> Void) {
+      choose()
+      let t0 = systemUptime(), c = a.canvas.doc(a.canvas.frontRect(a.board.card(card)!))
+      @MainActor func look() {
+        let v = a.canvas.showing, t = systemUptime() - t0
+        if t > 3000 { finish(name, "it does not lead to \(c), but to \(v)") }
+        if hypot(c.midX - v.midX, c.midY - v.midY) < 0.9, t > NSEvent.doubleClickInterval * 1000 { return then() }
+        d.later(0.01) { MainActor.assumeIsolated { look() } }
+      }
+      look()
+    }
     /// Every 0.3 s, into the glides and out of them, until it is off.
     @MainActor func again(_ i: Int) {
       if i == 40 { finish(name, "chosen every 0.3 s, the command is on still, \(store.news(on: id) ?? "nothing") in the list") }
@@ -2860,7 +2873,24 @@ extension SelfTest {
       choose()
       d.later(3) { MainActor.assumeIsolated {
         check("led from the writing", on: true, at: far)
-        again(0)
+        chooseAndSee(second) {
+          choose()
+          choose()
+          d.later(2.5) { MainActor.assumeIsolated {
+            check("chosen twice as the board looked still", on: true, at: third)
+            chooseAndSee(fourth) {
+              // without a glide it is at rest by now, and leads on at once
+              if Spring.reduced { return again(0) }
+              choose()
+              a.canvas.selection = [fourth]
+              d.later(1.5) { MainActor.assumeIsolated {
+                check("a card selected after it was chosen", on: true, at: fourth)
+                a.canvas.selection = []
+                again(0)
+              } }
+            }
+          } }
+        }
       } }
     } }
   }
