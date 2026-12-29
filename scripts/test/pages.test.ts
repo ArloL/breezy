@@ -25,7 +25,7 @@ test("the set is every platform test file, each in one part, the parts about as 
   const all = files();
   assert.deepEqual(all.filter((f) => !existsSync(join(root, f))), []);
   assert.deepEqual(tracked.filter((f) => /^scenarios\/platform\/[^/]+\.test\.ts$/.test(f) && !all.includes(f)), []);
-  for (const n of [1, 2, 4, 6]) {
+  for (const n of [1, 2, 3, 4, 6]) {
     const split = parts(all, n);
     assert.equal(split.length, n);
     assert.deepEqual(split.flat().sort(), [...all].sort(), `${n} parts`);
@@ -34,7 +34,7 @@ test("the set is every platform test file, each in one part, the parts about as 
   // a file nobody has timed runs too
   assert.deepEqual(parts([...all, "scenarios/platform/new.test.ts"], 4).flat().filter((f) => f.endsWith("/new.test.ts")).length, 1);
   // and none holds the short files alone: no part has over three times another's files
-  const sizes = parts(all, 4).map((p) => p.length);
+  const sizes = parts(all, 3).map((p) => p.length);
   assert.ok(Math.max(...sizes) <= 3 * Math.min(...sizes), `${sizes}`);
 });
 
