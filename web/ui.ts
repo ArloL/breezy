@@ -344,7 +344,8 @@ export class UI {
   /** The part of the screen the board shows through: right of the drawer, below the bars, above the keyboard, the keys bar and the bottom bar. */
   area() {
     const vv = visualViewport!;
-    const above = Math.max(...["#top", "#unsaved:not(:empty)", "#find:not([hidden])"].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0));
+    // only those there: all are above 0 while iOS has the page scrolled up and not yet said so
+    const above = Math.max(...[...document.querySelectorAll("#top, #unsaved:not(:empty), #find:not([hidden])")].map((e) => e.getBoundingClientRect().bottom));
     const bar = this.$("#bottom");
     // in the board's own frame, which the camera works in: with the keyboard up iOS scrolled the page, and the board,
     // fixed, went up with it in the page's coordinates, where the bars' rects and the screen are
