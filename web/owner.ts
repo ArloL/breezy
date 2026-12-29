@@ -242,7 +242,9 @@ export function ownBoards<Goods = never>({
           if (ever) back(last !== me, goods);
           else owned(goods);
           ever = true;
-          if (early) void asks(early);
+          // in a task of its own, as a message comes: who awaits `owned` goes on only after this one, and would take the
+          // boards for its own after giving them
+          if (early) setTimeout(() => holding === mine && void asks(early!));
         };
         void take();
         return until;
