@@ -151,6 +151,33 @@ test("what the button leads on from was seen once the board stood still for a mo
   assert.deepEqual(v.pass(5000 + PASS_MS, only("b")), []);
 });
 
+test("a tap once the board looks still is kept until one can have seen what is there: one, unless one does something else", () => {
+  const v = visit("a", "b"), kept = (t: number) => [v.tap(t, true), v.tap(t, true)];
+  assert.equal(v.tap(0, false), false);
+  v.look(100, all);
+  assert.deepEqual([v.due(), v.tapped(100 + PASS_MS)], [100 + SEEN_MS, false], "one as it glides is not");
+  v.moved();
+  assert.deepEqual([kept(200), v.tap(210, false)], [[false, false], false]);
+  // the glide's last fraction of a point
+  v.moved();
+  assert.deepEqual([v.due(), v.tapped(5000)], [null, false], "not at rest");
+  v.look(300, all);
+  assert.deepEqual([v.due(), v.tapped(299 + PASS_MS), v.tapped(300 + PASS_MS), v.tapped(300 + PASS_MS)], [300 + PASS_MS, false, true, false]);
+  assert.equal(v.due(), 300 + SEEN_MS);
+  v.moved();
+  kept(400);
+  v.look(500, all);
+  assert.ok(v.tap(500 + PASS_MS, true), "one at rest leads on");
+  assert.ok(!v.tapped(500 + PASS_MS), "and is the only one");
+  for (const [what, does] of [["something else", () => v.untap()], ["another visit", () => v.begin()]] as const) {
+    v.moved();
+    kept(600);
+    does();
+    v.look(700, all);
+    assert.ok(!v.tapped(700 + PASS_MS), what);
+  }
+});
+
 test("what the button leads on from unseen, as a back not turned to, stays so and is passed, until it changes or the visit ends", () => {
   const back = (text: string) => markOf({ id: "a", side: "notes", text }), v = visit(back("one"), "b");
   v.look(0, none);

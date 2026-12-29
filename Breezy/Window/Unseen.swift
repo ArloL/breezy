@@ -19,8 +19,9 @@ extension Notification.Name {
   private var at = Double.infinity
   /// Where the button has the view glide.
   private var led: WayBack.View?
-  /// Where it last did.
+  /// Where it last did, and when.
   private var stop: WayBack.View?
+  private var ledAt = -Double.infinity
   /// How many cards with something unseen are out of view.
   private var outside = 0
   /// The cards marked that were out of view as they were selected.
@@ -34,7 +35,10 @@ extension Notification.Name {
     button.target = self
     button.action = #selector(next)
     board.canvas.onDoing = { [weak self] in self?.selected() }
-    board.scrollView.onFind = { [weak self] in self?.showButton() }
+    board.scrollView.onFind = { [weak self] in
+      self?.visit.untap()
+      self?.showButton()
+    }
   }
 
   private var canvas: CanvasView { board.canvas }
@@ -79,6 +83,8 @@ extension Notification.Name {
   /// The view moves: each frame, so no more than noted.
   func moved() {
     guard visit.left > 0 else { return }
+    // not by the button's glide
+    if !stays { visit.untap() }
     movedAt = systemUptime()
     visit.moved()
     soon()
@@ -106,6 +112,7 @@ extension Notification.Name {
     let shows = tagSight(), faces = facing(), keyed = canvas.window?.isKeyWindow == true
     seen(visit.look(t) { keyed && shows($0.id) && faces($0) })
     draw()
+    if visit.tapped(t), keyed, stays { next() }
     if let due = visit.due { soon(max(0, due - t)) }
   }
 
@@ -113,6 +120,19 @@ extension Notification.Name {
   private var there: WayBack.View {
     if let led, board.scrollView.animating { return led }
     return canvas.wayBack.goal()
+  }
+
+  /// Whether that is where the button last led.
+  private var stays: Bool {
+    guard let stop else { return false }
+    let v = there
+    return abs(stop.x - v.x) < 1 && abs(stop.y - v.y) < 1 && abs(stop.zoom - v.zoom) < 0.01
+  }
+
+  /// Whether the board looks still, its spring still going its last fraction of a point.
+  private var looksStill: Bool {
+    let v = there, o = canvas.showing.origin, z = Double(canvas.zoom)
+    return hypot(o.x - v.x, o.y - v.y) * z < 1 && abs(z - v.zoom) < 0.001
   }
 
   /// Which cards are in view, too far out to read or not if `far`.
@@ -157,6 +177,7 @@ extension Notification.Name {
   /// One selects, turns a card, or begins or ends writing.
   private func selected() {
     guard begun else { return }
+    visit.untap()
     var now = canvas.selection.subtracting(had.selection)
     if let id = canvas.turned, id != had.turned { now.insert(id) }
     had = (canvas.selection, canvas.turned)
@@ -215,11 +236,14 @@ extension Notification.Name {
   var leads: Bool { begun && visit.left > 0 && !away(tagSight()).isEmpty }
 
   /// Glides to the next new or changed card out of view: to its middle, or its tag if there is no room for all of it, and
-  /// in to 100 % from too far out to read it. What it leads on from was seen. Before one can have seen where it last led, as at
-  /// a double click's second, it does nothing: it would leave a card behind to come back to.
+  /// in to 100 % from too far out to read it. What it leads on from was seen. A click before one can have seen where it last
+  /// led would leave a card behind to come back to: it waits until one can, or as the board glides, or as a double click's
+  /// second, does nothing.
   @objc func next() {
     let v = there, t = systemUptime()
-    if let stop, abs(stop.x - v.x) < 1, abs(stop.y - v.y) < 1, abs(stop.zoom - v.zoom) < 0.01, !visit.rested(t) { return }
+    if stays, !visit.tap(t, looks: looksStill && t - ledAt >= NSEvent.doubleClickInterval * 1000) {
+      return soon(visit.due.map { max(0, $0 - t) } ?? Visit.rest)
+    }
     if canvas.window?.isKeyWindow == true { seen(visit.pass(t, tagSight())) }
     let area = canvas.wayBack.area(), b = canvas.shown, canvas = canvas
     let rect = { (id: String) in b.card(id).map(canvas.drawnRect) }
@@ -234,7 +258,7 @@ extension Notification.Name {
     canvas.core.flight.note(.decision, "reveal", ["path": .string("new"), "pan": .array([.number(((v.x - to.x) * z).rounded()), .number(((v.y - to.y) * z).rounded())]), "zoom": .number(z)])
     canvas.wayBack.stay()
     glide(to: to)
-    stop = to
+    (stop, ledAt) = (to, t)
     moved()
     draw()
   }

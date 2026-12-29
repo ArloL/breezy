@@ -298,6 +298,44 @@ each("tapped at any pace, the button leads to each card once and to the end, a c
   assert.equal(await count(page, "Kitchen").textContent(), "1 new", "the back is still to be turned to");
 }, PHONE);
 
+each("a tap as soon as the board looks still leads on, once one can have seen the card there, but no double tap, nor if one does something else", async (page) => {
+  const { launch, away, adds } = await couple(page);
+  await away();
+  for (let i = 1; i <= 8; i++) await adds("Kitchen", `Card ${i}`, 1200 * i, 72);
+  await launch();
+  await pick(page, "Kitchen");
+  await comes(page, () => button(page).textContent(), "8 new", "all");
+  await page.waitForTimeout(400);
+  /** Taps twice at once and, as soon as the board looks still, `times` more, then does `then`; → what the button says after. */
+  const taps = (times: number, then?: "key" | "press" | "wheel" | "leave") => page.evaluate(async ([times, then]) => {
+    const b = document.querySelector<HTMLElement>("#to-new")!, card = document.querySelector(".cards > .card")!, at: { t: number; x: number }[] = [];
+    b.click();
+    b.click();
+    const t0 = performance.now();
+    for (;;) {
+      await new Promise(requestAnimationFrame);
+      const t = performance.now(), { x } = card.getBoundingClientRect(), was = at.findLast((a) => t - a.t >= 80);
+      at.push({ t, x });
+      // past the time of a double click, too
+      if (t - t0 > 520 && was && Math.abs(was.x - x) < 0.5) break;
+    }
+    for (let i = 0; i < times; i++) b.click();
+    if (then === "key") document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
+    if (then === "press") document.querySelector("#top")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    if (then === "wheel") document.querySelector("#board")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 40 }));
+    if (then === "leave") dispatchEvent(new Event("blur"));
+    await new Promise((r) => setTimeout(r, 1300));
+    return b.textContent;
+  }, [times, then] as const);
+  assert.equal(await taps(0), "7 new", "a double tap");
+  assert.equal(await taps(1, "key"), "6 new", "a key");
+  assert.equal(await taps(1, "press"), "5 new", "a press elsewhere");
+  assert.equal(await taps(1, "wheel"), "4 new", "the wheel");
+  assert.equal(await taps(1, "leave"), "3 new", "left");
+  assert.equal(await taps(2), "1 new", "tapped as it looks still, twice");
+  await comes(page, () => whole(page, "Card 7"), true, "the next but one");
+}, { ...PHONE, reducedMotion: "no-preference" });
+
 each("the button counts from where the board goes back to after writing, not from where one wrote", async (page) => {
   const { adds } = await couple(page);
   await pick(page, "Kitchen");
