@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { BrowserDevice } from "../browser.ts";
-import { ANDROID, MINI, type Screen } from "../../web/test/fakes.ts";
+import { readFlight } from "../device.ts";
+import { ANDROID, MINI, SAFARI_MINI, type Screen } from "../../web/test/fakes.ts";
 import type { Point } from "../../web/types.ts";
 import { back, demo, doubleClick, editor, ends, ENGINES, middleOf, still, type Engine } from "./page.ts";
 
@@ -127,6 +128,23 @@ for (const engine of ENGINES) test(`a double tap near the top of a card's long n
   assert.deepEqual([kind, text(40).slice(0, at).split("\n").length - 1], ["notes", 3]);
   assert.ok(Math.abs((now.top + now.bottom) / 2 - p.y) < 2, `the line went from ${p.y} to ${(now.top + now.bottom) / 2}`);
 }, { hasTouch: true, viewport: { width: MINI.w, height: MINI.h } }));
+
+// iOS Safari's keyboard over a card low on the screen, as an iPhone 13 mini's recording has it (run 52438100215): the page
+// is shorter, then, some 120 ms on, drawn 312 pt further up, and the visual viewport says so only 260 ms after that
+for (const engine of ENGINES) test(`a card that fits keeps its caret at the end while iOS scrolls the page under its keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
+  await grown(page, 4);
+  await doubleTap(engine, page, await middleOf(page, "line 11", ID));
+  await page.waitForSelector(".card.editing");
+  await keyboard(page, SAFARI_MINI);
+  await page.evaluate((by) => {
+    document.body.style.translate = `0 ${-by}px`;
+    Object.defineProperty(visualViewport!, "pageTop", { configurable: true, get: () => scrollY - by });
+    visualViewport!.dispatchEvent(new Event("scroll"));
+  }, SAFARI_MINI.keyboard);
+  assert.equal((await editor(page))!.at, text(4).length);
+  const reveals = (await page.evaluate(readFlight))!.entries.filter((e) => e[1] === "decision" && e[2] === "reveal").map((e) => e[3]!.why);
+  assert.ok(!reveals.includes("too tall"), `revealed as ${reveals.join(", ")}`);
+}, { hasTouch: true, viewport: { width: SAFARI_MINI.w, height: SAFARI_MINI.h } }));
 
 for (const engine of ENGINES) test(`a point is counted from the board's top, which iOS scrolls up under its keyboard, in ${engine}`, () => open(engine, "?demo", async (page) => {
   await grown(page, 18);
