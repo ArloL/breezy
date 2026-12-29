@@ -975,16 +975,16 @@ export class BrowserDevice extends Device {
   }
 
   /**
-   * A double-click at screen point `p` that opens an editor, and again, as a person clicks again when nothing came, when
+   * A double-click or double tap, `press`, that opens an editor, and again, as a person clicks again when nothing came, when
    * none opened: on a runner loaded 13 to 3 CPUs, Firefox stalled under the clicks and its page got the second press
    * 2.6 s after the first, too far apart to be one. Each try noted in the timeline; three that open nothing fail.
    */
-  private async dblclickToEdit(p: Point) {
+  private async pressToEdit(press: () => Promise<void>) {
     for (let tries = 1; ; tries++) {
-      await this.page.mouse.dblclick(p.x, p.y);
+      await press();
       if (await this.page.waitForFunction(editing, undefined, { timeout: 2000 }).then(() => true, () => false)) return;
-      if (tries === 3) throw new Error("a double-click opened no editor, three times");
-      this.note(`a double-click opened no editor in 2 s: again`);
+      if (tries === 3) throw new Error("a double-click or double tap opened no editor, three times");
+      this.note(`a double-click or double tap opened no editor in 2 s: again`);
       await sleep(1000);
     }
   }
@@ -993,7 +993,7 @@ export class BrowserDevice extends Device {
     const r = (await this.scene()).cards.find((c) => c.id === id);
     if (!r) throw new Error(`nothing shows ${id}`);
     const p = await this.screen({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-    await this.dblclickToEdit(p);
+    await this.pressToEdit(() => this.page.mouse.dblclick(p.x, p.y));
     await this.type(text);
     await this.endEdit();
   }
@@ -1030,11 +1030,13 @@ export class BrowserDevice extends Device {
     });
   }
 
-  /** As a person makes one: a double-click, a title, and Esc. */
+  /** As a person makes one: a double-click, on a phone a double tap, a title, and Esc. By a mouse, the board of a phone
+   * whose keyboard was still up went back elsewhere than after a finger, as the hub's phones do. */
   async addCard(x: number, y: number): Promise<string> {
+    await this.still("the board to stand still");
     const before = await this.scene();
     const p = await this.screen({ x, y });
-    await this.dblclickToEdit(p);
+    await this.pressToEdit(() => this.touchscreen ? this.doubleTap({ x, y }) : this.page.mouse.dblclick(p.x, p.y));
     await this.type("card");
     await this.endEdit();
     return this.made(before, "cards");
