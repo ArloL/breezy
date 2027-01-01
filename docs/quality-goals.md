@@ -1,6 +1,6 @@
 # Quality goals
 
-Breezy is for two people: me on the Mac and in the web app from an iPhone's Home Screen, my partner in the web app on a mid-range Android phone. We mostly use shared boards apart: one changes cards, the other sees them later. Each of the four goals below would make one of us stop using it if missed. When they conflict, the higher one wins.
+Breezy is for two people: me in the Mac app, in Firefox on the Mac and in the web app from an iPhone's Home Screen, my partner in the web app on a mid-range Android phone. We mostly use shared boards apart: one changes cards, the other sees them later. Each of the four goals below would make one of us stop using it if missed. When they conflict, the higher one wins.
 
 | # | Goal | In short |
 |---|---|---|
@@ -10,6 +10,10 @@ Breezy is for two people: me on the Mac and in the web app from an iPhone's Home
 | 4 | Availability | Boards open, with the other's latest changes, whenever needed |
 
 Constraints, not goals: boards stay end-to-end encrypted, and hosting stays cheap (PHP and MySQL, a Cloudflare Worker).
+
+The apps behave alike as far as each platform reasonably allows; `platform-expectations.md` lists what people expect of each.
+
+Breezy is stable when a search for bugs finds only ones neither of us would meet in a normal week.
 
 ## Scenarios
 
