@@ -1,12 +1,3 @@
-/** Not in every browser, nor in TypeScript's DOM yet. */
-interface CloseWatcher extends EventTarget {
-  onclose: (() => void) | null;
-  destroy(): void;
-}
-declare global {
-  var CloseWatcher: { new (): CloseWatcher } | undefined;
-}
-
 /** What Android's Back closes before it goes back a page. */
 type What = "sheet" | "menu" | "find";
 
@@ -39,7 +30,8 @@ export function maybeBack(e: PointerEvent) {
 /** Tells the browser whether Back has something to close. One without CloseWatcher goes back a page, and so does a phone's
  * under a sheet that only its buttons close. Not on a computer, where Esc, which the app takes itself, asks the same. */
 function watch() {
-  const Watcher = globalThis.CloseWatcher;
+  // Not in every browser, whatever TypeScript's DOM says.
+  const Watcher = globalThis.CloseWatcher as typeof CloseWatcher | undefined;
   if (![...open.values()].at(-1)) {
     watcher?.destroy();
     watcher = null;
